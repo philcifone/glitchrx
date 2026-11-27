@@ -124,7 +124,8 @@ Background, mostly from the archived JPEG byte engine (`archive/jpeg-bytes`). JP
 - **Desktop app.** `glitchrx-desktop`: the GUI in a native window (Tauri). It runs its own server on 127.0.0.1 and uses the system's Open and Save dialogs.
 - **Tauri / web view.** Tauri is the framework behind the desktop app: a small native shell around the system's web engine (the web view; WebKitGTK on Linux, WebKit on macOS), instead of bundling a browser.
 - **Native dialogs (`Dialogs`).** The system's file choosers. The server asks for them through the `Dialogs` trait, which only the desktop app supplies.
-- **Token.** The shared secret of `glitchrx serve --token`. Opening the printed URL once stores it in a cookie; without it, a browser gets the sign-in page to paste it into.
+- **Token.** The shared secret of `glitchrx serve --token`. Opening the printed URL once stores it in a cookie; without it, a browser gets the sign-in page to paste it into. It comes from `--token=SECRET`, `--token-file`, the `GLITCHRX_TOKEN` environment variable, or is generated; only a generated one is printed in full.
+- **Environment variable / EnvironmentFile.** A named value a program inherits from whatever starts it (`GLITCHRX_TOKEN=...`). systemd's `EnvironmentFile=` loads them from a file, which can be `chmod 600`; unlike command-line arguments, other users cannot read them with `ps`.
 - **PWA (home-screen app).** The GUI added to a phone's home screen: it opens full screen with its own icon, from the web app manifest and iOS meta tags. Nothing is installed; it still talks to your server.
 - **Share sheet.** The phone's system menu for sending a file somewhere (Save Image, Save to Files, AirDrop). Exports on touch devices go through it.
 - **Window.** The bytes a single hit covers (`len`), a whole number of frames. Some parameters (`shuffle` block, `stutter` chunk) can be a percent of the window. Effects write only inside their windows.

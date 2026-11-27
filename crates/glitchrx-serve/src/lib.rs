@@ -46,6 +46,10 @@ pub struct Config {
     pub root: Option<PathBuf>,
     /// Shared access token, if required.
     pub token: Option<String>,
+    /// Print the token in the startup URL. Only for a token generated at
+    /// startup; one the operator supplied prints as `?token=...` so it does
+    /// not end up in logs (the systemd journal keeps every line).
+    pub reveal_token: bool,
     /// Where saved presets live; none turns presets off.
     pub presets: Option<PathBuf>,
     /// The settings file (library and export folders); none turns the
@@ -113,10 +117,11 @@ pub fn serve(config: Config) -> io::Result<()> {
 
 /// Print where to point a browser, plus warnings about exposure.
 fn announce(config: &Config, root: Option<&std::path::Path>, port: u16) {
-    let suffix = config
-        .token
-        .as_ref()
-        .map_or(String::new(), |t| format!("/?token={t}"));
+    let suffix = match &config.token {
+        None => String::new(),
+        Some(t) if config.reveal_token => format!("/?token={t}"),
+        Some(_) => "/?token=...".to_string(),
+    };
     let url = |ip: IpAddr| match ip {
         IpAddr::V6(v6) => format!("http://[{v6}]:{port}{suffix}"),
         IpAddr::V4(v4) => format!("http://{v4}:{port}{suffix}"),
@@ -143,10 +148,13 @@ fn announce(config: &Config, root: Option<&std::path::Path>, port: u16) {
             eprintln!("  no --root: Open browses the library folder chosen in Settings, if any")
         }
     }
+    if config.token.is_some() && !config.reveal_token {
+        eprintln!("  (the token is the one you supplied; it is not printed)");
+    }
     if !config.host.is_loopback() && config.token.is_none() {
         eprintln!(
             "  warning: reachable from other machines with no access token; \
-             anyone who can reach this port can use it (add --token)"
+             anyone who can reach this port can use it (set GLITCHRX_TOKEN or add --token)"
         );
     }
     if !frontend_built() {

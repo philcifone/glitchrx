@@ -352,8 +352,10 @@ ways out:
     cd ~/glitchrx
     just build-all
 
-A token keeps anyone else on the network out. Keep it in a file rather
-than the unit, so the unit can be shared:
+A token keeps anyone else on the network out. Keep it in an env file
+readable only by you; the server reads `GLITCHRX_TOKEN` from its
+environment. Not on the command line (`--token=...`): every user on the
+machine can read a process's arguments with `ps`.
 
     mkdir -p ~/.config/glitchrx
     printf 'GLITCHRX_TOKEN=%s\n' "$(openssl rand -hex 16)" > ~/.config/glitchrx/env
@@ -369,7 +371,7 @@ than the unit, so the unit can be shared:
     [Service]
     User=phil
     EnvironmentFile=/home/phil/.config/glitchrx/env
-    ExecStart=/home/phil/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 7878 --token=${GLITCHRX_TOKEN} --root /home/phil/media
+    ExecStart=/home/phil/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 7878 --root /home/phil/media
     Restart=on-failure
     NoNewPrivileges=yes
     PrivateTmp=yes
@@ -388,9 +390,16 @@ container running out of memory. If you cloned somewhere other than
 `~/glitchrx`, change the path in `ExecStart` (and in 8.5).
 
 Then `sudo systemctl daemon-reload && sudo systemctl enable --now glitchrx`.
-`journalctl -u glitchrx` shows the URLs it printed; the token is the one in
-the env file. Open `http://CONTAINER-IP:7878/?token=...` once on each
-device (and once in the home-screen app); a cookie remembers it.
+`journalctl -u glitchrx` shows the URLs it printed, with the token masked as
+`?token=...` so it never lands in the journal; the token is the one in the
+env file (`cat ~/.config/glitchrx/env`). Open
+`http://CONTAINER-IP:7878/?token=YOUR-TOKEN` once on each device (and once
+in the home-screen app); a cookie remembers it.
+
+To change the token, write a new env file (the `printf` line above) and
+`sudo systemctl restart glitchrx`; then open the new URL once on each
+device. `--token-file FILE` (the token alone on the first line) works too,
+if you'd rather not use an env file.
 
 Reach it on the LAN or over WireGuard only: no port forwarding, no tunnel.
 
@@ -401,7 +410,13 @@ the binary. After a pull, build and restart:
 
     cd ~/glitchrx && git pull --ff-only && just build-all && sudo systemctl restart glitchrx
 
-Recipes and projects from older versions always open in newer ones. If a
+Recipes and projects from older versions always open in newer ones.
+
+**Coming from 0.3.0 or earlier:** the unit used to pass
+`--token=${GLITCHRX_TOKEN}`. That still works, but drop it once the new
+build is running (`sudo systemctl edit --full glitchrx`, then
+`sudo systemctl daemon-reload && sudo systemctl restart glitchrx`), and
+change the token once, since the old one was printed in the journal. If a
 build fails, the old binary keeps running until the restart, so nothing is
 lost; fix the build (usually a newer Rust: `sudo pacman -Syu`) and run the
 line again.

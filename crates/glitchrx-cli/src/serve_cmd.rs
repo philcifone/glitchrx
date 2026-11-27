@@ -6,7 +6,7 @@
 
 use std::ffi::OsString;
 use std::net::IpAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Parser;
@@ -20,7 +20,10 @@ use glitchrx_serve::{Config, DEFAULT_PORT, docs::random_hex, serve};
     about = "Start the glitchrx web GUI. Photos stay on this machine: the browser sends them \
              to this server and nowhere else.",
     after_help = "Examples:\n  glitchrx serve\n  glitchrx serve --root ~/Pictures\n  \
-                  glitchrx serve --host 0.0.0.0 --token --root ~/Pictures"
+                  glitchrx serve --host 0.0.0.0 --token --root ~/Pictures\n  \
+                  GLITCHRX_TOKEN=SECRET glitchrx serve --host 0.0.0.0\n\n\
+                  Environment:\n  GLITCHRX_TOKEN  the access token, kept out of `ps` and the \
+                  startup lines (a systemd EnvironmentFile is the usual place)"
 )]
 struct ServeCli {
     /// Address to listen on. Default: this machine only. Use 0.0.0.0 (or a
@@ -36,10 +39,17 @@ struct ServeCli {
     #[arg(long, value_name = "DIR")]
     root: Option<PathBuf>,
 
-    /// Require a shared access token. Without a value, one is generated and
-    /// printed as part of the URL.
+    /// Require a shared access token. Without a value, it comes from
+    /// --token-file or GLITCHRX_TOKEN, or else one is generated and printed
+    /// as part of the URL. A value given here is visible to every user on
+    /// the machine (in `ps`); prefer GLITCHRX_TOKEN or --token-file.
     #[arg(long, value_name = "SECRET", num_args = 0..=1, require_equals = true)]
     token: Option<Option<String>>,
+
+    /// Read the access token from a file (its first line). Keep the file
+    /// readable by its owner only (chmod 600).
+    #[arg(long, value_name = "FILE")]
+    token_file: Option<PathBuf>,
 
     /// Directory for saved presets (your own recipes, shared by every device
     /// using this server). Default: ~/.config/glitchrx/presets.
@@ -52,27 +62,37 @@ struct ServeCli {
     config: Option<PathBuf>,
 }
 
+/// The environment variable that carries the token (see [`resolve_token`]).
+const TOKEN_ENV: &str = "GLITCHRX_TOKEN";
+
 pub fn main(args: Vec<OsString>) -> ExitCode {
     let cli = ServeCli::parse_from(std::iter::once(OsString::from("glitchrx serve")).chain(args));
-    let token = match cli.token {
-        None => None,
-        Some(Some(t)) if !t.is_empty() => {
-            if !t
-                .chars()
-                .all(|c| c.is_ascii_alphanumeric() || "-_.~".contains(c))
-            {
-                eprintln!("glitchrx serve: --token may only use letters, digits and -_.~");
-                return ExitCode::from(2);
-            }
-            Some(t)
+    let from_file = match cli.token_file.as_deref().map(read_token_file).transpose() {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("glitchrx serve: {e}");
+            return ExitCode::from(2);
         }
-        Some(_) => Some(random_hex(16)),
+    };
+    let env = std::env::var(TOKEN_ENV).ok();
+    let token = match resolve_token(cli.token, from_file, env) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("glitchrx serve: {e}");
+            return ExitCode::from(2);
+        }
     };
     let config = Config {
         host: cli.host,
         port: cli.port,
         root: cli.root,
-        token,
+        // Only a token made just now is printed in full: there is no other
+        // way to learn it. One the operator supplied stays out of the
+        // journal, which keeps every startup line.
+        reveal_token: token
+            .as_ref()
+            .is_some_and(|t| t.source == Source::Generated),
+        token: token.map(|t| t.secret),
         presets: cli.presets.or_else(glitchrx_serve::presets::default_dir),
         settings: cli.config.or_else(glitchrx_serve::settings::default_file),
     };
@@ -82,5 +102,180 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
             eprintln!("glitchrx serve: {e}");
             ExitCode::from(1)
         }
+    }
+}
+
+/// Where the token came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Flag,
+    File,
+    Env,
+    Generated,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct Token {
+    secret: String,
+    source: Source,
+}
+
+/// Pick the access token. The first that is set wins: `--token=SECRET`,
+/// then `--token-file`, then `GLITCHRX_TOKEN`; a bare `--token` with none
+/// of those generates one. No token at all only when none is asked for.
+/// An empty environment variable counts as unset (systemd writes
+/// `GLITCHRX_TOKEN=` for a blank line).
+fn resolve_token(
+    flag: Option<Option<String>>,
+    file: Option<String>,
+    env: Option<String>,
+) -> Result<Option<Token>, String> {
+    let given = |secret: String, source: Source| -> Result<Option<Token>, String> {
+        check_token(&secret, source)?;
+        Ok(Some(Token { secret, source }))
+    };
+    if let Some(Some(t)) = &flag
+        && !t.is_empty()
+    {
+        return given(t.clone(), Source::Flag);
+    }
+    if let Some(t) = file {
+        return given(t, Source::File);
+    }
+    if let Some(t) = env.filter(|t| !t.is_empty()) {
+        return given(t, Source::Env);
+    }
+    Ok(flag.map(|_| Token {
+        secret: random_hex(16),
+        source: Source::Generated,
+    }))
+}
+
+/// A token travels in a URL and a cookie, so it is limited to the
+/// characters that need no escaping in either.
+fn check_token(t: &str, source: Source) -> Result<(), String> {
+    let name = match source {
+        Source::Flag => "--token",
+        Source::File => "the --token-file",
+        Source::Env => TOKEN_ENV,
+        Source::Generated => return Ok(()),
+    };
+    if t.is_empty() {
+        return Err(format!("{name} is empty"));
+    }
+    if !t
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || "-_.~".contains(c))
+    {
+        return Err(format!("{name} may only use letters, digits and -_.~"));
+    }
+    Ok(())
+}
+
+/// The first line of a token file, trimmed. Warns (but goes on) when other
+/// users can read it.
+fn read_token_file(path: &Path) -> Result<String, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("--token-file {}: {e}", path.display()))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(meta) = std::fs::metadata(path)
+            && meta.permissions().mode() & 0o077 != 0
+        {
+            eprintln!(
+                "glitchrx serve: warning: {} can be read by other users (chmod 600 it)",
+                path.display()
+            );
+        }
+    }
+    Ok(text.lines().next().unwrap_or("").trim().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn s(v: &str) -> Option<String> {
+        Some(v.to_string())
+    }
+
+    fn pick(
+        flag: Option<Option<String>>,
+        file: Option<String>,
+        env: Option<String>,
+    ) -> Option<(String, Source)> {
+        resolve_token(flag, file, env)
+            .unwrap()
+            .map(|t| (t.secret, t.source))
+    }
+
+    #[test]
+    fn no_token_unless_one_is_asked_for() {
+        assert_eq!(pick(None, None, None), None);
+    }
+
+    #[test]
+    fn the_environment_alone_turns_the_token_on() {
+        // The systemd unit sets GLITCHRX_TOKEN and passes no --token.
+        assert_eq!(
+            pick(None, None, s("abc")),
+            Some(("abc".into(), Source::Env))
+        );
+    }
+
+    #[test]
+    fn an_empty_variable_counts_as_unset() {
+        assert_eq!(pick(None, None, s("")), None);
+        let (t, src) = pick(Some(None), None, s("")).unwrap();
+        assert_eq!((t.len(), src), (32, Source::Generated));
+    }
+
+    #[test]
+    fn flag_then_file_then_environment() {
+        assert_eq!(
+            pick(Some(s("f")), s("file"), s("env")),
+            Some(("f".into(), Source::Flag))
+        );
+        assert_eq!(
+            pick(None, s("file"), s("env")),
+            Some(("file".into(), Source::File))
+        );
+        // A bare --token takes a supplied token instead of making one.
+        assert_eq!(
+            pick(Some(None), None, s("env")),
+            Some(("env".into(), Source::Env))
+        );
+    }
+
+    #[test]
+    fn a_bare_token_flag_generates_one() {
+        let (t, src) = pick(Some(None), None, None).unwrap();
+        assert_eq!(src, Source::Generated);
+        assert_eq!(t.len(), 32);
+    }
+
+    #[test]
+    fn bad_characters_are_refused_from_every_source() {
+        assert!(resolve_token(Some(s("a b")), None, None).is_err());
+        assert!(resolve_token(None, s("a/b"), None).is_err());
+        assert!(resolve_token(None, None, s("a&b")).is_err());
+    }
+
+    #[test]
+    fn an_empty_token_file_is_refused() {
+        let e = resolve_token(None, s(""), s("env")).unwrap_err();
+        assert!(e.contains("--token-file"), "{e}");
+    }
+
+    #[test]
+    fn a_token_file_gives_its_first_line_trimmed() {
+        let dir = std::env::temp_dir().join(format!("glitchrx-token-{}", random_hex(4)));
+        std::fs::create_dir_all(&dir).unwrap();
+        let f = dir.join("token");
+        std::fs::write(&f, "  s3cret \nignored\n").unwrap();
+        assert_eq!(read_token_file(&f).unwrap(), "s3cret");
+        assert!(read_token_file(&dir.join("missing")).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }
