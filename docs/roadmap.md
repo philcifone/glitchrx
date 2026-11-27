@@ -21,18 +21,10 @@ before more changes.
 
 Agreed on 2026-11-25, to be done together with Phil's notes from the week.
 
-- **Keep the token off the command line and out of the journal.** Today
-  the systemd unit passes `--token=${GLITCHRX_TOKEN}`, so any user on the
-  machine can read it with `ps` or in `/proc`, and the startup lines print
-  the URL with the token, which the journal keeps. Plan: `serve` reads the
-  token from the `GLITCHRX_TOKEN` environment variable (and a
-  `--token-file`), the unit drops `--token=...`, and a token that came
-  from there prints as `?token=...` (masked); only a token generated on
-  the spot is printed in full, since there is no other way to learn it.
-  Tests for each source; update `docs/hosting.md` sections 6 and 8. No
-  change to the app. Plain text in a `chmod 600` env file stays: the
-  server must hold the secret to compare it, and a random token is not a
-  reused password, so hashing it buys little.
+- **Keep the token off the command line and out of the journal.** Done
+  (D-77, 2026-11-27): `GLITCHRX_TOKEN` or `--token-file`, masked in the
+  startup lines. Prod: drop `--token=...` from the unit and change the
+  token once (`docs/hosting.md` 8.5).
 - **One set of setup steps across the docs.** Setting up prod from the
   README, `docs/hosting.md` and the rest felt scattered, with steps missing
   from each (Phil, 2026-11-25). Review every place that tells someone how
@@ -96,10 +88,10 @@ other tools recognize. Today a `.glrx` is a zip of `mimetype`,
 `preview.jpg` (1024 px on the long side, JPEG quality 85), so the photo
 and readable steps are recoverable with any unzip tool.
 
-**First: rename the media type to `glitchrx`.** The `mimetype` entry says
-`application/vnd.glitcharaxia.project`; make it
-`application/vnd.glitchrx.project` before anything is registered. New
-files write the new name; files with the old one keep opening.
+**Done (D-78, 2026-11-27): renamed to `glitchrx`.** New files say
+`application/vnd.glitchrx.project`, `glitchrx-project` and
+`glitchrx-recipe`; the desktop app id is `app.glitchrx`. Files with the
+old names keep opening.
 
 **Archival integrity:**
 - **A published format spec** (`docs/glrx-format.md`): every entry, every

@@ -294,7 +294,7 @@ Every parameter is documented in `docs/effects.md`, which is generated from the 
 A recipe is the whole description of a glitch: the steps, their settings and seeds, the crop and work size, masks and pulls, in a short TOML file you can read and edit by hand. The same recipe on the same photo always gives the same bytes. The GUI saves recipes beside exports and as presets; the command line writes them with `--save-recipe` and replays them with `--recipe`.
 
 ```toml
-format = "glitcharaxia-recipe"
+format = "glitchrx-recipe"
 version = 8
 encoding = "u8"
 channels = 1

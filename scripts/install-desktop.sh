@@ -9,8 +9,11 @@
 # Installs:
 #   ~/.local/bin/glitchrx-desktop
 #   ~/.local/share/applications/glitchrx-desktop.desktop
-#   ~/.local/share/icons/hicolor/{32x32,128x128,256x256,512x512}/apps/org.glitcharaxia.glitchrx.png
-#   ~/.local/share/mime/packages/org.glitcharaxia.glitchrx.xml   (what a .glrx is)
+#   ~/.local/share/icons/hicolor/{32x32,128x128,256x256,512x512}/apps/app.glitchrx.png
+#   ~/.local/share/mime/packages/app.glitchrx.xml   (what a .glrx is)
+#
+# Before 0.4.0 the app id was org.glitcharaxia.glitchrx; installing or
+# removing also clears files left under that name.
 #
 # With the file type registered, a double click on a .glrx project opens it
 # in the app.
@@ -21,7 +24,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-ID=org.glitcharaxia.glitchrx
+ID=app.glitchrx
+OLD_ID=org.glitcharaxia.glitchrx
 ENTRY=glitchrx-desktop.desktop
 BIN="$HOME/.local/bin/glitchrx-desktop"
 APPS="$HOME/.local/share/applications"
@@ -36,6 +40,10 @@ refresh() {
   gtk-update-icon-cache -q -t "$ICONS" 2>/dev/null || true
   update-mime-database "$MIME" 2>/dev/null || true
 }
+
+# Files under the pre-0.4.0 app id.
+rm -f "$MIME/packages/$OLD_ID.xml"
+for s in "${SIZES[@]}"; do rm -f "$ICONS/$s/apps/$OLD_ID.png"; done
 
 if [[ "${1:-}" == "--remove" ]]; then
   rm -f "$BIN" "$APPS/$ENTRY" "$MIME/packages/$ID.xml"
@@ -62,7 +70,7 @@ Name=glitchrx
 GenericName=Photo databender
 Comment=Databend photos the way Audacity would
 Exec=$BIN %f
-MimeType=application/vnd.glitcharaxia.project;
+MimeType=application/vnd.glitchrx.project;application/vnd.glitcharaxia.project;
 Icon=$ID
 Terminal=false
 Categories=Graphics;2DGraphics;RasterGraphics;

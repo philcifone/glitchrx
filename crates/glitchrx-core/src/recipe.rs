@@ -7,7 +7,7 @@
 //! On disk a recipe is TOML:
 //!
 //! ```toml
-//! format = "glitcharaxia-recipe"
+//! format = "glitchrx-recipe"
 //! version = 8
 //! encoding = "u8"     # how steps read bytes as samples; a step may override
 //! channels = 1
@@ -109,7 +109,10 @@ use crate::rng::derive;
 use crate::samples::Encoding;
 
 /// Magic string identifying a recipe file.
-pub const FORMAT: &str = "glitcharaxia-recipe";
+pub const FORMAT: &str = "glitchrx-recipe";
+/// The name recipes had before 0.4.0 (the project's working name,
+/// glitcharaxia). Still read; never written.
+const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Recipe file format version.
 pub const VERSION: u32 = 9;
 
@@ -535,9 +538,12 @@ impl Recipe {
         // gets a useful message rather than a field error.
         let mut raw: toml::Table =
             toml::from_str(text).map_err(|e| Error::Recipe(e.to_string()))?;
-        if raw.get("format").and_then(|v| v.as_str()) != Some(FORMAT) {
+        if !matches!(
+            raw.get("format").and_then(|v| v.as_str()),
+            Some(FORMAT | OLD_FORMAT)
+        ) {
             return Err(Error::Recipe(format!(
-                "not a glitcharaxia recipe (no `format = \"{FORMAT}\"`)"
+                "not a glitchRx recipe (no `format = \"{FORMAT}\"`)"
             )));
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
@@ -868,6 +874,15 @@ mod tests {
         assert_eq!((p[0].encoding, p[0].channels), (Encoding::S24Be, 1));
         assert_eq!((p[1].encoding, p[1].channels), (Encoding::U8, 1));
         assert_eq!(p[0].frame(), 3);
+    }
+
+    #[test]
+    fn recipes_carry_the_new_name_and_old_ones_still_read() {
+        let r = Recipe::from_toml("format = \"glitchrx-recipe\"\nversion = 2\n").unwrap();
+        assert!(r.to_toml().contains("format = \"glitchrx-recipe\""));
+        // Written by 0.3.0 and earlier.
+        assert!(Recipe::from_toml("format = \"glitcharaxia-recipe\"\nversion = 2\n").is_ok());
+        assert!(Recipe::from_toml("format = \"other\"\nversion = 2\n").is_err());
     }
 
     #[test]

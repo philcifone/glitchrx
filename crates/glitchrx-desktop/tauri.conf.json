@@ -2,7 +2,7 @@
   "productName": "glitchrx",
   "mainBinaryName": "glitchrx-desktop",
   "version": "0.3.0",
-  "identifier": "org.glitcharaxia.glitchrx",
+  "identifier": "app.glitchrx",
   "build": {
     "frontendDist": "loading"
   },
@@ -33,16 +33,16 @@
         "ext": [
           "glrx"
         ],
-        "name": "glitcharaxia project",
-        "description": "glitcharaxia project: a photo and the steps that bend it",
-        "mimeType": "application/vnd.glitcharaxia.project",
+        "name": "glitchRx project",
+        "description": "glitchRx project: a photo and the steps that bend it",
+        "mimeType": "application/vnd.glitchrx.project",
         "role": "Editor"
       }
     ],
     "linux": {
       "deb": {
         "files": {
-          "/usr/share/mime/packages/org.glitcharaxia.glitchrx.xml": "mime/org.glitcharaxia.glitchrx.xml"
+          "/usr/share/mime/packages/app.glitchrx.xml": "mime/app.glitchrx.xml"
         }
       }
     }

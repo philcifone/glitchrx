@@ -8,6 +8,19 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Changed
+
+- **The token stays out of `ps` and the logs.** `glitchrx serve` reads it
+  from the `GLITCHRX_TOKEN` environment variable or `--token-file`, and a
+  token you supply prints as `?token=...`; only a generated one is shown.
+  `--token=SECRET` still works. Hosting: drop `--token=...` from the
+  systemd unit and change the token once (`docs/hosting.md` 8.5).
+- **Files are named glitchRx inside.** Projects say
+  `application/vnd.glitchrx.project` and recipes `format =
+  "glitchrx-recipe"`; the desktop app's id is `app.glitchrx`. Files from
+  earlier versions still open, but files from this one need this version
+  or later.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added

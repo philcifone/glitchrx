@@ -229,7 +229,7 @@ export async function fetchLink(link: DownloadLink): Promise<File> {
 
 /** What an export is, as a MIME type (to ask the share sheet before fetching). */
 export function mimeOf(opts: ExportOptions): string {
-  if (opts.project) return 'application/vnd.glitcharaxia.project';
+  if (opts.project) return 'application/vnd.glitchrx.project';
   return `image/${opts.format}`;
 }
 

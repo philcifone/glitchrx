@@ -36,11 +36,15 @@ use crate::recipe::Recipe;
 
 /// The file extension, without the dot.
 pub const EXTENSION: &str = "glrx";
-/// The `mimetype` entry's content. Not registered with IANA; the `vnd.`
+/// The `mimetype` entry's content. Not registered with IANA yet; the `vnd.`
 /// tree is where a registration would go.
-pub const MIMETYPE: &str = "application/vnd.glitcharaxia.project";
+pub const MIMETYPE: &str = "application/vnd.glitchrx.project";
 /// The manifest's `format`.
-const FORMAT: &str = "glitcharaxia-project";
+const FORMAT: &str = "glitchrx-project";
+/// The names projects had before 0.4.0 (the project's working name,
+/// glitcharaxia). Still read; never written.
+const OLD_MIMETYPE: &str = "application/vnd.glitcharaxia.project";
+const OLD_FORMAT: &str = "glitcharaxia-project";
 /// The format version this build writes, and the newest it reads.
 pub const VERSION: u32 = 1;
 
@@ -173,7 +177,7 @@ impl Project {
     /// Read a `.glrx` file.
     pub fn from_bytes(bytes: &[u8]) -> Result<Project> {
         if !is_project(bytes) {
-            return Err(bad("not a glitcharaxia project"));
+            return Err(bad("not a glitchRx project"));
         }
         let mut z =
             ZipArchive::new(Cursor::new(bytes)).map_err(|e| bad(format!("damaged: {e}")))?;
@@ -187,8 +191,8 @@ impl Project {
         };
         let m: Manifest = toml::from_str(&text(&mut z, "project.toml")?)
             .map_err(|e| bad(format!("project.toml: {e}")))?;
-        if m.format != FORMAT {
-            return Err(bad("not a glitcharaxia project"));
+        if m.format != FORMAT && m.format != OLD_FORMAT {
+            return Err(bad("not a glitchRx project"));
         }
         if m.version > VERSION {
             return Err(bad(format!(
@@ -255,7 +259,9 @@ pub fn is_project(bytes: &[u8]) -> bool {
     bytes.starts_with(b"PK\x03\x04")
         && method == 0
         && bytes.get(30..30 + name) == Some(b"mimetype")
-        && bytes.get(data..data + MIMETYPE.len()) == Some(MIMETYPE.as_bytes())
+        && [MIMETYPE, OLD_MIMETYPE]
+            .iter()
+            .any(|m| bytes.get(data..data + m.len()) == Some(m.as_bytes()))
 }
 
 #[cfg(test)]
@@ -412,6 +418,32 @@ mod tests {
         assert!(bytes.len() < 64 << 10);
         let e = Project::from_bytes(&bytes).unwrap_err().to_string();
         assert!(e.contains("too large"), "{e}");
+    }
+
+    #[test]
+    fn projects_from_before_the_rename_still_open() {
+        // 0.3.0 and earlier wrote the working name, glitcharaxia, in both
+        // the mimetype entry and the manifest.
+        let r = recipe().to_toml();
+        let jpg = photo(Format::Jpeg);
+        let old_manifest = manifest(1, "original.jpg").replace(FORMAT, OLD_FORMAT);
+        let z = zip_of(&[
+            ("mimetype", OLD_MIMETYPE.as_bytes()),
+            ("project.toml", old_manifest.as_bytes()),
+            ("recipe.toml", r.as_bytes()),
+            ("original.jpg", &jpg),
+        ]);
+        assert!(is_project(&z));
+        assert_eq!(Project::from_bytes(&z).unwrap().original, jpg);
+    }
+
+    #[test]
+    fn new_projects_carry_the_glitchrx_names() {
+        let p = Project::new(recipe(), "a.jpg", &photo(Format::Jpeg), None).unwrap();
+        let b = p.to_bytes().unwrap();
+        let text = String::from_utf8_lossy(&b);
+        assert!(text.contains("application/vnd.glitchrx.project"));
+        assert!(!text.contains("glitcharaxia"));
     }
 
     #[test]

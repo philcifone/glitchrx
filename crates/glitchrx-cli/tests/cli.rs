@@ -531,7 +531,7 @@ fn a_project_takes_no_other_recipe() {
     let o = run(d.path(), &["fake.glrx"]);
     assert_eq!(code(&o), 1);
     assert!(
-        stderr(&o).contains("not a glitcharaxia project"),
+        stderr(&o).contains("not a glitchRx project"),
         "{}",
         stderr(&o)
     );

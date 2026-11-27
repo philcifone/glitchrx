@@ -343,7 +343,7 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
         let (recipe, seed) = adjust(cli, p.recipe)?;
         (p.original, p.name, recipe, seed)
     } else if is_project_path(input) {
-        return Err(Error::Project("not a glitcharaxia project".into()).into());
+        return Err(Error::Project("not a glitchRx project".into()).into());
     } else {
         let Some((recipe, seed)) = base else {
             return Err(Fail::Usage(

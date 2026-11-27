@@ -404,7 +404,7 @@ async fn recipe_toml_round_trip() {
     let (s, _, toml) = send(&app, post_json("/api/recipe/to-toml", sample_recipe())).await;
     assert_eq!(s, StatusCode::OK);
     let text = String::from_utf8(toml).unwrap();
-    assert!(text.contains("glitcharaxia-recipe"), "{text}");
+    assert!(text.contains("glitchrx-recipe"), "{text}");
     assert_eq!(Recipe::from_toml(&text).unwrap(), core_recipe());
 
     let (s, _, b) = send(
