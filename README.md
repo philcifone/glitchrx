@@ -193,7 +193,7 @@ Strokes are saved in the recipe as positions on the photo, so they replay exactl
 
 ## Projects
 
-A project (`.glrx`) is to glitchRx what a `.psd` is to Photoshop: the original photo, every step and a preview in one file, to open again on any device and carry on. Choose **Project** in Export; open one with **Open .glrx** in Open, or from the library, where projects show their preview.
+A project (`.glrx`, said "glerks") is to glitchRx what a `.psd` is to Photoshop: the original photo, every step and a preview in one file, to open again on any device and carry on. Choose **Project** in Export; open one with **Open .glrx** in Open, or from the library, where projects show their preview.
 
 - It is an ordinary zip file: anyone can unzip it and find the photo, the recipe and a JPEG preview.
 - The photo's **location is removed** as it goes in (the GPS data, as a phone does when sharing); camera, date, orientation and color profile stay. The image data itself is untouched, so the recipe replays to the same bytes.

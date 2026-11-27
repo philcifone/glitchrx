@@ -108,11 +108,16 @@ old names keep opening.
 - **The glitchRx version that made it**, recorded in the manifest. Every
   release is tagged, so any file can be replayed exactly years later.
 - **Optional title, author, notes and license fields.**
-- **A `README.txt` inside the zip** saying what the file is and how to
-  read it without the app.
+- **A `README.txt` inside the zip** saying what the file is, how to say
+  it (`.glrx`, "glerks"), and how to read it without the app.
 - **The Easter egg:** the zip's archive comment (`unzip -z` prints it,
   nothing else reads it), or the README. Not the `mimetype` entry, which
   has to match exactly for the app to recognize the file.
+
+**Phil wants to be closely involved** (2026-11-27): walk him through each
+step of making the format legitimate (the spec, the checksums, every
+registration) as it happens, explaining what it is and why, rather than
+doing it and reporting back. He makes the calls on names and wording.
 
 **Registration (after the spec and the rename):**
 - **IANA media type** in the vendor tree (RFC 6838): free, first come,
