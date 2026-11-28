@@ -29,7 +29,7 @@ pub enum Error {
     Param { effect: String, msg: String },
 
     /// A recipe that cannot be read or does not match this build.
-    #[error("recipe: {0}")]
+    #[error("setlist: {0}")]
     Recipe(String),
 
     /// A project file (`.glrx`) that cannot be read or written.

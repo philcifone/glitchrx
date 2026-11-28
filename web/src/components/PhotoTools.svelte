@@ -50,13 +50,13 @@
     {/if}
   </button>
   </div>
-  <!-- Work size (5b): the size the steps run on. Smaller is faster and
+  <!-- Work size (5b): the size the jams run on. Smaller is faster and
        exact at once, with coarser glitch texture. -->
   <div
     class="segmented work"
     role="radiogroup"
     aria-label="Work size"
-    title="The size the steps run on: smaller is faster, with coarser texture"
+    title="The size the jams run on: smaller is faster, with coarser texture"
   >
     {#each WORK_SIZES as ws (ws.label)}
       <button
@@ -71,7 +71,7 @@
     {/each}
   </div>
   <MoreInfo>
-    The work size is the size the steps run on. Smaller sizes render faster and coarsen the glitch; Full gives the finest
+    The work size is the size the jams run on. Smaller sizes render faster and coarsen the glitch; Full gives the finest
     texture. Compare a few before exporting.
   </MoreInfo>
 </section>

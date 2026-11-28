@@ -404,7 +404,7 @@ async fn recipe_toml_round_trip() {
     let (s, _, toml) = send(&app, post_json("/api/recipe/to-toml", sample_recipe())).await;
     assert_eq!(s, StatusCode::OK);
     let text = String::from_utf8(toml).unwrap();
-    assert!(text.contains("glitchrx-recipe"), "{text}");
+    assert!(text.contains("glitchrx-setlist"), "{text}");
     assert_eq!(Recipe::from_toml(&text).unwrap(), core_recipe());
 
     let (s, _, b) = send(
@@ -484,7 +484,7 @@ async fn browse_open_and_save_never_overwrite() {
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
     assert_eq!(
         json_of(&b)["saved"],
-        json!(["trip/photo-glitch.tif", "trip/photo-glitch.recipe.toml"])
+        json!(["trip/photo-glitch.tif", "trip/photo-glitch.setlist.toml"])
     );
     let (_, _, b) = send(&app, post_json(&format!("/api/docs/{id}/save"), save)).await;
     assert_eq!(json_of(&b)["saved"][0], "trip/photo-glitch-1.tif");
@@ -703,7 +703,7 @@ async fn desktop_dialogs_open_and_save_as() {
         fs::read(&taken).unwrap(),
         cli_output(&original, Format::Tiff)
     );
-    assert!(dir.join("taken.recipe.toml").exists());
+    assert!(dir.join("taken.setlist.toml").exists());
     assert_eq!(json_of(&b)["saved"].as_array().unwrap().len(), 2);
 
     // The original is never written, whatever the dialog says.
@@ -753,7 +753,7 @@ async fn masks_travel_and_show() {
     assert_eq!(s, StatusCode::OK);
     let toml = String::from_utf8(toml).unwrap();
     assert!(
-        toml.contains("[[step.mask.op]]") && toml.contains("version = 7"),
+        toml.contains("[[jam.mask.op]]") && toml.contains("version = 7"),
         "{toml}"
     );
     let req = Request::post("/api/recipe/from-toml")
@@ -1036,7 +1036,7 @@ async fn save_as_into_a_folder_never_overwrites() {
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
     assert_eq!(
         json_of(&b)["saved"],
-        json!(["~/out/mine.webp", "~/out/mine.recipe.toml"])
+        json!(["~/out/mine.webp", "~/out/mine.setlist.toml"])
     );
     let written = fs::read(home.join("out/mine.webp")).unwrap();
     assert_eq!(&written[8..12], b"WEBP");
@@ -1394,16 +1394,17 @@ async fn saved_recipes_are_listed_read_and_offered_for_their_photo() {
     )
     .await;
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
-    let text = fs::read_to_string(home.join("out/beach.recipe.toml")).unwrap();
+    let text = fs::read_to_string(home.join("out/beach.setlist.toml")).unwrap();
     assert!(text.contains("source = \"IMG_7.jpg\""), "{text}");
-    // An older recipe, matched by its export name; and one for another photo.
+    // An older recipe (from before 0.4.0, so `.recipe.toml`), matched by
+    // its export name; and one for another photo.
     fs::write(
         home.join("out/IMG_7-glitch-2.recipe.toml"),
         text.replace("source = \"IMG_7.jpg\"\n", ""),
     )
     .unwrap();
     fs::write(
-        home.join("out/other.recipe.toml"),
+        home.join("out/other.setlist.toml"),
         text.replace("IMG_7.jpg", "IMG_8.jpg"),
     )
     .unwrap();
@@ -1417,12 +1418,16 @@ async fn saved_recipes_are_listed_read_and_offered_for_their_photo() {
         .map(|r| r["name"].as_str().unwrap().to_string())
         .collect();
     names.sort();
-    assert_eq!(names, ["IMG_7-glitch-2.recipe.toml", "beach.recipe.toml"]);
+    assert_eq!(names, ["IMG_7-glitch-2.recipe.toml", "beach.setlist.toml"]);
 
     // All three are listed, and one reads back as the GUI's recipe.
     let (_, _, b) = send(&app, get("/api/recipes")).await;
     assert_eq!(json_of(&b).as_array().unwrap().len(), 3);
-    let (s, _, b) = send(&app, get("/api/recipe?place=export&path=beach.recipe.toml")).await;
+    let (s, _, b) = send(
+        &app,
+        get("/api/recipe?place=export&path=beach.setlist.toml"),
+    )
+    .await;
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
     assert_eq!(json_of(&b)["steps"][1]["effect"], "shift");
     assert_eq!(json_of(&b)["steps"][1]["seed"], "42");
@@ -1433,7 +1438,7 @@ async fn saved_recipes_are_listed_read_and_offered_for_their_photo() {
     for bad in [
         "place=export&path=notes.txt",
         "place=export&path=../.config/glitchrx/config.toml",
-        "place=library&path=beach.recipe.toml",
+        "place=library&path=beach.setlist.toml",
     ] {
         let (s, _, _) = send(&app, get(&format!("/api/recipe?{bad}"))).await;
         assert_eq!(s, StatusCode::NOT_FOUND, "{bad}");
@@ -1699,7 +1704,7 @@ async fn pull_strokes_travel_through_json_and_toml() {
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&toml));
     let toml = String::from_utf8(toml).unwrap();
     assert!(
-        toml.contains("[[step.pull]]") && toml.contains("version = 7"),
+        toml.contains("[[jam.pull]]") && toml.contains("version = 7"),
         "{toml}"
     );
     let (s, _, back) = send(
@@ -1719,7 +1724,7 @@ async fn pull_strokes_travel_through_json_and_toml() {
     let (s, _, toml) = send(&app, post_json("/api/recipe/to-toml", old)).await;
     assert_eq!(s, StatusCode::OK);
     let toml = String::from_utf8(toml).unwrap();
-    assert_eq!(toml.matches("[[step.pull]]").count(), 2, "{toml}");
+    assert_eq!(toml.matches("[[jam.pull]]").count(), 2, "{toml}");
     assert!(toml.find("from = ").unwrap() > toml.find("points = ").unwrap());
     // Strokes on another effect, or placement on a pull, are refused.
     let mut bad = recipe.clone();
@@ -1847,7 +1852,7 @@ async fn download_links_carry_the_name_and_their_own_secret() {
     // Making a link needs the token.
     let (s, _, _) = send(
         &app,
-        Request::post("/api/downloads?name=r.recipe.toml")
+        Request::post("/api/downloads?name=r.setlist.toml")
             .body(Body::from("x"))
             .unwrap(),
     )
@@ -1878,7 +1883,7 @@ async fn download_links_carry_the_name_and_their_own_secret() {
     let (s, _, b) = send(
         &app,
         with_cookie(
-            Request::post("/api/downloads?name=photo-glitch.recipe.toml")
+            Request::post("/api/downloads?name=photo-glitch.setlist.toml")
                 .header(header::CONTENT_TYPE, "application/toml")
                 .body(Body::from("version = 5\n"))
                 .unwrap(),
@@ -1902,7 +1907,7 @@ async fn save_next_to_original_takes_a_typed_name() {
     fs::create_dir_all(root.join("trip")).unwrap();
     fs::write(root.join("trip/photo.jpg"), fixture("baseline-444.jpg")).unwrap();
     // Taken by a recipe alone: the picture name is free but its recipe is not.
-    fs::write(root.join("trip/mine-1.recipe.toml"), "x").unwrap();
+    fs::write(root.join("trip/mine-1.setlist.toml"), "x").unwrap();
     let app = app(Some(root.canonicalize().unwrap()), None);
     let (_, _, b) = send(
         &app,
@@ -1924,7 +1929,7 @@ async fn save_next_to_original_takes_a_typed_name() {
     }
     assert_eq!(saved, ["trip/mine.png", "trip/mine-2.png"]);
     assert_eq!(
-        fs::read_to_string(root.join("trip/mine-1.recipe.toml")).unwrap(),
+        fs::read_to_string(root.join("trip/mine-1.setlist.toml")).unwrap(),
         "x"
     );
 }

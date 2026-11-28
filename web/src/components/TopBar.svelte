@@ -4,7 +4,7 @@
   // undo/redo (used constantly while painting) and Done. Nothing floats
   // over the photo, and Open and Export wait until painting is done.
   import FolderOpen from '@lucide/svelte/icons/folder-open';
-  import Bookmark from '@lucide/svelte/icons/bookmark';
+  import ListRestart from '@lucide/svelte/icons/list-restart';
   import Download from '@lucide/svelte/icons/download';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Redo2 from '@lucide/svelte/icons/redo-2';
@@ -26,7 +26,7 @@
     {@const pull = !app.maskTarget}
     <div class="mode" role="status">
       <h1>{pull ? 'Pull' : 'Mask'}</h1>
-      <span class="what">Step {t.n}: {t.step.effect}{t.step.enabled ? '' : ' (off)'}</span>
+      <span class="what">Jam {t.n}: {t.step.effect}{t.step.enabled ? '' : ' (off)'}</span>
     </div>
     <div class="actions">
       <!-- Holding the photo paints here, so comparing has its own button. -->
@@ -68,8 +68,8 @@
         <span class="label">Open</span>
       </button>
       {#if app.config?.presets}
-        <button class="icon" onclick={onpresets} title="Presets: your saved recipes" aria-label="Presets">
-          <Bookmark size={18} strokeWidth={1.75} />
+        <button class="icon" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
+          <ListRestart size={18} strokeWidth={1.75} />
         </button>
       {/if}
       <button class="icon" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">

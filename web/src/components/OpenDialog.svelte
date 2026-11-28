@@ -79,7 +79,7 @@
         <button onclick={() => fileInput.click()} title="A photo from this device: JPEG, PNG or TIFF">
           <Upload size={18} strokeWidth={1.75} /> From Device
         </button>
-        <button onclick={() => projectInput.click()} title="A .glrx project: the original, its steps and a preview">
+        <button onclick={() => projectInput.click()} title="A .glrx project: the original, its jams and a preview">
           <FileArchive size={18} strokeWidth={1.75} /> Open .glrx
         </button>
       </div>

@@ -724,12 +724,12 @@ export class App {
   rerollSteps(uids?: string[]): void {
     const steps = this.recipe.steps.filter((s) => (!uids || uids.includes(s.uid)) && this.seeded(s));
     if (!steps.length) {
-      this.flash('Nothing random to re-roll in these steps');
+      this.flash('Nothing random to re-roll in these jams');
       return;
     }
     for (const s of steps) s.seed = randomSeed();
     this.changed();
-    this.flash(`New seeds for ${steps.length === 1 ? '1 step' : `${steps.length} steps`}: the same settings, landing elsewhere`);
+    this.flash(`New seeds for ${steps.length === 1 ? '1 jam' : `${steps.length} jams`}: the same settings, landing elsewhere`);
   }
 
   /** Whether any of these steps (all by default) has something random. */
@@ -1479,17 +1479,17 @@ export class App {
     if (!g) return;
     const steps = groups.currentForm(g, this.recipe.steps, this.recipe, this.samples);
     if (!steps.length) {
-      this.flash('Turn a step on first: a preset needs at least one');
+      this.flash('Turn a jam on first: a setlist needs at least one');
       return;
     }
-    const n = steps.length === 1 ? '1 step' : `${steps.length} steps`;
-    if (!confirm(`Replace the preset "${g.preset}" with these ${n}?`)) return;
+    const n = steps.length === 1 ? '1 jam' : `${steps.length} jams`;
+    if (!confirm(`Replace the setlist "${g.preset}" with these ${n}?`)) return;
     try {
       const recipe: RecipeDto = { encoding: g.encoding, channels: g.channels, steps: $state.snapshot(steps) as StepDto[] };
       await api.savePreset(g.preset, recipe, true);
       g.base = recipe.steps;
       this.changed();
-      this.flash(`Updated preset ${g.preset}`);
+      this.flash(`Updated setlist ${g.preset}`);
       await this.loadPresets();
     } catch (e) {
       this.fail(e);
@@ -1532,10 +1532,10 @@ export class App {
         saved = await api.savePreset(name, recipe, false);
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 409)) throw e;
-        if (!confirm(`Replace the preset "${name.trim()}"?`)) return false;
+        if (!confirm(`Replace the setlist "${name.trim()}"?`)) return false;
         saved = await api.savePreset(name, recipe, true);
       }
-      this.flash(`Saved preset ${saved}`);
+      this.flash(`Saved setlist ${saved}`);
       await this.loadPresets();
       return true;
     } catch (e) {
@@ -1615,7 +1615,7 @@ export class App {
   }
 
   /**
-   * The picture shown, at full resolution: the size the steps run on (the
+   * The picture shown, at full resolution: the size the jams run on (the
    * crop, shrunk to the work size), or with a crop of the result, the
    * frame cut from that. 100% zoom is this, and zoomed patches are
    * measured in it, as the server measures them.
@@ -2116,7 +2116,7 @@ export class App {
       } catch (e) {
         if (!(e instanceof ReplaceableError)) throw e;
         const file = /\.glrx$/i.test(name) ? name : `${name}.glrx`;
-        if (!confirm(`Update ${file}?\n\nIt is replaced with these steps. The photo inside it stays as it is.`)) return;
+        if (!confirm(`Update ${file}?\n\nIt is replaced with these jams. The photo inside it stays as it is.`)) return;
         saved = await api.saveTo(doc.id, this.saved(), { ...opts, replace: true }, folder, name, withRecipe);
       }
       this.flash(`Saved ${saved.join(', ')}`);
@@ -2156,7 +2156,7 @@ export class App {
   async downloadRecipe(): Promise<void> {
     try {
       const text = await api.recipeToToml(this.saved());
-      await this.deliver(new Blob([text], { type: 'application/toml' }), `${this.stem()}.recipe.toml`);
+      await this.deliver(new Blob([text], { type: 'application/toml' }), `${this.stem()}.setlist.toml`);
     } catch (e) {
       this.fail(e);
     }

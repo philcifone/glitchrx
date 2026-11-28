@@ -311,7 +311,7 @@ pub fn markdown_reference() -> String {
     );
     s.push_str(
         "Every effect works on the decoded image as raw bytes: R, G, B for each pixel, row \
-         after row, the way an uncompressed TIFF stores it. Each step reads those bytes as \
+         after row, the way an uncompressed TIFF stores it. Each jam reads those bytes as \
          audio samples in an *encoding* (as Audacity's Import Raw Data does), applies the \
          effect, and clips the result back to bytes.\n\n",
     );
@@ -330,17 +330,17 @@ pub fn markdown_reference() -> String {
         ));
     }
     s.push_str(
-        "\nSet once per recipe (`--encoding`, `--channels`), or per step with \
-         `encoding=` and `channels=` in the step's parameters.\n\n",
+        "\nSet once per setlist (`--encoding`, `--channels`), or per jam with \
+         `encoding=` and `channels=` in the jam's parameters.\n\n",
     );
     s.push_str(
-        "## Every step
+        "## Every jam
 
 \
-         - `opacity` (0 to 1, default 1): blend the step's result over the picture it \
+         - `opacity` (0 to 1, default 1): blend the jam's result over the picture it \
          received, as with a layer's opacity. Example: `--echo opacity=0.5`.\n\
-         - A mask (recipe files and the GUI): where the result shows, made of \
-         brushes, gradients, circles and brightness ranges. See `[step.mask]` in SPEC section 8.\n\n",
+         - A mask (setlist files and the GUI): where the result shows, made of \
+         brushes, gradients, circles and brightness ranges. See `[jam.mask]` in SPEC section 8.\n\n",
     );
     for e in REGISTRY {
         s.push_str(&format!(
@@ -365,7 +365,7 @@ pub fn markdown_reference() -> String {
             s.push_str(
                 "An adjustment: a photo tool rather than a glitch. It works on whole RGB \
                  pixels, so the encoding and channels do not apply; masks, opacity and \
-                 placement do, as for any step.\n\n",
+                 placement do, as for any jam.\n\n",
             );
         }
         if e.strokes {

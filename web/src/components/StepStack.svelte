@@ -62,7 +62,7 @@
     <div class="col">
     <h3 class="section-label">Encoding</h3>
     <section class="card sample" aria-label="Encoding">
-      <select id="encoding" value={app.recipe.encoding} onchange={(e) => app.setEncoding(e.currentTarget.value)} aria-label="Encoding" title="Encoding: how the steps read the pixels as audio samples">
+      <select id="encoding" value={app.recipe.encoding} onchange={(e) => app.setEncoding(e.currentTarget.value)} aria-label="Encoding" title="Encoding: how the jams read the pixels as audio samples">
         {#each encodings as enc (enc.id)}
           <option value={enc.id}>{enc.id}</option>
         {/each}
@@ -81,7 +81,7 @@
         {/each}
       </div>
       {#if current}
-        <MoreInfo>{cap(current.describe)}. Any step can override it.</MoreInfo>
+        <MoreInfo>{cap(current.describe)}. Any jam can override it.</MoreInfo>
       {/if}
     </section>
     </div>
@@ -95,9 +95,9 @@
   </div>
 
   <div class="head">
-    <h2 class="section-label">Steps</h2>
+    <h2 class="section-label">Jams</h2>
     {#if editing}
-      <button class="plain strong" onclick={() => app.stopEditingSteps()} title="Back to the cards (or hold a step)">Done</button>
+      <button class="plain strong" onclick={() => app.stopEditingSteps()} title="Back to the cards (or hold a jam)">Done</button>
     {:else if app.recipe.steps.length}
       <!-- Fold every card shut or open them all, and Edit mode, which
            holding a step also starts (Phil, 2026-11-25). -->
@@ -105,8 +105,8 @@
         class="icon"
         {@attach tip}
         onclick={() => app.setAllCollapsed(!app.allCollapsed)}
-        title={app.allCollapsed ? 'Expand all steps' : 'Collapse all steps'}
-        aria-label={app.allCollapsed ? 'Expand all steps' : 'Collapse all steps'}
+        title={app.allCollapsed ? 'Expand all jams' : 'Collapse all jams'}
+        aria-label={app.allCollapsed ? 'Expand all jams' : 'Collapse all jams'}
       >
         <!-- Carets pointing apart open everything; pointing together fold it. -->
         {#if app.allCollapsed}<ChevronsUpDown size={20} strokeWidth={1.75} />{:else}<ChevronsDownUp size={20} strokeWidth={1.75} />{/if}
@@ -115,8 +115,8 @@
         class="icon"
         {@attach tip}
         onclick={() => app.startEditingSteps()}
-        title="Edit the list: select, reorder, duplicate, remove (or hold a step)"
-        aria-label="Edit the list of steps"
+        title="Edit the list: select, reorder, duplicate, remove (or hold a jam)"
+        aria-label="Edit the list of jams"
       >
         <Pencil size={19} strokeWidth={1.75} />
       </button>
@@ -134,10 +134,10 @@
       {:else}
         {@const id = b.group.id}
         {@const modified = app.groupModified(id)}
-        <li class="group" aria-label="From preset {b.group.preset}">
+        <li class="group" aria-label="From setlist {b.group.preset}">
           <div class="ghead">
             <span class="gname">
-              <span class="from">From preset</span>
+              <span class="from">From setlist</span>
               <span class="serif pname">{b.group.preset}</span>
             </span>
             {#if modified}<span class="badge">Modified</span>{/if}
@@ -154,24 +154,24 @@
             {/each}
           </ol>
           <div class="gfoot">
-            <button class="plain" onclick={() => app.revertGroup(id)} disabled={!modified} title="Back to the preset's settings">Revert</button>
+            <button class="plain" onclick={() => app.revertGroup(id)} disabled={!modified} title="Back to the setlist's settings">Revert</button>
             <button
               class="plain"
               onclick={() => app.updatePreset(id)}
               disabled={!modified || !app.config?.presets}
-              title="Save these steps as the preset {b.group.preset}"
+              title="Save these jams as the setlist {b.group.preset}"
             >
-              Update preset
+              Update setlist
             </button>
             <span class="grow"></span>
-            <button class="plain" onclick={() => app.ungroup(id)} title="Keep the steps, drop the group">Ungroup</button>
+            <button class="plain" onclick={() => app.ungroup(id)} title="Keep the jams, drop the group">Ungroup</button>
           </div>
         </li>
       {/if}
     {:else}
       <li class="dim none">
-        No steps yet. <span class="wide-only">Pick an effect above</span><span class="phone-only">Tap + to add an effect</span>;
-        steps run top to bottom.
+        No jams yet. <span class="wide-only">Pick an effect above</span><span class="phone-only">Tap + to add an effect</span>;
+        jams run top to bottom.
       </li>
     {/each}
   </ol>

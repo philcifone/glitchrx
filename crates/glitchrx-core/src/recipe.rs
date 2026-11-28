@@ -4,10 +4,12 @@
 //! the same image always produces the same bytes, which is what gives the
 //! GUI free undo and lets a glitch be saved, shared and replayed.
 //!
-//! On disk a recipe is TOML:
+//! In the app a recipe is a **setlist** and a step a **jam** (Phil's words,
+//! 2026-11-27); the code keeps its own names. On disk a recipe is TOML, each
+//! step a `[[jam]]` (`[[step]]` before 0.4.0, still read):
 //!
 //! ```toml
-//! format = "glitchrx-recipe"
+//! format = "glitchrx-setlist"
 //! version = 8
 //! encoding = "u8"     # how steps read bytes as samples; a step may override
 //! channels = 1
@@ -24,7 +26,7 @@
 //! w = 0.8             # share of the width
 //! h = 1.0
 //!
-//! [[step]]
+//! [[jam]]
 //! effect = "echo"
 //! effect_version = 1
 //! seed = 81723
@@ -33,10 +35,10 @@
 //! delay = "0.33rows"
 //! decay = 0.5
 //!
-//! [step.mask]         # optional: where the result shows (see `mask`)
+//! [jam.mask]         # optional: where the result shows (see `mask`)
 //! invert = true
 //!
-//! [[step.mask.op]]
+//! [[jam.mask.op]]
 //! shape = "radial"
 //! from = [0.5, 0.5]
 //! to = [0.7, 0.5]
@@ -47,18 +49,18 @@
 //! in the order made (see `pull`):
 //!
 //! ```toml
-//! [[step]]
+//! [[jam]]
 //! effect = "pull"
 //! effect_version = 1
 //! seed = 0
 //!
-//! [[step.pull]]       # a stroke, of brush 1
+//! [[jam.pull]]       # a stroke, of brush 1
 //! size = 0.12
 //! strength = 0.6
 //! points = [0.40, 0.52, 0.43, 0.53]
 //! brush = 1
 //!
-//! [[step.pull]]       # a pin
+//! [[jam.pull]]       # a pin
 //! size = 0.2
 //! from = [0.5, 0.5]
 //! to = [0.56, 0.47]
@@ -108,11 +110,13 @@ use crate::raster::Raster;
 use crate::rng::derive;
 use crate::samples::Encoding;
 
-/// Magic string identifying a recipe file.
-pub const FORMAT: &str = "glitchrx-recipe";
+/// Magic string identifying a recipe (setlist) file.
+pub const FORMAT: &str = "glitchrx-setlist";
 /// The name recipes had before 0.4.0 (the project's working name,
 /// glitcharaxia). Still read; never written.
 const OLD_FORMAT: &str = "glitcharaxia-recipe";
+/// Written only by unreleased builds between the two; still read.
+const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
 pub const VERSION: u32 = 9;
 
@@ -258,7 +262,7 @@ impl Step {
         let info = effects::lookup(&self.effect)?;
         if self.effect_version != info.version {
             return Err(Error::Recipe(format!(
-                "step `{}` was made with effect version {}, this build has version {}",
+                "jam `{}` was made with effect version {}, this build has version {}",
                 self.effect, self.effect_version, info.version
             )));
         }
@@ -277,9 +281,9 @@ impl Step {
             // like are refused as unknown below.
             crate::pull::validate_marks(&self.pull).map_err(|err| self.param_error(err))?;
         } else if !self.pull.is_empty() {
-            return Err(self.param_error(Error::Recipe(
-                "only a pull step has strokes and pins".into(),
-            )));
+            return Err(
+                self.param_error(Error::Recipe("only a pull jam has strokes and pins".into()))
+            );
         }
         let params = Params::new(info.id, &info.all_params(), &given)?;
         let effect = (info.build)(&params)?;
@@ -428,7 +432,8 @@ pub struct Recipe {
     /// steps run on (D-69). Nothing without a crop.
     #[serde(default, skip_serializing_if = "is_false")]
     pub crop_result: bool,
-    #[serde(rename = "step", default)]
+    /// Written `[[jam]]`; `[[step]]` (before 0.4.0) still reads.
+    #[serde(rename = "jam", alias = "step", default)]
     pub steps: Vec<Step>,
 }
 
@@ -540,10 +545,10 @@ impl Recipe {
             toml::from_str(text).map_err(|e| Error::Recipe(e.to_string()))?;
         if !matches!(
             raw.get("format").and_then(|v| v.as_str()),
-            Some(FORMAT | OLD_FORMAT)
+            Some(FORMAT | OLD_FORMAT | INTERIM_FORMAT)
         ) {
             return Err(Error::Recipe(format!(
-                "not a glitchRx recipe (no `format = \"{FORMAT}\"`)"
+                "not a glitchRx setlist (no `format = \"{FORMAT}\"`)"
             )));
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
@@ -551,12 +556,12 @@ impl Recipe {
             Some(2..=9) => {}
             Some(1) => {
                 return Err(Error::Recipe(
-                    "version 1 recipes are for the JPEG byte engine, which was retired; \
+                    "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
                      replay them with a build of the git tag `archive/jpeg-bytes`"
                         .into(),
                 ));
             }
-            Some(v) => return Err(Error::Recipe(format!("unsupported recipe version {v}"))),
+            Some(v) => return Err(Error::Recipe(format!("unsupported setlist version {v}"))),
             None => return Err(Error::Recipe("missing `version`".into())),
         }
         let mut r: Recipe = if version == Some(6) {
@@ -878,8 +883,25 @@ mod tests {
 
     #[test]
     fn recipes_carry_the_new_name_and_old_ones_still_read() {
-        let r = Recipe::from_toml("format = \"glitchrx-recipe\"\nversion = 2\n").unwrap();
-        assert!(r.to_toml().contains("format = \"glitchrx-recipe\""));
+        let r = Recipe::from_toml(
+            "format = \"glitchrx-setlist\"\nversion = 2\n[[jam]]\neffect = \"echo\"\neffect_version = 1\nseed = 7\n",
+        )
+        .unwrap();
+        assert_eq!(r.steps.len(), 1);
+        let text = r.to_toml();
+        assert!(text.contains("format = \"glitchrx-setlist\""), "{text}");
+        assert!(
+            text.contains("[[jam]]") && !text.contains("[[step]]"),
+            "{text}"
+        );
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+        // [[step]], from 0.3.0 and earlier.
+        let old = Recipe::from_toml(
+            "format = \"glitcharaxia-recipe\"\nversion = 2\n[[step]]\neffect = \"echo\"\neffect_version = 1\nseed = 7\n",
+        )
+        .unwrap();
+        assert_eq!(old.steps, r.steps);
+        assert!(Recipe::from_toml("format = \"glitchrx-recipe\"\nversion = 2\n").is_ok());
         // Written by 0.3.0 and earlier.
         assert!(Recipe::from_toml("format = \"glitcharaxia-recipe\"\nversion = 2\n").is_ok());
         assert!(Recipe::from_toml("format = \"other\"\nversion = 2\n").is_err());
@@ -974,10 +996,10 @@ mod tests {
         r.steps.push(s);
         r.steps.push(Step::new("backwards", "", 2).unwrap());
         let text = r.to_toml();
-        assert!(text.contains("[step.mask]"), "{text}");
-        assert!(text.contains("[[step.mask.op]]"), "{text}");
+        assert!(text.contains("[jam.mask]"), "{text}");
+        assert!(text.contains("[[jam.mask.op]]"), "{text}");
         assert!(text.contains("shape = \"brush\""), "{text}");
-        assert!(text.contains("[[step.mask.op.stroke]]"), "{text}");
+        assert!(text.contains("[[jam.mask.op.stroke]]"), "{text}");
         assert!(text.contains("erase = true"), "{text}");
         assert!(text.contains("opacity = 0.75"), "{text}");
         assert!(text.contains("feather = 0.01"), "{text}");
@@ -1132,7 +1154,7 @@ mod tests {
             ..Recipe::default()
         };
         let text = r.to_toml();
-        assert!(text.contains("[[step.pull]]"), "{text}");
+        assert!(text.contains("[[jam.pull]]"), "{text}");
         assert!(text.contains("sampling = \"smooth\""), "{text}");
         let back = Recipe::from_toml(&text).unwrap();
         assert_eq!(back, r);

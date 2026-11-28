@@ -186,12 +186,12 @@ fn recipe_save_and_replay_is_identical() {
         ],
     );
     assert_eq!(code(&o), 0, "{}", stderr(&o));
-    let recipe = fs::read_to_string(d.path().join("a.recipe.toml")).unwrap();
+    let recipe = fs::read_to_string(d.path().join("a.setlist.toml")).unwrap();
     assert!(recipe.contains("encoding = \"ulaw\""), "{recipe}");
     assert!(recipe.contains("encoding = \"s16be\""), "{recipe}");
     let o = run(
         d.path(),
-        &["--recipe", "a.recipe.toml", "photo.jpg", "-o", "b.tif"],
+        &["--recipe", "a.setlist.toml", "photo.jpg", "-o", "b.tif"],
     );
     assert_eq!(code(&o), 0, "{}", stderr(&o));
     assert_eq!(
@@ -204,7 +204,7 @@ fn recipe_save_and_replay_is_identical() {
         d.path(),
         &[
             "--recipe",
-            "a.recipe.toml",
+            "a.setlist.toml",
             "--encoding",
             "u8",
             "photo.jpg",
@@ -352,7 +352,7 @@ fn work_size_shrinks_or_scales_back_and_is_saved_in_the_recipe() {
     );
     assert_eq!(code(&o), 0, "{}", stderr(&o));
     assert_eq!(size("small.png"), (120, 80));
-    let recipe = fs::read_to_string(d.path().join("small.recipe.toml")).unwrap();
+    let recipe = fs::read_to_string(d.path().join("small.setlist.toml")).unwrap();
     assert!(recipe.contains("work_size = 120"), "{recipe}");
 
     let o = run(
@@ -372,7 +372,7 @@ fn work_size_shrinks_or_scales_back_and_is_saved_in_the_recipe() {
     // Replaying the recipe gives the same file.
     let o = run(
         d.path(),
-        &["--recipe", "small.recipe.toml", "photo.jpg", "again.png"],
+        &["--recipe", "small.setlist.toml", "photo.jpg", "again.png"],
     );
     assert_eq!(code(&o), 0, "{}", stderr(&o));
     assert_eq!(
@@ -405,7 +405,7 @@ fn crop_keeps_part_of_the_photo_and_is_saved_in_the_recipe() {
     assert_eq!(code(&o), 0, "{}", stderr(&o));
     let img = codec::decode(&fs::read(d.path().join("crop.png")).unwrap()).unwrap();
     assert_eq!((img.raster.width, img.raster.height), (240, 160));
-    let recipe = fs::read_to_string(d.path().join("crop.recipe.toml")).unwrap();
+    let recipe = fs::read_to_string(d.path().join("crop.setlist.toml")).unwrap();
     assert!(recipe.contains("[crop]"), "{recipe}");
     let o = run(
         d.path(),
@@ -440,7 +440,7 @@ fn crop_result_frames_the_finished_picture() {
     let whole = codec::decode(&fs::read(d.path().join("whole.png")).unwrap()).unwrap();
     let framed = codec::decode(&fs::read(d.path().join("framed.png")).unwrap()).unwrap();
     assert_eq!(framed.raster, whole.raster.crop(120, 0, 240, 160));
-    let recipe = fs::read_to_string(d.path().join("framed.recipe.toml")).unwrap();
+    let recipe = fs::read_to_string(d.path().join("framed.setlist.toml")).unwrap();
     assert!(recipe.contains("crop_result = true"), "{recipe}");
     let o = run(
         d.path(),
@@ -478,7 +478,7 @@ fn a_project_replays_to_the_same_picture_and_carries_the_original() {
     assert_eq!(code(&o), 0, "{}", stderr(&o));
     let info = stdout(&o);
     assert!(info.contains("original     photo.jpg"), "{info}");
-    assert!(info.contains("2 steps: echo, bitcrush"), "{info}");
+    assert!(info.contains("2 jams: echo, bitcrush"), "{info}");
     assert!(info.contains("preview"), "{info}");
 }
 
@@ -525,7 +525,7 @@ fn a_project_takes_no_other_recipe() {
     assert_eq!(code(&o), 0, "{}", stderr(&o));
     let o = run(d.path(), &["--echo", "photo-glitch.glrx"]);
     assert_eq!(code(&o), 2);
-    assert!(stderr(&o).contains("its own recipe"), "{}", stderr(&o));
+    assert!(stderr(&o).contains("its own setlist"), "{}", stderr(&o));
     // Named like a project but not one.
     fs::write(d.path().join("fake.glrx"), b"hello").unwrap();
     let o = run(d.path(), &["fake.glrx"]);

@@ -240,10 +240,10 @@
   <main class="stage">
     <Preview onopen={open} />
   </main>
-  <aside class="sheet" aria-label="Steps">
+  <aside class="sheet" aria-label="Jams">
     <button
       class="handle"
-      aria-label={full ? 'Show the step panel' : sheetExpanded ? 'Shrink the step panel' : 'Expand the step panel'}
+      aria-label={full ? 'Show the jam panel' : sheetExpanded ? 'Shrink the jam panel' : 'Expand the jam panel'}
       aria-expanded={full ? false : sheetExpanded}
       onpointerdown={grabDown}
       onpointermove={grabMove}

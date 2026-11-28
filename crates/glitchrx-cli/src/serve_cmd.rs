@@ -51,9 +51,10 @@ struct ServeCli {
     #[arg(long, value_name = "FILE")]
     token_file: Option<PathBuf>,
 
-    /// Directory for saved presets (your own recipes, shared by every device
-    /// using this server). Default: ~/.config/glitchrx/presets.
-    #[arg(long, value_name = "DIR")]
+    /// Directory for saved setlists (shared by every device using this
+    /// server). Default: ~/.config/glitchrx/setlists. (`--presets` before
+    /// 0.4.0 still works.)
+    #[arg(long = "setlists", alias = "presets", value_name = "DIR")]
     presets: Option<PathBuf>,
 
     /// Settings file: the library and export folders chosen in the GUI.

@@ -14,6 +14,7 @@ describe('ages and titles', () => {
 
   it('drops the recipe ending', () => {
     expect(recipeTitle('beach.recipe.toml')).toBe('beach');
+    expect(recipeTitle('beach.setlist.toml')).toBe('beach');
     expect(recipeTitle('notes.toml')).toBe('notes.toml');
   });
 });

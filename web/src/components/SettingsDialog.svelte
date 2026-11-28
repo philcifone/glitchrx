@@ -26,7 +26,7 @@
 
   const NEW_PHOTO: { id: NewPhotoChoice; label: string }[] = [
     { id: 'ask', label: 'Ask' },
-    { id: 'keep', label: 'Keep steps' },
+    { id: 'keep', label: 'Keep jams' },
     { id: 'fresh', label: 'Start fresh' },
   ];
 
@@ -96,7 +96,7 @@
         </button>
       {/each}
     </div>
-    <p class="dim small note">What happens to the steps already in the stack. Applies to this device.</p>
+    <p class="dim small note">What happens to the jams already in the stack. Applies to this device.</p>
   </div>
 </dialog>
 

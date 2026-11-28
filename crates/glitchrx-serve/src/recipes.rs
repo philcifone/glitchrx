@@ -4,8 +4,11 @@
 //!
 //! A recipe matches a photo when it names it (`source`, written by every
 //! save since D-51), or, for older recipes, when its file name is the
-//! export name the GUI and CLI give: `photo-glitch.recipe.toml`,
-//! `photo-glitch-2.recipe.toml`, or `photo.recipe.toml`.
+//! export name the GUI and CLI give: `photo-glitch.setlist.toml`,
+//! `photo-glitch-2.setlist.toml`, or `photo.setlist.toml`.
+//!
+//! Recipes are called setlists in the app (Phil, 2026-11-27); files
+//! written before 0.4.0 end in `.recipe.toml` and are still found.
 //!
 //! The search is shallow and bounded (three folders deep, a few thousand
 //! entries), so a big photo library cannot stall opening a photo.
@@ -18,8 +21,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::browse;
 
-/// The ending every recipe file has.
-pub const SUFFIX: &str = ".recipe.toml";
+/// The ending of a setlist (recipe) file written beside an export.
+pub const SUFFIX: &str = ".setlist.toml";
+/// The ending such files had before 0.4.0; still found.
+pub const OLD_SUFFIX: &str = ".recipe.toml";
+
+/// The name without its setlist ending, if it has one (either).
+pub fn strip(name: &str) -> Option<&str> {
+    name.strip_suffix(SUFFIX)
+        .or_else(|| name.strip_suffix(OLD_SUFFIX))
+}
 /// Folders below a root that are searched.
 const DEPTH: usize = 3;
 /// Directory entries looked at, at most, per root.
@@ -99,7 +110,7 @@ fn walk(
         if meta.is_dir() {
             subdirs.push(real);
         } else if meta.is_file()
-            && name.ends_with(SUFFIX)
+            && strip(&name).is_some()
             && meta.len() <= MAX_BYTES
             && seen.insert(real.clone())
         {
@@ -145,7 +156,7 @@ pub fn matches(found: &Found, photo: &str) -> bool {
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let Some(base) = found.name.strip_suffix(SUFFIX) else {
+    let Some(base) = strip(&found.name) else {
         return false;
     };
     if stem.is_empty() {

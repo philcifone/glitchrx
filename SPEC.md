@@ -90,7 +90,8 @@ Decisions from earlier versions keep their numbers. Superseded ones say so.
 | D-75 | **Icons in place of switches in the mask list** (Phil, 2026-11-26) | The mask section had run out of room, so controls became icons, reusing ones already in use. (1) The venetian mask is a switch: on a step's header it switches the step's whole mask (D-73), and (since 0.4.0) only there; beside each part it switches that part. Accent-filled when used, struck through and dim when off. A part switched off is left out of the mask as if absent (`off = true` on its `[[step.mask.op]]`, recipe version 9 like D-73), and stays editable. No recipe-wide switch, by design. The step's switch is the master: while it is off every part shows off, over each part's own setting, which it keeps, so switching the mask back on restores them; switching a part on while the mask is off turns the mask back on with only that part on (the others are set off, as the list showed). (2) Removing a part is a red trash can (destructive; undo brings it back) and does not end editing. (3) The part being edited has a check that ends editing, as the top bar's Done does, and tapping its row does the same (with several selected, a tap first narrows to that one); the Mask row with its switch and Edit / Done button is gone (tapping a part starts editing). (4) Add / Subtract / Intersect is a full-width segmented control under the part's sliders, not a menu in the row; the list shows a mode other than Add in the part's second line. (5) The notes under Paint in / Paint out and under each part are gone: the options read plainly. The pen's placing hint, which goes with its Finish button, stays. |
 | D-76 | **Headings and More info on the top cards** (Phil, 2026-11-26) | The two cards above the steps get headings, **Encoding** and **Canvas** (the project's word for what crop and work size make: the picture the steps run on). D-70 (6)'s info button and the notes line under both cards give way to a **More info** disclosure (chevron down / up) at the foot of each card, which opens its note inside that card; the two open independently, and a card's height follows its own content. Considered and left out: a color space or CMYK / RGB control. Pictures are read as RGB bytes (CMYK TIFFs are converted on the way in, profiles pass through untouched), and the closest existing control, Channels (Mono / Stereo / RGB), is about how samples are grouped, so it stays with Encoding. |
 | D-77 | **The token stays out of `ps` and the journal** (agreed 2026-11-25, built 2026-11-27) | `glitchrx serve` takes the token from, in order: `--token=SECRET`, `--token-file FILE` (its first line; a warning if others can read the file), the `GLITCHRX_TOKEN` environment variable (empty counts as unset), or a bare `--token`, which generates one. Setting `GLITCHRX_TOKEN` alone turns the token on, so a systemd unit passes it through `EnvironmentFile=` and no flag. Only a generated token is printed in full in the startup URL, since there is no other way to learn it; a supplied one prints as `?token=...`. Every source is checked for the URL-safe characters. Plain text in a `chmod 600` file stays: the server must hold the secret to compare it, and a random token is not a reused password, so hashing it buys little. |
-| D-78 | **The file formats are named glitchRx** (Phil, 2026-11-27) | Before anything is registered, the names that travel inside files take the product name instead of the working name, glitcharaxia: the project media type is `application/vnd.glitchrx.project`, the manifest `format = "glitchrx-project"`, and recipes `format = "glitchrx-recipe"`. The old names are still read and never written. So files from this version do not open in 0.3.0 or earlier; Phil accepted that, with two installs in the world, both his. The desktop app id becomes `app.glitchrx` (reverse of glitchrx.app, which Phil owns): the Linux file type, the icons and later the macOS bundle; the shared-mime-info file keeps the old type as an alias so old projects still open on a double click, and `install-desktop.sh` clears files left under the old id. The project and repository stay `glitcharaxia`. |
+| D-78 | **The file formats are named glitchRx** (Phil, 2026-11-27) | Before anything is registered, the names that travel inside files take the product name instead of the working name, glitcharaxia: the project media type is `application/vnd.glitchrx.project`, the manifest `format = "glitchrx-project"`, and recipes `format = "glitchrx-recipe"` (then `glitchrx-setlist`, D-79, before release). The old names are still read and never written. So files from this version do not open in 0.3.0 or earlier; Phil accepted that, with two installs in the world, both his. The desktop app id becomes `app.glitchrx` (reverse of glitchrx.app, which Phil owns): the Linux file type, the icons and later the macOS bundle; the shared-mime-info file keeps the old type as an alias so old projects still open on a double click, and `install-desktop.sh` clears files left under the old id. The project and repository stay `glitcharaxia`. |
+| D-79 | **Phil's words in the app: jams and setlists** (Phil, 2026-11-27) | Everything people read says **jam** for a step and **setlist** for a recipe; the Presets sheet is **Setlists** (saved setlists), behind Lucide's `list-restart` in the top bar instead of the bookmark; preset groups say "From setlist". Projects stay projects (`.glrx` is said "glerks", nowhere else). Only the surface changes: the code, the API routes and the JSON keep their names, and VOCAB.md maps one to the other. The files people open change with it, since they read them: setlists write `format = "glitchrx-setlist"` and `[[jam]]`; the file beside an export is `NAME.setlist.toml`; the entry in a `.glrx` is `setlist.toml`; the server's folder is `~/.config/glitchrx/setlists` (renamed from `presets` on first start when only that exists). Every older form still reads. The CLI says `--setlist`, `--save-setlist` and `serve --setlists`; `--recipe`, `--save-recipe` and `--presets` stay as hidden aliases. Server and core error messages say jam and setlist. A test (`web/src/lib/wording.test.ts`) fails on "step", "recipe" or "preset" in text the GUI shows. |
 | D-39 | **Presets** | Presets are Phil's own saved recipes, not built-in looks. The server keeps them as ordinary recipe files in `~/.config/glitchrx/presets` (`--presets DIR` to move them), so phone and desktop share them and the CLI replays them with `--recipe`. Names are checked, not cleaned up (no slashes, no leading dot), so two names never share a file and nothing escapes the directory. Saving over a name needs an explicit confirmation. Using a preset replaces the steps (undoable); adding one appends its steps and pins their encoding and channels if they differ from the current recipe. |
 
 ## 1. Goals and non-goals
@@ -306,10 +307,12 @@ File safety, auto naming (`-glitch`, `-glitch-1`, ...) and exit codes are unchan
 
 ## 8. Recipe format
 
+In the app a recipe is a **setlist** and a step a **jam** (D-79); this spec keeps the code's words. Since 0.4.0 each step is written `[[jam]]` (`[[step]]` still reads), and `format = "glitchrx-setlist"` (`glitcharaxia-recipe` and `glitchrx-recipe` still read).
+
 TOML, recipe `version = 4`. Versions 2 and 3 load unchanged and are written back as version 4 (version 4 added the canvas, D-48; a build that only knows version 3 refuses it rather than quietly ignore the work size). Version 1 recipes (JPEG byte mode) are refused with a message naming `archive/jpeg-bytes`.
 
 ```toml
-format = "glitchrx-recipe"
+format = "glitchrx-setlist"
 version = 4
 encoding = "u8"        # recipe-wide; a step may override
 channels = 1
@@ -324,7 +327,7 @@ y = 0
 w = 0.8
 h = 1
 
-[[step]]
+[[jam]]
 effect = "echo"
 effect_version = 1
 seed = 81723
@@ -335,43 +338,43 @@ phase = 1
 decay = 0.5
 region = "30%:100%"
 
-[step.mask]             # optional: where the result shows (9.3)
+[jam.mask]             # optional: where the result shows (9.3)
 invert = true           # paint out instead of in
 off = true              # optional: switched off, kept but not used (version 9)
 
-[[step.mask.op]]
+[[jam.mask.op]]
 shape = "brush"         # brush, linear, radial, rect, path or brightness
 mode = "add"            # add, subtract or intersect
 opacity = 0.8           # optional: how strongly this part counts
 feather = 0.01          # optional: blur of its edges, share of the longer side
 off = true              # optional: this part switched off, kept but not used (version 9)
 
-[[step.mask.op.stroke]]
+[[jam.mask.op.stroke]]
 size = 0.06             # diameter, share of the longer side
 hardness = 0.5
 points = [0.21, 0.40, 0.25, 0.43]   # x, y as fractions of the picture
 
-[[step.mask.op.stroke]]
+[[jam.mask.op.stroke]]
 erase = true            # takes back this brush's own paint
 size = 0.02
 points = [0.23, 0.41]
 
-[[step.mask.op]]
+[[jam.mask.op]]
 shape = "radial"
 from = [0.6, 0.5]       # center
 to = [0.8, 0.5]         # a point on the edge
 
-[[step.mask.op]]
+[[jam.mask.op]]
 shape = "rect"
 center = [0.3, 0.6]
 size = [0.2, 0.1]       # width, height: shares of the longer side
 angle = 15              # degrees clockwise (optional)
 
-[[step.mask.op]]
+[[jam.mask.op]]
 shape = "path"          # a closed pen outline
 points = [[0.1, 0.1], [0.4, 0.1, 0.5, 0.2], [0.2, 0.4]]   # [x, y] corner, [x, y, hx, hy] smooth
 
-[[step.mask.op]]
+[[jam.mask.op]]
 shape = "brightness"
 mode = "intersect"
 low = 0.5
@@ -389,7 +392,7 @@ A project file is what a `.psd` is to Photoshop: everything needed to open an ed
 | --- | --- | --- |
 | `mimetype` | first, uncompressed | One line, `application/vnd.glitchrx.project` (`application/vnd.glitcharaxia.project` before 0.4.0, still read; D-78), so a file manager (and `file`) can tell what it is from its first bytes, whatever the name. The OpenDocument convention. |
 | `project.toml` | deflated | The manifest: `format = "glitchrx-project"` (`glitcharaxia-project` before 0.4.0, still read), `version = 1`, the original's entry name and file name, the glitchrx version that wrote it. |
-| `recipe.toml` | deflated | The recipe, exactly as section 8, with `source` naming the original. |
+| `setlist.toml` | deflated | The recipe (a setlist in the app), exactly as section 8, with `source` naming the original. `recipe.toml` before 0.4.0, still read (D-79). |
 | `original.jpg` (or `.png`, `.tif`) | stored | The original file, never re-encoded, so it decodes to the same raster and the recipe replays to the same bytes (D-25). Only its location data is removed (below). |
 | `preview.jpg` | stored | The finished picture at preview size (1024 px on the longer side), as a JPEG: a thumbnail for the Open dialog, a picture to show while the exact render runs, and something to look at for anyone without the app. Not needed to replay. JPEG because every file manager, unzip tool and phone shows it, and the GUI's previews are JPEGs already; WebP would be a little smaller and less widely shown. |
 
@@ -415,18 +418,18 @@ A project file is what a `.psd` is to Photoshop: everything needed to open an ed
 A step whose effect is not a formula but strokes drawn on the photo: drag to pull pixels along with the finger, as Photoshop's Liquify does with its forward warp. Because it is a step, it switches on and off, has opacity and a mask, moves in the stack and goes into presets like any other.
 
 ```toml
-[[step]]
+[[jam]]
 effect = "pull"
 effect_version = 1
 sampling = "pixels"     # pixels (hard, nearest) or smooth (bilinear)
 
-[[step.pull]]           # one per stroke or pin, applied in order (D-68)
+[[jam.pull]]           # one per stroke or pin, applied in order (D-68)
 size = 0.12             # brush diameter, share of the photo's longer side
 strength = 0.6          # 0 to 1: how far the pixels follow the finger
 points = [0.40, 0.52, 0.43, 0.53, 0.47, 0.55]   # x, y as shares of the photo
 brush = 1               # optional: the brush it was drawn with (GUI only)
 
-[[step.pull]]           # a pin: from and to instead of points (D-67)
+[[jam.pull]]           # a pin: from and to instead of points (D-67)
 size = 0.2
 from = [0.5, 0.5]
 to = [0.56, 0.47]
@@ -442,7 +445,7 @@ Only pulling for now (Phil, 2026-11-24). Other tools (twirl, pinch, bloat) can c
 
 **Recipe version 5** (version 4 readers refuse it, as version 3 readers refuse 4; versions 2 to 4 load unchanged).
 
-**Pins** (D-67, Phil, 2026-11-24). A second tool in the same pull step and card, for more control than freehand: **Draw | Pins**. In Pins, a grid lies over the photo (cells across its longer side, 2 to 32, default 8; square cells, centered), shown as dots, lines or not at all (per device, never in the picture). Touching near a grid point picks it up as a new pin; dragging puts it down elsewhere. Touching near a pin (where it was put, or its home) picks that pin up again, to pull it further or change its direction; dropping it back home removes it. Each move is one undo; while one is dragged its reach shows as a dashed circle. Every pin has its own size (Phil, 2026-11-24): the pin last touched is selected (green and larger, its reach drawn; the others plain and faded, like unselected stroke markers), and while one is, Size ("This pin", or `[` and `]`) resizes it alone, live, one undo per change; a tap on an empty spot selects none, and Size then sets the size of new pins. Undo and leaving pull mode clear the selection. The grid only picks points: pins keep plain positions, so a changed grid moves nothing. In the recipe a pin is a `[[step.pull]]` entry with `size`, `from = [x, y]` and `to = [x, y]` (shares of the photo; version 6 kept them in `[[step.pin]]`, after all strokes, D-68). It renders exactly as a straight stroke from `from` to `to` at full strength, in its place among the strokes, so the point lands where it was put and the picture around it stretches smoothly rather than folding; a move much longer than the pin's reach draws a thin streak behind it. **Recipe version 6** (version 5 readers refuse it; versions 2 to 5 load unchanged; output without pins is unchanged).
+**Pins** (D-67, Phil, 2026-11-24). A second tool in the same pull step and card, for more control than freehand: **Draw | Pins**. In Pins, a grid lies over the photo (cells across its longer side, 2 to 32, default 8; square cells, centered), shown as dots, lines or not at all (per device, never in the picture). Touching near a grid point picks it up as a new pin; dragging puts it down elsewhere. Touching near a pin (where it was put, or its home) picks that pin up again, to pull it further or change its direction; dropping it back home removes it. Each move is one undo; while one is dragged its reach shows as a dashed circle. Every pin has its own size (Phil, 2026-11-24): the pin last touched is selected (green and larger, its reach drawn; the others plain and faded, like unselected stroke markers), and while one is, Size ("This pin", or `[` and `]`) resizes it alone, live, one undo per change; a tap on an empty spot selects none, and Size then sets the size of new pins. Undo and leaving pull mode clear the selection. The grid only picks points: pins keep plain positions, so a changed grid moves nothing. In the recipe a pin is a `[[jam.pull]]` entry with `size`, `from = [x, y]` and `to = [x, y]` (shares of the photo; version 6 kept them in `[[step.pin]]`, after all strokes, D-68). It renders exactly as a straight stroke from `from` to `to` at full strength, in its place among the strokes, so the point lands where it was put and the picture around it stretches smoothly rather than folding; a move much longer than the pin's reach draws a thin streak behind it. **Recipe version 6** (version 5 readers refuse it; versions 2 to 5 load unchanged; output without pins is unchanged).
 
 **One list, brushes, the card** (D-68, Phil, 2026-11-24). Strokes and pins run in the order made: a stroke drawn after a pin goes over it, and a pin dragged again moves to the end of the list (a tap only selects it). Each stroke belongs to a **brush**, a number kept with it (`brush = n`, which rendering ignores): while a brush is selected, new strokes join it with its size and strength; with none selected, the next stroke starts a new brush with the tool's settings and selects it, so the strokes after it join it until New. Strokes from before brushes count as brushes of one, and get a number when another joins them. A marker sits where each stroke ends; tapping it selects its brush (its markers turn green and show their reach), and a tap elsewhere (a press that never moves 8 px) selects none. Size and Strength then change every stroke of the selected brush, live, one undo per change. In Pins the pin last touched is selected in the same way. The card keeps its shape: Draw or Pins (picking one starts pulling), a line saying what the sliders change, New (labelled, since the add-effect button is a plus too; dimmed while nothing is selected), then Size, Strength and a Markers switch, or Size, Grid and Show. Only while something is selected, a red "Delete this brush" (all its strokes) or "Delete this pin" follows, under the settings so nothing above it moves; the Delete key does the same. There is no Delete all. With Markers off (per device) no markers show, and a tap only selects none, since nothing hidden can be picked. After Done the card keeps the tool and its settings, and says to tap Draw or Pins. The one thing that shows the mode is the tool's segment: filled with the accent while pulling (a drag on the photo pulls), the plain selected look after Done (Phil, 2026-11-24). Markers, pins and the grid show only while pulling: outside it the photo is for looking at the result, and their presence is itself a sign of the mode. Undo keeps a selected brush (its number is stable) and clears a selected pin. **Recipe version 7**: version 6 recipes load with their pins after their strokes, and are written back as version 7.
 

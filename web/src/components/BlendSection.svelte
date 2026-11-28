@@ -419,7 +419,7 @@
       >
         <Copy size={17} strokeWidth={1.75} />
       </button>
-      <button class="icon" onclick={cut} disabled={!editing || !app.selected.length} title="Cut the selected parts (paste them into another step to move them)" aria-label="Cut">
+      <button class="icon" onclick={cut} disabled={!editing || !app.selected.length} title="Cut the selected parts (paste them into another jam to move them)" aria-label="Cut">
         <Scissors size={17} strokeWidth={1.75} />
       </button>
       <button

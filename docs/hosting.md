@@ -78,8 +78,8 @@ For a handful of friends who you trust not to poke at it:
 
 A `--public` switch (or a separate small binary) that:
 
-- **Removes every disk endpoint** listed in section 1, and the presets
-  editor; built-in presets could stay, read-only and compiled in.
+- **Removes every disk endpoint** listed in section 1, and saving
+  setlists; built-in setlists could stay, read-only and compiled in.
 - **Gives each visitor their own session:** a random, HTTP-only, SameSite
   cookie; photos belong to the session that uploaded them, and requests for
   another session's photo get 404.
@@ -165,12 +165,12 @@ a 16-thread desktop:
 |---|---|---|
 | Server at rest | | about 120 MB |
 | One open photo, previews and an exact render | | about 100 MB more |
-| Live preview of a 3-step recipe (phone screen size) | 5 to 60 ms | |
+| Live preview of 3 jams (phone screen size) | 5 to 60 ms | |
 | Exact full-size render of the same | 20 to 400 ms (first one slowest) | |
 | JPEG export | about 50 ms after a render | |
 
 Memory grows with the photo: roughly 8 to 9 bytes per pixel while open
-(the original, the working canvas, cached steps and renders), so a
+(the original, the working canvas, cached jams and renders), so a
 24-megapixel photo takes about 200 MB and a 50-megapixel one about 450 MB.
 Renders use one core each.
 
@@ -261,7 +261,7 @@ local.
 
        git remote add origin git@github.com:USER/glitchrx.git
        git push -u origin main
-       git push origin archive/jpeg-bytes     # the README points old recipes here
+       git push origin archive/jpeg-bytes     # the README points old setlists here
 
 3. In the container, clone it:
    - public repository: `git clone https://github.com/USER/glitchrx.git`
@@ -410,7 +410,7 @@ the binary. After a pull, build and restart:
 
     cd ~/glitchrx && git pull --ff-only && just build-all && sudo systemctl restart glitchrx
 
-Recipes and projects from older versions always open in newer ones.
+Setlists and projects from older versions always open in newer ones.
 
 **Coming from 0.3.0 or earlier:** the unit used to pass
 `--token=${GLITCHRX_TOKEN}`. That still works, but drop it once the new
@@ -424,10 +424,11 @@ line again.
 ### 8.6 Backups
 
 - The glitch dataset: ZFS snapshots on the host, as for any dataset.
-- Presets and settings live in the container, in `~/.config/glitchrx`
-  (`presets/` and `config.toml`). Include the container's root in
-  snapshots or backups, or move presets onto the glitch dataset with
-  `--presets /home/phil/media/glitch/presets`.
+- Saved setlists and settings live in the container, in
+  `~/.config/glitchrx` (`setlists/` and `config.toml`; `setlists/` was
+  `presets/` before 0.4.0 and is renamed on first start). Include the
+  container's root in snapshots or backups, or move setlists onto the
+  glitch dataset with `--setlists /home/phil/media/glitch/setlists`.
 
 Checklist:
 

@@ -70,7 +70,7 @@
     {/if}
     {#if opacity < 1}<span class="enc">{Math.round(opacity * 100)}%</span>{/if}
     <span class="grow"></span>
-    <label class="toggle" title={step.enabled ? 'Turn this step off' : 'Turn this step on'}>
+    <label class="toggle" title={step.enabled ? 'Turn this jam off' : 'Turn this jam on'}>
       <input class="switch" type="checkbox" checked={step.enabled} onchange={() => app.toggleStep(step.uid)} />
       <span class="visually-hidden">Enabled</span>
     </label>
@@ -84,7 +84,7 @@
           {#if own.length}<div class="shake-row">
             <h3 class="section-label">Settings</h3>
             {#if shakes(info) && !drawn}
-              <button class="plain" onclick={() => app.shake(step.uid)} title="Random settings for this step (placement stays)" aria-label="Shake settings">
+              <button class="plain" onclick={() => app.shake(step.uid)} title="Random settings for this jam (placement stays)" aria-label="Shake settings">
                 <Shuffle size={16} strokeWidth={1.75} /> Shake
               </button>
             {/if}
@@ -101,7 +101,7 @@
           <label>
             <span>Encoding</span>
             <select value={stepEncoding} onchange={(e) => app.setStepEncoding(step.uid, e.currentTarget.value || null)}>
-              <option value="">Recipe ({app.recipe.encoding})</option>
+              <option value="">Setlist ({app.recipe.encoding})</option>
               {#each encodings as enc (enc.id)}
                 <option value={enc.id}>{enc.id}</option>
               {/each}
@@ -116,7 +116,7 @@
                 app.setStepChannels(step.uid, v ? (Number(v) as Channels) : null);
               }}
             >
-              <option value="">Recipe ({channelName(app.recipe.channels)})</option>
+              <option value="">Setlist ({channelName(app.recipe.channels)})</option>
               {#each CHANNEL_CHOICES as [n, name] (n)}
                 <option value={String(n)}>{name}</option>
               {/each}
@@ -159,7 +159,7 @@
               disabled={!seeded}
               title={seeded
                 ? 'New seed: the same settings, landing somewhere else'
-                : 'Nothing random here: with hits=0 the step covers its whole region. Set hits above 0 to scatter it.'}
+                : 'Nothing random here: with hits=0 the jam covers its whole region. Set hits above 0 to scatter it.'}
               aria-label="Re-roll seed"
             >
               <Dices size={18} strokeWidth={1.75} />
@@ -174,7 +174,7 @@
 
       <!-- What to do with the step itself, apart from its settings: icons
            only (Phil, 2026-11-24); hold one for its name. -->
-      <div class="foot" role="group" aria-label="Step">
+      <div class="foot" role="group" aria-label="Jam">
         <button class="icon" {@attach tip} onclick={() => app.moveStep(step.uid, -1)} disabled={!app.canMoveStep(step.uid, -1)} title="Move up" aria-label="Move up">
           <ChevronUp size={20} strokeWidth={1.75} />
         </button>
@@ -185,7 +185,7 @@
           <Copy size={18} strokeWidth={1.75} />
         </button>
         <span class="grow"></span>
-        <button class="icon danger" {@attach tip} onclick={() => app.removeStep(step.uid)} title="Remove this step" aria-label="Remove step">
+        <button class="icon danger" {@attach tip} onclick={() => app.removeStep(step.uid)} title="Remove this jam" aria-label="Remove jam">
           <Trash2 size={18} strokeWidth={1.75} />
         </button>
       </div>

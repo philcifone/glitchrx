@@ -30,8 +30,8 @@ pub static INFO: EffectInfo = EffectInfo {
     summary: "Tint the shadows, midtones or highlights.",
     details: "Pick the `tones`, then push them towards red or cyan, green or magenta, \
               blue or yellow (-100 to 100; at 100 a full-weight pixel moves by about 100 \
-              of 255). Add a step for each range you want to tint: warm highlights and \
-              cool shadows are two steps. `luminosity=keep` restores each pixel's \
+              of 255). Add a jam for each range you want to tint: warm highlights and \
+              cool shadows are two jams. `luminosity=keep` restores each pixel's \
               brightness so only the color changes.",
     params: &[
         ParamSpec {

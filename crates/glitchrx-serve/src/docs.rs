@@ -332,7 +332,7 @@ impl Doc {
         cancel: Cancel<'_>,
     ) -> Result<(usize, usize, Vec<f32>)> {
         let step = recipe.steps.get(index).ok_or_else(|| {
-            glitchrx_core::Error::Recipe(format!("there is no step {}", index + 1))
+            glitchrx_core::Error::Recipe(format!("there is no jam {}", index + 1))
         })?;
         recipe.validate()?;
         let before = Recipe {
@@ -376,7 +376,7 @@ impl Doc {
     ) -> Result<[Vec<u32>; 4]> {
         if index > recipe.steps.len() {
             return Err(glitchrx_core::Error::Recipe(format!(
-                "there is no step {}",
+                "there is no jam {}",
                 index + 1
             )));
         }

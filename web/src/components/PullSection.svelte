@@ -59,7 +59,7 @@
     ['lines', 'Lines'],
     ['off', 'Off'],
   ];
-  const why = $derived(usable ? '' : step.enabled ? 'Open a photo first' : 'Turn the step on first');
+  const why = $derived(usable ? '' : step.enabled ? 'Open a photo first' : 'Turn the jam on first');
 </script>
 
 <section class="group" aria-label="Strokes and pins">

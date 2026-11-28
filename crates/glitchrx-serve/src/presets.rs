@@ -55,9 +55,9 @@ impl std::fmt::Display for PresetError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PresetError::BadName(m) | PresetError::Invalid(m) => f.write_str(m),
-            PresetError::NotFound(n) => write!(f, "no preset named `{n}`"),
-            PresetError::Exists(n) => write!(f, "a preset named `{n}` already exists"),
-            PresetError::Io(e) => write!(f, "presets: {e}"),
+            PresetError::NotFound(n) => write!(f, "no setlist named `{n}`"),
+            PresetError::Exists(n) => write!(f, "a setlist named `{n}` already exists"),
+            PresetError::Io(e) => write!(f, "setlists: {e}"),
         }
     }
 }
@@ -76,11 +76,11 @@ pub fn check_name(name: &str) -> Result<&str> {
     let n = name.trim();
     let ok_char = |c: char| c.is_alphanumeric() || " -_.,()'&+!#".contains(c);
     if n.is_empty() {
-        return Err(PresetError::BadName("a preset needs a name".into()));
+        return Err(PresetError::BadName("a setlist needs a name".into()));
     }
     if n.chars().count() > MAX_NAME {
         return Err(PresetError::BadName(format!(
-            "preset names are at most {MAX_NAME} characters"
+            "setlist names are at most {MAX_NAME} characters"
         )));
     }
     if n.starts_with('.') || !n.chars().all(ok_char) {
@@ -91,14 +91,33 @@ pub fn check_name(name: &str) -> Result<&str> {
     Ok(n)
 }
 
-/// The default directory: `$XDG_CONFIG_HOME/glitchrx/presets`, or
-/// `~/.config/glitchrx/presets`.
+/// The default directory: `$XDG_CONFIG_HOME/glitchrx/setlists`, or
+/// `~/.config/glitchrx/setlists`. Before 0.4.0 it was `presets`; if only
+/// that one exists it is renamed, so saved setlists carry over.
 pub fn default_dir() -> Option<PathBuf> {
     let base = std::env::var_os("XDG_CONFIG_HOME")
         .map(PathBuf::from)
         .filter(|p| p.is_absolute())
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))?;
-    Some(base.join("glitchrx").join("presets"))
+    let dir = base.join("glitchrx");
+    Some(carry_over(&dir.join("presets"), &dir.join("setlists")))
+}
+
+/// `new`, after renaming `old` to it when only `old` exists. A failed
+/// rename (permissions, say) leaves `old` in use, so nothing is lost.
+fn carry_over(old: &Path, new: &Path) -> PathBuf {
+    if !new.exists() && old.is_dir() {
+        if std::fs::rename(old, new).is_ok() {
+            eprintln!(
+                "  moved saved setlists from {} to {}",
+                old.display(),
+                new.display()
+            );
+        } else {
+            return old.to_path_buf();
+        }
+    }
+    new.to_path_buf()
 }
 
 impl Presets {
@@ -237,6 +256,20 @@ mod tests {
                 .collect(),
             ..Recipe::default()
         }
+    }
+
+    #[test]
+    fn the_old_presets_folder_carries_over() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (old, new) = (tmp.path().join("presets"), tmp.path().join("setlists"));
+        fs::create_dir(&old).unwrap();
+        fs::write(old.join("a.toml"), "x").unwrap();
+        assert_eq!(carry_over(&old, &new), new);
+        assert!(new.join("a.toml").exists() && !old.exists());
+        // Both present: the new one is used and the old one left alone.
+        fs::create_dir(&old).unwrap();
+        assert_eq!(carry_over(&old, &new), new);
+        assert!(old.exists());
     }
 
     #[test]

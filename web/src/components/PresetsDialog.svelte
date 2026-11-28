@@ -25,7 +25,7 @@
   }
 
   function remove(preset: string) {
-    if (confirm(`Delete the preset "${preset}"? This cannot be undone.`)) void app.deletePreset(preset);
+    if (confirm(`Delete the setlist "${preset}"? This cannot be undone.`)) void app.deletePreset(preset);
   }
 
   const canSave = $derived(name.trim() !== '' && app.recipe.steps.some((s) => s.enabled));
@@ -38,12 +38,12 @@
 
 <dialog bind:this={dialog} aria-labelledby="presets-title">
   <div class="head">
-    <h2 id="presets-title">Presets</h2>
+    <h2 id="presets-title">Setlists</h2>
     <button class="plain" onclick={() => dialog.close()}>Done</button>
   </div>
 
   <div class="body">
-    <h3 class="section-label">Save this recipe</h3>
+    <h3 class="section-label">Save this setlist</h3>
     <form class="group save" onsubmit={save}>
       <input
         type="text"
@@ -52,30 +52,30 @@
         maxlength="60"
         autocomplete="off"
         spellcheck="false"
-        aria-label="Preset name"
+        aria-label="Setlist name"
       />
       <button class="primary" type="submit" disabled={!canSave}>Save</button>
     </form>
     <p class="dim small note">
-      Steps, settings, seeds and masks, saved on this glitchrx server, so every device using it sees them.
+      Jams, settings, seeds and masks, saved on this glitchrx server, so every device using it sees them.
     </p>
 
-    <h3 class="section-label">Your presets</h3>
+    <h3 class="section-label">Your setlists</h3>
     {#if app.presets.length === 0}
-      <p class="dim small note">None yet. Build a recipe you like and save it above.</p>
+      <p class="dim small note">None yet. Build a setlist you like and save it above.</p>
     {:else}
       <ul class="group list">
         {#each app.presets as p (p.name)}
           <li>
-            <button class="use" onclick={() => use(p.name, false)} disabled={!!p.error} title={p.error ?? `Use ${p.name} (replaces the steps; undo brings them back)`}>
+            <button class="use" onclick={() => use(p.name, false)} disabled={!!p.error} title={p.error ?? `Use ${p.name} (replaces the jams; undo brings them back)`}>
               <span class="name">{p.name}</span>
               {#if p.error}
                 <span class="small err">{p.error}</span>
               {:else}
-                <span class="small dim">{p.steps} {p.steps === 1 ? 'step' : 'steps'}: {summary(p.effects)}</span>
+                <span class="small dim">{p.steps} {p.steps === 1 ? 'jam' : 'jams'}: {summary(p.effects)}</span>
               {/if}
             </button>
-            <button class="icon" onclick={() => use(p.name, true)} disabled={!!p.error} title="Add its steps after the current ones" aria-label="Add the steps of {p.name}">
+            <button class="icon" onclick={() => use(p.name, true)} disabled={!!p.error} title="Add its jams after the current ones" aria-label="Add the jams of {p.name}">
               <ListPlus size={18} strokeWidth={1.75} />
             </button>
             <button class="icon danger" onclick={() => remove(p.name)} title="Delete" aria-label="Delete {p.name}">

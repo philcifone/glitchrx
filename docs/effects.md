@@ -2,7 +2,7 @@
 
 Generated from the effect registry (`crates/glitchrx-core/src/effects`). Do not edit by hand; run `UPDATE_DOCS=1 cargo test -p glitchrx-core --test docs` to refresh.
 
-Every effect works on the decoded image as raw bytes: R, G, B for each pixel, row after row, the way an uncompressed TIFF stores it. Each step reads those bytes as audio samples in an *encoding* (as Audacity's Import Raw Data does), applies the effect, and clips the result back to bytes.
+Every effect works on the decoded image as raw bytes: R, G, B for each pixel, row after row, the way an uncompressed TIFF stores it. Each jam reads those bytes as audio samples in an *encoding* (as Audacity's Import Raw Data does), applies the effect, and clips the result back to bytes.
 
 Sizes take units: `%` of the image (which runs top to bottom), `rows` (a fractional row is that share of the width), `px`, or plain bytes. A distance of whole pixels keeps colors; `phase` adds 1 or 2 bytes, which rotates red into green into blue.
 
@@ -19,12 +19,12 @@ Sizes take units: `%` of the image (which runs top to bottom), `rows` (a fractio
 | `ulaw` | 1 | companded 8-bit: posterized neon blocks |
 | `alaw` | 1 | companded 8-bit: posterized neon blocks |
 
-Set once per recipe (`--encoding`, `--channels`), or per step with `encoding=` and `channels=` in the step's parameters.
+Set once per setlist (`--encoding`, `--channels`), or per jam with `encoding=` and `channels=` in the jam's parameters.
 
-## Every step
+## Every jam
 
-- `opacity` (0 to 1, default 1): blend the step's result over the picture it received, as with a layer's opacity. Example: `--echo opacity=0.5`.
-- A mask (recipe files and the GUI): where the result shows, made of brushes, gradients, circles and brightness ranges. See `[step.mask]` in SPEC section 8.
+- `opacity` (0 to 1, default 1): blend the jam's result over the picture it received, as with a layer's opacity. Example: `--echo opacity=0.5`.
+- A mask (setlist files and the GUI): where the result shows, made of brushes, gradients, circles and brightness ranges. See `[jam.mask]` in SPEC section 8.
 
 ## echo
 
@@ -541,7 +541,7 @@ glitchrx --pixelsort low=0.3,region=25%:100% photo.jpg
 
 Drag pixels around by hand: strokes drawn on the photo pull what is under the brush along with them.
 
-A step made of strokes rather than settings, like Photoshop's Liquify forward warp: each stroke drags the pixels under the brush along its path, strongest at the center. Strokes are drawn in the GUI (or written as `[[step.pull]]` tables in a recipe: `size` as a share of the photo's longer side, `strength` 0 to 1, and `points` as x, y shares of the photo); added on the command line, the step has none and changes nothing. `sampling=pixels` keeps hard pixel edges; `smooth` blends neighbors, as Liquify does. Placement (`region`, `hits`, `len`) does not apply: the strokes are the placement. Opacity and a mask do, so a pull can be taken back from part of the picture.
+A jam made of strokes rather than settings, like Photoshop's Liquify forward warp: each stroke drags the pixels under the brush along its path, strongest at the center. Strokes are drawn in the GUI (or written as `[[jam.pull]]` tables in a setlist: `size` as a share of the photo's longer side, `strength` 0 to 1, and `points` as x, y shares of the photo); added on the command line, the jam has none and changes nothing. `sampling=pixels` keeps hard pixel edges; `smooth` blends neighbors, as Liquify does. Placement (`region`, `hits`, `len`) does not apply: the strokes are the placement. Opacity and a mask do, so a pull can be taken back from part of the picture.
 
 Version: 1.
 
@@ -556,7 +556,7 @@ Drawn by hand: no seed, and placement (`region`, `hits`, `len`) does not apply.
 Example:
 
 ```
-glitchrx --recipe pulled.toml photo.jpg
+glitchrx --setlist pulled.toml photo.jpg
 ```
 
 ## levels
@@ -567,7 +567,7 @@ Input values at or below `black` become `out_black`, at or above `white` become 
 
 Version: 2.
 
-An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any step.
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
 The seed only picks where hits land, so it has no effect with `hits=0`.
 
@@ -597,7 +597,7 @@ Reshape the tones with a curve through a few points.
 
 Version: 2.
 
-An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any step.
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
 The seed only picks where hits land, so it has no effect with `hits=0`.
 
@@ -623,7 +623,7 @@ Turn the hues, and change saturation and lightness.
 
 Version: 2.
 
-An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any step.
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
 The seed only picks where hits land, so it has no effect with `hits=0`.
 
@@ -647,11 +647,11 @@ glitchrx --hsl hue=40,saturation=-50 photo.jpg
 
 Tint the shadows, midtones or highlights.
 
-Pick the `tones`, then push them towards red or cyan, green or magenta, blue or yellow (-100 to 100; at 100 a full-weight pixel moves by about 100 of 255). Add a step for each range you want to tint: warm highlights and cool shadows are two steps. `luminosity=keep` restores each pixel's brightness so only the color changes.
+Pick the `tones`, then push them towards red or cyan, green or magenta, blue or yellow (-100 to 100; at 100 a full-weight pixel moves by about 100 of 255). Add a jam for each range you want to tint: warm highlights and cool shadows are two jams. `luminosity=keep` restores each pixel's brightness so only the color changes.
 
 Version: 2.
 
-An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any step.
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
 The seed only picks where hits land, so it has no effect with `hits=0`.
 

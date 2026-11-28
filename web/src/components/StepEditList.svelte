@@ -194,7 +194,7 @@
           <button class="pick" onclick={() => toggleGroup(uids)} role="checkbox" aria-checked={uids.every(isSel)} aria-label="Select the group {b.group.preset}">
             {#if uids.every(isSel)}<CircleCheck size={22} strokeWidth={1.75} />{:else}<Circle size={22} strokeWidth={1.5} />{/if}
           </button>
-          <span class="from">From preset</span>
+          <span class="from">From setlist</span>
           <span class="serif pname">{b.group.preset}</span>
           <span
             class="grip"
@@ -216,7 +216,7 @@
   {/each}
 </ol>
 
-<div class="bar" role="toolbar" aria-label="Selected steps">
+<div class="bar" role="toolbar" aria-label="Selected jams">
   <button
     class="icon"
     {@attach tip}
@@ -242,15 +242,15 @@
     onclick={() => app.rerollSteps(targets)}
     class:dimmed={!app.anySeededIn(targets)}
     aria-disabled={!app.anySeededIn(targets)}
-    title={live.length ? 'New seeds for the selected steps' : 'New seeds for every step'}
-    aria-label={live.length ? 'New seeds for the selected steps' : 'New seeds for every step'}
+    title={live.length ? 'New seeds for the selected jams' : 'New seeds for every jam'}
+    aria-label={live.length ? 'New seeds for the selected jams' : 'New seeds for every jam'}
   >
     <Dices size={20} strokeWidth={1.75} />
   </button>
-  <button class="icon" {@attach tip} onclick={duplicate} disabled={!live.length} title="Duplicate the selected steps (new seeds)" aria-label="Duplicate the selected steps">
+  <button class="icon" {@attach tip} onclick={duplicate} disabled={!live.length} title="Duplicate the selected jams (new seeds)" aria-label="Duplicate the selected jams">
     <Copy size={19} strokeWidth={1.75} />
   </button>
-  <button class="icon danger" {@attach tip} onclick={remove} disabled={!live.length} title="Remove the selected steps (undo brings them back)" aria-label="Remove the selected steps">
+  <button class="icon danger" {@attach tip} onclick={remove} disabled={!live.length} title="Remove the selected jams (undo brings them back)" aria-label="Remove the selected jams">
     <Trash2 size={19} strokeWidth={1.75} />
   </button>
 </div>

@@ -311,7 +311,8 @@ struct RecipeQuery {
     path: String,
 }
 
-/// One saved recipe, read for the GUI. Only `.recipe.toml` files inside
+/// One saved recipe, read for the GUI. Only `.setlist.toml` (or the older
+/// `.recipe.toml`) files inside
 /// the library or export folder.
 async fn read_recipe(
     State(st): State<Shared>,
@@ -323,11 +324,11 @@ async fn read_recipe(
         .map(|(_, r)| r)
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "that folder is not set"))?;
     blocking(move || {
-        let not_found = || ApiError::new(StatusCode::NOT_FOUND, "no such recipe");
+        let not_found = || ApiError::new(StatusCode::NOT_FOUND, "no such setlist");
         let path = browse::resolve(&root, &q.path).map_err(|_| not_found())?;
         let ok = path
             .file_name()
-            .is_some_and(|n| n.to_string_lossy().ends_with(recipes::SUFFIX));
+            .is_some_and(|n| recipes::strip(&n.to_string_lossy()).is_some());
         let meta = std::fs::metadata(&path).map_err(|_| not_found())?;
         if !ok || !meta.is_file() || meta.len() > recipes::MAX_BYTES {
             return Err(not_found());
@@ -1245,7 +1246,7 @@ async fn save(
         write(&out, &bytes)?;
         let mut saved = vec![browse::relative(&root, &out)];
         if with_recipe {
-            let rpath = out.with_extension("recipe.toml");
+            let rpath = out.with_extension("setlist.toml");
             write(&rpath, recipe.to_toml().as_bytes())?;
             saved.push(browse::relative(&root, &rpath));
         }
@@ -1372,7 +1373,7 @@ async fn save_as(
         let mut saved = vec![out.display().to_string()];
         let mut skipped = Vec::new();
         if req.with_recipe && !req.project {
-            let rpath = out.with_extension("recipe.toml");
+            let rpath = out.with_extension("setlist.toml");
             match write_output(&source, &rpath, recipe.to_toml().as_bytes(), false) {
                 Ok(()) => saved.push(rpath.display().to_string()),
                 Err(e) => skipped.push(e.to_string()),
@@ -1554,7 +1555,7 @@ fn file_name(name: &str, ext: &str) -> ApiResult<String> {
 }
 
 /// `name` in `dir`, or `stem-1.ext`, `stem-2.ext`, ... if it is taken. With
-/// a recipe beside it, its `.recipe.toml` must be free too.
+/// a recipe beside it, its `.setlist.toml` must be free too.
 fn free_name(dir: &std::path::Path, name: &str, with_recipe: bool) -> PathBuf {
     let path = std::path::Path::new(name);
     let stem = path.file_stem().unwrap_or_default().to_string_lossy();
@@ -1569,7 +1570,7 @@ fn free_name(dir: &std::path::Path, name: &str, with_recipe: bool) -> PathBuf {
             };
             dir.join(format!("{s}.{ext}"))
         })
-        .find(|p| !(taken(p) || (with_recipe && taken(&p.with_extension("recipe.toml")))))
+        .find(|p| !(taken(p) || (with_recipe && taken(&p.with_extension("setlist.toml")))))
         .expect("an unbounded search finds a free name")
 }
 
@@ -1596,7 +1597,7 @@ async fn save_to(
     let export = req.export;
     let source = doc.source.clone().unwrap_or_default();
     let shown = |p: &std::path::Path| format!("~/{}", store.relative(p));
-    let (out_shown, rpath) = (shown(&out), out.with_extension("recipe.toml"));
+    let (out_shown, rpath) = (shown(&out), out.with_extension("setlist.toml"));
     let recipe_shown = shown(&rpath);
     // Refuse before the long render when the name is taken, unless it is a
     // project being updated (a project only: never a photo, nor another
@@ -1701,9 +1702,12 @@ async fn suggest_name(
 // Presets: the user's saved recipes (see `presets`).
 
 fn presets(st: &Shared) -> ApiResult<&Presets> {
-    st.presets
-        .as_ref()
-        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "presets are off on this server"))
+    st.presets.as_ref().ok_or_else(|| {
+        ApiError::new(
+            StatusCode::NOT_FOUND,
+            "saved setlists are off on this server",
+        )
+    })
 }
 
 async fn list_presets(State(st): State<Shared>) -> ApiResult<Json<Vec<PresetInfo>>> {
@@ -1734,7 +1738,7 @@ async fn put_preset(
 ) -> ApiResult<Json<serde_json::Value>> {
     let recipe = req.recipe.to_recipe()?;
     if recipe.steps.is_empty() {
-        return Err(ApiError::bad("a preset needs at least one step"));
+        return Err(ApiError::bad("a setlist needs at least one jam"));
     }
     let saved = presets(&st)?.put(&name, &recipe, req.replace)?;
     Ok(Json(serde_json::json!({ "name": saved })))

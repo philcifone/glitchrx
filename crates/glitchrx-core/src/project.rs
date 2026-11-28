@@ -9,7 +9,8 @@
 //! mimetype        first and uncompressed: what the file is, readable at a
 //!                 fixed place in its first bytes (the OpenDocument trick)
 //! project.toml    the manifest: format, version, where the original is
-//! recipe.toml     the recipe (SPEC 8)
+//! setlist.toml    the recipe, a setlist in the app (SPEC 8; `recipe.toml`
+//!                 before 0.4.0, still read)
 //! original.jpg    the original photo (or .png, .tif), its location removed
 //! preview.jpg     the finished picture, 1024 px on the longer side
 //! ```
@@ -161,7 +162,7 @@ impl Project {
         z.write_all(MIMETYPE.as_bytes()).map_err(io_err)?;
         z.start_file("project.toml", deflated).map_err(zip_err)?;
         z.write_all(manifest.as_bytes()).map_err(io_err)?;
-        z.start_file("recipe.toml", deflated).map_err(zip_err)?;
+        z.start_file("setlist.toml", deflated).map_err(zip_err)?;
         z.write_all(self.recipe.to_toml().as_bytes())
             .map_err(io_err)?;
         // Photos are compressed already: stored, they read back faster.
@@ -203,7 +204,13 @@ impl Project {
         if !["original.jpg", "original.png", "original.tif"].contains(&m.original.as_str()) {
             return Err(bad(format!("unexpected original entry `{}`", m.original)));
         }
-        let recipe = Recipe::from_toml(&text(&mut z, "recipe.toml")?)?;
+        // `recipe.toml` before 0.4.0.
+        let entry_name = if z.index_for_name("setlist.toml").is_some() {
+            "setlist.toml"
+        } else {
+            "recipe.toml"
+        };
+        let recipe = Recipe::from_toml(&text(&mut z, entry_name)?)?;
         let original = entry(&mut z, &m.original, MAX_ORIGINAL)?;
         if Format::sniff(&original).is_none_or(|f| !f.readable()) {
             return Err(Error::UnknownFormat);

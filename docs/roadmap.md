@@ -56,6 +56,9 @@ the code keeps its names, and VOCAB.md maps one to the other.
 - **Sweep:** every label, tooltip, aria label, notice and server error
   message, the README and the CLI help. A test that fails on a leftover
   "step" or "recipe" in user-facing text.
+- **Done 2026-11-27 (D-79).** Also renamed, since people open them: the
+  `.setlist.toml` beside exports, `setlist.toml` inside a `.glrx`, and the
+  server's `setlists` folder (moved from `presets` on first start).
 
 **Icons across the app** (Claude builds, Phil reviews): a check for Done,
 a floppy disk (Lucide `save`) for Save, an X for Cancel. Each keeps its
@@ -97,7 +100,8 @@ swept once.
   them: mock it up with Phil first.
 
 **After 0.4.0.**
-- **The docs and showcase site** (Astro): docs, a gallery with an easy
+- **The docs and showcase site** (Astro, in `site/` in this repo, so docs
+  change in the same commit as the code; Phil, 2026-11-27): docs, a gallery with an easy
   way to add pictures, hosting, contributing, licensing, about; plus a
   glossary of Phil's words, the `.glrx` spec page, what's new, install,
   and an FAQ. Informal but informative, styled like the app.

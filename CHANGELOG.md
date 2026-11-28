@@ -15,9 +15,15 @@ earlier version always open in a later one.
   token you supply prints as `?token=...`; only a generated one is shown.
   `--token=SECRET` still works. Hosting: drop `--token=...` from the
   systemd unit and change the token once (`docs/hosting.md` 8.5).
+- **Jams and setlists.** Steps are now jams, recipes are setlists, and
+  Presets is Setlists, behind a new icon (a circling list) in the top
+  bar. On the command line: `--setlist`, `--save-setlist` and
+  `serve --setlists`; the old flags still work. Setlists are written as
+  `NAME.setlist.toml` with `[[jam]]` tables, and saved setlists move from
+  `~/.config/glitchrx/presets` to `setlists` on first start.
 - **Files are named glitchRx inside.** Projects say
-  `application/vnd.glitchrx.project` and recipes `format =
-  "glitchrx-recipe"`; the desktop app's id is `app.glitchrx`. Files from
+  `application/vnd.glitchrx.project` and setlists `format =
+  "glitchrx-setlist"`; the desktop app's id is `app.glitchrx`. Files from
   earlier versions still open, but files from this one need this version
   or later.
 - The mask section's "Add to mask" is now "Add mask", and the venetian
