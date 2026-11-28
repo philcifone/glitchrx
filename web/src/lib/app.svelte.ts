@@ -32,7 +32,7 @@ import { usesSeed } from './seed';
 import { shakeParams } from './shake';
 import { storageGet, storageSet } from './storage';
 import * as groups from './groups';
-import { numberSteps, stepName, stepNumber } from './stepnames';
+import { effectLabel, numberSteps, stepName, stepNumber } from './stepnames';
 import { cropRect, fitSize } from './canvas';
 import { CHANNELS_KEY, ENCODING_KEY } from './groups';
 import { toggleSmooth } from './shapes';
@@ -82,6 +82,8 @@ const DISCRETE_IDLE_MS = 120;
 /** A zoomed view that holds still this long asks for its sharp patch. */
 const VIEW_SETTLE_MS = 150;
 const RECIPE_KEY = 'glitchrx.recipe';
+/** The longest name a jam may have (MAX_NAME in recipe.rs). */
+export const MAX_JAM_NAME = 60;
 /** The open photo's server id, so a reload (iOS discards background tabs
  * often) can pick the same photo up again while the server still has it. */
 const DOC_KEY = 'glitchrx.doc';
@@ -540,8 +542,12 @@ export class App {
   // Recipe edits. `commit: false` is for live slider drags: the preview
   // follows, but history only records the value where the drag ends.
 
-  /** The recipe as the server wants it: enabled steps only, UI fields dropped. */
-  dto(): RecipeDto {
+  /**
+   * The recipe as the server wants it: enabled steps only, UI fields
+   * dropped. Jams' own names only when it is kept (`names`): a render does
+   * not need them, so renaming never re-renders.
+   */
+  dto(names = false): RecipeDto {
     const r = $state.snapshot(this.recipe);
     return {
       encoding: r.encoding,
@@ -552,10 +558,11 @@ export class App {
       ...(r.crop && r.crop_result ? { crop_result: true } : {}),
       steps: r.steps
         .filter((s) => s.enabled)
-        .map(({ effect, effect_version, seed, params, mask, pull }) => ({
+        .map(({ effect, effect_version, seed, name, params, mask, pull }) => ({
           effect,
           ...(effect_version === undefined ? {} : { effect_version }),
           seed,
+          ...(names && name ? { name } : {}),
           params,
           ...(mask ? { mask } : {}),
           ...(pull?.length ? { pull } : {}),
@@ -625,9 +632,25 @@ export class App {
     this.render('fast');
   }
 
-  /** The step's label: its effect, numbered when there are several (echo-0, echo-1). */
+  /** The step's label: its own name, or its effect numbered when there are several (echo-0, echo-1). */
   stepName(step: StepState): string {
     return stepName(step, this.recipe.steps);
+  }
+
+  /** The effect's label (echo, echo-1), shown in grey beside a jam's own name. */
+  effectLabel(step: StepState): string {
+    return effectLabel(step, this.recipe.steps);
+  }
+
+  /** Give a jam its own name (D-82); blank goes back to the effect's. */
+  renameStep(uid: string, name: string): void {
+    const s = this.step(uid);
+    if (!s) return;
+    const clean = name.replace(/\s+/g, ' ').trim().slice(0, MAX_JAM_NAME);
+    if ((s.name ?? '') === clean) return;
+    if (clean) s.name = clean;
+    else delete s.name;
+    this.changed();
   }
 
   /** Just the number part of the label ('' when the effect is there once). */
@@ -1525,7 +1548,7 @@ export class App {
    * user confirms. Returns true once saved.
    */
   async savePreset(name: string): Promise<boolean> {
-    const recipe = this.dto();
+    const recipe = this.dto(true);
     try {
       let saved: string;
       try {
@@ -2168,7 +2191,7 @@ export class App {
    * Not for presets, which belong to no photo.
    */
   private saved(): RecipeDto {
-    return { ...this.dto(), ...(this.doc ? { source: this.doc.name } : {}) };
+    return { ...this.dto(true), ...(this.doc ? { source: this.doc.name } : {}) };
   }
 
   // -------------------------------------------------------------------------

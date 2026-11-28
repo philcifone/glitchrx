@@ -161,6 +161,8 @@ export interface StepDto {
   effect: string;
   effect_version?: number;
   seed: string;
+  /** The jam's own name (D-82); absent shows the effect's. */
+  name?: string;
   /** Effect parameters, plus the step keys encoding, channels and opacity. */
   params: Record<string, string>;
   mask?: Mask;

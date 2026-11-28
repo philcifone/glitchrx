@@ -70,7 +70,8 @@
 //! steps run on (`work_size`, `scale_back`); version 5 added pull strokes;
 //! version 6 added pull pins, in a list of their own (`[[step.pin]]`, run
 //! after the strokes); version 7 put them among the strokes, in order, and
-//! added brushes; version 8 added `crop_result`. A version 6 recipe loads
+//! added brushes; version 8 added `crop_result`; version 9 a mask's `off`;
+//! version 10 a jam's own `name`. A version 6 recipe loads
 //! with its pins after its strokes, the picture it made.
 //! Older recipes load unchanged (they have none of it) and are written
 //! back as the oldest version that holds them, 7 or newer (`needed_version`). A build that only knows an older version
@@ -118,7 +119,7 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 9;
+pub const VERSION: u32 = 10;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
@@ -144,6 +145,28 @@ fn parse_channels(s: &str) -> Result<usize> {
     }
 }
 
+/// The longest name a jam may have, in characters.
+pub const MAX_NAME: usize = 60;
+
+/// A jam's own name: some text, not too long, no control characters (it is
+/// shown in one line and written into TOML).
+fn check_name(n: &str) -> Result<()> {
+    if n.trim().is_empty() {
+        return Err(Error::Recipe("a jam's name cannot be empty".into()));
+    }
+    if n.chars().count() > MAX_NAME {
+        return Err(Error::Recipe(format!(
+            "a jam's name is at most {MAX_NAME} characters"
+        )));
+    }
+    if n.chars().any(char::is_control) {
+        return Err(Error::Recipe(
+            "a jam's name cannot hold line breaks or control characters".into(),
+        ));
+    }
+    Ok(())
+}
+
 fn parse_opacity(s: &str) -> Result<f64> {
     match s.trim().parse::<f64>() {
         Ok(v) if (0.0..=1.0).contains(&v) => Ok(v),
@@ -159,6 +182,10 @@ pub struct Step {
     pub effect: String,
     pub effect_version: u32,
     pub seed: u64,
+    /// A name of the user's own for the jam (D-82; version 10). Shown in
+    /// place of the effect's; changes nothing in the picture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// Parameters as given by the user (defaults are not written out, so a
     /// recipe stays short and readable), plus the optional `encoding` and
     /// `channels` overrides.
@@ -180,6 +207,7 @@ impl Step {
             effect: effect.to_string(),
             effect_version: info.version,
             seed,
+            name: None,
             params: parse_list(effect, params)?,
             mask: None,
             pull: Vec::new(),
@@ -553,7 +581,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=9) => {}
+            Some(2..=10) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -593,9 +621,11 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result` and version 9's mask `off` (whole or one component) raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component) and version 10's `name` raise it.
     pub fn needed_version(&self) -> u32 {
-        if self.steps.iter().any(|s| {
+        if self.steps.iter().any(|s| s.name.is_some()) {
+            10
+        } else if self.steps.iter().any(|s| {
             s.mask
                 .as_ref()
                 .is_some_and(|m| m.off || m.ops.iter().any(|op| op.off))
@@ -731,6 +761,11 @@ impl Recipe {
     /// Validate and build every step.
     pub fn prepare_all(&self) -> Result<Vec<Prepared>> {
         parse_channels(&self.channels.to_string())?;
+        for s in &self.steps {
+            if let Some(n) = &s.name {
+                check_name(n)?;
+            }
+        }
         self.steps
             .iter()
             .map(|s| s.prepare(self.encoding, self.channels))
@@ -879,6 +914,26 @@ mod tests {
         assert_eq!((p[0].encoding, p[0].channels), (Encoding::S24Be, 1));
         assert_eq!((p[1].encoding, p[1].channels), (Encoding::U8, 1));
         assert_eq!(p[0].frame(), 3);
+    }
+
+    #[test]
+    fn a_jam_keeps_its_own_name_as_version_10() {
+        let mut r = Recipe::default();
+        r.steps.push(Step::new("echo", "", 1).unwrap());
+        assert!(!r.to_toml().contains("version = 10"));
+        r.steps[0].name = Some("warm wash".into());
+        let text = r.to_toml();
+        assert!(
+            text.contains("version = 10") && text.contains("name = \"warm wash\""),
+            "{text}"
+        );
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+        for bad in ["", "  ", "a\nb"] {
+            r.steps[0].name = Some(bad.into());
+            assert!(r.validate().is_err(), "{bad:?}");
+        }
+        r.steps[0].name = Some("x".repeat(MAX_NAME + 1));
+        assert!(r.validate().is_err());
     }
 
     #[test]
@@ -1249,7 +1304,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 10")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 11")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.

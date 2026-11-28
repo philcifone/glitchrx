@@ -77,6 +77,9 @@ pub struct StepDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effect_version: Option<u32>,
     pub seed: SeedText,
+    /// The jam's own name (D-82); absent shows the effect's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// Parameter overrides as text; defaults are omitted. Also carries the
     /// step keys `encoding`, `channels` and `opacity`.
     #[serde(default)]
@@ -135,6 +138,13 @@ impl RecipeDto {
                     effect: s.effect.clone(),
                     effect_version: s.effect_version.unwrap_or(info.version),
                     seed: s.seed.0,
+                    // Blank means no name of its own.
+                    name: s
+                        .name
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|n| !n.is_empty())
+                        .map(str::to_string),
                     params: s.params.clone(),
                     mask: s.mask.clone(),
                     pull: s
@@ -184,6 +194,7 @@ impl RecipeDto {
                     effect: s.effect.clone(),
                     effect_version: Some(s.effect_version),
                     seed: SeedText(s.seed),
+                    name: s.name.clone(),
                     params: s.params.clone(),
                     mask: s.mask.clone(),
                     pull: s.pull.clone(),
@@ -388,6 +399,7 @@ mod tests {
                 effect: "echo".into(),
                 effect_version: None,
                 seed: SeedText(big),
+                name: None,
                 params: BTreeMap::new(),
                 mask: None,
                 pull: Vec::new(),

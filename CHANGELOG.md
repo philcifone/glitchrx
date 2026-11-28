@@ -31,6 +31,9 @@ earlier version always open in a later one.
   ends it too.
 - Done, Cancel and Save are icons across the app: a check, an X and a
   floppy disk.
+- A jam can have its own name: in Edit mode, the pencil beside a selected
+  jam renames it, and the effect's name stays beside it in grey. Saved in
+  setlists and projects as `name` (setlist version 10, only when used).
 - The mask section's "Add to mask" is now "Add mask", and the venetian
   mask beside it is gone: the one on the step's header switches the whole
   mask.

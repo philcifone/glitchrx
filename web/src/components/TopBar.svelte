@@ -27,7 +27,7 @@
     {@const pull = !app.maskTarget}
     <div class="mode" role="status">
       <h1>{pull ? 'Pull' : 'Mask'}</h1>
-      <span class="what">Jam {t.n}: {t.step.effect}{t.step.enabled ? '' : ' (off)'}</span>
+      <span class="what">Jam {t.n}: {app.stepName(t.step)}{t.step.enabled ? '' : ' (off)'}</span>
     </div>
     <div class="actions">
       <!-- Holding the photo paints here, so comparing has its own button. -->

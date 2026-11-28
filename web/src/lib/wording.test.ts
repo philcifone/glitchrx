@@ -129,7 +129,7 @@ function leftovers(path: string, source: string): string[] {
   }
   // Text between tags, and the attributes people see or hear.
   check(markup, />([^<>]+)</g, (m) => m[1]);
-  check(markup, /\b(?:title|aria-label|placeholder|alt)="([^"]*)"/g, (m) => m[1]);
+  check(markup, /\b(?:title|aria-label|placeholder|alt|what)="([^"]*)"/g, (m) => m[1]);
   return [...new Set(found)];
 }
 

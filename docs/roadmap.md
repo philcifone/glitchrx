@@ -76,7 +76,7 @@ swept once. Done 2026-11-27 (D-80).
   Canvas cards hide; a pinned bar at the top of the pane holds "Jams" and
   a check to finish. A check also goes at the bottom, left of the dice,
   copy and trash.
-- **Renaming jams.** A jam can have its own name; in edit mode the
+- **Renaming jams** (done 2026-11-27, D-82). A jam can have its own name; in edit mode the
   effect's name shows under it in grey. One optional field in the file.
 - **The export bar moves to the top**, where "Rendering..." shows, with a
   floppy disk and a trash can in place of the words. **Cancel**, and a

@@ -46,6 +46,7 @@ export function presetForm(s: StepDto, group: Samples, recipe: Samples, samples:
     effect: s.effect,
     ...(s.effect_version === undefined ? {} : { effect_version: s.effect_version }),
     seed: s.seed,
+    ...(s.name ? { name: s.name } : {}),
     params,
     ...(s.mask ? { mask: s.mask } : {}),
   };

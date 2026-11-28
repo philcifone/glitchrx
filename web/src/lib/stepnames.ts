@@ -26,8 +26,13 @@ export function stepNumber(step: StepState, steps: StepState[]): string {
   return twins > 1 ? String(step.n ?? '') : '';
 }
 
-/** How a step is labelled in the stack: echo, or echo-0, echo-1, ... */
-export function stepName(step: StepState, steps: StepState[]): string {
+/** The effect's label: echo, or echo-0, echo-1, ... */
+export function effectLabel(step: StepState, steps: StepState[]): string {
   const n = stepNumber(step, steps);
   return n ? `${step.effect}-${n}` : step.effect;
+}
+
+/** How a step is labelled in the stack: its own name (D-82), or the effect's label. */
+export function stepName(step: StepState, steps: StepState[]): string {
+  return step.name ?? effectLabel(step, steps);
 }

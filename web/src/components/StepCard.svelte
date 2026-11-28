@@ -61,12 +61,17 @@
     <button class="name" onclick={() => app.toggleCollapsed(step.uid)} aria-expanded={open} title={info?.summary}>
       <span class="glyph"><Icon size={18} strokeWidth={1.75} /></span>
       <!-- The number in the system font: Young Serif's old-style 1 reads as "i". -->
-      <span class="label serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
+      {#if step.name}
+        <!-- A name of its own (D-82), with the effect's in grey. -->
+        <span class="label serif">{step.name}</span><span class="effect">{app.effectLabel(step)}</span>
+      {:else}
+        <span class="label serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
+      {/if}
       {#if stepEncoding}<span class="enc">{stepEncoding}</span>{/if}
     </button>
     <!-- The badge is the mask's switch (D-75). -->
     {#if step.mask}
-      <MaskToggle off={!!step.mask.off} what="this step's mask" onclick={() => app.toggleMaskOff(step.uid)} />
+      <MaskToggle off={!!step.mask.off} what="this jam's mask" onclick={() => app.toggleMaskOff(step.uid)} />
     {/if}
     {#if opacity < 1}<span class="enc">{Math.round(opacity * 100)}%</span>{/if}
     <span class="grow"></span>
@@ -257,6 +262,20 @@
     background: none;
     padding: 4px 2px;
     font-size: 1.05rem;
+  }
+
+  .label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .effect {
+    flex: none;
+    font-size: 0.8rem;
+    color: var(--fg-dim);
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
   .name:hover:not(:disabled) {
