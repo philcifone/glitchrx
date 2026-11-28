@@ -71,7 +71,8 @@ swept once. Done 2026-11-27 (D-80).
 
 **Features** (brief and an options round each, per
 `~/.claude/feature-design.md`):
-- **Editing the jam list is a focus mode on phones.** The Encoding and
+- **Editing the jam list is a focus mode on phones** (done 2026-11-27,
+  D-81, on desktop too). The Encoding and
   Canvas cards hide; a pinned bar at the top of the pane holds "Jams" and
   a check to finish. A check also goes at the bottom, left of the dice,
   copy and trash.

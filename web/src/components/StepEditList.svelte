@@ -26,6 +26,7 @@
   import SquareMinus from '@lucide/svelte/icons/square-minus';
   import Dices from '@lucide/svelte/icons/dices';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import Check from '@lucide/svelte/icons/check';
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { app } from '../lib/app.svelte';
@@ -236,6 +237,10 @@
     {/if}
   </button>
   <span class="dim count">{live.length ? `${live.length} selected` : ''}</span>
+  <!-- Done at the foot too, beside the thumb (Phil, 2026-11-27, D-81). -->
+  <button class="icon" {@attach tip} onclick={() => app.stopEditingSteps()} title="Done: back to the cards" aria-label="Done">
+    <Check size={20} strokeWidth={1.75} />
+  </button>
   <button
     class="icon"
     {@attach tip}

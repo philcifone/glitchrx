@@ -60,6 +60,9 @@
   <!-- Two cards side by side (Phil, 2026-11-25), each under its heading
        and with its own More info (2026-11-26): how the steps read the
        pixels on the left, the canvas (crop, zoom, work size) on the right. -->
+  <!-- Editing the list is a focus mode (Phil, 2026-11-27, D-81): the
+       cards and the palette step aside, and the Jams bar stays pinned. -->
+  {#if !editing}
   <div class="top" class:alone={!app.doc}>
     <div class="col">
     <h3 class="section-label">Encoding</h3>
@@ -95,6 +98,7 @@
   <div class="palette">
     <EffectPalette onpick={add} />
   </div>
+  {/if}
 
   <div class="head">
     <h2 class="section-label">Jams</h2>
@@ -394,6 +398,18 @@
 
   .head h2 {
     flex: 1;
+  }
+
+  /* In focus mode the Jams bar stays at the top of the panel while the
+     list scrolls under it; the selection bar does the same at the foot. */
+  .stack.editing .head {
+    position: sticky;
+    top: -12px; /* the panel's top padding: flush with its edge */
+    z-index: 2;
+    margin: -12px calc(-1 * var(--pad)) 0;
+    padding: 12px var(--pad) 6px calc(var(--pad) + 4px);
+    background: var(--bg);
+    border-bottom: var(--hairline);
   }
 
   .steps {
