@@ -8,8 +8,8 @@
   // cut then act on all of them.
   //
   // Icons in place of switches (Phil, 2026-11-26, D-75): the venetian mask
-  // beside each part switches that part off and on, and the one beside
-  // Add to mask the whole mask (as on the step's header). The part being
+  // beside each part switches that part off and on; the whole mask's is on
+  // the step's header. The part being
   // edited also has the apple, which hides the red overlay (rubylith) to
   // show the picture, and a check that ends editing. Trash removes a part.
   import Paintbrush from '@lucide/svelte/icons/paintbrush';
@@ -407,9 +407,8 @@
     <div class="row actions">
       <button class="plain add" onclick={() => (adding = !adding)} disabled={!usable} aria-expanded={adding}>
         <Plus size={16} strokeWidth={1.75} />
-        Add to mask
+        Add mask
       </button>
-      <MaskToggle off={!!mask.off} what="this step's mask" onclick={() => app.toggleMaskOff(uid)} />
       <span class="grow flash dim" aria-live="polite">{flash}</span>
       <button
         class="icon"

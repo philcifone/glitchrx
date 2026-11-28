@@ -1,8 +1,8 @@
 <script lang="ts">
   // The venetian mask as a switch (D-75): filled with the accent while the
   // mask is used, struck through and dim while it is off. The same control
-  // in three places: a step's header (its whole mask), the Blend section
-  // beside Add to mask (the same), and each part of the mask (that part).
+  // in two places: a step's header (its whole mask) and each part of the
+  // mask (that part).
   // The chip is small; the button around it is the touch target.
   import VenetianMask from '@lucide/svelte/icons/venetian-mask';
   import { OFF_PATHS } from '../lib/icons';

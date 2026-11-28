@@ -20,6 +20,9 @@ earlier version always open in a later one.
   "glitchrx-recipe"`; the desktop app's id is `app.glitchrx`. Files from
   earlier versions still open, but files from this one need this version
   or later.
+- The mask section's "Add to mask" is now "Add mask", and the venetian
+  mask beside it is gone: the one on the step's header switches the whole
+  mask.
 
 ## [0.3.0] - 2026-11-26
 

@@ -36,6 +36,83 @@ Agreed on 2026-11-25, to be done together with Phil's notes from the week.
   idmap, the bind mounts, the env file, the unit, the tunnel, updating and
   rolling back.
 
+## 0.4.0 (Phil's notes from the week, agreed 2026-11-27)
+
+On branch `token-and-rename` so far: the token (D-77), the file format
+names (D-78), how to say `.glrx` ("glerks"), and Add mask (below).
+
+**Names (Phil's, settled 2026-11-27).** Only what people see changes;
+the code keeps its names, and VOCAB.md maps one to the other.
+- **Steps become jams** ("jamming" the picture).
+- **Recipes become setlists**, and the Presets sheet becomes Setlists.
+  The top bar's bookmark becomes Lucide's `list-restart`.
+- **Projects stay projects.** (`.glrx` is said "glerks"; no other use of
+  the word.)
+- **In the file:** setlists say `format = "glitchrx-setlist"` (D-78's
+  `glitchrx-recipe` never shipped) and write each jam as `[[jam]]`; both
+  older forms (`glitcharaxia-recipe`, `[[step]]`) still read.
+- **Command line:** new flags (`--setlist`, `--save-setlist`, ...) with the
+  old ones kept as hidden aliases.
+- **Sweep:** every label, tooltip, aria label, notice and server error
+  message, the README and the CLI help. A test that fails on a leftover
+  "step" or "recipe" in user-facing text.
+
+**Icons across the app** (Claude builds, Phil reviews): a check for Done,
+a floppy disk (Lucide `save`) for Save, an X for Cancel. Each keeps its
+name in a tooltip and an aria label. After the rename, so the labels are
+swept once.
+
+**Tweaks.**
+- Done: the mask section's button reads "Add mask", and the venetian
+  mask beside it is gone (the step header's does the same job).
+
+**Features** (brief and an options round each, per
+`~/.claude/feature-design.md`):
+- **Editing the jam list is a focus mode on phones.** The Encoding and
+  Canvas cards hide; a pinned bar at the top of the pane holds "Jams" and
+  a check to finish. A check also goes at the bottom, left of the dice,
+  copy and trash.
+- **Renaming jams.** A jam can have its own name; in edit mode the
+  effect's name shows under it in grey. One optional field in the file.
+- **The export bar moves to the top**, where "Rendering..." shows, with a
+  floppy disk and a trash can in place of the words. **Cancel**, and a
+  **progress bar**: per jam ("jam 3 of 7"), then an indeterminate bar
+  while encoding. An AVIF encode cannot be stopped once started; cancel
+  then discards the result when it finishes.
+- **More info on encodings and effects**, behind the More info chevron:
+  what each encoding was for (mu-law and A-law were telephone
+  companding), and what the effect would do to sound. Claude drafts the
+  text, Phil edits; only where it earns its place.
+
+**Effects.**
+- **Invert gains color modes** (Phil: into the existing invert, all of
+  them, top priority): GIMP's invert, linear invert (in linear light),
+  value invert (HSV), hue invert (rotate 180 degrees), saturation invert,
+  lightness invert keeping the color (LAB L), solarize (invert above a
+  threshold), and per-channel invert. Today's invert stays the default
+  mode, byte for byte.
+- **Audacity effects, the half without an FFT:** Tremolo, Ring
+  modulation, Flanger, Chorus, Generate Noise, Generate Tone.
+- **The palette reorganization** (see More Audacity effects) comes with
+  them: mock it up with Phil first.
+
+**After 0.4.0.**
+- **The docs and showcase site** (Astro): docs, a gallery with an easy
+  way to add pictures, hosting, contributing, licensing, about; plus a
+  glossary of Phil's words, the `.glrx` spec page, what's new, install,
+  and an FAQ. Informal but informative, styled like the app.
+- **0.5:** the shared FFT and the effects that need it (Change Pitch,
+  Paulstretch, Noise Reduction, Filter Curve EQ, Change Tempo, Sliding
+  Stretch).
+- **Groups of jams:** a parent jam holding others, with its own on/off,
+  mask and opacity. A file format change; full design first.
+- **Several pictures**, in this order: a library of mask cutouts to place
+  on other photos as a jam; an "image" jam that blends in a second photo;
+  only then tabs, linked edits or a project inside a project. Vocoder
+  waits for this.
+- **Odd uses of ordinary tools** as a batch: wild curves, posterize,
+  channel swaps, levels on one channel.
+
 ## For Phil before sharing
 
 - **Rewrite the README in your own voice.** It is accurate but written as
