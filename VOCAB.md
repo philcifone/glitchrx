@@ -196,6 +196,10 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Icon toggle (toggle button).** A button that keeps a state, shown by its look (filled or struck through) and announced with `aria-pressed`. The venetian mask and the apple are icon toggles; the iOS-style pill is a **switch**. Reach for an icon toggle when a badge that shows a state can also change it.
 - **Segmented control (tabs).** A row of joined buttons, one chosen: Paint in / Paint out, Add / Subtract / Intersect. Better than a dropdown for a few short options, since all of them show at once.
 - **Stretched link.** A CSS technique: a button's `::after` covers its whole row, so the row is one big target, while the other controls in the row sit above it (`z-index`). Used where a row needs to be tappable but also holds buttons, since HTML does not allow a button inside a button.
+- **Camera Control.** Apple's name for the sapphire button on the side of the iPhone 16 and later (Phil: "the iPhone side camera button"). A light press brings up an on-screen **overlay** on the edge beside it, an edge tab, the shape Phil wants for the effect palette's button (0.4.0 mock-up).
+- **Edge tab.** A control flush with a screen edge whose ends curve out to meet it in an S (a **reverse curve**; its hollow half is also called an inverse fillet), so it looks grown out of the edge. CSS `border-radius` only rounds corners outwards, so the shape is an SVG path.
+- **Scrim.** The dimming layer behind an open sheet, drawer or menu; tapping it closes what is open.
+- **Spring animation.** Motion driven by a simulated spring (stiffness and damping) instead of a fixed duration and curve: it can overshoot a little and settle, and when interrupted it carries on from where it is. CSS can approximate one with a `linear()` easing; Svelte has `Spring` in `svelte/motion`.
 - **svelte-check / vitest.** The frontend's type checker and unit-test runner. Both are part of the gate once web dependencies are installed.
 - **tokio.** The async runtime under axum.
 - **Vite.** The frontend build tool: it compiles the Svelte app into `web/dist` and runs the hot-reload dev server.
