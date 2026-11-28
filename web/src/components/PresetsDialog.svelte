@@ -2,6 +2,8 @@
   // Presets: recipes saved on the server under a name, shared by every
   // device that uses it. Tap one to use it (undo brings the old recipe
   // back), or add its steps to the current recipe.
+  import Save from '@lucide/svelte/icons/save';
+  import Check from '@lucide/svelte/icons/check';
   import ListPlus from '@lucide/svelte/icons/list-plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { app } from '../lib/app.svelte';
@@ -39,7 +41,7 @@
 <dialog bind:this={dialog} aria-labelledby="presets-title">
   <div class="head">
     <h2 id="presets-title">Setlists</h2>
-    <button class="plain" onclick={() => dialog.close()}>Done</button>
+    <button class="icon" onclick={() => dialog.close()} title="Done" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
   </div>
 
   <div class="body">
@@ -54,7 +56,7 @@
         spellcheck="false"
         aria-label="Setlist name"
       />
-      <button class="primary" type="submit" disabled={!canSave}>Save</button>
+      <button class="primary" type="submit" disabled={!canSave} title="Save" aria-label="Save"><Save size={20} strokeWidth={1.75} /></button>
     </form>
     <p class="dim small note">
       Jams, settings, seeds and masks, saved on this glitchrx server, so every device using it sees them.

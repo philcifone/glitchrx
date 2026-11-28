@@ -63,7 +63,7 @@ the code keeps its names, and VOCAB.md maps one to the other.
 **Icons across the app** (Claude builds, Phil reviews): a check for Done,
 a floppy disk (Lucide `save`) for Save, an X for Cancel. Each keeps its
 name in a tooltip and an aria label. After the rename, so the labels are
-swept once.
+swept once. Done 2026-11-27 (D-80).
 
 **Tweaks.**
 - Done: the mask section's button reads "Add mask", and the venetian

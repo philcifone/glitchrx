@@ -3,6 +3,7 @@
   // being painted it becomes an edit bar, as in iOS: what is being masked,
   // undo/redo (used constantly while painting) and Done. Nothing floats
   // over the photo, and Open and Export wait until painting is done.
+  import Check from '@lucide/svelte/icons/check';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import ListRestart from '@lucide/svelte/icons/list-restart';
   import Download from '@lucide/svelte/icons/download';
@@ -57,7 +58,8 @@
       <button
         class="primary"
         onclick={() => (pull ? app.stopPulling() : app.stopMasking())}
-        title={pull ? 'Finish pulling (Enter)' : 'Finish painting (Enter)'}>Done</button
+        title={pull ? 'Done pulling (Enter)' : 'Done painting (Enter)'}
+        aria-label="Done"><Check size={20} strokeWidth={2} /></button
       >
     </div>
   {:else}

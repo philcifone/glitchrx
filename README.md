@@ -111,7 +111,7 @@ To use it from your phone, see [Running it on a server or for a phone](#running-
 
 ### The screen
 
-- **Top bar:** Open, Setlists, Undo, Redo, Export, Settings. While you paint a mask or pull, it becomes an edit bar instead: what you are working on, compare, undo, redo and **Done**.
+- **Top bar:** Open, Setlists, Undo, Redo, Export, Settings. Throughout, a check means Done, an X Cancel and a floppy disk Save. While you paint a mask or pull, it becomes an edit bar instead: what you are working on, compare, undo, redo and the check (**Done**).
 - **The photo.** Above the jams, two cards: **Encoding** (the encoding and channels) on the left; **Canvas** (crop, zoom and the work size) on the right. More info at the foot of each explains it.
 - **The jams:** a card per effect, top to bottom, in the order they run. On a phone the effect palette sits behind the floating **+** button.
 - **Status bar:** the photo's name and size, how long the last render took, and whether the view is approximate or exact.
@@ -132,7 +132,7 @@ Icon-only buttons show their name when you hold them on a phone (with a mouse, h
 - **Sliders** mark their default with a small tick and snap onto it; double tap a slider to go back to the default. Fields without a slider have a reset arrow.
 - **Shake** (the shuffle arrows at the top of a jam's settings) rolls its settings at random, within the useful range; placement and encoding stay.
 - **Placement:** every effect starts on the whole picture. The **Bands** switch scatters it in seeded bands instead and shows `hits`, `len` and the seed. Dragging the region's two handles shades the preview outside the band. **Re-roll** (the dice beside the seed) picks a new seed, which moves where the bands land; it is greyed out when nothing is random.
-- **Collapse and Edit mode:** the double caret beside Jams folds every card shut or opens them all. The pencil (or holding a jam's header) shows every jam on one line; a held jam starts out selected (a green ring). Tap the circles to select more, then re-roll, duplicate or remove them together; drag the grip on the right to reorder. Hold a row (or tap Done) to go back. With nothing selected, the dice re-rolls every jam.
+- **Collapse and Edit mode:** the double caret beside Jams folds every card shut or opens them all. The pencil (or holding a jam's header) shows every jam on one line; a held jam starts out selected (a green ring). Tap the circles to select more, then re-roll, duplicate or remove them together; drag the grip on the right to reorder. Hold a row (or tap the check) to go back. With nothing selected, the dice re-rolls every jam.
 
 ### Blend and masks
 
@@ -180,7 +180,7 @@ The gear: light, dark or system appearance; the **library folder** (what Open br
 
 **pull** is a jam you draw instead of set: drag on the photo and the pixels under your finger come along, as Photoshop's Liquify does. Like any jam it switches on and off, takes a mask and an opacity, and moves in the stack. Adding one starts pulling straight away.
 
-Its card has two tools, **Draw** and **Pins**. Tapping one starts pulling with it, and while the photo is taking your strokes that tool turns green; **Done** in the top bar stops. One finger draws, two fingers zoom and pan.
+Its card has two tools, **Draw** and **Pins**. Tapping one starts pulling with it, and while the photo is taking your strokes that tool turns green; the check (**Done**) in the top bar stops. One finger draws, two fingers zoom and pan.
 
 - **Draw:** drag to pull. Strokes belong to **brushes**: your first stroke starts one and selects it, and the strokes after it join it, with its size and strength, until you tap **New**. Each stroke has a small marker where it ends; tap one to select its brush, and Size and Strength then change all of its strokes together. The **Markers** switch hides them.
 - **Pins:** a grid lies over the photo (its spacing, and dots, lines or nothing, are settings). Drag a grid point to pick it up and put it down elsewhere; the picture stretches smoothly around it. Drag a pin again to move it further or change its direction, or back home to remove it. The selected pin is green and larger, and Size changes it alone.

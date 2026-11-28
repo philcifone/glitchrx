@@ -11,6 +11,7 @@
   // One name, at the top, for every way of saving (Phil, 2026-11-24):
   // Download, Save next to original and Save As. The suggestion follows the
   // folder and format until the name is typed over.
+  import Check from '@lucide/svelte/icons/check';
   import Download from '@lucide/svelte/icons/download';
   import Save from '@lucide/svelte/icons/save';
   import Folder from '@lucide/svelte/icons/folder';
@@ -168,7 +169,7 @@
 <dialog bind:this={dialog} aria-labelledby="export-title">
   <div class="head">
     <h2 id="export-title">Export</h2>
-    <button class="plain" onclick={() => dialog.close()}>Done</button>
+    <button class="icon" onclick={() => dialog.close()} title="Done" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
   </div>
 
   <div class="body">

@@ -26,6 +26,8 @@ earlier version always open in a later one.
   "glitchrx-setlist"`; the desktop app's id is `app.glitchrx`. Files from
   earlier versions still open, but files from this one need this version
   or later.
+- Done, Cancel and Save are icons across the app: a check, an X and a
+  floppy disk.
 - The mask section's "Add to mask" is now "Add mask", and the venetian
   mask beside it is gone: the one on the step's header switches the whole
   mask.

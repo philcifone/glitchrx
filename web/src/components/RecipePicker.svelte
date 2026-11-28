@@ -3,6 +3,7 @@
   // the library and export folders, newest first, with those made on the
   // open photo at the top. No file picker, which on iOS cannot see the
   // server's folders anyway.
+  import X from '@lucide/svelte/icons/x';
   import FileText from '@lucide/svelte/icons/file-text';
   import * as api from '../lib/api';
   import { app } from '../lib/app.svelte';
@@ -53,7 +54,7 @@
   <div class="head">
     <span></span>
     <h2 id="recipes-title">Saved setlists</h2>
-    <button class="plain" onclick={() => dialog.close()}>Cancel</button>
+    <button class="icon" onclick={() => dialog.close()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
   </div>
   <div class="body">
     {#if error}
@@ -98,7 +99,7 @@
     border-bottom: var(--hairline);
   }
 
-  .head .plain {
+  .head .icon {
     justify-self: end;
   }
 

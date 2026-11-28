@@ -3,6 +3,8 @@
   // Data choices), the effect palette, and the steps in order. On phones
   // the palette moves into a sheet behind a floating "+" button, so the
   // steps get the room.
+  import X from '@lucide/svelte/icons/x';
+  import Check from '@lucide/svelte/icons/check';
   import Plus from '@lucide/svelte/icons/plus';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -97,7 +99,7 @@
   <div class="head">
     <h2 class="section-label">Jams</h2>
     {#if editing}
-      <button class="plain strong" onclick={() => app.stopEditingSteps()} title="Back to the cards (or hold a jam)">Done</button>
+      <button class="icon" onclick={() => app.stopEditingSteps()} title="Done: back to the cards (or hold a jam)" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
     {:else if app.recipe.steps.length}
       <!-- Fold every card shut or open them all, and Edit mode, which
            holding a step also starts (Phil, 2026-11-25). -->
@@ -195,7 +197,7 @@
 <dialog class="add-sheet" bind:this={sheet} onclick={backdrop} aria-labelledby="add-title">
   <div class="sheet-head">
     <h2 id="add-title">Add an effect</h2>
-    <button class="plain" onclick={() => sheet.close()}>Cancel</button>
+    <button class="icon" onclick={() => sheet.close()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
   </div>
   <div class="sheet-body">
     <EffectPalette onpick={add} />
@@ -392,10 +394,6 @@
 
   .head h2 {
     flex: 1;
-  }
-
-  .strong {
-    font-weight: 600;
   }
 
   .steps {
