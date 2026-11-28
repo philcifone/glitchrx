@@ -45,9 +45,43 @@ export function groupEffects(effects: EffectInfo[]): Group[] {
   })).filter((g) => g.effects.length > 0);
 }
 
-/** Whether the step's encoding and channels apply to this effect. */
+/** Whether the step's encoding and channels can apply to this effect (in some mode). */
 export function usesSamples(e: EffectInfo | undefined): boolean {
   return e?.group !== 'pixel' && e?.group !== 'adjust';
+}
+
+/**
+ * Effects with modes that change which settings apply (D-84): invert's
+ * color modes work on whole pixels, so the encoding does not apply, and
+ * its channel and threshold only mean something in some modes. Mirrors
+ * the effect's own `on_pixels` (crates/glitchrx-core/src/effects/invert.rs).
+ */
+const MODES: Record<string, { param: string; samples: string[]; only: Record<string, string[]> }> = {
+  invert: {
+    param: 'mode',
+    samples: ['samples'],
+    only: { channel: ['negative', 'linear', 'solarize'], threshold: ['solarize'] },
+  },
+};
+
+/** The step's mode, or its default (undefined for effects without modes). */
+function modeOf(e: EffectInfo, params: Record<string, string>): string | undefined {
+  const m = MODES[e.id];
+  if (!m) return undefined;
+  return params[m.param] ?? e.params.find((p) => p.name === m.param)?.default;
+}
+
+/** Whether this step, in its current mode, uses the encoding and channels. */
+export function stepUsesSamples(e: EffectInfo | undefined, params: Record<string, string>): boolean {
+  if (!e || !usesSamples(e)) return false;
+  const mode = modeOf(e, params);
+  return mode === undefined || MODES[e.id].samples.includes(mode);
+}
+
+/** Whether a setting applies to this step in its current mode. */
+export function paramShown(e: EffectInfo, name: string, params: Record<string, string>): boolean {
+  const only = MODES[e.id]?.only[name];
+  return !only || only.includes(modeOf(e, params) ?? '');
 }
 
 /**

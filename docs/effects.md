@@ -130,9 +130,9 @@ glitchrx --amplify gain=12,hits=6 photo.jpg
 
 ## invert
 
-Flip every sample upside down.
+Flip every sample upside down, or invert the colors in one of seven ways.
 
-With `u8` this is close to a photographic negative. With `s8` and the multi-byte encodings the flip happens around a different point in each byte, so only some channels or some brightness ranges invert.
+`samples` (the default) is Audacity's Invert: every sample flips around the encoding's silence point. With `u8` this is close to a photographic negative; with `s8` and the multi-byte encodings the flip happens around a different point in each byte, so only some channels or some brightness ranges invert. The other modes invert colors and work on whole pixels, so the encoding and channels do not apply. `negative` is GIMP's Invert: 255 minus each value. `linear` inverts the light itself rather than its sRGB encoding, so midtones come out light. `value` inverts HSV brightness and keeps hue and saturation: black turns white and bright pure colors turn black. `hue` turns every color halfway round the wheel and keeps its lightness. `saturation` makes vivid colors grey and greys vivid red. `lightness` inverts CIELAB lightness: light and dark swap while the colors stay. `solarize` inverts only the values at or above `threshold`, as in the darkroom. `channel` limits `negative`, `linear` and `solarize` to one color.
 
 Follows Audacity's Invert. Version: 2.
 
@@ -140,6 +140,9 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
+| `mode` | `samples` | the audio (samples) or the colors |
+| `channel` | `rgb` | all three colors, or one (negative, linear, solarize) |
+| `threshold` | `128` | values at or above it invert (solarize) |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
 | `len` | `4%` | length of each window (%, rows, px or bytes); unused when hits=0 |

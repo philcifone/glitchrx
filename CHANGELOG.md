@@ -31,6 +31,10 @@ earlier version always open in a later one.
   ends it too.
 - Done, Cancel and Save are icons across the app: a check, an X and a
   floppy disk.
+- **Invert gains seven color modes** beside today's (still the default):
+  negative, linear, value, hue, saturation, lightness and solarize, with a
+  channel to invert one color and a threshold for solarize. They work on
+  whole pixels, so the encoding does not apply.
 - More info on every jam card: what the effect does and how its settings
   play, folded away until tapped. The Encoding card's note says what an
   encoding is.

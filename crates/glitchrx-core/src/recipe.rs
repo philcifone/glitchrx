@@ -369,7 +369,7 @@ impl Prepared {
     /// whole pixels, so for them a frame is one pixel, and windows (which
     /// are whole frames from the start of the raster) cover whole pixels.
     pub fn frame(&self) -> usize {
-        if self.info.group.on_pixels() {
+        if self.info.group.on_pixels() || self.effect.on_pixels() {
             3
         } else {
             self.encoding.width() * self.channels

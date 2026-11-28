@@ -57,6 +57,13 @@ const BLOCK: usize = 1 << 16;
 pub trait Effect: Send + Sync {
     /// Process one window. `rng` is this hit's own random stream.
     fn run(&self, w: &mut Window<'_>, rng: &mut Rng) -> Result<()>;
+
+    /// True if this step works on whole RGB pixels although its effect's
+    /// group works on samples: invert's color modes (D-84). Its windows
+    /// then start on whole pixels, as a pixel effect's do.
+    fn on_pixels(&self) -> bool {
+        false
+    }
 }
 
 /// A streaming sample processor; a fresh one is made for every window and

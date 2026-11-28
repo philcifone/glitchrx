@@ -369,6 +369,28 @@ fn seeds_matter_exactly_when_something_is_random() {
 /// BLAKE3 of decode-then-bend for every effect at its defaults in every
 /// encoding (and `u8` in stereo and in three channels). Any change here means the output for an
 /// existing recipe changed: bump that effect's `version`.
+/// Invert's color modes work on whole pixels: the encoding and channels
+/// change nothing, and their bands start on pixel boundaries (D-84).
+#[test]
+fn invert_color_modes_ignore_the_encoding() {
+    let base = decode("baseline-420.jpg").raster;
+    for mode in ["negative", "hue", "lightness"] {
+        let list = format!("mode={mode},hits=9,len=3%");
+        let mut want = base.clone();
+        recipe("invert", &list, 7, Encoding::U8)
+            .apply(&mut want)
+            .unwrap();
+        for enc in [Encoding::S16Le, Encoding::S24Be, Encoding::ULaw] {
+            let mut out = base.clone();
+            let mut r = recipe("invert", &list, 7, enc);
+            r.channels = 2;
+            r.apply(&mut out).unwrap();
+            assert!(out.bytes == want.bytes, "{mode} in {enc}");
+        }
+        assert!(want.bytes != base.bytes, "{mode} changed nothing");
+    }
+}
+
 #[test]
 fn golden_hashes() {
     let base = decode("baseline-420.jpg").raster;
@@ -401,6 +423,32 @@ fn golden_hashes() {
         r.apply(&mut out).unwrap();
         hashes.insert(
             format!("{}/u8-rgb", e.id),
+            blake3::hash(&out.bytes).to_hex().to_string(),
+        );
+    }
+    // Invert's color modes (D-84), in seeded bands, which start on whole
+    // pixels. The encoding does not matter to them (tested below); s16le,
+    // whose frames are 2 bytes, would tear pixels if it did.
+    for mode in [
+        "negative",
+        "linear",
+        "value",
+        "hue",
+        "saturation",
+        "lightness",
+        "solarize",
+    ] {
+        let mut out = base.clone();
+        recipe(
+            "invert",
+            &format!("mode={mode},hits=6,len=5%"),
+            0xC0FFEE,
+            Encoding::S16Le,
+        )
+        .apply(&mut out)
+        .unwrap();
+        hashes.insert(
+            format!("invert-{mode}/hits"),
             blake3::hash(&out.bytes).to_hex().to_string(),
         );
     }

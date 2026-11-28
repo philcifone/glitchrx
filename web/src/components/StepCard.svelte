@@ -12,7 +12,7 @@
   import { app, CHANNELS_KEY, ENCODING_KEY } from '../lib/app.svelte';
   import { iconFor } from '../lib/icons';
   import { hold, tip } from '../lib/hold';
-  import { shakes, usesSamples } from '../lib/palette';
+  import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
   import type { Channels, StepState } from '../lib/types';
   import ParamField from './ParamField.svelte';
@@ -31,7 +31,15 @@
   // Photoshop); its other settings (channel) stay ordinary fields.
   const LEVEL_POINTS = ['black', 'white', 'gamma', 'out_black', 'out_white'];
   const levels = $derived(step.effect === 'levels' ? own.filter((p) => LEVEL_POINTS.includes(p.name)) : []);
-  const fields = $derived(levels.length ? own.filter((p) => !LEVEL_POINTS.includes(p.name)) : own);
+  // Settings that apply in the step's current mode only (invert's channel
+  // and threshold, D-84) hide in the others.
+  const fields = $derived(
+    (levels.length ? own.filter((p) => !LEVEL_POINTS.includes(p.name)) : own).filter((p) =>
+      paramShown(info!, p.name, step.params),
+    ),
+  );
+  /** The encoding and channels apply: not to pixel effects, nor to invert's color modes. */
+  const samples = $derived(stepUsesSamples(info, step.params));
   const placement = $derived(info?.params.filter((p) => p.placement) ?? []);
   /** Drawn by hand (pull): strokes take the place of placement and seed. */
   const drawn = $derived(!!info?.strokes);
@@ -69,7 +77,7 @@
       {:else}
         <span class="label serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
       {/if}
-      {#if stepEncoding}<span class="enc">{stepEncoding}</span>{/if}
+      {#if stepEncoding && samples}<span class="enc">{stepEncoding}</span>{/if}
     </button>
     <!-- The badge is the mask's switch (D-75). -->
     {#if step.mask}
@@ -109,7 +117,7 @@
             {#if !info.audacity.startsWith('none')}<span class="from">In Audacity: {info.audacity}.</span>{/if}
           </MoreInfo>
         </section>
-        {#if usesSamples(info)}
+        {#if samples}
         <div class="sample">
           <label>
             <span>Encoding</span>
@@ -136,6 +144,9 @@
             </select>
           </label>
         </div>
+        {:else if usesSamples(info)}
+        <!-- Invert in a color mode (D-84): say why the pickers went away. -->
+        <p class="dim pixels-note">Color modes work on whole pixels: Encoding doesn't apply.</p>
         {/if}
         {#if drawn}
         <PullSection {step} />
@@ -207,6 +218,11 @@
 </article>
 
 <style>
+  .pixels-note {
+    margin: 0 4px;
+    font-size: 0.8rem;
+  }
+
   .num {
     font-family: var(--font);
     font-variant-numeric: lining-nums tabular-nums;

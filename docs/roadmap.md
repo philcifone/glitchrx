@@ -89,7 +89,7 @@ swept once. Done 2026-11-27 (D-80).
   text, Phil edits; only where it earns its place.
 
 **Effects.**
-- **Invert gains color modes** (Phil: into the existing invert, all of
+- **Invert gains color modes** (done 2026-11-27, D-84; Phil: into the existing invert, all of
   them, top priority): GIMP's invert, linear invert (in linear light),
   value invert (HSV), hue invert (rotate 180 degrees), saturation invert,
   lightness invert keeping the color (LAB L), solarize (invert above a

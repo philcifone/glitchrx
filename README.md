@@ -268,7 +268,7 @@ A distance of whole pixels keeps colors. `phase=1` or `phase=2` adds one or two 
 | `delay` | Delay | A fixed number of crisp repeats |
 | `reverb` | Reverb | A haze of overlapping ghosts (Freeverb) |
 | `amplify` | Amplify | Gain in dB, with clipping |
-| `invert` | Invert | Flips samples; close to a negative with `u8` |
+| `invert` | Invert | Flips samples; close to a negative with `u8`. Or `mode=` one of seven color inversions: negative, linear, value, hue, saturation, lightness, solarize |
 | `bitcrush` | (plug-ins) | Fewer levels per sample: banding |
 | `backwards` | Reverse | Mirrors stretches of the picture |
 | `shift` | cut and paste | Slides bands sideways |
