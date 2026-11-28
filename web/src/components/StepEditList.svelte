@@ -448,7 +448,9 @@
     width: 100%;
     min-height: 30px;
     padding: 2px 8px;
-    font-size: 1rem;
+    /* 16px, not 1rem (15px): iOS zooms into a field with smaller text and
+       stays zoomed (app.css sets this for fields, but this rule outranks it). */
+    font-size: 16px;
     background: var(--fill);
     border: none;
     border-radius: 8px;
