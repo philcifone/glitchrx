@@ -277,6 +277,7 @@
     <div class="scrim" onclick={() => setOpen(false)}></div>
 
     <nav class="col effects" aria-label="{listedGroup?.label ?? ''} effects" inert={!edgeTab.open || picked === null}>
+      <div class="section-label title" aria-hidden="true">Effect</div>
       {#if listedGroup}
         {#key listed}
           {#each listedGroup.effects as e (e.id)}
@@ -291,6 +292,7 @@
     </nav>
 
     <nav class="col groups" aria-label="Effect groups" inert={!edgeTab.open}>
+      <div class="section-label title" aria-hidden="true">Type</div>
       {#each groups as g (g.id)}
         {@const Icon = groupIconFor(g.id)}
         <button class="it" class:on={picked === g.id} aria-pressed={picked === g.id} onclick={() => pickGroup(g.id)}>
@@ -559,6 +561,14 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
+  }
+
+  /* Each column's title, above its buttons (Phil, 2026-11-28). */
+  .title {
+    flex: none;
+    padding: 4px 0 2px;
+    text-align: center;
+    font-size: 0.62rem;
   }
 
   /* The groups: just left of the tab, in from past the edge, behind it. */

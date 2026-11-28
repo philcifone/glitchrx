@@ -23,7 +23,6 @@ import ArrowDownWideNarrow from '@lucide/svelte/icons/arrow-down-wide-narrow';
 import HandGrab from '@lucide/svelte/icons/hand-grab';
 import Sparkles from '@lucide/svelte/icons/sparkles';
 import ChartColumn from '@lucide/svelte/icons/chart-column';
-import Spline from '@lucide/svelte/icons/spline';
 import Palette from '@lucide/svelte/icons/palette';
 import SunMoon from '@lucide/svelte/icons/sun-moon';
 import Waves from '@lucide/svelte/icons/waves';
@@ -35,7 +34,9 @@ import AudioLines from '@lucide/svelte/icons/audio-lines';
 import Binary from '@lucide/svelte/icons/binary';
 import Blend from '@lucide/svelte/icons/blend';
 import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
-import Contrast from '@lucide/svelte/icons/contrast';
+import Aperture from '@lucide/svelte/icons/aperture';
+import ChartBellCurve from '@lucide/svelte/icons/chart-bell-curve';
+import CurvesIcon from '../components/CurvesIcon.svelte';
 import Vibrate from '@lucide/svelte/icons/vibrate';
 import Radio from '@lucide/svelte/icons/radio';
 import Wind from '@lucide/svelte/icons/wind';
@@ -66,10 +67,11 @@ const ICONS: Record<string, IconComponent> = {
   pixelsort: ArrowDownWideNarrow,
   pull: HandGrab,
   // Phase 5c adjustments: more literal, as photo tools are: a histogram for
-  // levels, a spline for curves, a palette for hue and saturation, and sun
+  // levels, an S curve for curves, a palette for hue and saturation, and sun
   // and moon for tinting highlights and shadows.
   levels: ChartColumn,
-  curves: Spline,
+  // A photo editor's S curve on chart axes (Phil, 2026-11-28).
+  curves: CurvesIcon as IconComponent,
   hsl: Palette,
   balance: SunMoon,
   // The filters (D-71), provisional until Phil picks: soft waves for
@@ -100,11 +102,11 @@ export const iconFor = (effect: string): IconComponent => ICONS[effect] ?? Spark
 // where they meet), a grid for pixels, and the contrast disc for adjust.
 const GROUP_ICONS: Record<string, IconComponent> = {
   audio: AudioLines,
-  modulation: Waves,
+  modulation: ChartBellCurve,
   data: Binary,
   filter: Blend,
   pixel: Grid3x3,
-  adjust: Contrast,
+  adjust: Aperture,
 };
 
 /** The effect group's icon; groups added later fall back to sparkles. */

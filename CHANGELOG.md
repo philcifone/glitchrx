@@ -79,6 +79,9 @@ earlier version always open in a later one.
   mark it, then tap others to mark them too and remove them all with the
   trash. Scrolling past the editor no longer adds points, and the editor is
   a little smaller so it fits on a phone.
+- The palette's columns are titled **Type** and **Effect**, on phones and
+  desktops. Adjust has an aperture for its icon, Modulation a bell curve,
+  and curves a photo editor's S curve.
 - The add tab waits while a keyboard or screen reader is on it, and
   tucks away a few seconds after focus moves on.
 - The mask section's "Add to mask" is now "Add mask", and the venetian

@@ -100,6 +100,7 @@
   <div class="scrim" onclick={() => close()}></div>
 
   <div class="groups" inert={hidden}>
+    <div class="section-label title" aria-hidden="true">Type</div>
     {#each groups as g (g.id)}
       {@const Icon = groupIconFor(g.id)}
       <button
@@ -129,7 +130,7 @@
     bind:this={menu}
   >
     {#if listedGroup}
-      <h3 class="section-label">{listedGroup.label}</h3>
+      <h3 class="section-label">Effect</h3>
       {#key listed}
         <div class="list">
           {#each listedGroup.effects as e (e.id)}
@@ -197,6 +198,14 @@
     flex-direction: column;
     gap: 2px;
     transition: opacity 0.2s ease;
+  }
+
+  /* The column's title, as on the phone's add tab (Phil, 2026-11-28). */
+  .title {
+    flex: none;
+    padding: 2px 0 4px;
+    text-align: center;
+    font-size: 0.62rem;
   }
 
   .hidden .groups {
