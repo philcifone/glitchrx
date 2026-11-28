@@ -8,6 +8,8 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
 ### Added
 
 - **Six effects from Audacity and its plug-ins.** `tremolo` swells and
@@ -77,9 +79,19 @@ earlier version always open in a later one.
   mark it, then tap others to mark them too and remove them all with the
   trash. Scrolling past the editor no longer adds points, and the editor is
   a little smaller so it fits on a phone.
+- The add tab waits while a keyboard or screen reader is on it, and
+  tucks away a few seconds after focus moves on.
 - The mask section's "Add to mask" is now "Add mask", and the venetian
   mask beside it is gone: the one on the step's header switches the whole
   mask.
+
+### Security
+
+- **Pictures over 200 megapixels are refused** from the size in their
+  header, before decoding. A small file can claim a huge picture (a
+  "decompression bomb") and used to make the server run out of memory;
+  now it gets a clear message instead. Real photos, up to medium-format
+  cameras' 100 megapixels, are unaffected.
 
 ## [0.3.0] - 2026-11-26
 
@@ -161,7 +173,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/USER/glitchrx/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/USER/glitchrx/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/USER/glitchrx/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/USER/glitchrx/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/USER/glitchrx/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/USER/glitchrx/compare/v0.1.0...v0.2.0
