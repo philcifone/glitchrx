@@ -31,6 +31,9 @@ earlier version always open in a later one.
   ends it too.
 - Done, Cancel and Save are icons across the app: a check, an X and a
   floppy disk.
+- More info on every jam card: what the effect does and how its settings
+  play, folded away until tapped. The Encoding card's note says what an
+  encoding is.
 - A jam can have its own name: in Edit mode, the pencil beside a selected
   jam renames it, and the effect's name stays beside it in grey. Saved in
   setlists and projects as `name` (setlist version 10, only when used).

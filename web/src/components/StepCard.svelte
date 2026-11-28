@@ -20,6 +20,8 @@
   import BlendSection from './BlendSection.svelte';
   import PullSection from './PullSection.svelte';
   import MaskToggle from './MaskToggle.svelte';
+  import MoreInfo from './MoreInfo.svelte';
+  import { ticks } from '../lib/ticks';
 
   let { step, index }: { step: StepState; index: number } = $props();
 
@@ -100,6 +102,12 @@
           {#if levels.length}
             <LevelsField uid={step.uid} specs={levels} params={step.params} />
           {/if}
+          <!-- What the effect does and how its settings play (2026-11-27):
+               the same write-up as docs/effects.md, folded away. -->
+          <MoreInfo>
+            {#each ticks(`${info.summary} ${info.details}`) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}
+            {#if !info.audacity.startsWith('none')}<span class="from">In Audacity: {info.audacity}.</span>{/if}
+          </MoreInfo>
         </section>
         {#if usesSamples(info)}
         <div class="sample">

@@ -53,6 +53,18 @@
   function backdrop(e: MouseEvent) {
     if (e.target === sheet) sheet.close();
   }
+
+  /** Where each encoding comes from in audio, for its More info (D-83). */
+  const ORIGIN: Record<string, string> = {
+    u8: 'In audio: 8-bit WAV files and early PC sound cards.',
+    s8: 'In audio: Amiga samples and the trackers that played them.',
+    s16le: 'In audio: CD quality, and most WAV files.',
+    s16be: 'In audio: AIFF files; the same as s16le with the two bytes swapped.',
+    s24le: 'In audio: studio recording depth, in WAV files.',
+    s24be: 'In audio: studio recording depth, in AIFF files.',
+    ulaw: 'In audio: telephone lines in North America and Japan (G.711), which give quiet sounds more of the 8 bits.',
+    alaw: 'In audio: telephone lines in Europe and most of the world (G.711), a close cousin of ulaw.',
+  };
 </script>
 
 <div class="wrap">
@@ -86,7 +98,10 @@
         {/each}
       </div>
       {#if current}
-        <MoreInfo>{cap(current.describe)}. Any jam can override it.</MoreInfo>
+        <MoreInfo>
+          {cap(current.describe)}. {ORIGIN[current.id] ?? ''} The encoding decides which bytes make one audio sample and
+          where its silence sits, so the same jam looks different in each. Any jam can override it.
+        </MoreInfo>
       {/if}
     </section>
     </div>

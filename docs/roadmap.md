@@ -83,8 +83,8 @@ swept once. Done 2026-11-27 (D-80).
   **progress bar**: per jam ("jam 3 of 7"), then an indeterminate bar
   while encoding. An AVIF encode cannot be stopped once started; cancel
   then discards the result when it finishes.
-- **More info on encodings and effects**, behind the More info chevron:
-  what each encoding was for (mu-law and A-law were telephone
+- **More info on encodings and effects** (done 2026-11-27, D-83), behind
+  the More info chevron: what each encoding was for (mu-law and A-law were telephone
   companding), and what the effect would do to sound. Claude drafts the
   text, Phil edits; only where it earns its place.
 
