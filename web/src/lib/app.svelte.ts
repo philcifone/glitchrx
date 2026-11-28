@@ -82,6 +82,23 @@ const DISCRETE_IDLE_MS = 120;
 /** A zoomed view that holds still this long asks for its sharp patch. */
 const VIEW_SETTLE_MS = 150;
 const RECIPE_KEY = 'glitchrx.recipe';
+
+/** An export under way (D-85), as the server last reported it. */
+export interface ExportRun {
+  /** The id the server knows it by. */
+  id: string;
+  stage: 'render' | 'encode';
+  /** Jams done, of `total` (0 until the server says). */
+  done: number;
+  total: number;
+  /** What to say while encoding (the format), fixed when it starts. */
+  encodeLabel: string;
+}
+
+/** A fresh export id: 16 hex digits. Not crypto.randomUUID, which plain-http LAN pages lack. */
+function exportId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
 /** The longest name a jam may have (MAX_NAME in recipe.rs). */
 export const MAX_JAM_NAME = 60;
 /** The open photo's server id, so a reload (iOS discards background tabs
@@ -229,8 +246,13 @@ export class App {
   fullView = $state(false);
 
   busy = $state(false);
-  /** A long-running action (upload, export) in progress, for the UI to show. */
+  /** A long-running action (opening a photo) in progress, for the UI to show. */
   working = $state<string | null>(null);
+  /** The export under way (D-85): what the pill at the top of the photo shows. */
+  exportRun = $state<ExportRun | null>(null);
+  /** How the last export ended ("Saved ..."), shown in the pill for a moment. */
+  exportNote = $state<string | null>(null);
+  private exportNoteTimer: ReturnType<typeof setTimeout> | undefined;
   renderMs = $state<number | null>(null);
   /** The picture on screen came from the results kept in the browser. */
   remembered = $state(false);
@@ -2064,63 +2086,115 @@ export class App {
     return `${name.replace(/\.[^.]*$/, '')}-glitch`;
   }
 
-  /** What the status bar says while an export renders and encodes. */
-  private exporting(opts: ExportOptions): string {
-    if (opts.project) return 'Rendering and packing the project';
-    return opts.format === 'avif' ? 'Rendering and encoding AVIF (slow)' : 'Rendering full resolution';
+  /** What the export pill says once the jams are done (D-85). */
+  private encodeLabel(opts: ExportOptions): string {
+    if (opts.project) return 'Packing the project';
+    return opts.format === 'avif' ? 'Encoding AVIF (slow)' : `Encoding ${opts.format.toUpperCase()}`;
+  }
+
+  /** What the export pill says now. */
+  exportLabel(): string {
+    const r = this.exportRun;
+    if (!r) return '';
+    if (r.stage === 'encode') return r.encodeLabel;
+    return r.total ? `Jam ${Math.min(r.done + 1, r.total)} of ${r.total}` : 'Rendering';
+  }
+
+  /**
+   * Run one export with progress and cancel (D-85). `go` gets the export's
+   * id for the server, and `live`, false once the user cancelled: check it
+   * before doing anything with the result. Errors after a cancel are
+   * nobody's business; others show as usual.
+   */
+  private async exporting(opts: ExportOptions, go: (job: string, live: () => boolean) => Promise<void>): Promise<void> {
+    if (this.exportRun) {
+      this.flash('An export is already running');
+      return;
+    }
+    const id = exportId();
+    this.exportRun = { id, stage: 'render', done: 0, total: 0, encodeLabel: this.encodeLabel(opts) };
+    this.exportNote = null;
+    const live = () => this.exportRun?.id === id;
+    // Ask how far it has got four times a second; one answer at a time.
+    let asking = false;
+    const timer = setInterval(async () => {
+      if (asking) return;
+      asking = true;
+      try {
+        const p = await api.exportProgress(id);
+        if (p && this.exportRun?.id === id) Object.assign(this.exportRun, p);
+      } catch {
+        // A missed answer only delays the bar.
+      } finally {
+        asking = false;
+      }
+    }, 250);
+    try {
+      await go(id, live);
+    } catch (e) {
+      if (live()) this.fail(e);
+    } finally {
+      clearInterval(timer);
+      if (live()) this.exportRun = null;
+    }
+  }
+
+  /** Stop the export under way: the pill goes at once, and nothing is saved. */
+  cancelExport(): void {
+    const r = this.exportRun;
+    if (!r) return;
+    this.exportRun = null;
+    api.cancelExport(r.id).catch(() => {
+      // The server may have finished already; nothing to undo then.
+    });
+  }
+
+  /** How an export ended, in the pill for a few seconds. */
+  private exported(note: string): void {
+    this.exportNote = note;
+    clearTimeout(this.exportNoteTimer);
+    this.exportNoteTimer = setTimeout(() => (this.exportNote = null), 4000);
   }
 
   async download(opts: ExportOptions): Promise<void> {
     const doc = this.doc;
     if (!doc) return;
-    this.working = this.exporting(opts);
-    try {
-      const link = await api.exportLink(doc.id, this.saved(), opts);
+    await this.exporting(opts, async (job, live) => {
+      const link = await api.exportLink(doc.id, this.saved(), opts, job);
+      if (!live()) return;
       // A phone that can share it gets the share sheet; anything else
       // downloads the link, named by the server.
       if (api.shareFiles(new File([], link.name, { type: api.mimeOf(opts) }))) {
-        this.ready = await api.fetchLink(link);
+        const file = await api.fetchLink(link);
+        if (live()) this.ready = file;
       } else {
         api.follow(link);
-        this.flash(`Downloaded ${link.name}`);
+        this.exported(`Downloaded ${link.name}`);
       }
-    } catch (e) {
-      this.fail(e);
-    } finally {
-      this.working = null;
-    }
+    });
   }
 
   /** Desktop app: the system's Save dialog, then a full-resolution render. */
   async saveAs(opts: ExportOptions, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
     if (!doc) return;
-    this.working = this.exporting(opts);
-    try {
-      const r = await api.saveAs(doc.id, this.saved(), opts, withRecipe);
-      if (r) {
+    await this.exporting(opts, async (job, live) => {
+      const r = await api.saveAs(doc.id, this.saved(), opts, withRecipe, job);
+      if (r && live()) {
         const names = r.saved.map((p) => p.split('/').pop());
-        this.flash(`Saved ${names.join(', ')}${r.skipped.length ? `; ${r.skipped.join('; ')}` : ''}`);
+        this.exported(`Saved ${names.join(', ')}`);
+        if (r.skipped.length) this.flash(r.skipped.join('; '));
       }
-    } catch (e) {
-      this.fail(e);
-    } finally {
-      this.working = null;
-    }
+    });
   }
 
   async saveOnServer(opts: ExportOptions, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
     if (!doc) return;
-    this.working = this.exporting(opts);
-    try {
-      const saved = await api.saveOnServer(doc.id, this.saved(), opts, withRecipe);
-      this.flash(`Saved ${saved.join(', ')}`);
-    } catch (e) {
-      this.fail(e);
-    } finally {
-      this.working = null;
-    }
+    await this.exporting(opts, async (job, live) => {
+      const saved = await api.saveOnServer(doc.id, this.saved(), opts, withRecipe, job);
+      if (live()) this.exported(`Saved ${saved.join(', ')}`);
+    });
   }
 
   /**
@@ -2131,23 +2205,19 @@ export class App {
   async saveTo(opts: ExportOptions, folder: string, name: string, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
     if (!doc) return;
-    this.working = this.exporting(opts);
-    try {
+    await this.exporting(opts, async (job, live) => {
       let saved: string[];
       try {
-        saved = await api.saveTo(doc.id, this.saved(), opts, folder, name, withRecipe);
+        saved = await api.saveTo(doc.id, this.saved(), opts, folder, name, withRecipe, job);
       } catch (e) {
         if (!(e instanceof ReplaceableError)) throw e;
         const file = /\.glrx$/i.test(name) ? name : `${name}.glrx`;
         if (!confirm(`Update ${file}?\n\nIt is replaced with these jams. The photo inside it stays as it is.`)) return;
-        saved = await api.saveTo(doc.id, this.saved(), { ...opts, replace: true }, folder, name, withRecipe);
+        if (!live()) return;
+        saved = await api.saveTo(doc.id, this.saved(), { ...opts, replace: true }, folder, name, withRecipe, job);
       }
-      this.flash(`Saved ${saved.join(', ')}`);
-    } catch (e) {
-      this.fail(e);
-    } finally {
-      this.working = null;
-    }
+      if (live()) this.exported(`Saved ${saved.join(', ')}`);
+    });
   }
 
   // -------------------------------------------------------------------------

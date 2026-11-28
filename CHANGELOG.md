@@ -31,6 +31,10 @@ earlier version always open in a later one.
   ends it too.
 - Done, Cancel and Save are icons across the app: a check, an X and a
   floppy disk.
+- **The export bar**: exports show at the top of the photo, counting the
+  jams with a progress line, then encoding, with an X to cancel (nothing
+  is saved). On a phone the finished file waits there behind a floppy
+  disk and a trash can, in place of the status bar's Save and Discard.
 - **Invert gains seven color modes** beside today's (still the default):
   negative, linear, value, hue, saturation, lightness and solarize, with a
   channel to invert one color and a threshold for solarize. They work on

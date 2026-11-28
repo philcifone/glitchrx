@@ -165,7 +165,8 @@ While you change things, the preview runs the setlist on a copy of the photo shr
 - **Name** at the top: one name for every way of saving. It suggests the next free name (`photo-glitch`, `photo-glitch-1`, ...) until you type your own.
 - **Picture or Project.** A picture is the finished image; a [project](#projects) keeps the original and every jam to open again later.
 - **Formats:** TIFF, PNG, JPEG (with quality), WebP (quality, or lossless) or AVIF (quality and speed; slow). Your choice is remembered on each device. Lossy formats smooth fine glitch texture a little.
-- **Download** to this device. On a phone, the **Save** button in the status bar then opens the share sheet (Save Image, Save to Files, AirDrop).
+- **Download** to this device. On a phone, the floppy disk at the top of the photo then opens the share sheet (Save Image, Save to Files, AirDrop); the trash can discards it.
+- While it renders, the bar at the top of the photo counts the jams ("Jam 3 of 7"), then encodes; the X cancels, and nothing is saved.
 - **Save next to original** puts it beside the photo in the library, under the name you typed, adding `-1`, `-2` if that is taken.
 - **Save As** into any folder in the server user's home folder. **New folder** makes one on the spot.
 - **Also save the setlist beside it** writes the jams as a small `.setlist.toml` next to a picture, so you can continue later.

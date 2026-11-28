@@ -80,7 +80,7 @@
       <button class="icon" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
         <Redo2 size={18} strokeWidth={1.75} />
       </button>
-      <button class="primary" onclick={onexport} disabled={!app.doc} title="Export" aria-label="Export">
+      <button class="primary" onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
         <Download size={18} strokeWidth={2} />
         <span class="label">Export</span>
       </button>

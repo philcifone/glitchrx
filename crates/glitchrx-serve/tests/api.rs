@@ -506,6 +506,85 @@ async fn browse_open_and_save_never_overwrite() {
     );
 }
 
+/// An export cancelled by the page (D-85) answers 499 and writes nothing,
+/// even when the cancel came before the export did.
+#[tokio::test]
+async fn a_cancelled_export_writes_nothing() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().canonicalize().unwrap();
+    fs::write(root.join("photo.jpg"), fixture("baseline-444.jpg")).unwrap();
+    let app = app(Some(root.clone()), None);
+    let (_, _, b) = send(
+        &app,
+        post_json("/api/docs/open", json!({"path": "photo.jpg"})),
+    )
+    .await;
+    let id = json_of(&b)["id"].as_str().unwrap().to_string();
+
+    // Nothing under way by that id yet; ids are plain.
+    let (s, _, _) = send(
+        &app,
+        Request::get("/api/exports/j1").body(Body::empty()).unwrap(),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _, _) = send(&app, post_json("/api/exports/a.b/cancel", json!({}))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    for (n, route) in ["save", "export"].iter().enumerate() {
+        let job = format!("j{n}");
+        let (s, _, _) = send(
+            &app,
+            post_json(&format!("/api/exports/{job}/cancel"), json!({})),
+        )
+        .await;
+        assert_eq!(s, StatusCode::NO_CONTENT);
+        let (s, _, b) = send(
+            &app,
+            post_json(
+                &format!("/api/docs/{id}/{route}"),
+                json!({"recipe": sample_recipe(), "format": "jpeg", "job": job, "link": true, "with_recipe": true}),
+            ),
+        )
+        .await;
+        assert_eq!(s.as_u16(), 499, "{route}: {}", String::from_utf8_lossy(&b));
+        // Ended, so no longer tracked.
+        let (s, _, _) = send(
+            &app,
+            Request::get(format!("/api/exports/{job}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+        assert_eq!(s, StatusCode::NOT_FOUND);
+    }
+    let left: Vec<_> = fs::read_dir(&root)
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(left, ["photo.jpg"]);
+
+    // The same export with an id nobody cancelled goes through.
+    let (s, _, b) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/save"),
+            json!({"recipe": sample_recipe(), "format": "jpeg", "job": "j9"}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    let (s, _, _) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/save"),
+            json!({"recipe": sample_recipe(), "format": "jpeg", "job": "no/slash"}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
 #[tokio::test]
 async fn save_needs_root_and_a_server_file() {
     let tmp = tempfile::tempdir().unwrap();

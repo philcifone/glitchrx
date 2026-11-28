@@ -20,7 +20,6 @@ use glitchrx_core::io::{
     WriteError, auto_output, base_stem, project_output, write_output, write_project,
 };
 use glitchrx_core::project::{self, Project};
-use glitchrx_core::recipe::NEVER;
 use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +28,7 @@ use crate::dialogs::Dialogs;
 use crate::docs::{Doc, Store, random_hex};
 use crate::downloads::Downloads;
 use crate::dto::{self, DocDto, RecipeDto};
+use crate::jobs::{self, Job, JobGuard, Jobs};
 use crate::presets::{PresetError, PresetInfo, Presets};
 use crate::recipes;
 use crate::render::{self, Format};
@@ -71,6 +71,8 @@ pub struct AppState {
     launch: std::sync::Mutex<Option<PathBuf>>,
     /// Finished exports waiting behind a download link (see `downloads`).
     pub downloads: Downloads,
+    /// Exports under way: their progress and cancel (see `jobs`, D-85).
+    pub exports: Arc<Jobs>,
 }
 
 impl AppState {
@@ -86,6 +88,7 @@ impl AppState {
             presets: None,
             launch: std::sync::Mutex::new(None),
             downloads: Downloads::default(),
+            exports: Arc::default(),
         }
     }
 
@@ -147,6 +150,8 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/{id}/save-as", post(save_as))
         .route("/docs/{id}/save-to", post(save_to))
         .route("/docs/{id}/suggest", post(suggest_name))
+        .route("/exports/{id}", get(export_progress))
+        .route("/exports/{id}/cancel", post(export_cancel))
         .route("/downloads", post(stash_download))
         .route("/downloads/{id}/{name}", get(fetch_download))
         .route("/settings", get(get_settings).put(put_settings))
@@ -207,6 +212,9 @@ impl From<Error> for ApiError {
         let code = match e {
             Error::UnknownFormat | Error::Unsupported(_) => StatusCode::UNSUPPORTED_MEDIA_TYPE,
             Error::Malformed(_) | Error::Project(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            // nginx's "client closed request": the page asked to stop (an
+            // export, D-85) and is not waiting for this answer.
+            Error::Cancelled => StatusCode::from_u16(499).unwrap_or(StatusCode::CONFLICT),
             _ => StatusCode::BAD_REQUEST,
         };
         ApiError(code, e.to_string())
@@ -953,9 +961,22 @@ struct ExportRequest {
     /// the link, instead of the bytes (see `downloads`).
     #[serde(default)]
     link: bool,
+    /// The page's id for this export, to ask its progress or cancel it
+    /// (D-85); none for callers that only wait.
+    #[serde(default)]
+    job: Option<String>,
 }
 
 impl ExportRequest {
+    /// Track this export's progress under the page's id, if it gave one.
+    fn track(&self, st: &AppState) -> ApiResult<Option<JobGuard>> {
+        match self.job.as_deref() {
+            None => Ok(None),
+            Some(id) if jobs::valid_id(id) => Ok(Some(st.exports.start(id))),
+            Some(_) => Err(ApiError::bad("an export id is letters, digits, - and _")),
+        }
+    }
+
     /// The file extension of what is written.
     fn ext(&self) -> &'static str {
         if self.project {
@@ -1016,39 +1037,44 @@ fn export_name(doc_name: &str, ext: &str) -> String {
 }
 
 /// What an export writes: the picture, or a project holding the original,
-/// the recipe and a preview of the same render.
+/// the recipe and a preview of the same render. With a job, it reports
+/// its progress there and stops when the job is cancelled (D-85).
 fn output_bytes(
     doc: &Doc,
     recipe: &Recipe,
     req: &ExportRequest,
     settings: &codec::EncodeSettings,
+    job: Option<&Job>,
 ) -> ApiResult<Vec<u8>> {
-    if !req.project {
-        return export_bytes(doc, recipe, req.format, settings);
+    let cancel = || job.is_some_and(|j| j.cancelled());
+    let progress = |done: usize, total: usize| {
+        if let Some(j) = job {
+            j.rendered(done, total);
+        }
+    };
+    let bent = doc.render_full_with(recipe, &cancel, &progress)?;
+    if let Some(j) = job {
+        j.encoding();
     }
-    let bent = doc.render_full(recipe, NEVER)?;
     let full = (doc.image.raster.width, doc.image.raster.height);
     let raster = recipe.finish(bent.as_ref().clone(), full);
-    let preview = project::preview(&raster, doc.image.icc.as_deref())?;
-    Ok(Project::new(recipe.clone(), &doc.name, &doc.file, Some(preview))?.to_bytes()?)
-}
-
-/// Bend the full image and encode it, keeping the color profile.
-fn export_bytes(
-    doc: &Doc,
-    recipe: &Recipe,
-    format: Format,
-    settings: &codec::EncodeSettings,
-) -> ApiResult<Vec<u8>> {
-    let bent = doc.render_full(recipe, NEVER)?;
-    let full = (doc.image.raster.width, doc.image.raster.height);
-    let raster = recipe.finish(bent.as_ref().clone(), full);
-    Ok(codec::encode_with(
-        &raster,
-        format.into(),
-        doc.image.icc.as_deref(),
-        settings,
-    )?)
+    let bytes = if req.project {
+        let preview = project::preview(&raster, doc.image.icc.as_deref())?;
+        Project::new(recipe.clone(), &doc.name, &doc.file, Some(preview))?.to_bytes()?
+    } else {
+        codec::encode_with(
+            &raster,
+            req.format.into(),
+            doc.image.icc.as_deref(),
+            settings,
+        )?
+    };
+    // An encode cannot be stopped part way (AVIF's encoder has no way to):
+    // one cancelled while it ran is thrown away here, unwritten.
+    if cancel() {
+        return Err(Error::Cancelled.into());
+    }
+    Ok(bytes)
 }
 
 /// `Content-Disposition` for a download named `name`. RFC 6266: an ASCII
@@ -1101,8 +1127,9 @@ async fn export(
         Some(n) => file_name(n, req.ext())?,
         None => download_name(&doc, req.project, req.ext()),
     };
+    let job = req.track(&st)?;
     blocking(move || {
-        let bytes = output_bytes(&doc, &recipe, &req, &settings)?;
+        let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
         if req.link {
             let link = link_to(&st, name, req.mime().to_string(), bytes);
             return Ok(Json(link).into_response());
@@ -1118,6 +1145,27 @@ async fn export(
             .into_response())
     })
     .await
+}
+
+/// How far an export has got (D-85). Not found: it has not started yet,
+/// or has ended (its own request then answers).
+async fn export_progress(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<jobs::Progress>> {
+    st.exports
+        .progress(&id)
+        .map(Json)
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "no export under way by that id"))
+}
+
+/// Stop an export (D-85). Nothing it would have written is written.
+async fn export_cancel(State(st): State<Shared>, Path(id): Path<String>) -> ApiResult<StatusCode> {
+    if !jobs::valid_id(&id) {
+        return Err(ApiError::bad("an export id is letters, digits, - and _"));
+    }
+    st.exports.cancel(&id);
+    Ok(StatusCode::NO_CONTENT)
 }
 
 #[derive(Deserialize)]
@@ -1218,8 +1266,9 @@ async fn save(
         .as_deref()
         .map(|n| file_name(n, req.ext()))
         .transpose()?;
+    let job = req.track(&st)?;
     blocking(move || {
-        let bytes = output_bytes(&doc, &recipe, &req, &settings)?;
+        let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
         let conflict = |e: WriteError| ApiError::new(StatusCode::CONFLICT, e.to_string());
         if req.replace {
             // Over the project itself (D-63); the GUI asked first.
@@ -1339,6 +1388,7 @@ async fn save_as(
     let doc = find(&st, &id)?;
     let recipe = req.recipe.to_recipe()?;
     let settings = req.settings()?;
+    let job = req.track(&st)?;
     blocking(move || {
         let ext = req.ext();
         let (dir, name) = match &doc.source {
@@ -1361,7 +1411,7 @@ async fn save_as(
         // An uploaded photo has no file on disk; an empty path matches
         // nothing, so only the "never the input" check is skipped.
         let source = doc.source.clone().unwrap_or_default();
-        let bytes = output_bytes(&doc, &recipe, &req, &settings)?;
+        let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
         // The dialog asked before replacing; a project may even replace
         // the one it came from (D-63), a photo never.
         let written = if req.project {
@@ -1621,8 +1671,9 @@ async fn save_to(
         }
         return Ok(res);
     }
+    let job = export.track(&st)?;
     blocking(move || {
-        let bytes = output_bytes(&doc, &recipe, &export, &encode)?;
+        let bytes = output_bytes(&doc, &recipe, &export, &encode, job.as_deref())?;
         let conflict = |e: WriteError| ApiError::new(StatusCode::CONFLICT, e.to_string());
         let write = |path: &std::path::Path, data: &[u8]| {
             write_output(&source, path, data, false).map_err(conflict)

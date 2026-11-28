@@ -205,8 +205,21 @@ export interface DownloadLink {
 }
 
 /** Full-resolution export, held behind a download link. */
-export async function exportLink(docId: string, recipe: RecipeDto, opts: ExportOptions): Promise<DownloadLink> {
-  return json<DownloadLink>(await postJson(`/api/docs/${docId}/export`, { recipe, ...opts, link: true }));
+export async function exportLink(docId: string, recipe: RecipeDto, opts: ExportOptions, job?: string): Promise<DownloadLink> {
+  return json<DownloadLink>(await postJson(`/api/docs/${docId}/export`, { recipe, ...opts, link: true, job }));
+}
+
+/** How far export `id` has got (D-85); null when it is not (or no longer) under way. */
+export async function exportProgress(id: string): Promise<{ stage: 'render' | 'encode'; done: number; total: number } | null> {
+  const res = await fetch(`/api/exports/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  return json(res);
+}
+
+/** Stop export `id` (D-85); nothing it would have written is written. */
+export async function cancelExport(id: string): Promise<void> {
+  const res = await fetch(`/api/exports/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  if (!res.ok) await fail(res);
 }
 
 /** A small file made here (a recipe), held behind a download link. */
@@ -239,11 +252,13 @@ export async function saveOnServer(
   recipe: RecipeDto,
   opts: ExportOptions,
   withRecipe: boolean,
+  job?: string,
 ): Promise<string[]> {
   const res = await postJson(`/api/docs/${docId}/save`, {
     recipe,
     ...opts,
     with_recipe: withRecipe,
+    job,
   });
   return (await json<{ saved: string[] }>(res)).saved;
 }
@@ -260,8 +275,9 @@ export async function saveTo(
   folder: string,
   name: string,
   withRecipe: boolean,
+  job?: string,
 ): Promise<string[]> {
-  const res = await postJson(`/api/docs/${docId}/save-to`, { recipe, ...opts, folder, name, with_recipe: withRecipe });
+  const res = await postJson(`/api/docs/${docId}/save-to`, { recipe, ...opts, folder, name, with_recipe: withRecipe, job });
   if (res.status === 409 && res.headers.get('x-replaceable')) {
     let msg = 'already exists';
     try {
@@ -327,8 +343,9 @@ export async function saveAs(
   recipe: RecipeDto,
   opts: ExportOptions,
   withRecipe: boolean,
+  job?: string,
 ): Promise<SavedAs | null> {
-  const res = await postJson(`/api/docs/${docId}/save-as`, { recipe, ...opts, with_recipe: withRecipe });
+  const res = await postJson(`/api/docs/${docId}/save-as`, { recipe, ...opts, with_recipe: withRecipe, job });
   if (res.status === 204) return null;
   return json<SavedAs>(res);
 }

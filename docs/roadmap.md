@@ -78,7 +78,7 @@ swept once. Done 2026-11-27 (D-80).
   copy and trash.
 - **Renaming jams** (done 2026-11-27, D-82). A jam can have its own name; in edit mode the
   effect's name shows under it in grey. One optional field in the file.
-- **The export bar moves to the top**, where "Rendering..." shows, with a
+- **The export bar moves to the top** (done 2026-11-27, D-85), where "Rendering..." shows, with a
   floppy disk and a trash can in place of the words. **Cancel**, and a
   **progress bar**: per jam ("jam 3 of 7"), then an indeterminate bar
   while encoding. An AVIF encode cannot be stopped once started; cancel
