@@ -1,8 +1,8 @@
 <script lang="ts">
   // The step stack: the recipe-wide sample settings (Audacity's Import Raw
-  // Data choices), the effect palette, and the steps in order. On phones
-  // the palette moves behind the add tab on the right edge (EdgeTab, D-86),
-  // so the steps get the room.
+  // Data choices) and the steps in order. Effects are added from the rail
+  // at the window's right edge on a desktop (EffectRail, D-87, through
+  // `add` below) and from the add tab on a phone (EdgeTab, D-86).
   import Check from '@lucide/svelte/icons/check';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -15,7 +15,6 @@
   import { app } from '../lib/app.svelte';
   import { revealIn } from '../lib/scroll';
   import { CHANNEL_CHOICES } from '../lib/channels';
-  import EffectPalette from './EffectPalette.svelte';
   import EdgeTab from './EdgeTab.svelte';
   import { edgeTab } from '../lib/edgetab.svelte';
   import StepCard from './StepCard.svelte';
@@ -39,8 +38,8 @@
   /** The panel's area: the add tab sits at its foot. */
   let wrap = $state<HTMLDivElement>();
 
-  /** Add a step and bring its card into view. */
-  async function add(effect: string) {
+  /** Add a step and bring its card into view. Also the rail's way in. */
+  export async function add(effect: string) {
     app.addStep(effect);
     await tick();
     revealIn(list?.lastElementChild);
@@ -112,9 +111,6 @@
     {/if}
   </div>
 
-  <div class="palette">
-    <EffectPalette onpick={add} />
-  </div>
   {/if}
 
   <div class="head">
@@ -193,7 +189,7 @@
       {/if}
     {:else}
       <li class="dim none">
-        No jams yet. <span class="wide-only">Pick an effect above</span><span class="phone-only">Tap + on the right edge to add an effect</span>;
+        No jams yet. <span class="wide-only">Pick a group on the right, then an effect</span><span class="phone-only">Tap + on the right edge to add an effect</span>;
         jams run top to bottom.
       </li>
     {/each}
@@ -287,12 +283,6 @@
 
 
 
-  .palette {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-  }
-
   /* The wrapper: the add tab is measured against it. */
   .wrap {
     flex: 1;
@@ -307,7 +297,6 @@
   }
 
   @media (max-width: 760px) {
-    .palette,
     .wide-only {
       display: none;
     }

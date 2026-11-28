@@ -14,15 +14,17 @@ import type { EffectGroup, EffectInfo } from './types';
 export interface Group {
   id: EffectGroup;
   label: string;
+  /** What the group holds, in a line (the desktop rail's tooltip). */
+  about: string;
   effects: EffectInfo[];
 }
 
-const GROUPS: { id: EffectGroup; label: string }[] = [
-  { id: 'audio', label: 'Audio' },
-  { id: 'data', label: 'Data' },
-  { id: 'filter', label: 'Filters' },
-  { id: 'pixel', label: 'Pixel' },
-  { id: 'adjust', label: 'Adjust' },
+const GROUPS: { id: EffectGroup; label: string; about: string }[] = [
+  { id: 'audio', label: 'Audio', about: 'Like their Audacity namesakes: they listen to the samples and add to them' },
+  { id: 'data', label: 'Data', about: 'The bytes as data: flipped, crushed, reversed, moved around' },
+  { id: 'filter', label: 'Filters', about: 'Keep or remove detail by its size, as an equalizer does' },
+  { id: 'pixel', label: 'Pixel', about: 'Whole pixels, in two dimensions' },
+  { id: 'adjust', label: 'Adjust', about: 'Photo tools: levels, curves, hue and saturation, color balance' },
 ];
 
 /** Picker order inside each group; effects not listed go last. */
@@ -43,6 +45,7 @@ export function groupEffects(effects: EffectInfo[]): Group[] {
   return GROUPS.map((g) => ({
     id: g.id,
     label: g.label,
+    about: g.about,
     effects: effects.filter((e) => (e.group ?? 'audio') === g.id).sort((a, b) => rank(a.id) - rank(b.id)),
   })).filter((g) => g.effects.length > 0);
 }

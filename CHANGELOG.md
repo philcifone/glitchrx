@@ -50,8 +50,12 @@ earlier version always open in a later one.
   sliver of it shows with a chevron: pull it out, or tap. Its + opens a
   column of effect groups, then the group's effects beside it. The cards
   make room as it comes out, and it tucks away again once a jam is added
-  or after a few seconds unused. With no jams yet it stays out. Desktops
-  keep the palette in the panel.
+  or after a few seconds unused. With no jams yet it stays out.
+- **The effect rail** (desktops). The effect groups sit in a slim rail at
+  the window's right edge, in place of the palette above the jams, which
+  get the panel's full height. A group opens a menu beside it with each
+  effect's name and what it does; shift-click adds several. Arrow keys,
+  Enter and Escape work in it.
 - The mask section's "Add to mask" is now "Add mask", and the venetian
   mask beside it is gone: the one on the step's header switches the whole
   mask.

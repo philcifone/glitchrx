@@ -100,8 +100,7 @@ swept once. Done 2026-11-27 (D-80).
 - **The palette reorganization** (see More Audacity effects) comes with
   them. Begun: phones have the add tab (D-86, done), its groups column
   ready for more groups. Still to do: splitting Audio as the new effects
-  arrive, and the desktop's version, a tool rail on the right edge or a
-  task bar under the jams (Phil to pick; mock it up first).
+  arrive. The desktop's version is the effect rail (D-87, done).
 
 **After 0.4.0.**
 - **The docs and showcase site** (Astro, in `site/` in this repo, so docs
