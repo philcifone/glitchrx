@@ -95,12 +95,12 @@ swept once. Done 2026-11-27 (D-80).
   lightness invert keeping the color (LAB L), solarize (invert above a
   threshold), and per-channel invert. Today's invert stays the default
   mode, byte for byte.
-- **Audacity effects, the half without an FFT:** Tremolo, Ring
-  modulation, Flanger, Chorus, Generate Noise, Generate Tone.
-- **The palette reorganization** (see More Audacity effects) comes with
-  them. Begun: phones have the add tab (D-86, done), its groups column
-  ready for more groups. Still to do: splitting Audio as the new effects
-  arrive. The desktop's version is the effect rail (D-87, done).
+- **Audacity effects, the half without an FFT** (done 2026-11-28, D-89):
+  Tremolo, Ring modulation, Flanger, Chorus, Generate Noise, Generate
+  Tone. Their icons are provisional until Phil picks.
+- **The palette reorganization** (done 2026-11-28): the add tab on phones
+  (D-86), the effect rail on desktops (D-87), and six groups with a new
+  Modulation (D-89). Revisit as the FFT effects arrive.
 
 **After 0.4.0.**
 - **The docs and showcase site** (Astro, in `site/` in this repo, so docs
@@ -293,7 +293,7 @@ Filters palette group.
 8. **Noise Reduction.** Used for its artifacts: smeary, watercolor-like
    blocks. Needs the FFT and a "noise profile" (a region of the picture,
    or the whole of it).
-9. **Tremolo.** A wave on the volume: regular bands of light and dark that
+9. **Tremolo.** (Done in 0.4.0, D-89.) A wave on the volume: regular bands of light and dark that
    drift across the rows. Audacity's waveforms: sine, triangle, sawtooth,
    inverse sawtooth and square (the square gives hard stripes).
 
@@ -303,18 +303,18 @@ Filters palette group.
    another's shapes. The first two-input effect: it needs a way to pick
    the second picture (a recipe path, a project asset) and a home for it
    in `.glrx` projects.
-2. **Ring modulation.** Multiplying by a carrier wave: hard, regular
+2. **Ring modulation.** (Done in 0.4.0, D-89.) Multiplying by a carrier wave: hard, regular
    stripes and moire. (A Nyquist plug-in in Audacity, not built in.)
-3. **Flanger and Chorus.** Short delays that sway: wavy, doubled ghosts,
+3. **Flanger and Chorus.** (Done in 0.4.0, D-89.) Short delays that sway: wavy, doubled ghosts,
    a cousin of phaser. (Plug-ins in Audacity.)
 4. **Sliding Stretch.** Speed or pitch that changes along the window: a
    gradient from intact to smeared, which masks only approximate today.
 5. **Change Tempo.** Stretch without changing pitch, inside a window.
    Close to Paulstretch at small amounts; try both and keep one if they
    look alike.
-6. **Generate Noise, mixed in.** Grain in the data domain (white, pink,
+6. **Generate Noise, mixed in.** (Done in 0.4.0, D-89.) Grain in the data domain (white, pink,
    brown noise), seeded.
-7. **Generate Tone, mixed in.** A stripe or moire pattern laid over the
+7. **Generate Tone, mixed in.** (Done in 0.4.0, D-89.) A stripe or moire pattern laid over the
    photo (sine, square, sawtooth, at a chosen period in rows or px).
 
 **Low priority: rarely wanted results, listed for completeness**
@@ -333,7 +333,10 @@ Filters palette group.
 - **Auto Duck, Truncate Silence.** Need a second track or change length;
   probably not worth adapting.
 
-**Organizing the palette.** Today it has four groups (Audio, Data, Pixel,
+**Organizing the palette.** Since 0.4.0 it has six groups: Audio,
+Modulation, Data, Filters, Pixel and Adjust (D-89), the GUI's own, so an
+effect can sit where it looks at home without changing how it works.
+The plan below was the starting point. Before that it had four groups (Audio, Data, Pixel,
 Adjust) in rows of five. With up to twenty more effects, Audio alone
 would run to five rows. Plan before building: split Audio into smaller
 groups, for example

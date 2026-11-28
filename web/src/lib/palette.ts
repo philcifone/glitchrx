@@ -1,6 +1,10 @@
 // How the effect picker groups effects.
 //
-// The server says which group each effect is in. "Audio" effects behave
+// The server says which group each effect is in, which also decides how
+// it reads the picture (samples, or whole pixels). The picker's groups
+// mostly follow it, but not always (Phil, 2026-11-28): a few effects sit
+// where they look at home, without changing how they work (`SHELF`), and
+// Modulation exists only here, to keep Audio from overflowing. "Audio" effects behave
 // like their Audacity namesakes: they listen to the samples and add to them
 // (repeats, ghosts, gain). "Data" effects treat the bytes as data: flipping,
 // crushing, reversing, moving them around. "Pixel" effects are not audio at
@@ -11,29 +15,53 @@
 
 import type { EffectGroup, EffectInfo } from './types';
 
+/** A group in the picker: the server's groups, and Modulation. */
+export type Shelf = EffectGroup | 'modulation';
+
 export interface Group {
-  id: EffectGroup;
+  id: Shelf;
   label: string;
   /** What the group holds, in a line (the desktop rail's tooltip). */
   about: string;
   effects: EffectInfo[];
 }
 
-const GROUPS: { id: EffectGroup; label: string; about: string }[] = [
-  { id: 'audio', label: 'Audio', about: 'Like their Audacity namesakes: they listen to the samples and add to them' },
-  { id: 'data', label: 'Data', about: 'The bytes as data: flipped, crushed, reversed, moved around' },
+const GROUPS: { id: Shelf; label: string; about: string }[] = [
+  { id: 'audio', label: 'Audio', about: 'Like their Audacity namesakes: repeats, ghosts, gain, distortion' },
+  { id: 'modulation', label: 'Modulation', about: 'Swept by a wave: phaser, wah, tremolo, ring modulation, flanger, chorus' },
+  { id: 'data', label: 'Data', about: 'The bytes as data: crushed, reversed, moved around, or made anew' },
   { id: 'filter', label: 'Filters', about: 'Keep or remove detail by its size, as an equalizer does' },
-  { id: 'pixel', label: 'Pixel', about: 'Whole pixels, in two dimensions' },
-  { id: 'adjust', label: 'Adjust', about: 'Photo tools: levels, curves, hue and saturation, color balance' },
+  { id: 'pixel', label: 'Pixel', about: 'Whole pixels and whole rows, in two dimensions' },
+  { id: 'adjust', label: 'Adjust', about: 'Photo tools: levels, curves, hue and saturation, color balance, invert' },
 ];
+
+/**
+ * Effects shown in another group than the server's (Phil, 2026-11-28).
+ * Display only: stutter still repeats samples and invert still reads them
+ * in its default mode, whatever group they appear in.
+ */
+const SHELF: Record<string, Shelf> = {
+  phaser: 'modulation',
+  wahwah: 'modulation',
+  tremolo: 'modulation',
+  ringmod: 'modulation',
+  flanger: 'modulation',
+  chorus: 'modulation',
+  stutter: 'pixel',
+  invert: 'adjust',
+};
+
+/** The picker group an effect appears in. */
+export const shelfOf = (e: EffectInfo): Shelf => SHELF[e.id] ?? e.group ?? 'audio';
 
 /** Picker order inside each group; effects not listed go last. */
 const ORDER = [
-  'echo', 'delay', 'reverb', 'phaser', 'wahwah', 'amplify', 'distort', 'speed', 'stutter',
-  'invert', 'bitcrush', 'backwards', 'shift', 'shuffle',
+  'echo', 'delay', 'reverb', 'amplify', 'distort', 'speed',
+  'phaser', 'wahwah', 'tremolo', 'ringmod', 'flanger', 'chorus',
+  'bitcrush', 'backwards', 'shift', 'shuffle', 'noise', 'tone',
   'lowpass', 'highpass', 'bandpass', 'notch', 'basstreble',
-  'pixelsort',
-  'levels', 'curves', 'hsl', 'balance',
+  'pixelsort', 'pull', 'stutter',
+  'levels', 'curves', 'hsl', 'balance', 'invert',
 ];
 
 /** The effects in picker order, by group; empty groups are left out. */
@@ -46,7 +74,7 @@ export function groupEffects(effects: EffectInfo[]): Group[] {
     id: g.id,
     label: g.label,
     about: g.about,
-    effects: effects.filter((e) => (e.group ?? 'audio') === g.id).sort((a, b) => rank(a.id) - rank(b.id)),
+    effects: effects.filter((e) => shelfOf(e) === g.id).sort((a, b) => rank(a.id) - rank(b.id)),
   })).filter((g) => g.effects.length > 0);
 }
 

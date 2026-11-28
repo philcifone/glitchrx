@@ -36,6 +36,12 @@ import Binary from '@lucide/svelte/icons/binary';
 import Blend from '@lucide/svelte/icons/blend';
 import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
 import Contrast from '@lucide/svelte/icons/contrast';
+import Vibrate from '@lucide/svelte/icons/vibrate';
+import Radio from '@lucide/svelte/icons/radio';
+import Wind from '@lucide/svelte/icons/wind';
+import Users from '@lucide/svelte/icons/users';
+import TvMinimal from '@lucide/svelte/icons/tv-minimal';
+import BellRing from '@lucide/svelte/icons/bell-ring';
 
 export type IconComponent = typeof Mountain;
 
@@ -74,6 +80,15 @@ const ICONS: Record<string, IconComponent> = {
   bandpass: AudioWaveform,
   notch: Funnel,
   basstreble: SlidersVertical,
+  // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
+  // radio's carrier for ring modulation, wind for the flanger's whoosh,
+  // voices for the chorus, a television's static for noise, a bell for tone.
+  tremolo: Vibrate,
+  ringmod: Radio,
+  flanger: Wind,
+  chorus: Users,
+  noise: TvMinimal,
+  tone: BellRing,
 };
 
 /** The effect's icon; effects added later fall back to sparkles. */
@@ -85,6 +100,7 @@ export const iconFor = (effect: string): IconComponent => ICONS[effect] ?? Spark
 // where they meet), a grid for pixels, and the contrast disc for adjust.
 const GROUP_ICONS: Record<string, IconComponent> = {
   audio: AudioLines,
+  modulation: Waves,
   data: Binary,
   filter: Blend,
   pixel: Grid3x3,

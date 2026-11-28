@@ -255,6 +255,62 @@ Example:
 glitchrx --shuffle block=2rows,fraction=1 photo.jpg
 ```
 
+## noise
+
+Mixes random samples into the picture: white for fine grain, pink and brown for blotchier color.
+
+Audacity's noise generator. `white` draws every sample afresh, evenly between -`amplitude` and `amplitude`: per-byte static. `pink` runs white noise through Paul Kellet's filter, as Audacity does, so neighboring samples lean together and the grain is coarser. `brown` adds up white noise with a slight leak back to zero: a slow random walk that drifts through colors along the rows. Each window and channel draws from its own stream of the seed.
+
+Follows Audacity's Noise (Generate menu). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed picks where hits land and what happens inside each window.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `color` | `white` | white, pink or brown: how much neighboring samples lean together |
+| `amplitude` | `0.8` | loudness of what is generated, 1 being full scale (Audacity's default is 0.8) |
+| `mix` | `0.3` | share of the generated signal in the output; 1 replaces the samples, as Audacity does |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --noise color=brown,mix=1,hits=6,len=2% photo.jpg
+```
+
+## tone
+
+Mixes a steady wave into the picture: even stripes, smooth or hard-edged.
+
+Audacity's tone generator: a sine, triangle, saw or square wave of `amplitude`, one cycle every `period`. A period of a few pixels makes stripes across each row; since a pixel's colors are neighboring samples, the stripes are colored unless the period is a whole number of pixels. A period that does not divide the row slants them.
+
+Follows Audacity's Tone (Generate menu). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `period` | `8px` | length of one cycle (px, rows, % or bytes) |
+| `wave` | `sine` | the wave's shape: sine, triangle, saw, inverse-saw or square |
+| `start` | `0` | where in its cycle the wave starts, in turns (0.5 is half way) |
+| `amplitude` | `0.8` | loudness of what is generated, 1 being full scale (Audacity's default is 0.8) |
+| `mix` | `0.3` | share of the generated signal in the output; 1 replaces the samples, as Audacity does |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --tone period=0.25rows,wave=square,mix=1,hits=4,len=3% photo.jpg
+```
+
 ## stutter
 
 Copy the first `chunk` of each window over the rest of it, again and again.
@@ -333,6 +389,117 @@ Example:
 
 ```
 glitchrx --wahwah period=8rows,resonance=6 photo.jpg
+```
+
+## tremolo
+
+Swells and fades the samples with a slow oscillator: soft bands of washed-out contrast.
+
+Audacity's tremolo: each sample is scaled by a gain that the oscillator sweeps between 1 and `1 - depth`, `y = x * ((1 - depth/2) + depth/2 * wave)`. Quieter samples sit nearer the middle of the encoding's range, so in a picture the dips are bands of flattened contrast (mid grey with `u8`). One `period` is one band; a square wave makes them hard-edged.
+
+Follows Audacity's Tremolo. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `period` | `2rows` | length of one swell (rows, px, % or bytes) |
+| `wave` | `sine` | the oscillator's shape: sine, triangle, saw, inverse-saw or square |
+| `start` | `0` | where in its cycle the oscillator starts, in turns (0.5 is half way) |
+| `depth` | `0.4` | how far the gain dips (Audacity's wet level) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --tremolo period=6rows,wave=square,depth=0.8 photo.jpg
+```
+
+## ringmod
+
+Multiplies the samples by a fast oscillator: stripes where the picture flips to its negative and back.
+
+`y = x * (1 - mix) + x * wave * mix`. Where the oscillator is negative the sample's sign flips, which in a picture is its negative (about the middle of the encoding's range); where it crosses zero the sample goes quiet. A `period` of a few pixels makes fine stripes across each row, a row or more makes bands.
+
+Follows Audacity's a ring modulator (Audacity has none built in; the usual Nyquist plug-ins). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `period` | `6px` | length of one cycle of the carrier (rows, px, % or bytes) |
+| `wave` | `sine` | the oscillator's shape: sine, triangle, saw, inverse-saw or square |
+| `start` | `0` | where in its cycle the oscillator starts, in turns (0.5 is half way) |
+| `mix` | `1` | share of the effect in the output (dry/wet) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --ringmod period=0.5rows,wave=square photo.jpg
+```
+
+## flanger
+
+Mixes in a copy delayed by a few samples, the delay swept back and forth: shimmering, combed color fringes.
+
+A delay line read at a delay the oscillator sweeps between 1 sample and `delay`, with `feedback` from the delayed signal back into the line, mixed with the input. The short delays cancel and reinforce neighboring samples, and since a pixel's colors are neighboring samples, the fringes change color as the delay sweeps. One `period` is one sweep, down and back.
+
+Follows Audacity's a flanger (Audacity has none built in; the usual Nyquist plug-ins). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `delay` | `3px` | the longest delay in the sweep (px, rows, % or bytes) |
+| `period` | `6rows` | length of one sweep (rows, px, % or bytes) |
+| `start` | `0` | where in its cycle the oscillator starts, in turns (0.5 is half way) |
+| `feedback` | `0.5` | delayed signal fed back into the line; negative inverts it |
+| `mix` | `0.5` | share of the effect in the output (dry/wet) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --flanger delay=8px,period=2rows,feedback=0.8 photo.jpg
+```
+
+## chorus
+
+Mixes in several copies, each delayed a little and wavering: a soft, doubled, swimming picture.
+
+`voices` copies read from one delay line, each at a delay its own oscillator sweeps between `delay` and `delay * (1 - depth)`, the oscillators spread evenly around the cycle. Their average is mixed with the input; there is no feedback, so unlike the flanger it ghosts rather than rings. Longer delays than the flanger's make separate ghosts instead of color fringes.
+
+Follows Audacity's a chorus (Audacity has none built in; the usual Nyquist plug-ins). Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `delay` | `12px` | the longest delay of each voice (px, rows, % or bytes) |
+| `depth` | `0.3` | how far each voice's delay wavers, as a share of the delay |
+| `voices` | `3` | delayed copies mixed in |
+| `period` | `4rows` | length of one waver (rows, px, % or bytes) |
+| `start` | `0` | where in its cycle the oscillator starts, in turns (0.5 is half way) |
+| `mix` | `0.5` | share of the effect in the output (dry/wet) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --chorus delay=1rows,voices=4,depth=0.6 photo.jpg
 ```
 
 ## distort

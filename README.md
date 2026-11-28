@@ -127,7 +127,7 @@ Icon-only buttons show their name when you hold them on a phone (with a mouse, h
 ### Jams
 
 - **Encoding** for the whole setlist (and mono, stereo or RGB) sits above the jams. Any jam can override both. See [Encodings](#encodings).
-- **Add jams** from the palette, grouped into audio effects (echo, delay, reverb, phaser, wahwah, amplify, distort, speed, stutter), data effects (invert, bitcrush, backwards, shift, shuffle), filters (lowpass, highpass, bandpass, notch, basstreble), pixel effects (pixelsort, pull) and adjustments (levels, curves, hsl, balance).
+- **Add jams** from the palette, grouped into audio effects (echo, delay, reverb, amplify, distort, speed), modulation (phaser, wahwah, tremolo, ringmod, flanger, chorus), data effects (bitcrush, backwards, shift, shuffle, noise, tone), filters (lowpass, highpass, bandpass, notch, basstreble), pixel effects (pixelsort, pull, stutter) and adjustments (levels, curves, hsl, balance, invert). Stutter and invert sit where they look at home; they still work on samples like the audio effects.
 - Each jam can be switched off, moved up or down, duplicated or removed (the icons at the foot of its card).
 - **Sliders** mark their default with a small tick and snap onto it; double tap a slider to go back to the default. Fields without a slider have a reset arrow.
 - **Shake** (the shuffle arrows at the top of a jam's settings) rolls its settings at random, within the useful range; placement and encoding stay.
@@ -274,9 +274,15 @@ A distance of whole pixels keeps colors. `phase=1` or `phase=2` adds one or two 
 | `backwards` | Reverse | Mirrors stretches of the picture |
 | `shift` | cut and paste | Slides bands sideways |
 | `shuffle` | cut and paste | Swaps blocks around |
+| `noise` | Generate Noise | Mixes in white, pink or brown noise: grain, seeded |
+| `tone` | Generate Tone | Mixes in a sine, triangle, saw or square wave: even stripes |
 | `stutter` | Repeat | Repeats a strip down the picture |
 | `phaser` | Phaser | Combed, wavy bands from swept all-pass filters |
 | `wahwah` | Wahwah | A swept resonant filter: pulsing smears and ringing fringes |
+| `tremolo` | Tremolo | A wave on the volume: bands of washed-out contrast, soft or hard-edged |
+| `ringmod` | (plug-ins) | Multiplies by a carrier wave: stripes where the picture flips to its negative |
+| `flanger` | (plug-ins) | A swept delay of a few samples, fed back: shimmering color fringes |
+| `chorus` | (plug-ins) | Several wavering delayed copies: a soft, doubled, swimming picture |
 | `distort` | Distortion | Hard clip, soft saturation, or folding highlights into bands |
 | `speed` | Change Speed | Squeezes or stretches parts of the picture: shears |
 | `pixelsort` | (pixel effect) | Sorts runs of pixels by brightness, hue or saturation: streaks down or across the picture |

@@ -4,7 +4,8 @@
 //! of the raster at a time, in one of two ways:
 //!
 //! - **Filters** (echo, delay, reverb, amplify, invert, bitcrush, phaser,
-//!   wahwah, distort, and the filters of `filters.rs`) read the
+//!   wahwah, distort, the filters of `filters.rs`, the modulation effects
+//!   of `modulation.rs` and the generators of `generate.rs`) read the
 //!   window's bytes as audio samples in the step's encoding, process them as
 //!   floating point, and clip them back to bytes ([`Window::filter`]). They
 //!   stream in blocks, so even a whole 26 MP photo never sits in memory as
@@ -37,9 +38,11 @@ mod delay;
 mod distort;
 mod echo;
 mod filters;
+mod generate;
 mod hsl;
 mod invert;
 mod levels;
+mod modulation;
 mod phaser;
 mod pixelsort;
 mod reverb;
@@ -284,9 +287,15 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &backwards::INFO,
     &shift::INFO,
     &shuffle::INFO,
+    &generate::NOISE,
+    &generate::TONE,
     &stutter::INFO,
     &phaser::INFO,
     &wahwah::INFO,
+    &modulation::TREMOLO,
+    &modulation::RINGMOD,
+    &modulation::FLANGER,
+    &modulation::CHORUS,
     &distort::INFO,
     &speed::INFO,
     &filters::LOWPASS,

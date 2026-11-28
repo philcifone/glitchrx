@@ -8,6 +8,21 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- **Six effects from Audacity and its plug-ins.** `tremolo` swells and
+  fades the samples with a wave (sine, triangle, saw, inverse saw or
+  square); `ringmod` multiplies them by one, flipping the picture to its
+  negative in stripes; `flanger` mixes in a copy delayed by a few samples,
+  the delay swept, for shimmering color fringes; `chorus` mixes in several
+  wavering copies further back. `noise` (white, pink or brown) and `tone`
+  mix a generated signal into the picture; at `mix=1` they replace it, as
+  Audacity's generators do.
+- **A Modulation group** in the palette, for the phaser, wahwah and the
+  four new swept effects, so Audio keeps to six. Noise and tone join Data,
+  stutter now sits with the pixel effects and invert with the adjustments;
+  both still work as before.
+
 ### Changed
 
 - **The token stays out of `ps` and the logs.** `glitchrx serve` reads it

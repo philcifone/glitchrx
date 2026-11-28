@@ -177,6 +177,14 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Feed-forward vs feedback.** A feed-forward echo adds delayed copies of the *input*. A feedback echo adds delayed copies of its own *output*, so the echoes repeat and decay.
 - **Basic IEEE operations.** `+ - * /` and square root on floating-point numbers are exactly specified, so they give identical bits on every machine; library functions like `exp` and `sin` are not. Effects use only the former (`dsp.rs` has its own `exp`).
 - **Modular (wraparound) arithmetic.** Byte values wrap at 256, so 250 + 10 = 4. The archived engine used it to make effects exactly reversible.
+- **Tremolo.** A wave on the volume: the gain swells and dips at a steady rate (`tremolo`). Not vibrato, which wavers the pitch.
+- **Ring modulation.** Multiplying a signal by another wave, the **carrier**. Where the carrier goes negative the signal flips sign, which in a picture is its negative (`ringmod`).
+- **Flanger.** Mixing in a copy delayed by a few samples while the delay sweeps back and forth: the moving comb of notches gives the "jet plane" whoosh in audio, color fringes in a picture.
+- **Chorus.** Several copies at longer, slowly wavering delays (the **voices**), mixed in without feedback: one singer made to sound like a few.
+- **Fractional delay / linear interpolation.** Reading a delay line between two samples, weighting them by how close the read falls to each. Lets a swept delay glide instead of jumping a sample at a time.
+- **White, pink and brown noise.** White noise has every frequency equally loud: each sample independent. Pink falls 3 dB per octave (each octave equally loud), brown 6 dB: neighboring samples lean together more and more, so the grain coarsens into blotches and drifts. Named by analogy with light.
+- **Generator.** An effect that makes a signal rather than changing one (Audacity's Generate menu): `noise`, `tone`.
+- **Picker group.** Where an effect appears in the palette (Audio, Modulation, Data, Filters, Pixel, Adjust). Usually the core's group, which also decides whether an effect reads samples or whole pixels; a few appear elsewhere for display only (D-89).
 - **Q8.** A fixed-point number scaled by 256, used by the archived engine to keep math integer-only.
 
 ## Tools and stack
