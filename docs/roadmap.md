@@ -11,9 +11,10 @@ Phases 1 to 8 are built and merged into `main` (2026-11-24): the CLI, the
 web GUI and desktop app, the effects (audio-style, data, pixel and
 adjustments), masks, presets, crop, work size, picking up old edits,
 project files, and the pull effect with brushes and pins. Releases since:
-0.2.0 (crop the result), 0.2.1 (panning past the edges) and 0.3.0
-(filters, mask switches and a tidier mask list, 2026-11-26); see
-`CHANGELOG.md`. It runs on Phil's Arch LXC behind a Cloudflare Tunnel with
+0.2.0 (crop the result), 0.2.1 (panning past the edges), 0.3.0
+(filters, mask switches and a tidier mask list, 2026-11-26) and 0.4.0
+(jams and setlists, the add tab and effect rail, six more effects,
+2026-11-28); see `CHANGELOG.md`. It runs on Phil's Arch LXC behind a Cloudflare Tunnel with
 Access, and Phil is using it for a week (from 2026-11-25), collecting notes
 before more changes.
 
@@ -101,6 +102,34 @@ swept once. Done 2026-11-27 (D-80).
 - **The palette reorganization** (done 2026-11-28): the add tab on phones
   (D-86), the effect rail on desktops (D-87), and six groups with a new
   Modulation (D-89). Revisit as the FFT effects arrive.
+
+**From the 0.4.0 audit (2026-11-28; D-90 fixed the two urgent ones).**
+- **A server started without a token** has no other guard. A web page can
+  reach it through the browser by DNS rebinding and read the library.
+  Refuse requests whose `Host` is not the machine's own name or address
+  when there is no token, and warn when binding beyond 127.0.0.1 without
+  one. Small; 0.4.1. (Phil always uses a token, and the desktop app makes
+  one, so not urgent.)
+- **The Secure cookie flag** once the page is served over HTTPS (behind the
+  tunnel): set it when the request came in over HTTPS
+  (`X-Forwarded-Proto`). With public mode.
+- **`cargo audit` in the gate**, to flag dependencies with security fixes.
+- **Check the container's hardening** on the box: an unprivileged LXC, the
+  unit's sandboxing (section 8.4 of `docs/hosting.md`), write access to
+  the glitch dataset only. An hour with Phil.
+- **Accessibility, small gaps:** on phones the effect descriptions are only
+  tooltips, which VoiceOver does not reliably read; opening the add tab
+  from a keyboard leaves focus on the + rather than in the groups; the
+  rail's menu has no Home and End; group labels are about 11 px. And one
+  pass with real VoiceOver on an iPhone.
+- **Data carried in pictures** (Phil's idea): an export carrying its
+  setlist, or any payload, in its metadata (XMP or EXIF in a JPEG, a text
+  chunk in a PNG), optionally encrypted with a passphrase of its own (not
+  the server token, or changing the token would orphan every earlier
+  picture), so it reads as noise without the key. A field of random bytes
+  shows that something is there, though not what. Hiding it in the pixels
+  themselves (steganography) survives only lossless formats and must come
+  after the effects. Brief and options round first.
 
 **After 0.4.0.**
 - **The docs and showcase site** (Astro, in `site/` in this repo, so docs

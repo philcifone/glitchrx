@@ -91,6 +91,28 @@
   let nudges = $state(0);
 
   /**
+   * Focus from a keyboard or a screen reader is on the tab or its columns.
+   * It must not tuck away from under them, so the automatic tuck waits
+   * until focus leaves. Focus from a tap does not count (`:focus-visible`
+   * is false for it), or a tapped + on Android would never go back.
+   */
+  let held = false;
+
+  function focusIn(e: FocusEvent) {
+    held = (e.target as Element).matches(':focus-visible');
+    if (held && pending && !edgeTab.open) cancelLater();
+  }
+
+  function focusOut(e: FocusEvent) {
+    const into = e.relatedTarget as Node | null;
+    if (into && (e.currentTarget as Element).contains(into)) return;
+    const was = held;
+    held = false;
+    // Focus left while the tab sat out: the usual pause, then back.
+    if (was && !pending && edgeTab.shown && hasJams && !edgeTab.open) later(() => show(false, true), 4000);
+  }
+
+  /**
    * Out, or tucked away (`gentle`: going back on its own, slower and even).
    * With no jams yet it stays out, as adding one is the first thing to do;
    * out and unused, it goes back after a few seconds.
@@ -102,7 +124,7 @@
     edgeTab.gentle = gentle && !out;
     edgeTab.drag = null;
     edgeTab.shown = out;
-    if (out && hasJams && !edgeTab.open) later(() => !edgeTab.open && show(false, true), 4000);
+    if (out && hasJams && !edgeTab.open && !held) later(() => !edgeTab.open && show(false, true), 4000);
   }
 
   // Coming and going with Edit mode, painting, the panel's height.
@@ -137,8 +159,10 @@
     edgeTab.open = on;
     if (on) return;
     picked = null;
-    // Back into the edge, just behind the columns.
-    if (tuck && hasJams) later(() => show(false, true), 120);
+    // Back into the edge, just behind the columns; not from under a
+    // keyboard's focus (Escape leaves it on the tab), which tucks it once
+    // focus moves on.
+    if (tuck && hasJams && !(held && document.activeElement === tab)) later(() => show(false, true), 120);
   }
 
   function pickGroup(id: string) {
@@ -233,6 +257,8 @@
 <div class="home">
   <div
     class="edge"
+    onfocusin={focusIn}
+    onfocusout={focusOut}
     class:present
     class:shown={edgeTab.shown}
     class:open={edgeTab.open}

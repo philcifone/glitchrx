@@ -89,8 +89,9 @@ A `--public` switch (or a separate small binary) that:
 - **Deletes idle photos:** after 15 to 30 minutes without a request, and
   when the visitor leaves (a `navigator.sendBeacon` on page close). The
   memory is simply dropped; nothing was ever on disk.
-- **Caps picture size:** refuse anything over a pixel budget (say 50
-  megapixels) from the header, before decoding.
+- **Caps picture size:** done for every mode in 0.4.0 (D-90): anything
+  over 200 megapixels is refused from its header, before decoding. Public
+  mode may want a lower budget (say 50).
 - **Limits work:** renders at once no more than the CPU cores, at most one
   running per session, and a time limit on exports (under the tunnel's
   100 seconds, see section 4).

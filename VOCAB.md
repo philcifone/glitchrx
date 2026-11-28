@@ -27,6 +27,7 @@ Shared terms for glitcharaxia, so we can name things precisely. Grouped by topic
 - **touch-action** (CSS). Tells the browser which touch gestures it may handle itself (scroll, pinch, double-tap zoom) when a touch starts on an element. `none` keeps them all for the page's script, as the curve editor's point handles do; `manipulation` allows scrolling and pinching but not double-tap zoom, as the rest of the curve box does (D-88).
 - **pointercancel.** The event a browser sends when it takes over a touch, say to scroll: the page's script will hear no more of that press. The curve editor reads it as "not a tap" (D-88).
 - **Long press / hold.** Keeping a finger down without moving, here about half a second. In the curve editor it marks a point, as a hold selects in iOS lists.
+- **:focus-visible** (CSS). True for an element focused in a way the user should see, by keyboard or a screen reader, and false for a tap or click. The add tab stays out under such focus (D-90).
 - **Effect rail** (`EffectRail.svelte`, D-87). On desktops, the slim column of effect groups at the window's right edge. A group opens its **menu** beside it: each effect's name and what it does. A **tool rail** in general is such a column of tools along a window's edge, as in Photoshop or Figma.
 - **Portal.** Moving a component's markup to another place in the page (here `<body>`) while the component still lives where it was written. The add tab uses one because the jam panel clips what it holds.
 - **Sticky hover.** iOS Safari keeps a tapped element in the CSS `:hover` state until the next tap elsewhere. The GUI applies hover styles only under `@media (hover: hover)` so tapped buttons never stay highlighted.
@@ -220,3 +221,6 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **tokio.** The async runtime under axum.
 - **Vite.** The frontend build tool: it compiles the Svelte app into `web/dist` and runs the hot-reload dev server.
 - **WireGuard.** The VPN Phil uses to reach the home network. `glitchrx serve` is reached through it.
+- **Decompression bomb.** A small file that decodes into something enormous: a picture's header can claim 65,000 pixels a side while its data, mostly blank, compresses to a few megabytes. Defused by checking the claimed size before decoding (D-90).
+- **DNS rebinding.** A trick in which a web page's own domain is made to resolve to an address on your machine or network, so the browser lets that page talk to a local server as if it were its own. A server's defenses: requiring a token (glitchRx), or refusing requests whose `Host` is not one it expects.
+- **Secure (cookie flag).** Tells the browser to send a cookie only over HTTPS. glitchRx cannot set it on the plain-HTTP LAN; it matters once the page is served over HTTPS.
