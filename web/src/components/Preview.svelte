@@ -586,11 +586,27 @@
     transition: width 0.25s linear;
   }
 
-  /* Encoding (or before the first answer): no telling how long. */
+  /* Encoding (or before the first answer): no telling how long. A soft
+     band sweeps across, easing in and out, and leaves the track entirely
+     before the next pass starts (Phil, 2026-11-27: the short hard bar
+     looped too fast, and looked reset before it reached the end). */
   .fill.sliding {
-    width: 30%;
+    width: 45%;
     transition: none;
-    animation: slide 0.9s linear infinite;
+    border-radius: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent);
+    animation: sweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  /* From just off the left to just off the right: the band is 45% of the
+     track, so 100 / 45 of its own width carries it clear. */
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(223%);
+    }
   }
 
   @media (prefers-reduced-motion: reduce) {
