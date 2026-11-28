@@ -132,7 +132,16 @@ glitchrx --amplify gain=12,hits=6 photo.jpg
 
 Flip every sample upside down, or invert the colors in one of seven ways.
 
-`samples` (the default) is Audacity's Invert: every sample flips around the encoding's silence point. With `u8` this is close to a photographic negative; with `s8` and the multi-byte encodings the flip happens around a different point in each byte, so only some channels or some brightness ranges invert. The other modes invert colors and work on whole pixels, so the encoding and channels do not apply. `negative` is GIMP's Invert: 255 minus each value. `linear` inverts the light itself rather than its sRGB encoding, so midtones come out light. `value` inverts HSV brightness and keeps hue and saturation: black turns white and bright pure colors turn black. `hue` turns every color halfway round the wheel and keeps its lightness. `saturation` makes vivid colors grey and greys vivid red. `lightness` inverts CIELAB lightness: light and dark swap while the colors stay. `solarize` inverts only the values at or above `threshold`, as in the darkroom. `channel` limits `negative`, `linear` and `solarize` to one color.
+`mode` picks how. `samples`, the default, flips the audio. The others invert colors and work on whole pixels, so the encoding and channels do not apply.
+
+- `mode=samples`: Audacity's Invert: every sample flips around the encoding's silence point. With `u8` this is close to a photographic negative; with `s8` and the multi-byte encodings the flip happens around a different point in each byte, so only some channels or some brightness ranges invert.
+- `mode=negative`: GIMP's Invert: each value becomes 255 minus itself. `channel` limits it to one color.
+- `mode=linear`: Inverts the light itself rather than its sRGB encoding, so midtones come out light and shadows bloom. `channel` limits it to one color.
+- `mode=value`: Inverts HSV value (a pixel's brightest channel) and keeps hue and saturation: black turns white, and bright pure colors turn black.
+- `mode=hue`: Turns every color halfway round the wheel and keeps its lightness: red becomes cyan, blue becomes yellow. Greys stay grey.
+- `mode=saturation`: Vivid colors turn grey and greys turn vivid red (a grey has no hue of its own, so it takes red's). Black and white stay.
+- `mode=lightness`: Inverts CIELAB lightness, which follows how bright we see a color: light and dark swap while the colors stay.
+- `mode=solarize`: Inverts only the values at or above `threshold`, as in the darkroom: low thresholds invert nearly everything, high ones only the highlights. `channel` limits it to one color.
 
 Follows Audacity's Invert. Version: 2.
 

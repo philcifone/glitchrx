@@ -48,8 +48,10 @@
     color: var(--fg);
   }
 
-  /* Where an effect comes from, on a line of its own. */
-  .note :global(.from) {
+  /* Where an effect comes from, and the picked mode's note, each on a
+     line of its own. */
+  .note :global(.from),
+  .note :global(.picked) {
     display: block;
     margin-top: 4px;
   }

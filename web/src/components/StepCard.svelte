@@ -38,6 +38,12 @@
       paramShown(info!, p.name, step.params),
     ),
   );
+  /** The notes for the values picked (invert: its mode's), for More info. */
+  const picked = $derived(
+    (info?.notes ?? []).filter(
+      (n) => (step.params[n.param] ?? info?.params.find((p) => p.name === n.param)?.default) === n.value,
+    ),
+  );
   /** The encoding and channels apply: not to pixel effects, nor to invert's color modes. */
   const samples = $derived(stepUsesSamples(info, step.params));
   const placement = $derived(info?.params.filter((p) => p.placement) ?? []);
@@ -63,6 +69,9 @@
     seedText = step.seed;
   });
 </script>
+
+<!-- Text with `backticked` names set as code (the effects' write-ups). -->
+{#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
 
 <article class:off={!step.enabled}>
   <!-- Held (not on the switch): Edit mode for the whole list. -->
@@ -113,8 +122,10 @@
           <!-- What the effect does and how its settings play (2026-11-27):
                the same write-up as docs/effects.md, folded away. -->
           <MoreInfo>
-            {#each ticks(`${info.summary} ${info.details}`) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}
-            {#if !info.audacity.startsWith('none')}<span class="from">In Audacity: {info.audacity}.</span>{/if}
+            {@render coded(`${info.summary} ${info.details}`)}
+            <!-- The picked mode's own note, on its own line (Phil, 2026-11-27). -->
+            {#each picked as n (n.param)}<span class="picked">{@render coded(`\`${n.value}\`: ${n.text}`)}</span>{/each}
+            {#if samples && !info.audacity.startsWith('none')}<span class="from">In Audacity: {info.audacity}.</span>{/if}
           </MoreInfo>
         </section>
         {#if samples}

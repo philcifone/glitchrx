@@ -191,6 +191,14 @@ impl Group {
     }
 }
 
+/// What one value of a choice setting does: the GUI's More info shows the
+/// note for the value picked, and the reference lists them all.
+pub struct ChoiceNote {
+    pub param: &'static str,
+    pub value: &'static str,
+    pub text: &'static str,
+}
+
 /// Static description of an effect: identity, docs, parameters, constructor.
 pub struct EffectInfo {
     pub id: &'static str,
@@ -222,6 +230,9 @@ pub struct EffectInfo {
     /// True for a step drawn by hand (`pull`): it runs on the whole raster
     /// through the strokes kept in the step, so placement does not apply.
     pub strokes: bool,
+    /// Notes on single values of a choice setting, shown with the value
+    /// that is picked (invert's modes); empty for most effects.
+    pub notes: &'static [ChoiceNote],
     pub example: &'static str,
     pub build: fn(&Params) -> Result<Box<dyn Effect>>,
 }
@@ -354,6 +365,12 @@ pub fn markdown_reference() -> String {
             "## {}\n\n{}\n\n{}\n\n",
             e.id, e.summary, e.details
         ));
+        for n in e.notes {
+            s.push_str(&format!("- `{}={}`: {}\n", n.param, n.value, n.text));
+        }
+        if !e.notes.is_empty() {
+            s.push('\n');
+        }
         if e.group.on_pixels() {
             s.push_str(&format!("Version: {}.\n\n", e.version));
         } else {

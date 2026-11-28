@@ -17,12 +17,21 @@ export interface ParamInfo {
 /** Picker section. Pixel effects work on whole pixels: no encoding or channels. */
 export type EffectGroup = 'audio' | 'data' | 'filter' | 'pixel' | 'adjust';
 
+/** What one value of a choice setting does; More info shows the one picked. */
+export interface ChoiceNote {
+  param: string;
+  value: string;
+  text: string;
+}
+
 export interface EffectInfo {
   id: string;
   group: EffectGroup;
   version: number;
   summary: string;
   details: string;
+  /** What single values of a choice setting do (invert's modes, D-84). */
+  notes?: ChoiceNote[];
   /** The Audacity effect this one follows. */
   audacity: string;
   /** Draws random numbers inside each window, so the seed matters even with hits=0. */

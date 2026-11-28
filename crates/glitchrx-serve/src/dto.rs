@@ -224,10 +224,21 @@ pub struct EffectDto {
     /// Drawn by hand (`pull`): the step holds strokes, has no placement and
     /// no seed, and the GUI edits it in its own mode (SPEC 8.2).
     pub strokes: bool,
+    /// What single values of a choice setting do (invert's modes), for
+    /// More info: `param`, `value`, `text`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<NoteDto>,
     pub params: Vec<ParamDto>,
     /// How steps from older versions become current (D-56), for recipes
     /// the GUI kept in the browser.
     pub upgrades: Vec<UpgradeDto>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct NoteDto {
+    pub param: &'static str,
+    pub value: &'static str,
+    pub text: &'static str,
 }
 
 #[derive(Debug, Serialize)]
@@ -269,6 +280,15 @@ pub fn effects() -> Vec<EffectDto> {
                 random_within: e.random_within,
                 exact_preview: e.exact_preview,
                 strokes: e.strokes,
+                notes: e
+                    .notes
+                    .iter()
+                    .map(|n| NoteDto {
+                        param: n.param,
+                        value: n.value,
+                        text: n.text,
+                    })
+                    .collect(),
                 upgrades: e
                     .upgrades
                     .iter()

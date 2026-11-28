@@ -13,7 +13,7 @@
 
 use super::adjust::{apply_table, channels, per_pixel, to_byte};
 use super::hsl::{from_hsl, to_hsl};
-use super::{Effect, EffectInfo, Filter, Group, PlacementDefaults, Upgrade, Window};
+use super::{ChoiceNote, Effect, EffectInfo, Filter, Group, PlacementDefaults, Upgrade, Window};
 use crate::dsp;
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
@@ -43,20 +43,8 @@ pub static INFO: EffectInfo = EffectInfo {
     }],
     audacity: "Invert",
     summary: "Flip every sample upside down, or invert the colors in one of seven ways.",
-    details: "`samples` (the default) is Audacity's Invert: every sample flips around the \
-              encoding's silence point. With `u8` this is close to a photographic negative; \
-              with `s8` and the multi-byte encodings the flip happens around a different \
-              point in each byte, so only some channels or some brightness ranges invert. \
-              The other modes invert colors and work on whole pixels, so the encoding and \
-              channels do not apply. `negative` is GIMP's Invert: 255 minus each value. \
-              `linear` inverts the light itself rather than its sRGB encoding, so midtones \
-              come out light. `value` inverts HSV brightness and keeps hue and saturation: \
-              black turns white and bright pure colors turn black. `hue` turns every color \
-              halfway round the wheel and keeps its lightness. `saturation` makes vivid \
-              colors grey and greys vivid red. `lightness` inverts CIELAB lightness: light \
-              and dark swap while the colors stay. `solarize` inverts only the values at or \
-              above `threshold`, as in the darkroom. `channel` limits `negative`, `linear` \
-              and `solarize` to one color.",
+    details: "`mode` picks how. `samples`, the default, flips the audio. The others invert \
+              colors and work on whole pixels, so the encoding and channels do not apply.",
     params: &[
         ParamSpec {
             name: "mode",
@@ -85,9 +73,64 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    notes: &NOTES,
     example: "glitchrx --invert encoding=s16le,hits=8 photo.jpg",
     build,
 };
+
+/// What each mode does, shown in More info for the mode picked.
+const NOTES: [ChoiceNote; 8] = [
+    note(
+        "samples",
+        "Audacity's Invert: every sample flips around the encoding's silence point. With \
+         `u8` this is close to a photographic negative; with `s8` and the multi-byte \
+         encodings the flip happens around a different point in each byte, so only some \
+         channels or some brightness ranges invert.",
+    ),
+    note(
+        "negative",
+        "GIMP's Invert: each value becomes 255 minus itself. `channel` limits it to one color.",
+    ),
+    note(
+        "linear",
+        "Inverts the light itself rather than its sRGB encoding, so midtones come out light \
+         and shadows bloom. `channel` limits it to one color.",
+    ),
+    note(
+        "value",
+        "Inverts HSV value (a pixel's brightest channel) and keeps hue and saturation: black \
+         turns white, and bright pure colors turn black.",
+    ),
+    note(
+        "hue",
+        "Turns every color halfway round the wheel and keeps its lightness: red becomes cyan, \
+         blue becomes yellow. Greys stay grey.",
+    ),
+    note(
+        "saturation",
+        "Vivid colors turn grey and greys turn vivid red (a grey has no hue of its own, so it \
+         takes red's). Black and white stay.",
+    ),
+    note(
+        "lightness",
+        "Inverts CIELAB lightness, which follows how bright we see a color: light and dark \
+         swap while the colors stay.",
+    ),
+    note(
+        "solarize",
+        "Inverts only the values at or above `threshold`, as in the darkroom: low thresholds \
+         invert nearly everything, high ones only the highlights. `channel` limits it to one \
+         color.",
+    ),
+];
+
+const fn note(value: &'static str, text: &'static str) -> ChoiceNote {
+    ChoiceNote {
+        param: "mode",
+        value,
+        text,
+    }
+}
 
 fn build(p: &Params) -> Result<Box<dyn Effect>> {
     let which = channels(p);
@@ -372,6 +415,11 @@ mod tests {
         run(e.as_ref(), &mut b, 85, Encoding::U8);
         run(e.as_ref(), &mut b, 85, Encoding::U8);
         assert_eq!(b, orig);
+    }
+
+    #[test]
+    fn every_mode_has_a_note() {
+        assert_eq!(NOTES.map(|n| n.value), MODES);
     }
 
     #[test]
