@@ -199,7 +199,6 @@
             onblur={() => finishRename(true)}
             onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), e.preventDefault(), finishRename(false))}
           />
-          <span class="effect">{app.effectLabel(step)}</span>
         </span>
       </form>
     {:else}
@@ -433,7 +432,7 @@
   .rename-field {
     display: flex;
     align-items: center;
-    padding: 4px 4px 6px;
+    padding: 0 4px;
   }
 
   .rename-field .names {
@@ -441,11 +440,20 @@
     gap: 2px;
   }
 
-  .rename-field input {
+  /* No outline while typing (Phil, 2026-11-27): the fill alone says it is
+     a field. The effect's name is hidden until the name is kept. */
+  .rename-field input,
+  .rename-field input:focus,
+  .rename-field input:focus-visible {
     width: 100%;
     min-height: 30px;
     padding: 2px 8px;
     font-size: 1rem;
+    background: var(--fill);
+    border: none;
+    border-radius: 8px;
+    outline: none;
+    box-shadow: none;
   }
 
   .rename {
