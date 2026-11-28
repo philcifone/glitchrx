@@ -110,6 +110,10 @@ swept once. Done 2026-11-27 (D-80).
   when there is no token, and warn when binding beyond 127.0.0.1 without
   one. Small; 0.4.1. (Phil always uses a token, and the desktop app makes
   one, so not urgent.)
+- **HTTPS on the LAN,** if the tunnel goes: a certificate the phones trust
+  (Caddy with its own CA installed on them, `mkcert`, or Tailscale's
+  `tailscale serve`). Brings the share sheet back in place of the save
+  viewer (D-92) and allows the Secure cookie flag. Setup, not code.
 - **The Secure cookie flag** once the page is served over HTTPS (behind the
   tunnel): set it when the request came in over HTTPS
   (`X-Forwarded-Proto`). With public mode.

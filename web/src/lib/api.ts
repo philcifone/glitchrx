@@ -389,10 +389,15 @@ function filenameOf(res: Response): string | null {
  */
 export function shareFiles(file: File): boolean {
   return (
-    matchMedia('(pointer: coarse)').matches &&
+    touch() &&
     typeof navigator.canShare === 'function' &&
     navigator.canShare({ files: [file] })
   );
+}
+
+/** A phone or tablet: touch is the main way in (`pointer: coarse`). */
+export function touch(): boolean {
+  return matchMedia('(pointer: coarse)').matches;
 }
 
 /** Start downloading a link: a plain GET the browser saves under the server's name. */

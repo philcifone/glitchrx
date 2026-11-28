@@ -28,6 +28,8 @@ Shared terms for glitcharaxia, so we can name things precisely. Grouped by topic
 - **pointercancel.** The event a browser sends when it takes over a touch, say to scroll: the page's script will hear no more of that press. The curve editor reads it as "not a tap" (D-88).
 - **Long press / hold.** Keeping a finger down without moving, here about half a second. In the curve editor it marks a point, as a hold selects in iOS lists.
 - **:focus-visible** (CSS). True for an element focused in a way the user should see, by keyboard or a screen reader, and false for a tap or click. The add tab stays out under such focus (D-90).
+- **Save viewer** (`SaveViewer.svelte`, D-92). On a phone over plain HTTP, the full-screen view of a finished export: press and hold to save it to Photos, or Download file.
+- **Secure context.** A page served over HTTPS (or from localhost). Browsers keep some features to secure contexts, among them the share sheet (Web Share), so on `http://192.168...` a phone gets the save viewer instead.
 - **Effect rail** (`EffectRail.svelte`, D-87). On desktops, the slim column of effect groups at the window's right edge. A group opens its **menu** beside it: each effect's name and what it does. A **tool rail** in general is such a column of tools along a window's edge, as in Photoshop or Figma.
 - **Portal.** Moving a component's markup to another place in the page (here `<body>`) while the component still lives where it was written. The add tab uses one because the jam panel clips what it holds.
 - **Sticky hover.** iOS Safari keeps a tapped element in the CSS `:hover` state until the next tap elsewhere. The GUI applies hover styles only under `@media (hover: hover)` so tapped buttons never stay highlighted.

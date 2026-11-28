@@ -273,8 +273,13 @@ export class App {
    * A finished export waiting for a tap to open the share sheet. Sharing
    * must start from a tap, and a full-resolution render outlasts the one
    * that started it, so the status bar offers a Save button instead.
+   * Over plain HTTP a phone has no share sheet: then it is the export's
+   * download link, and Save opens it in the viewer (D-92).
    */
-  ready = $state<File | null>(null);
+  ready = $state<File | api.DownloadLink | null>(null);
+
+  /** The export shown in the save viewer (SaveViewer.svelte), if open. */
+  viewing = $state<api.DownloadLink | null>(null);
 
   canUndo = $state(false);
   canRedo = $state(false);
@@ -2162,11 +2167,15 @@ export class App {
     await this.exporting(opts, async (job, live) => {
       const link = await api.exportLink(doc.id, this.saved(), opts, job);
       if (!live()) return;
-      // A phone that can share it gets the share sheet; anything else
-      // downloads the link, named by the server.
+      // A phone that can share it gets the share sheet; a phone that
+      // cannot (plain HTTP, D-92) gets the viewer, as a download would open
+      // the file in place with only a swipe back; anything else downloads
+      // the link, named by the server.
       if (api.shareFiles(new File([], link.name, { type: api.mimeOf(opts) }))) {
         const file = await api.fetchLink(link);
         if (live()) this.ready = file;
+      } else if (api.touch()) {
+        this.ready = link;
       } else {
         api.follow(link);
         this.exported(`Downloaded ${link.name}`);
@@ -2315,10 +2324,14 @@ export class App {
     }
   }
 
-  /** Open the share sheet for the waiting export (call from a tap). */
+  /** Open the share sheet, or the viewer, for the waiting export (call from a tap). */
   async share(): Promise<void> {
     const file = this.ready;
     if (!file) return;
+    if (!(file instanceof File)) {
+      this.viewing = file;
+      return;
+    }
     try {
       await navigator.share({ files: [file] });
       this.ready = null;

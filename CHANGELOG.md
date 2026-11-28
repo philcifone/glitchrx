@@ -20,6 +20,11 @@ earlier version always open in a later one.
   wavering copies further back. `noise` (white, pink or brown) and `tone`
   mix a generated signal into the picture; at `mix=1` they replace it, as
   Audacity's generators do.
+- **The save viewer** (phones on plain HTTP). Without HTTPS, browsers
+  offer no share sheet, and a download opened the file in place with only
+  a swipe back. Now the floppy disk opens the export full screen in the
+  app: press and hold it to save it to Photos, or tap Download file; the X
+  comes back.
 - **A Modulation group** in the palette, for the phaser, wahwah and the
   four new swept effects, so Audio keeps to six. Noise and tone join Data,
   stutter now sits with the pixel effects and invert with the adjustments;
