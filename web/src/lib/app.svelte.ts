@@ -32,7 +32,7 @@ import { usesSeed } from './seed';
 import { shakeParams } from './shake';
 import { storageGet, storageSet } from './storage';
 import * as groups from './groups';
-import { numberSteps, stepName, stepNumber } from './stepnames';
+import { effectLabel, numberSteps, stepName, stepNumber } from './stepnames';
 import { cropRect, fitSize } from './canvas';
 import { CHANNELS_KEY, ENCODING_KEY } from './groups';
 import { toggleSmooth } from './shapes';
@@ -82,6 +82,25 @@ const DISCRETE_IDLE_MS = 120;
 /** A zoomed view that holds still this long asks for its sharp patch. */
 const VIEW_SETTLE_MS = 150;
 const RECIPE_KEY = 'glitchrx.recipe';
+
+/** An export under way (D-85), as the server last reported it. */
+export interface ExportRun {
+  /** The id the server knows it by. */
+  id: string;
+  stage: 'render' | 'encode';
+  /** Jams done, of `total` (0 until the server says). */
+  done: number;
+  total: number;
+  /** What to say while encoding (the format), fixed when it starts. */
+  encodeLabel: string;
+}
+
+/** A fresh export id: 16 hex digits. Not crypto.randomUUID, which plain-http LAN pages lack. */
+function exportId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+/** The longest name a jam may have (MAX_NAME in recipe.rs). */
+export const MAX_JAM_NAME = 60;
 /** The open photo's server id, so a reload (iOS discards background tabs
  * often) can pick the same photo up again while the server still has it. */
 const DOC_KEY = 'glitchrx.doc';
@@ -227,8 +246,13 @@ export class App {
   fullView = $state(false);
 
   busy = $state(false);
-  /** A long-running action (upload, export) in progress, for the UI to show. */
+  /** A long-running action (opening a photo) in progress, for the UI to show. */
   working = $state<string | null>(null);
+  /** The export under way (D-85): what the pill at the top of the photo shows. */
+  exportRun = $state<ExportRun | null>(null);
+  /** How the last export ended ("Saved ..."), shown in the pill for a moment. */
+  exportNote = $state<string | null>(null);
+  private exportNoteTimer: ReturnType<typeof setTimeout> | undefined;
   renderMs = $state<number | null>(null);
   /** The picture on screen came from the results kept in the browser. */
   remembered = $state(false);
@@ -249,8 +273,13 @@ export class App {
    * A finished export waiting for a tap to open the share sheet. Sharing
    * must start from a tap, and a full-resolution render outlasts the one
    * that started it, so the status bar offers a Save button instead.
+   * Over plain HTTP a phone has no share sheet: then it is the export's
+   * download link, and Save opens it in the viewer (D-92).
    */
-  ready = $state<File | null>(null);
+  ready = $state<File | api.DownloadLink | null>(null);
+
+  /** The export shown in the save viewer (SaveViewer.svelte), if open. */
+  viewing = $state<api.DownloadLink | null>(null);
 
   canUndo = $state(false);
   canRedo = $state(false);
@@ -540,8 +569,12 @@ export class App {
   // Recipe edits. `commit: false` is for live slider drags: the preview
   // follows, but history only records the value where the drag ends.
 
-  /** The recipe as the server wants it: enabled steps only, UI fields dropped. */
-  dto(): RecipeDto {
+  /**
+   * The recipe as the server wants it: enabled steps only, UI fields
+   * dropped. Jams' own names only when it is kept (`names`): a render does
+   * not need them, so renaming never re-renders.
+   */
+  dto(names = false): RecipeDto {
     const r = $state.snapshot(this.recipe);
     return {
       encoding: r.encoding,
@@ -552,10 +585,11 @@ export class App {
       ...(r.crop && r.crop_result ? { crop_result: true } : {}),
       steps: r.steps
         .filter((s) => s.enabled)
-        .map(({ effect, effect_version, seed, params, mask, pull }) => ({
+        .map(({ effect, effect_version, seed, name, params, mask, pull }) => ({
           effect,
           ...(effect_version === undefined ? {} : { effect_version }),
           seed,
+          ...(names && name ? { name } : {}),
           params,
           ...(mask ? { mask } : {}),
           ...(pull?.length ? { pull } : {}),
@@ -625,9 +659,25 @@ export class App {
     this.render('fast');
   }
 
-  /** The step's label: its effect, numbered when there are several (echo-0, echo-1). */
+  /** The step's label: its own name, or its effect numbered when there are several (echo-0, echo-1). */
   stepName(step: StepState): string {
     return stepName(step, this.recipe.steps);
+  }
+
+  /** The effect's label (echo, echo-1), shown in grey beside a jam's own name. */
+  effectLabel(step: StepState): string {
+    return effectLabel(step, this.recipe.steps);
+  }
+
+  /** Give a jam its own name (D-82); blank goes back to the effect's. */
+  renameStep(uid: string, name: string): void {
+    const s = this.step(uid);
+    if (!s) return;
+    const clean = name.replace(/\s+/g, ' ').trim().slice(0, MAX_JAM_NAME);
+    if ((s.name ?? '') === clean) return;
+    if (clean) s.name = clean;
+    else delete s.name;
+    this.changed();
   }
 
   /** Just the number part of the label ('' when the effect is there once). */
@@ -724,12 +774,12 @@ export class App {
   rerollSteps(uids?: string[]): void {
     const steps = this.recipe.steps.filter((s) => (!uids || uids.includes(s.uid)) && this.seeded(s));
     if (!steps.length) {
-      this.flash('Nothing random to re-roll in these steps');
+      this.flash('Nothing random to re-roll in these jams');
       return;
     }
     for (const s of steps) s.seed = randomSeed();
     this.changed();
-    this.flash(`New seeds for ${steps.length === 1 ? '1 step' : `${steps.length} steps`}: the same settings, landing elsewhere`);
+    this.flash(`New seeds for ${steps.length === 1 ? '1 jam' : `${steps.length} jams`}: the same settings, landing elsewhere`);
   }
 
   /** Whether any of these steps (all by default) has something random. */
@@ -1479,17 +1529,17 @@ export class App {
     if (!g) return;
     const steps = groups.currentForm(g, this.recipe.steps, this.recipe, this.samples);
     if (!steps.length) {
-      this.flash('Turn a step on first: a preset needs at least one');
+      this.flash('Turn a jam on first: a setlist needs at least one');
       return;
     }
-    const n = steps.length === 1 ? '1 step' : `${steps.length} steps`;
-    if (!confirm(`Replace the preset "${g.preset}" with these ${n}?`)) return;
+    const n = steps.length === 1 ? '1 jam' : `${steps.length} jams`;
+    if (!confirm(`Replace the setlist "${g.preset}" with these ${n}?`)) return;
     try {
       const recipe: RecipeDto = { encoding: g.encoding, channels: g.channels, steps: $state.snapshot(steps) as StepDto[] };
       await api.savePreset(g.preset, recipe, true);
       g.base = recipe.steps;
       this.changed();
-      this.flash(`Updated preset ${g.preset}`);
+      this.flash(`Updated setlist ${g.preset}`);
       await this.loadPresets();
     } catch (e) {
       this.fail(e);
@@ -1525,17 +1575,17 @@ export class App {
    * user confirms. Returns true once saved.
    */
   async savePreset(name: string): Promise<boolean> {
-    const recipe = this.dto();
+    const recipe = this.dto(true);
     try {
       let saved: string;
       try {
         saved = await api.savePreset(name, recipe, false);
       } catch (e) {
         if (!(e instanceof ApiError && e.status === 409)) throw e;
-        if (!confirm(`Replace the preset "${name.trim()}"?`)) return false;
+        if (!confirm(`Replace the setlist "${name.trim()}"?`)) return false;
         saved = await api.savePreset(name, recipe, true);
       }
-      this.flash(`Saved preset ${saved}`);
+      this.flash(`Saved setlist ${saved}`);
       await this.loadPresets();
       return true;
     } catch (e) {
@@ -1615,7 +1665,7 @@ export class App {
   }
 
   /**
-   * The picture shown, at full resolution: the size the steps run on (the
+   * The picture shown, at full resolution: the size the jams run on (the
    * crop, shrunk to the work size), or with a crop of the result, the
    * frame cut from that. 100% zoom is this, and zoomed patches are
    * measured in it, as the server measures them.
@@ -2041,63 +2091,119 @@ export class App {
     return `${name.replace(/\.[^.]*$/, '')}-glitch`;
   }
 
-  /** What the status bar says while an export renders and encodes. */
-  private exporting(opts: ExportOptions): string {
-    if (opts.project) return 'Rendering and packing the project';
-    return opts.format === 'avif' ? 'Rendering and encoding AVIF (slow)' : 'Rendering full resolution';
+  /** What the export pill says once the jams are done (D-85). */
+  private encodeLabel(opts: ExportOptions): string {
+    if (opts.project) return 'Packing the project';
+    return opts.format === 'avif' ? 'Encoding AVIF (slow)' : `Encoding ${opts.format.toUpperCase()}`;
+  }
+
+  /** What the export pill says now. */
+  exportLabel(): string {
+    const r = this.exportRun;
+    if (!r) return '';
+    if (r.stage === 'encode') return r.encodeLabel;
+    return r.total ? `Jam ${Math.min(r.done + 1, r.total)} of ${r.total}` : 'Rendering';
+  }
+
+  /**
+   * Run one export with progress and cancel (D-85). `go` gets the export's
+   * id for the server, and `live`, false once the user cancelled: check it
+   * before doing anything with the result. Errors after a cancel are
+   * nobody's business; others show as usual.
+   */
+  private async exporting(opts: ExportOptions, go: (job: string, live: () => boolean) => Promise<void>): Promise<void> {
+    if (this.exportRun) {
+      this.flash('An export is already running');
+      return;
+    }
+    const id = exportId();
+    this.exportRun = { id, stage: 'render', done: 0, total: 0, encodeLabel: this.encodeLabel(opts) };
+    this.exportNote = null;
+    const live = () => this.exportRun?.id === id;
+    // Ask how far it has got four times a second; one answer at a time.
+    let asking = false;
+    const timer = setInterval(async () => {
+      if (asking) return;
+      asking = true;
+      try {
+        const p = await api.exportProgress(id);
+        if (p && this.exportRun?.id === id) Object.assign(this.exportRun, p);
+      } catch {
+        // A missed answer only delays the bar.
+      } finally {
+        asking = false;
+      }
+    }, 250);
+    try {
+      await go(id, live);
+    } catch (e) {
+      if (live()) this.fail(e);
+    } finally {
+      clearInterval(timer);
+      if (live()) this.exportRun = null;
+    }
+  }
+
+  /** Stop the export under way: the pill goes at once, and nothing is saved. */
+  cancelExport(): void {
+    const r = this.exportRun;
+    if (!r) return;
+    this.exportRun = null;
+    api.cancelExport(r.id).catch(() => {
+      // The server may have finished already; nothing to undo then.
+    });
+  }
+
+  /** How an export ended, in the pill for a few seconds. */
+  private exported(note: string): void {
+    this.exportNote = note;
+    clearTimeout(this.exportNoteTimer);
+    this.exportNoteTimer = setTimeout(() => (this.exportNote = null), 4000);
   }
 
   async download(opts: ExportOptions): Promise<void> {
     const doc = this.doc;
     if (!doc) return;
-    this.working = this.exporting(opts);
-    try {
-      const link = await api.exportLink(doc.id, this.saved(), opts);
-      // A phone that can share it gets the share sheet; anything else
-      // downloads the link, named by the server.
+    await this.exporting(opts, async (job, live) => {
+      const link = await api.exportLink(doc.id, this.saved(), opts, job);
+      if (!live()) return;
+      // A phone that can share it gets the share sheet; a phone that
+      // cannot (plain HTTP, D-92) gets the viewer, as a download would open
+      // the file in place with only a swipe back; anything else downloads
+      // the link, named by the server.
       if (api.shareFiles(new File([], link.name, { type: api.mimeOf(opts) }))) {
-        this.ready = await api.fetchLink(link);
+        const file = await api.fetchLink(link);
+        if (live()) this.ready = file;
+      } else if (api.touch()) {
+        this.ready = link;
       } else {
         api.follow(link);
-        this.flash(`Downloaded ${link.name}`);
+        this.exported(`Downloaded ${link.name}`);
       }
-    } catch (e) {
-      this.fail(e);
-    } finally {
-      this.working = null;
-    }
+    });
   }
 
   /** Desktop app: the system's Save dialog, then a full-resolution render. */
   async saveAs(opts: ExportOptions, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
     if (!doc) return;
-    this.working = this.exporting(opts);
-    try {
-      const r = await api.saveAs(doc.id, this.saved(), opts, withRecipe);
-      if (r) {
+    await this.exporting(opts, async (job, live) => {
+      const r = await api.saveAs(doc.id, this.saved(), opts, withRecipe, job);
+      if (r && live()) {
         const names = r.saved.map((p) => p.split('/').pop());
-        this.flash(`Saved ${names.join(', ')}${r.skipped.length ? `; ${r.skipped.join('; ')}` : ''}`);
+        this.exported(`Saved ${names.join(', ')}`);
+        if (r.skipped.length) this.flash(r.skipped.join('; '));
       }
-    } catch (e) {
-      this.fail(e);
-    } finally {
-      this.working = null;
-    }
+    });
   }
 
   async saveOnServer(opts: ExportOptions, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
     if (!doc) return;
-    this.working = this.exporting(opts);
-    try {
-      const saved = await api.saveOnServer(doc.id, this.saved(), opts, withRecipe);
-      this.flash(`Saved ${saved.join(', ')}`);
-    } catch (e) {
-      this.fail(e);
-    } finally {
-      this.working = null;
-    }
+    await this.exporting(opts, async (job, live) => {
+      const saved = await api.saveOnServer(doc.id, this.saved(), opts, withRecipe, job);
+      if (live()) this.exported(`Saved ${saved.join(', ')}`);
+    });
   }
 
   /**
@@ -2108,23 +2214,19 @@ export class App {
   async saveTo(opts: ExportOptions, folder: string, name: string, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
     if (!doc) return;
-    this.working = this.exporting(opts);
-    try {
+    await this.exporting(opts, async (job, live) => {
       let saved: string[];
       try {
-        saved = await api.saveTo(doc.id, this.saved(), opts, folder, name, withRecipe);
+        saved = await api.saveTo(doc.id, this.saved(), opts, folder, name, withRecipe, job);
       } catch (e) {
         if (!(e instanceof ReplaceableError)) throw e;
         const file = /\.glrx$/i.test(name) ? name : `${name}.glrx`;
-        if (!confirm(`Update ${file}?\n\nIt is replaced with these steps. The photo inside it stays as it is.`)) return;
-        saved = await api.saveTo(doc.id, this.saved(), { ...opts, replace: true }, folder, name, withRecipe);
+        if (!confirm(`Update ${file}?\n\nIt is replaced with these jams. The photo inside it stays as it is.`)) return;
+        if (!live()) return;
+        saved = await api.saveTo(doc.id, this.saved(), { ...opts, replace: true }, folder, name, withRecipe, job);
       }
-      this.flash(`Saved ${saved.join(', ')}`);
-    } catch (e) {
-      this.fail(e);
-    } finally {
-      this.working = null;
-    }
+      if (live()) this.exported(`Saved ${saved.join(', ')}`);
+    });
   }
 
   // -------------------------------------------------------------------------
@@ -2156,7 +2258,7 @@ export class App {
   async downloadRecipe(): Promise<void> {
     try {
       const text = await api.recipeToToml(this.saved());
-      await this.deliver(new Blob([text], { type: 'application/toml' }), `${this.stem()}.recipe.toml`);
+      await this.deliver(new Blob([text], { type: 'application/toml' }), `${this.stem()}.setlist.toml`);
     } catch (e) {
       this.fail(e);
     }
@@ -2168,7 +2270,7 @@ export class App {
    * Not for presets, which belong to no photo.
    */
   private saved(): RecipeDto {
-    return { ...this.dto(), ...(this.doc ? { source: this.doc.name } : {}) };
+    return { ...this.dto(true), ...(this.doc ? { source: this.doc.name } : {}) };
   }
 
   // -------------------------------------------------------------------------
@@ -2222,10 +2324,14 @@ export class App {
     }
   }
 
-  /** Open the share sheet for the waiting export (call from a tap). */
+  /** Open the share sheet, or the viewer, for the waiting export (call from a tap). */
   async share(): Promise<void> {
     const file = this.ready;
     if (!file) return;
+    if (!(file instanceof File)) {
+      this.viewing = file;
+      return;
+    }
     try {
       await navigator.share({ files: [file] });
       this.ready = null;

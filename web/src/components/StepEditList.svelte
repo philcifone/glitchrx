@@ -26,9 +26,11 @@
   import SquareMinus from '@lucide/svelte/icons/square-minus';
   import Dices from '@lucide/svelte/icons/dices';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
+  import Check from '@lucide/svelte/icons/check';
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { app } from '../lib/app.svelte';
+  import Pencil from '@lucide/svelte/icons/pencil';
+  import { app, MAX_JAM_NAME } from '../lib/app.svelte';
   import { blocksOf } from '../lib/groups';
   import { iconFor } from '../lib/icons';
   import { hold, tip } from '../lib/hold';
@@ -41,6 +43,26 @@
   const allSelected = $derived(live.length > 0 && live.length === app.recipe.steps.length);
 
   const isSel = (uid: string) => live.includes(uid);
+  // Renaming a jam (D-82): a selected row shows a pencil beside its name;
+  // the pencil turns the name into a text field. Enter or leaving the
+  // field keeps the name, Escape drops it, and a blank name goes back to
+  // the effect's.
+  let renaming = $state<string | null>(null);
+  let draft = $state('');
+  function startRename(s: StepState) {
+    draft = s.name ?? '';
+    renaming = s.uid;
+  }
+  function finishRename(keep: boolean) {
+    if (renaming && keep) app.renameStep(renaming, draft);
+    renaming = null;
+  }
+  /** Focus the field and select what is in it, as iOS does for a rename. */
+  function focusIn(el: HTMLInputElement) {
+    el.focus();
+    el.select();
+  }
+
   function toggle(uid: string) {
     selected = isSel(uid) ? live.filter((u) => u !== uid) : [...live, uid];
   }
@@ -156,16 +178,48 @@
     class:off={!step.enabled}
     class:sel={isSel(step.uid)}
     class:lifted={drag?.kind === 'step' && drag.id === step.uid}
-    {@attach hold(() => app.stopEditingSteps(), { ignore: '.grip' })}
+    {@attach hold(() => app.stopEditingSteps(), { ignore: '.grip, .rename, .rename-field' })}
   >
     <button class="pick" onclick={() => toggle(step.uid)} role="checkbox" aria-checked={isSel(step.uid)} aria-label="Select {name(step)}">
       {#if isSel(step.uid)}<CircleCheck size={22} strokeWidth={1.75} />{:else}<Circle size={22} strokeWidth={1.5} />{/if}
     </button>
-    <button class="what" onclick={() => toggle(step.uid)} tabindex="-1">
-      <Icon size={17} strokeWidth={1.75} />
-      <span class="serif">{step.effect}</span>{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}
-      {#if !step.enabled}<span class="dim tag">off</span>{/if}
-    </button>
+    {#if renaming === step.uid}
+      <form class="what rename-field" onsubmit={(e) => (e.preventDefault(), finishRename(true))}>
+        <Icon size={17} strokeWidth={1.75} />
+        <span class="names">
+          <input
+            class="serif"
+            bind:value={draft}
+            {@attach focusIn}
+            maxlength={MAX_JAM_NAME}
+            placeholder={app.effectLabel(step)}
+            aria-label="Name for {app.effectLabel(step)}"
+            autocomplete="off"
+            spellcheck="false"
+            onblur={() => finishRename(true)}
+            onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), e.preventDefault(), finishRename(false))}
+          />
+        </span>
+      </form>
+    {:else}
+      <button class="what" onclick={() => toggle(step.uid)} tabindex="-1">
+        <Icon size={17} strokeWidth={1.75} />
+        <span class="names">
+          {#if step.name}
+            <span class="serif own">{step.name}</span>
+            <span class="effect">{app.effectLabel(step)}</span>
+          {:else}
+            <span class="serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
+          {/if}
+        </span>
+        {#if !step.enabled}<span class="dim tag">off</span>{/if}
+      </button>
+      {#if isSel(step.uid)}
+        <button class="icon rename" onclick={() => startRename(step)} title="Rename" aria-label="Rename {name(step)}">
+          <Pencil size={16} strokeWidth={1.75} />
+        </button>
+      {/if}
+    {/if}
     <span
       class="grip"
       role="button"
@@ -194,7 +248,7 @@
           <button class="pick" onclick={() => toggleGroup(uids)} role="checkbox" aria-checked={uids.every(isSel)} aria-label="Select the group {b.group.preset}">
             {#if uids.every(isSel)}<CircleCheck size={22} strokeWidth={1.75} />{:else}<Circle size={22} strokeWidth={1.5} />{/if}
           </button>
-          <span class="from">From preset</span>
+          <span class="from">From setlist</span>
           <span class="serif pname">{b.group.preset}</span>
           <span
             class="grip"
@@ -216,7 +270,7 @@
   {/each}
 </ol>
 
-<div class="bar" role="toolbar" aria-label="Selected steps">
+<div class="bar" role="toolbar" aria-label="Selected jams">
   <button
     class="icon"
     {@attach tip}
@@ -236,21 +290,25 @@
     {/if}
   </button>
   <span class="dim count">{live.length ? `${live.length} selected` : ''}</span>
+  <!-- Done at the foot too, beside the thumb (Phil, 2026-11-27, D-81). -->
+  <button class="icon" {@attach tip} onclick={() => app.stopEditingSteps()} title="Done: back to the cards" aria-label="Done">
+    <Check size={20} strokeWidth={1.75} />
+  </button>
   <button
     class="icon"
     {@attach tip}
     onclick={() => app.rerollSteps(targets)}
     class:dimmed={!app.anySeededIn(targets)}
     aria-disabled={!app.anySeededIn(targets)}
-    title={live.length ? 'New seeds for the selected steps' : 'New seeds for every step'}
-    aria-label={live.length ? 'New seeds for the selected steps' : 'New seeds for every step'}
+    title={live.length ? 'New seeds for the selected jams' : 'New seeds for every jam'}
+    aria-label={live.length ? 'New seeds for the selected jams' : 'New seeds for every jam'}
   >
     <Dices size={20} strokeWidth={1.75} />
   </button>
-  <button class="icon" {@attach tip} onclick={duplicate} disabled={!live.length} title="Duplicate the selected steps (new seeds)" aria-label="Duplicate the selected steps">
+  <button class="icon" {@attach tip} onclick={duplicate} disabled={!live.length} title="Duplicate the selected jams (new seeds)" aria-label="Duplicate the selected jams">
     <Copy size={19} strokeWidth={1.75} />
   </button>
-  <button class="icon danger" {@attach tip} onclick={remove} disabled={!live.length} title="Remove the selected steps (undo brings them back)" aria-label="Remove the selected steps">
+  <button class="icon danger" {@attach tip} onclick={remove} disabled={!live.length} title="Remove the selected jams (undo brings them back)" aria-label="Remove the selected jams">
     <Trash2 size={19} strokeWidth={1.75} />
   </button>
 </div>
@@ -347,8 +405,71 @@
     font-size: 1rem;
   }
 
+  /* The name, and under it, when the jam has its own (D-82), the effect's. */
+  .names {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+    flex: 0 1 auto;
+  }
+
+  .names .own {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .effect {
+    font-size: 0.75rem;
+    color: var(--fg-dim);
+    font-variant-numeric: lining-nums tabular-nums;
+    line-height: 1.2;
+  }
+
+  /* A form, not a button, so it needs the row layout spelled out. */
+  .rename-field {
+    display: flex;
+    align-items: center;
+    padding: 0 4px;
+  }
+
+  .rename-field .names {
+    flex: 1;
+    gap: 2px;
+  }
+
+  /* No outline while typing (Phil, 2026-11-27): the fill alone says it is
+     a field. The effect's name is hidden until the name is kept. */
+  .rename-field input,
+  .rename-field input:focus,
+  .rename-field input:focus-visible {
+    width: 100%;
+    min-height: 30px;
+    padding: 2px 8px;
+    /* 16px, not 1rem (15px): iOS zooms into a field with smaller text and
+       stays zoomed (app.css sets this for fields, but this rule outranks it). */
+    font-size: 16px;
+    background: var(--fill);
+    border: none;
+    border-radius: 8px;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .rename {
+    flex: none;
+    min-width: 32px;
+  }
+
+  /* Inside the name now, not after it, so no gap to undo. */
+  .names .num {
+    margin-left: 0;
+    font-family: var(--font);
+  }
+
   .num {
-    margin-left: -8px;
     font-variant-numeric: lining-nums tabular-nums;
     font-size: 0.9rem;
   }

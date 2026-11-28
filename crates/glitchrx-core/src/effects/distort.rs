@@ -49,6 +49,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    notes: &[],
     example: "glitchrx --distort curve=fold,drive=18 photo.jpg",
     build,
 };

@@ -11,18 +11,12 @@
       {app.error}
       <button class="dismiss" onclick={() => app.dismissError()} aria-label="Dismiss">ok</button>
     </span>
-  {:else if app.ready}
-    <span class="ready" role="status">
-      <span class="file">{app.ready.name} is ready</span>
-      <button class="primary save" onclick={() => app.share()}>Save</button>
-      <button class="plain dismiss-ready" onclick={() => (app.ready = null)} aria-label="Discard">Discard</button>
-    </span>
   {:else if app.notice}
     <span class="ok" role="status">{app.notice}</span>
   {:else if app.doc}
     <!-- A project shows its own name; its original is in the tooltip. -->
     <span class="name" title={app.doc.project ? `${app.doc.project}: ${app.doc.name}` : (app.doc.path ?? app.doc.name)}>{app.doc.project ?? app.doc.name}</span>
-    <span title={app.recipe.work_size || app.recipe.crop ? 'The photo, and the canvas the steps run on (cropped, at the work size)' : undefined}>
+    <span title={app.recipe.work_size || app.recipe.crop ? 'The photo, and the canvas the jams run on (cropped, at the work size)' : undefined}>
       {app.doc.width}x{app.doc.height}{#if app.canvasSize && (app.canvasSize.w !== app.doc.width || app.canvasSize.h !== app.doc.height)}<span class="dim">{` at ${app.canvasSize.w}x${app.canvasSize.h}`}</span>{/if}
     </span>
     <span class="wide">
@@ -65,32 +59,6 @@
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
-  }
-
-  .ready {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-width: 0;
-    flex: 1;
-    color: var(--fg);
-  }
-
-  .file {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .save {
-    min-height: 30px;
-    padding: 0 16px;
-  }
-
-  .dismiss-ready {
-    min-height: 30px;
-    color: var(--fg-dim);
   }
 
   .warn {

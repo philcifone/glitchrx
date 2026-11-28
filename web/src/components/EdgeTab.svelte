@@ -1,0 +1,670 @@
+<script lang="ts">
+  // The add tab (D-86). On phones, adding a jam starts from a tab on the
+  // screen's right edge, shaped like the iPhone's Camera Control overlay
+  // (Phil, 2026-11-27). Tucked away, a sliver of it shows with a small
+  // chevron beside it; pulled out (or tapped), it is a green tab with a
+  // plus. The plus opens two glass columns sliding out leftwards: the
+  // effect groups, then the picked group's effects. Picking one adds the
+  // jam. A desktop keeps the palette in its panel.
+  //
+  // It lives in StepStack, which knows how to add a jam, but its markup is
+  // moved to <body> (a portal): the jam panel clips what it holds and is a
+  // stacking layer of its own, and the scrim and columns must cover the
+  // whole screen.
+  import { untrack } from 'svelte';
+  import { Spring, prefersReducedMotion } from 'svelte/motion';
+  import { MediaQuery } from 'svelte/reactivity';
+  import Plus from '@lucide/svelte/icons/plus';
+  import ChevronLeft from '@lucide/svelte/icons/chevron-left';
+  import { app } from '../lib/app.svelte';
+  import { groupIconFor, iconFor } from '../lib/icons';
+  import { groupEffects } from '../lib/palette';
+  import { TAB, TAB_HEIGHT, settlesOut, tabPath } from '../lib/edgetab';
+  import { edgeTab } from '../lib/edgetab.svelte';
+
+  let {
+    anchor,
+    away,
+    onpick,
+  }: {
+    /** The jam panel's area: the tab sits at its foot, on the right. */
+    anchor: HTMLElement | undefined;
+    /** Not now: Edit mode, or painting a mask or a pull. */
+    away: boolean;
+    onpick: (effect: string) => void;
+  } = $props();
+
+  const groups = $derived(groupEffects(app.effects));
+  const hasJams = $derived(app.recipe.steps.length > 0);
+  const phone = new MediaQuery('max-width: 760px');
+
+  /** Moves the element to <body> while it lives (see above). */
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return () => node.remove();
+  }
+
+  // -- Where it sits ---------------------------------------------------------
+
+  // Its foot sits above the status bar. The jam panel must be tall enough
+  // to hold it: not when pulled down to its grabber.
+  let bottom = $state(0);
+  let fits = $state(false);
+  $effect(() => {
+    const el = anchor;
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      bottom = Math.max(0, window.innerHeight - r.bottom);
+      fits = r.height >= TAB_HEIGHT + 24;
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    window.addEventListener('resize', measure);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  });
+
+  const present = $derived(phone.current && !away && fits && groups.length > 0);
+
+  // -- Out and tucked away ---------------------------------------------------
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let pending = false;
+  function later(fn: () => void, ms: number) {
+    clearTimeout(timer);
+    pending = true;
+    timer = setTimeout(() => {
+      pending = false;
+      fn();
+    }, ms);
+  }
+  function cancelLater() {
+    clearTimeout(timer);
+    pending = false;
+  }
+
+  /** Bumped to replay the chevron's three nudges. */
+  let nudges = $state(0);
+
+  /**
+   * Focus from a keyboard or a screen reader is on the tab or its columns.
+   * It must not tuck away from under them, so the automatic tuck waits
+   * until focus leaves. Focus from a tap does not count (`:focus-visible`
+   * is false for it), or a tapped + on Android would never go back.
+   */
+  let held = false;
+
+  function focusIn(e: FocusEvent) {
+    held = (e.target as Element).matches(':focus-visible');
+    if (held && pending && !edgeTab.open) cancelLater();
+  }
+
+  function focusOut(e: FocusEvent) {
+    const into = e.relatedTarget as Node | null;
+    if (into && (e.currentTarget as Element).contains(into)) return;
+    const was = held;
+    held = false;
+    // Focus left while the tab sat out: the usual pause, then back.
+    if (was && !pending && edgeTab.shown && hasJams && !edgeTab.open) later(() => show(false, true), 4000);
+  }
+
+  /**
+   * Out, or tucked away (`gentle`: going back on its own, slower and even).
+   * With no jams yet it stays out, as adding one is the first thing to do;
+   * out and unused, it goes back after a few seconds.
+   */
+  function show(out: boolean, gentle = false) {
+    cancelLater();
+    out = present && (out || !hasJams);
+    if (!out && edgeTab.shown) nudges++;
+    edgeTab.gentle = gentle && !out;
+    edgeTab.drag = null;
+    edgeTab.shown = out;
+    if (out && hasJams && !edgeTab.open && !held) later(() => !edgeTab.open && show(false, true), 4000);
+  }
+
+  // Coming and going with Edit mode, painting, the panel's height.
+  $effect(() => {
+    const here = present;
+    untrack(() => {
+      if (!here) setOpen(false, false);
+      show(false);
+    });
+  });
+
+  // The last jam gone: out again. The first one arrived (a setlist, say)
+  // while it was out: it goes back after the usual pause.
+  $effect(() => {
+    const any = hasJams;
+    untrack(() => {
+      if (!any) show(true);
+      else if (edgeTab.shown && !edgeTab.open && !pending) show(true);
+    });
+  });
+
+  // -- The palette -----------------------------------------------------------
+
+  /** The group picked in the first column. */
+  let picked = $state<string | null>(null);
+  /** The group the second column lists: kept while that column slides away. */
+  let listed = $state<string | null>(null);
+  const listedGroup = $derived(groups.find((g) => g.id === listed));
+
+  function setOpen(on: boolean, tuck = true) {
+    cancelLater();
+    edgeTab.open = on;
+    if (on) return;
+    picked = null;
+    // Back into the edge, just behind the columns; not from under a
+    // keyboard's focus (Escape leaves it on the tab), which tucks it once
+    // focus moves on.
+    if (tuck && hasJams && !(held && document.activeElement === tab)) later(() => show(false, true), 120);
+  }
+
+  function pickGroup(id: string) {
+    picked = picked === id ? null : id;
+    if (picked) listed = picked;
+  }
+
+  function pickEffect(id: string) {
+    onpick(id);
+    setOpen(false);
+  }
+
+  // -- Pressing and dragging -------------------------------------------------
+
+  // Pressed, the tab gives (pushed into the edge, as the real button
+  // clicks) and springs back with the faintest bounce.
+  const width = new Spring<number>(TAB.width, { stiffness: 0.3, damping: 0.7 });
+  const press = (on: boolean) => width.set(on ? TAB.pressed : TAB.width, { instant: prefersReducedMotion.current });
+  const outline = $derived(tabPath(width.current));
+
+  // A drag on the chevron pulls the tab out; one on the tab pushes it back.
+  // It follows the finger; let go, it settles where settlesOut says.
+  const travel = TAB.width - TAB.sliver;
+  let drag: { x0: number; from: number; lx: number; lt: number; vx: number } | null = null;
+  /** A drag happened: the click that follows is not a tap. */
+  let dragged = false;
+
+  function down(e: PointerEvent, from: number) {
+    dragged = false;
+    if (!hasJams || edgeTab.open) return; // nothing to tuck it away for
+    drag = { x0: e.clientX, from, lx: e.clientX, lt: e.timeStamp, vx: 0 };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  }
+
+  function move(e: PointerEvent) {
+    if (!drag) return;
+    const dx = drag.x0 - e.clientX; // towards the middle
+    if (!dragged && Math.abs(dx) < 6) return;
+    if (!dragged) {
+      dragged = true;
+      cancelLater();
+      edgeTab.gentle = false;
+    }
+    edgeTab.drag = Math.min(1, Math.max(0, drag.from + dx / travel));
+    if (e.timeStamp > drag.lt) drag.vx = (drag.lx - e.clientX) / (e.timeStamp - drag.lt);
+    drag.lx = e.clientX;
+    drag.lt = e.timeStamp;
+  }
+
+  function up(e: PointerEvent) {
+    if (!drag) return;
+    const d = drag;
+    drag = null;
+    if (!dragged) return; // a tap: the click handles it
+    // Held still before letting go: no flick.
+    const vx = e.timeStamp - d.lt > 80 ? 0 : d.vx;
+    show(settlesOut(edgeTab.drag ?? d.from, vx));
+  }
+
+  let tab = $state<HTMLButtonElement>();
+
+  function tabClick(e: MouseEvent) {
+    if (dragged) {
+      dragged = false;
+      return;
+    }
+    // A key has no pointer: give it the same press.
+    if (e.detail === 0) {
+      press(true);
+      setTimeout(() => press(false), 90);
+    }
+    setOpen(!edgeTab.open);
+  }
+
+  function peekClick(e: MouseEvent) {
+    if (dragged) {
+      dragged = false;
+      return;
+    }
+    show(true);
+    if (e.detail === 0) tab?.focus({ preventScroll: true });
+  }
+</script>
+
+<svelte:window
+  onkeydown={(e) => {
+    if (e.key === 'Escape' && edgeTab.open) setOpen(false);
+  }}
+/>
+
+<!-- The overlay is moved to <body>; this placeholder stays behind. -->
+<div class="home">
+  <div
+    class="edge"
+    onfocusin={focusIn}
+    onfocusout={focusOut}
+    class:present
+    class:shown={edgeTab.shown}
+    class:open={edgeTab.open}
+    class:picked={picked !== null}
+    class:dragging={edgeTab.drag !== null}
+    class:gentle={edgeTab.gentle}
+    style:--reveal={edgeTab.drag ?? undefined}
+    style:--bottom="{bottom}px"
+    style:--tab-w="{TAB.width}px"
+    style:--tab-h="{TAB_HEIGHT}px"
+    style:--flare="{TAB.flare}px"
+    style:--sliver="{TAB.sliver}px"
+    {@attach portal}
+  >
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="scrim" onclick={() => setOpen(false)}></div>
+
+    <nav class="col effects" aria-label="{listedGroup?.label ?? ''} effects" inert={!edgeTab.open || picked === null}>
+      <div class="section-label title" aria-hidden="true">Effect</div>
+      {#if listedGroup}
+        {#key listed}
+          {#each listedGroup.effects as e (e.id)}
+            {@const Icon = iconFor(e.id)}
+            <button class="it" onclick={() => pickEffect(e.id)} title={e.summary} disabled={!app.config}>
+              <Icon size={22} strokeWidth={1.75} />
+              <span>{e.id}</span>
+            </button>
+          {/each}
+        {/key}
+      {/if}
+    </nav>
+
+    <nav class="col groups" aria-label="Effect groups" inert={!edgeTab.open}>
+      <div class="section-label title" aria-hidden="true">Type</div>
+      {#each groups as g (g.id)}
+        {@const Icon = groupIconFor(g.id)}
+        <button class="it" class:on={picked === g.id} aria-pressed={picked === g.id} onclick={() => pickGroup(g.id)}>
+          <Icon size={22} strokeWidth={1.75} />
+          <span>{g.label}</span>
+        </button>
+      {/each}
+    </nav>
+
+    <button
+      class="peek"
+      aria-label="Show the add tab"
+      tabindex={present && !edgeTab.shown ? 0 : -1}
+      onpointerdown={(e) => down(e, 0)}
+      onpointermove={move}
+      onpointerup={up}
+      onpointercancel={up}
+      onclick={peekClick}
+    >
+      {#key nudges}
+        <span class="chev"><ChevronLeft size={16} strokeWidth={2.25} /></span>
+      {/key}
+    </button>
+
+    <button
+      bind:this={tab}
+      class="tab"
+      aria-label={edgeTab.open ? 'Close' : 'Add a jam'}
+      aria-expanded={edgeTab.open}
+      tabindex={present && edgeTab.shown ? 0 : -1}
+      onpointerdown={(e) => {
+        press(true);
+        cancelLater();
+        down(e, 1);
+      }}
+      onpointermove={move}
+      onpointerup={(e) => {
+        press(false);
+        up(e);
+      }}
+      onpointercancel={(e) => {
+        press(false);
+        up(e);
+      }}
+      onpointerleave={() => press(false)}
+      onclick={tabClick}
+    >
+      <svg class="shape" width={width.current} height={TAB_HEIGHT} viewBox="0 0 {width.current} {TAB_HEIGHT}" aria-hidden="true">
+        <path d={outline} />
+      </svg>
+      <span class="glyph" style:right="{width.current / 2}px"><Plus size={22} strokeWidth={2.4} /></span>
+    </button>
+  </div>
+</div>
+
+<style>
+  .home {
+    display: contents;
+  }
+
+  /* A layer over the whole screen; only its pieces take touches. It hides
+     whatever lies past the right edge, where the tucked tab waits.
+     Timings: Phil found the first ones a touch quick and the second a
+     touch slow, and settled between (2026-11-28). */
+  .edge {
+    --ease-out: cubic-bezier(0.32, 0.72, 0, 1); /* an iOS sheet's settle */
+    --ease-in: cubic-bezier(0.4, 0, 0.9, 0.6);
+    --ease-even: cubic-bezier(0.37, 0, 0.63, 1); /* a sine in and out */
+    --col-w: 72px;
+    --foot: calc(var(--bottom) + 14px);
+    /* How far out the tab is: 0 tucked (the sliver showing), 1 out; a
+       drag sets it inline. */
+    --reveal: 0;
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    overflow: hidden;
+    pointer-events: none;
+    transition:
+      opacity 0.2s ease,
+      visibility 0s linear 0.2s;
+  }
+
+  .edge.shown {
+    --reveal: 1;
+  }
+
+  .edge:not(.present) {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .edge.present {
+    transition: opacity 0.2s ease;
+  }
+
+  @media (min-width: 761px) {
+    .edge {
+      display: none;
+    }
+  }
+
+  /* -- The scrim ------------------------------------------------------------ */
+
+  .scrim {
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0);
+    transition: background 0.32s ease;
+  }
+
+  .open .scrim {
+    background: rgb(0 0 0 / 0.24);
+    pointer-events: auto;
+  }
+
+  /* -- The tab -------------------------------------------------------------- */
+
+  .tab {
+    position: absolute;
+    right: 0;
+    bottom: var(--foot);
+    z-index: 4;
+    width: var(--tab-w);
+    height: var(--tab-h);
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    pointer-events: auto;
+    transform: translateX(calc((1 - var(--reveal)) * (var(--tab-w) - var(--sliver))));
+    transition: transform 0.36s var(--ease-out);
+  }
+
+  /* The global press fade and hover fill; the tab shows its own press. */
+  .tab:active:not(:disabled),
+  .tab:hover:not(:disabled) {
+    opacity: 1;
+    background: none;
+  }
+
+  .tab:focus-visible {
+    outline: none;
+  }
+
+  .tab:focus-visible path {
+    stroke: var(--fg);
+    stroke-width: 2px;
+  }
+
+  /* Tucked away, the sliver is only a hint; the chevron takes the touch. */
+  .edge:not(.shown):not(.dragging) .tab {
+    pointer-events: none;
+  }
+
+  /* Going back on its own: slower and even. */
+  .gentle .tab {
+    transition: transform 0.5s var(--ease-even);
+  }
+
+  /* The outline, its right side on the edge; the shadow falls inwards. */
+  .shape {
+    position: absolute;
+    top: 0;
+    right: 0;
+    overflow: visible;
+    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.25));
+  }
+
+  .shape path {
+    fill: var(--accent);
+  }
+
+  /* The plus, centered on the tab however far it is pressed in; it turns
+     into an X while the palette is open. */
+  .glyph {
+    position: absolute;
+    top: 50%;
+    display: flex;
+    translate: 50% -50%;
+    color: var(--accent-fg);
+    transition: rotate 0.32s var(--ease-out);
+  }
+
+  .open .glyph {
+    rotate: 135deg;
+  }
+
+  /* -- The chevron ---------------------------------------------------------- */
+
+  .peek {
+    position: absolute;
+    right: 0;
+    bottom: var(--foot);
+    z-index: 3;
+    width: 26px;
+    height: var(--tab-h);
+    min-height: 0;
+    padding: 0 3px 0 0;
+    border-radius: 0;
+    background: none;
+    justify-content: flex-end;
+    color: var(--accent);
+    touch-action: none;
+    pointer-events: auto;
+    /* Gone at once as the tab comes out... */
+    opacity: calc(1 - 3 * var(--reveal));
+    transition: opacity 0.15s ease;
+  }
+
+  .peek:active:not(:disabled),
+  .peek:hover:not(:disabled) {
+    opacity: calc(1 - 3 * var(--reveal));
+    background: none;
+  }
+
+  /* ...and back once the tab has settled into the edge. */
+  .edge:not(.shown) .peek {
+    transition: opacity 0.25s ease 0.4s;
+  }
+
+  .shown .peek {
+    pointer-events: none;
+  }
+
+  .chev {
+    display: flex;
+    opacity: 0.55;
+    /* A nudge towards the middle, the way it pulls: three times, starting
+       once it has faded in, then still. */
+    animation: nudge 1.6s ease-in-out 0.6s 3;
+  }
+
+  @keyframes nudge {
+    50% {
+      opacity: 1;
+      transform: translateX(-3px);
+    }
+  }
+
+  /* Under a finger nothing eases: it follows the finger. */
+  .dragging .tab,
+  .dragging .peek {
+    transition: none;
+  }
+
+  /* -- The columns ---------------------------------------------------------- */
+
+  .col {
+    position: absolute;
+    bottom: calc(var(--foot) + var(--flare));
+    width: var(--col-w);
+    /* Clear of the top bar; Audio's nine fit on an iPhone 13 in Safari. */
+    max-height: calc(100% - var(--foot) - var(--flare) - 56px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    padding: 6px;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--card) 86%, transparent);
+    backdrop-filter: saturate(180%) blur(22px);
+    -webkit-backdrop-filter: saturate(180%) blur(22px);
+    box-shadow:
+      0 2px 6px rgb(0 0 0 / 0.12),
+      0 12px 32px rgb(0 0 0 / 0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* Each column's title, above its buttons (Phil, 2026-11-28). */
+  .title {
+    flex: none;
+    padding: 4px 0 2px;
+    text-align: center;
+    font-size: 0.62rem;
+  }
+
+  /* The groups: just left of the tab, in from past the edge, behind it. */
+  .groups {
+    right: calc(var(--tab-w) + 8px);
+    z-index: 2;
+    transform: translateX(calc(100% + var(--tab-w) + 40px));
+    transition: transform 0.26s var(--ease-in) 0.04s;
+  }
+
+  .open .groups {
+    transform: none;
+    pointer-events: auto;
+    transition: transform 0.38s var(--ease-out);
+  }
+
+  /* The effects: out from behind the groups, leftwards. */
+  .effects {
+    right: calc(var(--tab-w) + 8px + var(--col-w) + 8px);
+    z-index: 1;
+    transform: translateX(calc(var(--col-w) + 8px));
+    opacity: 0;
+    transition:
+      transform 0.22s var(--ease-in),
+      opacity 0.18s ease;
+  }
+
+  .open.picked .effects {
+    transform: none;
+    opacity: 1;
+    pointer-events: auto;
+    transition:
+      transform 0.34s var(--ease-out),
+      opacity 0.16s ease;
+  }
+
+  .it {
+    flex: none;
+    flex-direction: column;
+    gap: 4px;
+    min-height: 0;
+    padding: 9px 2px 7px;
+    border-radius: 15px;
+    background: none;
+    font-size: 0.66rem;
+    font-weight: 400;
+    line-height: 1.1;
+    color: var(--fg);
+    transition:
+      opacity 0.2s ease,
+      background 0.2s ease;
+  }
+
+  .it :global(svg) {
+    flex: none;
+    color: var(--accent);
+  }
+
+  .it span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .it:active:not(:disabled) {
+    opacity: 1;
+    background: var(--fill-strong);
+  }
+
+  /* The group picked: tinted; the others fade back. */
+  .it.on {
+    background: var(--accent-soft);
+  }
+
+  .picked .groups .it:not(.on) {
+    opacity: 0.38;
+  }
+
+  /* Another group picked: its list fades in where the last one was. */
+  .effects .it {
+    animation: swap 0.16s ease;
+  }
+
+  @keyframes swap {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .edge,
+    .edge :global(*) {
+      transition-duration: 0.01ms !important;
+      transition-delay: 0s !important;
+      animation: none !important;
+    }
+  }
+</style>

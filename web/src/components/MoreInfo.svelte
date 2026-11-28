@@ -40,4 +40,19 @@
     font-size: 0.8rem;
     color: var(--fg-dim);
   }
+
+  /* Parameter and value names in an effect's write-up. */
+  .note :global(code) {
+    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+    font-size: 0.95em;
+    color: var(--fg);
+  }
+
+  /* Where an effect comes from, and the picked mode's note, each on a
+     line of its own. */
+  .note :global(.from),
+  .note :global(.picked) {
+    display: block;
+    margin-top: 4px;
+  }
 </style>

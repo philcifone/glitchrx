@@ -124,15 +124,16 @@ pub struct Cli {
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(0..=i64::MAX as u64))]
     pub seed: Option<u64>,
 
-    /// Apply a saved recipe instead of effect flags.
-    #[arg(long, value_name = "FILE")]
+    /// Apply a saved setlist instead of effect flags. (`--recipe` before
+    /// 0.4.0 still works.)
+    #[arg(long = "setlist", alias = "recipe", value_name = "FILE")]
     pub recipe: Option<PathBuf>,
 
-    /// Also write the recipe used [default: OUTPUT-STEM.recipe.toml]
-    #[arg(long, value_name = "FILE", num_args = 0..=1, require_equals = true)]
+    /// Also write the setlist used [default: OUTPUT-STEM.setlist.toml]
+    #[arg(long = "save-setlist", alias = "save-recipe", value_name = "FILE", num_args = 0..=1, require_equals = true)]
     pub save_recipe: Option<Option<PathBuf>>,
 
-    /// Also write a project: the original, the recipe and a preview, to open
+    /// Also write a project: the original, the setlist and a preview, to open
     /// again anywhere [default: OUTPUT-STEM.glrx]. The photo's location is
     /// left out.
     #[arg(long, value_name = "FILE", num_args = 0..=1, require_equals = true)]
@@ -157,7 +158,7 @@ pub struct Cli {
     #[arg(long, value_name = "1-10", value_parser = clap::value_parser!(u8).range(1..=10))]
     pub avif_speed: Option<u8>,
 
-    /// Run the steps on a copy whose longer side is N pixels (never larger
+    /// Run the jams on a copy whose longer side is N pixels (never larger
     /// than the photo): faster, with coarser glitch texture. The output is
     /// that size, unless --scale-back.
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(64..))]
@@ -171,17 +172,17 @@ pub struct Cli {
     /// Keep only part of the photo, before anything else (or, with
     /// --crop-result, of the finished picture): X,Y,W,H as
     /// shares of its width and height (0.1,0,0.8,1 trims a tenth off each
-    /// side). Saved in the recipe.
+    /// side). Saved in the setlist.
     #[arg(long, value_name = "X,Y,W,H", value_parser = parse_crop)]
     pub crop: Option<glitchrx_core::recipe::Crop>,
 
-    /// With --crop: frame the finished picture instead. The steps run on the
+    /// With --crop: frame the finished picture instead. The jams run on the
     /// whole photo and the crop is cut from the result, so the glitch is
-    /// the one the whole photo gets. Saved in the recipe.
+    /// the one the whole photo gets. Saved in the setlist.
     #[arg(long, requires = "crop")]
     pub crop_result: bool,
 
-    /// How steps read the pixels as audio samples [default: u8]. A step can
+    /// How jams read the pixels as audio samples [default: u8]. A jam can
     /// override it with encoding=... in its parameters.
     #[arg(long, value_name = "ENC", value_parser = parse_encoding)]
     pub encoding: Option<Encoding>,
@@ -212,7 +213,7 @@ pub struct Cli {
     #[arg(short, long, conflicts_with = "verbose")]
     pub quiet: bool,
 
-    /// Print more detail (step seeds and encodings).
+    /// Print more detail (each jam's seed and encoding).
     #[arg(short, long, action = ArgAction::SetTrue)]
     pub verbose: bool,
 }
@@ -223,7 +224,8 @@ fn parse_encoding(s: &str) -> Result<Encoding, String> {
 
 /// Text appended to `--help`: the effect list, encodings and examples.
 pub fn after_help() -> String {
-    let mut s = String::from("Effects (chainable; applied in command-line order):\n");
+    let mut s =
+        String::from("Effects (chainable; each is a jam, applied in command-line order):\n");
     for e in REGISTRY {
         s.push_str(&format!("  --{:<10} {}\n", e.id, e.summary));
     }
@@ -239,9 +241,9 @@ pub fn after_help() -> String {
          glitchrx --echo photo.jpg out.png              writes out.png\n  \
          glitchrx --reverb --echo phase=2 --encoding ulaw photo.jpg\n  \
          glitchrx --shift by=0.5rows,hits=12 --format jpeg photo.jpg\n  \
-         glitchrx --recipe moody.toml --batch *.jpg\n  \
-         glitchrx --recipe moody.toml --project photo.jpg   also writes photo-glitch.glrx\n  \
-         glitchrx edit.glrx out.png                     renders a project with its own recipe\n  \
+         glitchrx --setlist moody.toml --batch *.jpg\n  \
+         glitchrx --setlist moody.toml --project photo.jpg  also writes photo-glitch.glrx\n  \
+         glitchrx edit.glrx out.png                     renders a project with its own setlist\n  \
          glitchrx --info photo.jpg edit.glrx\n  \
          glitchrx serve --root ~/Pictures               web GUI (see glitchrx serve --help)\n\
          \nOriginals are never modified, and existing files are never overwritten without --force.\n\
@@ -267,7 +269,7 @@ pub fn list_text() -> String {
         s.push_str(&format!("  example: {}\n\n", e.example));
     }
     s.push_str(
-        "Every effect also takes encoding=ENC and channels=1|2|3 to override the recipe's.\n\
+        "Every effect also takes encoding=ENC and channels=1|2|3 to override the setlist's.\n\
          Columns: parameter, default, meaning.\n",
     );
     s

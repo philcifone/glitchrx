@@ -8,6 +8,99 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-28
+
+### Added
+
+- **Six effects from Audacity and its plug-ins.** `tremolo` swells and
+  fades the samples with a wave (sine, triangle, saw, inverse saw or
+  square); `ringmod` multiplies them by one, flipping the picture to its
+  negative in stripes; `flanger` mixes in a copy delayed by a few samples,
+  the delay swept, for shimmering color fringes; `chorus` mixes in several
+  wavering copies further back. `noise` (white, pink or brown) and `tone`
+  mix a generated signal into the picture; at `mix=1` they replace it, as
+  Audacity's generators do.
+- **The save viewer** (phones on plain HTTP). Without HTTPS, browsers
+  offer no share sheet, and a download opened the file in place with only
+  a swipe back. Now the floppy disk opens the export full screen in the
+  app: press and hold it to save it to Photos, or tap Download file; the X
+  comes back.
+- **A Modulation group** in the palette, for the phaser, wahwah and the
+  four new swept effects, so Audio keeps to six. Noise and tone join Data,
+  stutter now sits with the pixel effects and invert with the adjustments;
+  both still work as before.
+
+### Changed
+
+- **The token stays out of `ps` and the logs.** `glitchrx serve` reads it
+  from the `GLITCHRX_TOKEN` environment variable or `--token-file`, and a
+  token you supply prints as `?token=...`; only a generated one is shown.
+  `--token=SECRET` still works. Hosting: drop `--token=...` from the
+  systemd unit and change the token once (`docs/hosting.md` 8.5).
+- **Jams and setlists.** Steps are now jams, recipes are setlists, and
+  Presets is Setlists, behind a new icon (a circling list) in the top
+  bar. On the command line: `--setlist`, `--save-setlist` and
+  `serve --setlists`; the old flags still work. Setlists are written as
+  `NAME.setlist.toml` with `[[jam]]` tables, and saved setlists move from
+  `~/.config/glitchrx/presets` to `setlists` on first start.
+- **Files are named glitchRx inside.** Projects say
+  `application/vnd.glitchrx.project` and setlists `format =
+  "glitchrx-setlist"`; the desktop app's id is `app.glitchrx`. Files from
+  earlier versions still open, but files from this one need this version
+  or later.
+- Editing the jam list is a focus mode: the Encoding and Canvas cards step
+  aside, the Jams bar stays pinned at the top, and a check at the foot
+  ends it too.
+- Done, Cancel and Save are icons across the app: a check, an X and a
+  floppy disk.
+- **The export bar**: exports show at the top of the photo, counting the
+  jams with a progress line, then encoding, with an X to cancel (nothing
+  is saved). On a phone the finished file waits there behind a floppy
+  disk and a trash can, in place of the status bar's Save and Discard.
+- **Invert gains seven color modes** beside today's (still the default):
+  negative, linear, value, hue, saturation, lightness and solarize, with a
+  channel to invert one color and a threshold for solarize. They work on
+  whole pixels, so the encoding does not apply.
+- More info on every jam card: what the effect does and how its settings
+  play, folded away until tapped. The Encoding card's note says what an
+  encoding is.
+- A jam can have its own name: in Edit mode, the pencil beside a selected
+  jam renames it, and the effect's name stays beside it in grey. Saved in
+  setlists and projects as `name` (setlist version 10, only when used).
+- **The add tab** (phones). Adding a jam starts from a green tab on the
+  right edge, in place of the floating + and its sheet. Tucked away, a
+  sliver of it shows with a chevron: pull it out, or tap. Its + opens a
+  column of effect groups, then the group's effects beside it. The cards
+  make room as it comes out, and it tucks away again once a jam is added
+  or after a few seconds unused. With no jams yet it stays out.
+- **The effect rail** (desktops). The effect groups sit in a slim rail at
+  the window's right edge, in place of the palette above the jams, which
+  get the panel's full height. A group opens a menu beside it with each
+  effect's name and what it does; shift-click adds several. Arrow keys,
+  Enter and Escape work in it.
+- **The curve editor takes deliberate gestures.** Tap the line to add a
+  point on it, or anywhere else in the box to add one there and bend the
+  curve; drag a point to move it; double-tap one to remove it; hold one to
+  mark it, then tap others to mark them too and remove them all with the
+  trash. Scrolling past the editor no longer adds points, and the editor is
+  a little smaller so it fits on a phone.
+- The palette's columns are titled **Type** and **Effect**, on phones and
+  desktops. Adjust has an aperture for its icon, Modulation a bell curve,
+  and curves a photo editor's S curve.
+- The add tab waits while a keyboard or screen reader is on it, and
+  tucks away a few seconds after focus moves on.
+- The mask section's "Add to mask" is now "Add mask", and the venetian
+  mask beside it is gone: the one on the step's header switches the whole
+  mask.
+
+### Security
+
+- **Pictures over 200 megapixels are refused** from the size in their
+  header, before decoding. A small file can claim a huge picture (a
+  "decompression bomb") and used to make the server run out of memory;
+  now it gets a clear message instead. Real photos, up to medium-format
+  cameras' 100 megapixels, are unaffected.
+
 ## [0.3.0] - 2026-11-26
 
 ### Added
@@ -88,7 +181,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/USER/glitchrx/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/USER/glitchrx/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/USER/glitchrx/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/USER/glitchrx/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/USER/glitchrx/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/USER/glitchrx/compare/v0.1.0...v0.2.0

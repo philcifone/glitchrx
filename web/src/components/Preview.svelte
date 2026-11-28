@@ -25,6 +25,9 @@
   import CropTool from './CropTool.svelte';
   import RecipePicker from './RecipePicker.svelte';
   import X from '@lucide/svelte/icons/x';
+  import Check from '@lucide/svelte/icons/check';
+  import Save from '@lucide/svelte/icons/save';
+  import Trash2 from '@lucide/svelte/icons/trash-2';
   import { ago, recipeTitle } from '../lib/age';
   import { app } from '../lib/app.svelte';
   import { photoRect } from '../lib/mask';
@@ -336,7 +339,37 @@
   {#if app.busy || app.working}
     <div class="progress" aria-hidden="true"></div>
   {/if}
-  {#if app.working && !drawing}
+  <!-- The export bar (D-85): the step, a progress line along the bottom
+       and an X to cancel; then, on a phone, the file ready to save; then
+       how it ended, for a moment. -->
+  {#if app.exportRun && !drawing}
+    {@const r = app.exportRun}
+    {@const known = r.stage === 'render' && r.total > 0}
+    <div class="working export" role="status">
+      <span class="what">{app.exportLabel()}</span>
+      <button class="icon" onclick={() => app.cancelExport()} title="Cancel" aria-label="Cancel the export">
+        <X size={18} strokeWidth={1.75} />
+      </button>
+      <span class="track" aria-hidden="true">
+        <span class="fill" class:sliding={!known} style:width={known ? `${(100 * r.done) / r.total}%` : null}></span>
+      </span>
+    </div>
+  {:else if app.ready && !drawing}
+    <div class="working export" role="status">
+      <span class="what">{app.ready.name} is ready</span>
+      <button class="primary save" onclick={() => app.share()} title="Save" aria-label="Save">
+        <Save size={18} strokeWidth={2} />
+      </button>
+      <button class="icon danger" onclick={() => (app.ready = null)} title="Discard" aria-label="Discard">
+        <Trash2 size={18} strokeWidth={1.75} />
+      </button>
+    </div>
+  {:else if app.exportNote && !drawing}
+    <div class="working export" role="status">
+      <Check size={16} strokeWidth={2} />
+      <span class="what">{app.exportNote}</span>
+    </div>
+  {:else if app.working && !drawing}
     <div class="working" role="status">{app.working}</div>
   {:else if app.heavy}
     <div class="working heavy" role="status">
@@ -494,6 +527,94 @@
     padding: 6px 14px;
     font-size: 0.9rem;
     white-space: nowrap;
+  }
+
+  /* The export bar (D-85): room for its buttons, the text giving way
+     first, and a thin progress line inside the bottom edge. */
+  .working.export {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100% - 24px);
+    padding: 3px 4px 5px 14px;
+    overflow: hidden;
+  }
+
+  .export .what {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .export :global(svg) {
+    flex: none;
+  }
+
+  .export > :global(svg) {
+    color: var(--accent);
+  }
+
+  .export button {
+    flex: none;
+    min-height: 32px;
+    min-width: 32px;
+    padding: 0 6px;
+  }
+
+  .export .save {
+    border-radius: 999px;
+    padding: 0 10px;
+  }
+
+  .track {
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 3px;
+    height: 2px;
+    border-radius: 1px;
+    overflow: hidden;
+    background: var(--fill);
+  }
+
+  .fill {
+    display: block;
+    height: 100%;
+    width: 0;
+    background: var(--accent);
+    transition: width 0.25s linear;
+  }
+
+  /* Encoding (or before the first answer): no telling how long. A soft
+     band sweeps across, easing in and out, and leaves the track entirely
+     before the next pass starts (Phil, 2026-11-27: the short hard bar
+     looped too fast, and looked reset before it reached the end). */
+  .fill.sliding {
+    width: 45%;
+    transition: none;
+    border-radius: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent) 30%, var(--accent) 70%, transparent);
+    animation: sweep 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  /* From just off the left to just off the right: the band is 45% of the
+     track, so 100 / 45 of its own width carries it clear. */
+  @keyframes sweep {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(223%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .fill.sliding {
+      animation: none;
+      width: 100%;
+      opacity: 0.6;
+    }
   }
 
   /* Full view reaches the screen's top edge: keep clear of the notch. */

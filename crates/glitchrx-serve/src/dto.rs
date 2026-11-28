@@ -77,6 +77,9 @@ pub struct StepDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub effect_version: Option<u32>,
     pub seed: SeedText,
+    /// The jam's own name (D-82); absent shows the effect's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     /// Parameter overrides as text; defaults are omitted. Also carries the
     /// step keys `encoding`, `channels` and `opacity`.
     #[serde(default)]
@@ -135,6 +138,13 @@ impl RecipeDto {
                     effect: s.effect.clone(),
                     effect_version: s.effect_version.unwrap_or(info.version),
                     seed: s.seed.0,
+                    // Blank means no name of its own.
+                    name: s
+                        .name
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|n| !n.is_empty())
+                        .map(str::to_string),
                     params: s.params.clone(),
                     mask: s.mask.clone(),
                     pull: s
@@ -184,6 +194,7 @@ impl RecipeDto {
                     effect: s.effect.clone(),
                     effect_version: Some(s.effect_version),
                     seed: SeedText(s.seed),
+                    name: s.name.clone(),
                     params: s.params.clone(),
                     mask: s.mask.clone(),
                     pull: s.pull.clone(),
@@ -213,10 +224,21 @@ pub struct EffectDto {
     /// Drawn by hand (`pull`): the step holds strokes, has no placement and
     /// no seed, and the GUI edits it in its own mode (SPEC 8.2).
     pub strokes: bool,
+    /// What single values of a choice setting do (invert's modes), for
+    /// More info: `param`, `value`, `text`.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<NoteDto>,
     pub params: Vec<ParamDto>,
     /// How steps from older versions become current (D-56), for recipes
     /// the GUI kept in the browser.
     pub upgrades: Vec<UpgradeDto>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct NoteDto {
+    pub param: &'static str,
+    pub value: &'static str,
+    pub text: &'static str,
 }
 
 #[derive(Debug, Serialize)]
@@ -258,6 +280,15 @@ pub fn effects() -> Vec<EffectDto> {
                 random_within: e.random_within,
                 exact_preview: e.exact_preview,
                 strokes: e.strokes,
+                notes: e
+                    .notes
+                    .iter()
+                    .map(|n| NoteDto {
+                        param: n.param,
+                        value: n.value,
+                        text: n.text,
+                    })
+                    .collect(),
                 upgrades: e
                     .upgrades
                     .iter()
@@ -388,6 +419,7 @@ mod tests {
                 effect: "echo".into(),
                 effect_version: None,
                 seed: SeedText(big),
+                name: None,
                 params: BTreeMap::new(),
                 mask: None,
                 pull: Vec::new(),

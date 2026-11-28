@@ -72,3 +72,39 @@ export function curveFn(p: CurvePoint[]): (x: number) => number {
     );
   };
 }
+
+const clamp255 = (v: number) => Math.min(255, Math.max(0, v));
+
+/**
+ * The curve with a point added for a tap at `p`. A tap within `snap` of
+ * the line adds the point on it, leaving the shape as it was, ready to
+ * drag; a tap anywhere else adds it where it landed, bending the curve to
+ * it. Null when there is no room: the most points already, or that input
+ * has one. `index` is where the new point sits.
+ */
+export function withPoint(pts: CurvePoint[], p: CurvePoint, snap = 14): { pts: CurvePoint[]; index: number } | null {
+  // The nearest spot on the line, over the inputs within reach. Measuring
+  // straight down alone would miss a tap just beside a steep stretch.
+  const f = curveFn(pts);
+  let best: CurvePoint = p;
+  let dist = snap * snap;
+  for (let x = Math.ceil(clamp255(p[0] - snap)); x <= Math.floor(clamp255(p[0] + snap)); x++) {
+    const d = (x - p[0]) ** 2 + (f(x) - p[1]) ** 2;
+    if (d < dist) {
+      dist = d;
+      best = [x, f(x)];
+    }
+  }
+  const x = Math.round(clamp255(best[0]));
+  const y = Math.round(clamp255(best[1]));
+  if (pts.length >= MAX_POINTS || pts.some(([px]) => px === x)) return null;
+  const next = [...pts, [x, y] as CurvePoint].sort((a, b) => a[0] - b[0]);
+  return { pts: next, index: next.findIndex(([px]) => px === x) };
+}
+
+/** The curve without the points at `idxs`; null if fewer than two would be left. */
+export function withoutPoints(pts: CurvePoint[], idxs: number[]): CurvePoint[] | null {
+  const gone = new Set(idxs);
+  const left = pts.filter((_, i) => !gone.has(i));
+  return left.length >= 2 ? left : null;
+}

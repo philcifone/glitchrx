@@ -228,6 +228,7 @@ pub static LOWPASS: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: true,
     strokes: false,
+    notes: &[],
     example: "glitchrx --lowpass size=40px,rolloff=24 photo.jpg",
     build: |p| {
         Ok(Box::new(Pass {
@@ -265,6 +266,7 @@ pub static HIGHPASS: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: true,
     strokes: false,
+    notes: &[],
     example: "glitchrx --highpass size=12px photo.jpg",
     build: |p| {
         Ok(Box::new(Pass {
@@ -299,6 +301,7 @@ pub static BANDPASS: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: true,
     strokes: false,
+    notes: &[],
     example: "glitchrx --bandpass size=10px,q=4 photo.jpg",
     build: |p| {
         Ok(Box::new(Band {
@@ -333,6 +336,7 @@ pub static NOTCH: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: true,
     strokes: false,
+    notes: &[],
     example: "glitchrx --notch size=3px,q=2 photo.jpg",
     build: |p| {
         Ok(Box::new(Band {
@@ -397,6 +401,7 @@ pub static BASSTREBLE: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: true,
     strokes: false,
+    notes: &[],
     example: "glitchrx --basstreble bass=12,treble=-6 photo.jpg",
     build: |p| {
         Ok(Box::new(BassTreble {

@@ -29,6 +29,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    notes: &[],
     example: "glitchrx --backwards hits=10,len=3rows photo.jpg",
     build,
 };

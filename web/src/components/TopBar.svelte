@@ -3,8 +3,9 @@
   // being painted it becomes an edit bar, as in iOS: what is being masked,
   // undo/redo (used constantly while painting) and Done. Nothing floats
   // over the photo, and Open and Export wait until painting is done.
+  import Check from '@lucide/svelte/icons/check';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
-  import Bookmark from '@lucide/svelte/icons/bookmark';
+  import ListRestart from '@lucide/svelte/icons/list-restart';
   import Download from '@lucide/svelte/icons/download';
   import Undo2 from '@lucide/svelte/icons/undo-2';
   import Redo2 from '@lucide/svelte/icons/redo-2';
@@ -26,7 +27,7 @@
     {@const pull = !app.maskTarget}
     <div class="mode" role="status">
       <h1>{pull ? 'Pull' : 'Mask'}</h1>
-      <span class="what">Step {t.n}: {t.step.effect}{t.step.enabled ? '' : ' (off)'}</span>
+      <span class="what">Jam {t.n}: {app.stepName(t.step)}{t.step.enabled ? '' : ' (off)'}</span>
     </div>
     <div class="actions">
       <!-- Holding the photo paints here, so comparing has its own button. -->
@@ -57,7 +58,8 @@
       <button
         class="primary"
         onclick={() => (pull ? app.stopPulling() : app.stopMasking())}
-        title={pull ? 'Finish pulling (Enter)' : 'Finish painting (Enter)'}>Done</button
+        title={pull ? 'Done pulling (Enter)' : 'Done painting (Enter)'}
+        aria-label="Done"><Check size={20} strokeWidth={2} /></button
       >
     </div>
   {:else}
@@ -68,8 +70,8 @@
         <span class="label">Open</span>
       </button>
       {#if app.config?.presets}
-        <button class="icon" onclick={onpresets} title="Presets: your saved recipes" aria-label="Presets">
-          <Bookmark size={18} strokeWidth={1.75} />
+        <button class="icon" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
+          <ListRestart size={18} strokeWidth={1.75} />
         </button>
       {/if}
       <button class="icon" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
@@ -78,7 +80,7 @@
       <button class="icon" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
         <Redo2 size={18} strokeWidth={1.75} />
       </button>
-      <button class="primary" onclick={onexport} disabled={!app.doc} title="Export" aria-label="Export">
+      <button class="primary" onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
         <Download size={18} strokeWidth={2} />
         <span class="label">Export</span>
       </button>

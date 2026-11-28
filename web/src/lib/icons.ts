@@ -23,7 +23,6 @@ import ArrowDownWideNarrow from '@lucide/svelte/icons/arrow-down-wide-narrow';
 import HandGrab from '@lucide/svelte/icons/hand-grab';
 import Sparkles from '@lucide/svelte/icons/sparkles';
 import ChartColumn from '@lucide/svelte/icons/chart-column';
-import Spline from '@lucide/svelte/icons/spline';
 import Palette from '@lucide/svelte/icons/palette';
 import SunMoon from '@lucide/svelte/icons/sun-moon';
 import Waves from '@lucide/svelte/icons/waves';
@@ -31,6 +30,19 @@ import Activity from '@lucide/svelte/icons/activity';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 import Funnel from '@lucide/svelte/icons/funnel';
 import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
+import AudioLines from '@lucide/svelte/icons/audio-lines';
+import Binary from '@lucide/svelte/icons/binary';
+import Blend from '@lucide/svelte/icons/blend';
+import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
+import Aperture from '@lucide/svelte/icons/aperture';
+import ChartBellCurve from '@lucide/svelte/icons/chart-bell-curve';
+import CurvesIcon from '../components/CurvesIcon.svelte';
+import Vibrate from '@lucide/svelte/icons/vibrate';
+import Radio from '@lucide/svelte/icons/radio';
+import Wind from '@lucide/svelte/icons/wind';
+import Users from '@lucide/svelte/icons/users';
+import TvMinimal from '@lucide/svelte/icons/tv-minimal';
+import BellRing from '@lucide/svelte/icons/bell-ring';
 
 export type IconComponent = typeof Mountain;
 
@@ -55,10 +67,11 @@ const ICONS: Record<string, IconComponent> = {
   pixelsort: ArrowDownWideNarrow,
   pull: HandGrab,
   // Phase 5c adjustments: more literal, as photo tools are: a histogram for
-  // levels, a spline for curves, a palette for hue and saturation, and sun
+  // levels, an S curve for curves, a palette for hue and saturation, and sun
   // and moon for tinting highlights and shadows.
   levels: ChartColumn,
-  curves: Spline,
+  // A photo editor's S curve on chart axes (Phil, 2026-11-28).
+  curves: CurvesIcon as IconComponent,
   hsl: Palette,
   balance: SunMoon,
   // The filters (D-71), provisional until Phil picks: soft waves for
@@ -69,10 +82,35 @@ const ICONS: Record<string, IconComponent> = {
   bandpass: AudioWaveform,
   notch: Funnel,
   basstreble: SlidersVertical,
+  // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
+  // radio's carrier for ring modulation, wind for the flanger's whoosh,
+  // voices for the chorus, a television's static for noise, a bell for tone.
+  tremolo: Vibrate,
+  ringmod: Radio,
+  flanger: Wind,
+  chorus: Users,
+  noise: TvMinimal,
+  tone: BellRing,
 };
 
 /** The effect's icon; effects added later fall back to sparkles. */
 export const iconFor = (effect: string): IconComponent => ICONS[effect] ?? Sparkles;
+
+// Each effect group's icon, for the add tab's first column (D-86), picked
+// by Phil from three candidates each (2026-11-27): sound for audio, ones
+// and zeros for data, two overlapping circles for filters (what passes
+// where they meet), a grid for pixels, and the contrast disc for adjust.
+const GROUP_ICONS: Record<string, IconComponent> = {
+  audio: AudioLines,
+  modulation: ChartBellCurve,
+  data: Binary,
+  filter: Blend,
+  pixel: Grid3x3,
+  adjust: Aperture,
+};
+
+/** The effect group's icon; groups added later fall back to sparkles. */
+export const groupIconFor = (group: string): IconComponent => GROUP_ICONS[group] ?? Sparkles;
 
 /**
  * The paths of Lucide icons that the app also shows struck through

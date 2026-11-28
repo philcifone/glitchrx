@@ -11,7 +11,7 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on
 
-**Status: beta (0.3.0; see `CHANGELOG.md`).** Three ways to use it, all from one build:
+**Status: beta (0.4.0; see `CHANGELOG.md`).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux today; macOS planned) with the same GUI in its own window.
@@ -19,11 +19,11 @@ Everything runs locally. No image is ever uploaded anywhere besides the server o
 
 It reads JPEG, PNG and TIFF photos and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP and AVIF. There are 20 effects: 14 audio and data effects that read the pixels as sound, pixel sorting, a hand-drawn pull, and four photo adjustments.
 
-**One engine, three ways in.** All three use the same engine, so every effect, format and safety rule is the same everywhere, and an export from the GUI is byte for byte what the command line writes (the tests check this). Recipes and projects move freely between them: make something in the GUI, replay it with `glitchrx --recipe`, open the project on another device. The differences are in how you work, not in what comes out:
+**One engine, three ways in.** All three use the same engine, so every effect, format and safety rule is the same everywhere, and an export from the GUI is byte for byte what the command line writes (the tests check this). Setlists and projects move freely between them: make something in the GUI, replay it with `glitchrx --setlist`, open the project on another device. The differences are in how you work, not in what comes out:
 
-- The command line cannot draw: masks and pulls are made in the GUI, and the command line replays them exactly from a recipe or project.
+- The command line cannot draw: masks and pulls are made in the GUI, and the command line replays them exactly from a setlist or project.
 - The desktop app uses the system's Open and Save dialogs instead of the in-app folder browser.
-- Appearance, export format and brush settings are remembered per browser or device. Presets are kept per machine; they are plain recipe files, so copy them to share.
+- Appearance, export format and brush settings are remembered per browser or device. Setlists are kept per machine; they are plain setlist files, so copy them to share.
 
 ## Contents
 
@@ -34,7 +34,7 @@ It reads JPEG, PNG and TIFF photos and its own project files (`.glrx`), and writ
 - [Projects](#projects)
 - [Command line](#command-line)
 - [Encodings, sizes and effects](#encodings)
-- [Recipes](#recipes)
+- [Setlists](#setlists)
 - [Running it on a server or for a phone](#running-it-on-a-server-or-for-a-phone)
 - [Desktop app](#desktop-app)
 - [How it works](#how-it-works)
@@ -90,7 +90,7 @@ On macOS or Windows without a system libjpeg-turbo, add `--features glitchrx-cor
 git pull && just build-all
 ```
 
-Recipes and projects made with an older version always open in a newer one.
+Setlists and projects made with an older version always open in a newer one.
 
 ## Quick start
 
@@ -101,8 +101,8 @@ glitchrx serve
 Open `http://127.0.0.1:7878` in a browser, then:
 
 1. **Open** a photo (from this device, or from a folder on the computer once you choose one in Settings).
-2. Pick an effect from the palette (on a phone, behind the floating **+**), say **echo**. The preview updates as you move its sliders.
-3. Add more steps; they run top to bottom. Switch one off to compare, or hold the photo to see the original.
+2. Pick an effect: on a computer, a group in the rail at the right edge, then the effect; on a phone, from behind the green tab on the right edge. Say **echo**. The preview updates as you move its sliders.
+3. Add more jams; they run top to bottom. Switch one off to compare, or hold the photo to see the original.
 4. **Export** to download the picture, or save it beside the original. Your original is never changed.
 
 To use it from your phone, see [Running it on a server or for a phone](#running-it-on-a-server-or-for-a-phone).
@@ -111,32 +111,32 @@ To use it from your phone, see [Running it on a server or for a phone](#running-
 
 ### The screen
 
-- **Top bar:** Open, Presets, Undo, Redo, Export, Settings. While you paint a mask or pull, it becomes an edit bar instead: what you are working on, compare, undo, redo and **Done**.
-- **The photo.** Above the steps, two cards: **Encoding** (the encoding and channels) on the left; **Canvas** (crop, zoom and the work size) on the right. More info at the foot of each explains it.
-- **The steps:** a card per effect, top to bottom, in the order they run. On a phone the effect palette sits behind the floating **+** button.
+- **Top bar:** Open, Setlists, Undo, Redo, Export, Settings. Throughout, a check means Done, an X Cancel and a floppy disk Save. While you paint a mask or pull, it becomes an edit bar instead: what you are working on, compare, undo, redo and the check (**Done**).
+- **The photo.** Above the jams, two cards: **Encoding** (the encoding and channels) on the left; **Canvas** (crop, zoom and the work size) on the right. More info at the foot of each explains it.
+- **The jams:** a card per effect, top to bottom, in the order they run. On a computer, effects are added from the **effect rail** at the window's right edge: click a group, then an effect (shift-click adds several). On a phone the effect palette sits behind the green **add tab** on the right edge: pull it out (or tap the chevron beside its sliver), tap its **+**, then a group and an effect. It tucks away again on its own.
 - **Status bar:** the photo's name and size, how long the last render took, and whether the view is approximate or exact.
 
 Icon-only buttons show their name when you hold them on a phone (with a mouse, hover).
 
 ### Photos
 
-- **Open** a photo with **From Device** (it goes to your own server, nowhere else), a project with **Open .glrx**, or from the server's library folder, chosen in Settings or with `--root`. On an iPhone, a HEIC photo arrives as a JPEG.
-- If there are already steps, you are asked whether to keep them or start fresh (undoable; "Don't ask again" can be changed in Settings).
-- **Continue from a saved recipe.** Recipes saved beside an export remember the photo they were made on. Opening that photo again offers to continue from the newest one; Export, then "Saved on the server", lists them all.
+- **Open** a photo with **From Device** (it goes to your own server, nowhere else), a project with **Open .glrx**, or from the server's library folder, chosen in Settings or with `--root`. On an iPhone, a HEIC photo arrives as a JPEG. Pictures of up to 200 megapixels open; larger ones are refused before they are decoded.
+- If there are already jams, you are asked whether to keep them or start fresh (undoable; "Don't ask again" can be changed in Settings).
+- **Continue from a saved setlist.** Setlists saved beside an export remember the photo they were made on. Opening that photo again offers to continue from the newest one; Export, then "Saved on the server", lists them all.
 
-### Steps
+### Jams
 
-- **Encoding** for the whole recipe (and mono, stereo or RGB) sits above the steps. Any step can override both. See [Encodings](#encodings).
-- **Add steps** from the palette, grouped into audio effects (echo, delay, reverb, phaser, wahwah, amplify, distort, speed, stutter), data effects (invert, bitcrush, backwards, shift, shuffle), filters (lowpass, highpass, bandpass, notch, basstreble), pixel effects (pixelsort, pull) and adjustments (levels, curves, hsl, balance).
-- Each step can be switched off, moved up or down, duplicated or removed (the icons at the foot of its card).
+- **Encoding** for the whole setlist (and mono, stereo or RGB) sits above the jams. Any jam can override both. See [Encodings](#encodings).
+- **Add jams** from the palette, grouped into audio effects (echo, delay, reverb, amplify, distort, speed), modulation (phaser, wahwah, tremolo, ringmod, flanger, chorus), data effects (bitcrush, backwards, shift, shuffle, noise, tone), filters (lowpass, highpass, bandpass, notch, basstreble), pixel effects (pixelsort, pull, stutter) and adjustments (levels, curves, hsl, balance, invert). Stutter and invert sit where they look at home; they still work on samples like the audio effects.
+- Each jam can be switched off, moved up or down, duplicated or removed (the icons at the foot of its card).
 - **Sliders** mark their default with a small tick and snap onto it; double tap a slider to go back to the default. Fields without a slider have a reset arrow.
-- **Shake** (the shuffle arrows at the top of a step's settings) rolls its settings at random, within the useful range; placement and encoding stay.
+- **Shake** (the shuffle arrows at the top of a jam's settings) rolls its settings at random, within the useful range; placement and encoding stay.
 - **Placement:** every effect starts on the whole picture. The **Bands** switch scatters it in seeded bands instead and shows `hits`, `len` and the seed. Dragging the region's two handles shades the preview outside the band. **Re-roll** (the dice beside the seed) picks a new seed, which moves where the bands land; it is greyed out when nothing is random.
-- **Collapse and Edit mode:** the double caret beside Steps folds every card shut or opens them all. The pencil (or holding a step's header) shows every step on one line; a held step starts out selected (a green ring). Tap the circles to select more, then re-roll, duplicate or remove them together; drag the grip on the right to reorder. Hold a row (or tap Done) to go back. With nothing selected, the dice re-rolls every step.
+- **Collapse and Edit mode:** the double caret beside Jams folds every card shut or opens them all. The pencil (or holding a jam's header) shows every jam on one line, with the cards above out of the way and Jams pinned at the top; a held jam starts out selected (a green ring). Tap the circles to select more, then re-roll, duplicate or remove them together; the pencil beside a selected jam renames it (the effect's name stays in grey under yours); drag the grip on the right to reorder. Hold a row (or tap a check, at the top or the foot) to go back. With nothing selected, the dice re-rolls every jam.
 
 ### Blend and masks
 
-Every step has an **opacity**, and can have a **mask** that limits where it shows. A mask is built from components:
+Every jam has an **opacity**, and can have a **mask** that limits where it shows. A mask is built from components:
 
 - **Brush** strokes (paint and erase).
 - **Linear** gradients and **radial** circles (hard-edged; feather fades them).
@@ -144,43 +144,44 @@ Every step has an **opacity**, and can have a **mask** that limits where it show
 - **Pen** paths: tap out points, drag while placing one to curve the sides, tap the first to close. Points stay editable.
 - **Brightness ranges** that limit the mask to light or dark parts.
 
-Tap a component to make it active; a radial, linear or rectangle then shows handles on the photo, and the others show small pins to tap. Each component adds, subtracts or intersects, and has its own opacity and feather; long-press to select several and set them together. Copy, Cut and Paste move components between steps. **Paint in** shows the step only inside the mask; **Paint out** everywhere else. The venetian mask switches a mask off and on without losing it: on the step's header (or beside Add to mask) the whole mask, beside a component just that one. With the whole mask off every component shows off; switching the mask on brings each back as it was, and switching one component on turns the mask back on with just that one. The red overlay shows the mask (the apple hides it); the check, or Done in the top bar, ends editing. On a keyboard, B and E paint and erase, and `[` and `]` size the brush. Masks are saved as strokes and shapes, so they replay exactly at full resolution.
+Tap a component to make it active; a radial, linear or rectangle then shows handles on the photo, and the others show small pins to tap. Each component adds, subtracts or intersects, and has its own opacity and feather; long-press to select several and set them together. Copy, Cut and Paste move components between jams. **Paint in** shows the jam only inside the mask; **Paint out** everywhere else. The venetian mask switches a mask off and on without losing it: on the jam's header the whole mask, beside a component just that one. With the whole mask off every component shows off; switching the mask on brings each back as it was, and switching one component on turns the mask back on with just that one. The red overlay shows the mask (the apple hides it); the check, or Done in the top bar, ends editing. On a keyboard, B and E paint and erase, and `[` and `]` size the brush. Masks are saved as strokes and shapes, so they replay exactly at full resolution.
 
-### Presets
+### Saved setlists
 
-Presets (the bookmark) are your own saved recipes, kept by the server in `~/.config/glitchrx/presets` (`--presets DIR` moves them), so your phone and computer share them. Use one to replace the steps, or add its steps to the current recipe: they stay together under the preset's name and move as a block. Once you change one, the group shows Modified, with Revert and Update preset. They are ordinary recipe files: `glitchrx --recipe ~/.config/glitchrx/presets/NAME.toml photo.jpg`.
+Setlists (the circling list in the top bar) are your own saved jams, kept by the server in `~/.config/glitchrx/setlists` (`--setlists DIR` moves them; before 0.4.0 the folder was `presets`, and it is renamed on first start), so your phone and computer share them. Use one to replace the jams, or add its jams to the current setlist: they stay together under the setlist's name and move as a block. Once you change one, the group shows Modified, with Revert and Update setlist. They are ordinary setlist files: `glitchrx --setlist ~/.config/glitchrx/presets/NAME.toml photo.jpg`.
 
 ### Viewing
 
 - **Compare:** press and hold the photo (or the `\` key) to see the untouched original. While masking or pulling, the photo is for drawing, so hold the compare button in the top bar instead.
 - **Zoom** with a pinch, ctrl + wheel or a trackpad pinch; double-tap, tap the magnifier or press Z for 100% and back. Zoomed in, drag (or scroll) to pan. Once the view holds still, what is on screen is cut from the full-resolution render, so it is sharp and exactly the export.
 - **Crop** with the button beside the zoom: free, or at the photo's own shape, 1:1, 4:5 or 16:9, turned with the portrait and landscape switch. **Crop the: Photo | Result** decides when it happens; a new crop starts on Result. *Photo* crops first and glitches what is left, so the glitch is made for the crop (and changes with it). *Result* glitches the whole photo and then crops, so you frame the glitch you already have without changing it. Masks and pulls stay on the same part of the photo either way.
-- **Work size** (Full, 4K, 2K, 1K) runs the steps on a smaller copy: the glitch texture gets coarser and everything is faster. Export writes that size, or enlarges it back to the photo's size with hard pixel edges.
-- **Undo and redo** with the buttons, or Ctrl+Z and Ctrl+Shift+Z. History holds recipes, not images, so it costs almost nothing.
+- **Work size** (Full, 4K, 2K, 1K) runs the jams on a smaller copy: the glitch texture gets coarser and everything is faster. Export writes that size, or enlarges it back to the photo's size with hard pixel edges.
+- **Undo and redo** with the buttons, or Ctrl+Z and Ctrl+Shift+Z. History holds setlists, not images, so it costs almost nothing.
 
-While you change things, the preview runs the recipe on a copy of the photo shrunk to your screen, so even a 26 MP photo answers quickly. That copy is close to the export but not identical, because pixel-level texture cannot shrink with the picture; once you stop for a moment the preview settles to an exact render, which is exactly what Export gives. The status bar says which you are looking at. A live preview that takes over 3 seconds stops with a "too heavy to preview live" notice; export still works.
+While you change things, the preview runs the setlist on a copy of the photo shrunk to your screen, so even a 26 MP photo answers quickly. That copy is close to the export but not identical, because pixel-level texture cannot shrink with the picture; once you stop for a moment the preview settles to an exact render, which is exactly what Export gives. The status bar says which you are looking at. A live preview that takes over 3 seconds stops with a "too heavy to preview live" notice; export still works.
 
 ### Export
 
 - **Name** at the top: one name for every way of saving. It suggests the next free name (`photo-glitch`, `photo-glitch-1`, ...) until you type your own.
-- **Picture or Project.** A picture is the finished image; a [project](#projects) keeps the original and every step to open again later.
+- **Picture or Project.** A picture is the finished image; a [project](#projects) keeps the original and every jam to open again later.
 - **Formats:** TIFF, PNG, JPEG (with quality), WebP (quality, or lossless) or AVIF (quality and speed; slow). Your choice is remembered on each device. Lossy formats smooth fine glitch texture a little.
-- **Download** to this device. On a phone, the **Save** button in the status bar then opens the share sheet (Save Image, Save to Files, AirDrop).
+- **Download** to this device. On a phone, the floppy disk at the top of the photo then opens the share sheet (Save Image, Save to Files, AirDrop); the trash can discards it. Browsers offer the share sheet only over HTTPS, so on a plain `http://` address the floppy disk opens the picture full screen instead: press and hold it to save it to Photos, or tap Download file.
+- While it renders, the bar at the top of the photo counts the jams ("Jam 3 of 7"), then encodes; the X cancels, and nothing is saved.
 - **Save next to original** puts it beside the photo in the library, under the name you typed, adding `-1`, `-2` if that is taken.
 - **Save As** into any folder in the server user's home folder. **New folder** makes one on the spot.
-- **Also save the recipe beside it** writes the steps as a small `.recipe.toml` next to a picture, so you can continue later.
+- **Also save the setlist beside it** writes the jams as a small `.setlist.toml` next to a picture, so you can continue later.
 
 Nothing is ever written over, except a project you opened and chose to save over, after a confirmation.
 
 ### Settings
 
-The gear: light, dark or system appearance; the **library folder** (what Open browses) and the **export folder** (where Save As starts), picked from the server user's home folder and kept in `~/.config/glitchrx/config.toml` for every device; and what opening another photo does with the steps.
+The gear: light, dark or system appearance; the **library folder** (what Open browses) and the **export folder** (where Save As starts), picked from the server user's home folder and kept in `~/.config/glitchrx/config.toml` for every device; and what opening another photo does with the jams.
 
 ## Pull: moving pixels by hand
 
-**pull** is a step you draw instead of set: drag on the photo and the pixels under your finger come along, as Photoshop's Liquify does. Like any step it switches on and off, takes a mask and an opacity, and moves in the stack. Adding one starts pulling straight away.
+**pull** is a jam you draw instead of set: drag on the photo and the pixels under your finger come along, as Photoshop's Liquify does. Like any jam it switches on and off, takes a mask and an opacity, and moves in the stack. Adding one starts pulling straight away.
 
-Its card has two tools, **Draw** and **Pins**. Tapping one starts pulling with it, and while the photo is taking your strokes that tool turns green; **Done** in the top bar stops. One finger draws, two fingers zoom and pan.
+Its card has two tools, **Draw** and **Pins**. Tapping one starts pulling with it, and while the photo is taking your strokes that tool turns green; the check (**Done**) in the top bar stops. One finger draws, two fingers zoom and pan.
 
 - **Draw:** drag to pull. Strokes belong to **brushes**: your first stroke starts one and selects it, and the strokes after it join it, with its size and strength, until you tap **New**. Each stroke has a small marker where it ends; tap one to select its brush, and Size and Strength then change all of its strokes together. The **Markers** switch hides them.
 - **Pins:** a grid lies over the photo (its spacing, and dots, lines or nothing, are settings). Drag a grid point to pick it up and put it down elsewhere; the picture stretches smoothly around it. Drag a pin again to move it further or change its direction, or back home to remove it. The selected pin is green and larger, and Size changes it alone.
@@ -189,16 +190,16 @@ Its card has two tools, **Draw** and **Pins**. Tapping one starts pulling with i
 - **Sampling:** `pixels` (the default) moves whole pixels with hard edges; `smooth` blends between them.
 - On a keyboard, `[` and `]` size the selection (or the next stroke), Delete removes it, and Enter or Esc finish.
 
-Strokes are saved in the recipe as positions on the photo, so they replay exactly at full resolution and stay put when you crop.
+Strokes are saved in the setlist as positions on the photo, so they replay exactly at full resolution and stay put when you crop.
 
 ## Projects
 
-A project (`.glrx`) is to glitchRx what a `.psd` is to Photoshop: the original photo, every step and a preview in one file, to open again on any device and carry on. Choose **Project** in Export; open one with **Open .glrx** in Open, or from the library, where projects show their preview.
+A project (`.glrx`, said "glerks") is to glitchRx what a `.psd` is to Photoshop: the original photo, every jam and a preview in one file, to open again on any device and carry on. Choose **Project** in Export; open one with **Open .glrx** in Open, or from the library, where projects show their preview.
 
-- It is an ordinary zip file: anyone can unzip it and find the photo, the recipe and a JPEG preview.
-- The photo's **location is removed** as it goes in (the GPS data, as a phone does when sharing); camera, date, orientation and color profile stay. The image data itself is untouched, so the recipe replays to the same bytes.
+- It is an ordinary zip file: anyone can unzip it and find the photo, the setlist and a JPEG preview.
+- The photo's **location is removed** as it goes in (the GPS data, as a phone does when sharing); camera, date, orientation and color profile stay. The image data itself is untouched, so the setlist replays to the same bytes.
 - A project you opened from the library can be saved over (after a confirmation) or saved as a new one. Save As onto an existing project's name offers to update it. Photos are never written over. A picture exported from a project takes the project's name.
-- From the command line: `glitchrx edit.glrx out.png` renders a project with its own steps, and `--project` writes one beside a picture.
+- From the command line: `glitchrx edit.glrx out.png` renders a project with its own jams, and `--project` writes one beside a picture.
 
 ## Command line
 
@@ -213,16 +214,16 @@ glitchrx --echo delay=0.33rows,decay=0.6 --reverb photo.jpg
 glitchrx --echo --encoding ulaw photo.jpg       # read the pixels as mu-law audio
 glitchrx --shift by=0.5rows,phase=2,hits=12 photo.jpg
 glitchrx --pixelsort low=0.3 photo.jpg          # melt the bright areas into streaks
-glitchrx --echo opacity=0.5 photo.jpg           # blend the step at half strength
+glitchrx --echo opacity=0.5 photo.jpg           # blend the jam at half strength
 glitchrx --levels black=20,white=230 --hsl saturation=-40 photo.jpg   # photo adjustments
 glitchrx --curves points=0:20/128:150/255:235,channel=blue photo.jpg
 glitchrx --shift --crop 0.1,0,0.8,1 photo.jpg   # crop first: X,Y,W,H as shares of the photo
 glitchrx --shift --crop 0.1,0,0.8,1 --crop-result photo.jpg   # glitch the whole photo, then crop
 glitchrx --pixelsort --work-size 1024 photo.jpg # run on a 1024 px copy: coarser, faster
 glitchrx --shift --work-size 1024 --scale-back photo.jpg   # ...enlarged back, hard pixel edges
-glitchrx --recipe moody.toml photo.jpg          # replay a saved recipe (a pull is drawn in the GUI and replayed this way)
-glitchrx --recipe moody.toml --project photo.jpg   # also write photo-glitch.glrx
-glitchrx edit.glrx out.png                      # render a project with its own steps
+glitchrx --setlist moody.toml photo.jpg          # replay a saved setlist (a pull is drawn in the GUI and replayed this way)
+glitchrx --setlist moody.toml --project photo.jpg   # also write photo-glitch.glrx
+glitchrx edit.glrx out.png                      # render a project with its own jams
 glitchrx --stutter --batch *.jpg                # every file, automatic names
 glitchrx --info photo.jpg                       # format, size, orientation, color profile
 glitchrx --list                                 # every effect and parameter
@@ -234,13 +235,13 @@ Effects run in the order you give them, and each takes optional `key=value` para
 photo-glitch.tif  (6240 x 4160, tiff, seed 81723)
 ```
 
-Re-run with `--seed` to reproduce a result you liked. `--save-recipe` keeps the whole chain in a small TOML file, and `--recipe` replays it later. `glitchrx --help` lists every option.
+Re-run with `--seed` to reproduce a result you liked. `--save-setlist` keeps the whole chain in a small TOML file, and `--setlist` replays it later. `glitchrx --help` lists every option.
 
-The output is TIFF by default: uncompressed 8-bit RGB, ready for masking in Photoshop. The color profile of the original is written into every output, so colors match. AVIF is the exception: it can only mark sRGB and Display P3 (most phone photos are one of the two), and warns when it drops another profile. The same input, recipe, seed and settings give the same file every time, on every machine.
+The output is TIFF by default: uncompressed 8-bit RGB, ready for masking in Photoshop. The color profile of the original is written into every output, so colors match. AVIF is the exception: it can only mark sRGB and Display P3 (most phone photos are one of the two), and warns when it drops another profile. The same input, setlist, seed and settings give the same file every time, on every machine.
 
 ## Encodings
 
-Audacity's Import Raw Data dialog asks how to read the bytes as samples. That choice changes the look more than any effect parameter, so it is a setting here too: `--encoding` for the whole chain, or `encoding=` on one effect (in the GUI, above the steps, or in a step's Samples section).
+Audacity's Import Raw Data dialog asks how to read the bytes as samples. That choice changes the look more than any effect parameter, so it is a setting here too: `--encoding` for the whole chain, or `encoding=` on one effect (in the GUI, above the jams, or in a jam's Samples section).
 
 | Encoding | Look |
 | --- | --- |
@@ -268,14 +269,20 @@ A distance of whole pixels keeps colors. `phase=1` or `phase=2` adds one or two 
 | `delay` | Delay | A fixed number of crisp repeats |
 | `reverb` | Reverb | A haze of overlapping ghosts (Freeverb) |
 | `amplify` | Amplify | Gain in dB, with clipping |
-| `invert` | Invert | Flips samples; close to a negative with `u8` |
+| `invert` | Invert | Flips samples; close to a negative with `u8`. Or `mode=` one of seven color inversions: negative, linear, value, hue, saturation, lightness, solarize |
 | `bitcrush` | (plug-ins) | Fewer levels per sample: banding |
 | `backwards` | Reverse | Mirrors stretches of the picture |
 | `shift` | cut and paste | Slides bands sideways |
 | `shuffle` | cut and paste | Swaps blocks around |
+| `noise` | Generate Noise | Mixes in white, pink or brown noise: grain, seeded |
+| `tone` | Generate Tone | Mixes in a sine, triangle, saw or square wave: even stripes |
 | `stutter` | Repeat | Repeats a strip down the picture |
 | `phaser` | Phaser | Combed, wavy bands from swept all-pass filters |
 | `wahwah` | Wahwah | A swept resonant filter: pulsing smears and ringing fringes |
+| `tremolo` | Tremolo | A wave on the volume: bands of washed-out contrast, soft or hard-edged |
+| `ringmod` | (plug-ins) | Multiplies by a carrier wave: stripes where the picture flips to its negative |
+| `flanger` | (plug-ins) | A swept delay of a few samples, fed back: shimmering color fringes |
+| `chorus` | (plug-ins) | Several wavering delayed copies: a soft, doubled, swimming picture |
 | `distort` | Distortion | Hard clip, soft saturation, or folding highlights into bands |
 | `speed` | Change Speed | Squeezes or stretches parts of the picture: shears |
 | `pixelsort` | (pixel effect) | Sorts runs of pixels by brightness, hue or saturation: streaks down or across the picture |
@@ -285,21 +292,21 @@ A distance of whole pixels keeps colors. `phase=1` or `phase=2` adds one or two 
 | `hsl` | (adjustment) | Hue turn, saturation and lightness, for every color or some (`range=reds`, `range=reds+blues`, ...) |
 | `balance` | (adjustment) | Tints the shadows, midtones or highlights, keeping brightness |
 
-`pixelsort`, `pull` and the adjustments are not audio: they work on whole pixels, so the encoding and channels do not apply. Adjustments are ordinary steps, so masks and opacity limit them like any other. Every step also takes `opacity` (0 to 1), which blends its result over the picture it received. Where an effect lands is set by `region`, `hits` and `len`, shared by every audio and data effect.
+`pixelsort`, `pull` and the adjustments are not audio: they work on whole pixels, so the encoding and channels do not apply. Adjustments are ordinary jams, so masks and opacity limit them like any other. Every jam also takes `opacity` (0 to 1), which blends its result over the picture it received. Where an effect lands is set by `region`, `hits` and `len`, shared by every audio and data effect.
 
 Every parameter is documented in `docs/effects.md`, which is generated from the code, and by `glitchrx --list`.
 
-## Recipes
+## Setlists
 
-A recipe is the whole description of a glitch: the steps, their settings and seeds, the crop and work size, masks and pulls, in a short TOML file you can read and edit by hand. The same recipe on the same photo always gives the same bytes. The GUI saves recipes beside exports and as presets; the command line writes them with `--save-recipe` and replays them with `--recipe`.
+A setlist is the whole description of a glitch: the jams, their settings and seeds, the crop and work size, masks and pulls, in a short TOML file you can read and edit by hand. The same setlist on the same photo always gives the same bytes. The GUI saves them beside exports and as saved setlists; the command line writes them with `--save-setlist` and replays them with `--setlist`.
 
 ```toml
-format = "glitcharaxia-recipe"
+format = "glitchrx-setlist"
 version = 8
 encoding = "u8"
 channels = 1
 
-[[step]]
+[[jam]]
 effect = "echo"
 effect_version = 1
 seed = 81723
@@ -307,7 +314,9 @@ delay = "0.33rows"
 decay = 0.5
 ```
 
-Every newer version opens older recipes and projects unchanged (and with the same picture). An older version refuses a newer recipe rather than quietly give a different result. Version 1 recipes, from an early design that glitched JPEG data, replay only at the git tag `archive/jpeg-bytes`.
+Before 0.4.0 setlists were called recipes and jams steps; files with `[[step]]` and the old flags (`--recipe`, `--save-recipe`, `--presets`) still work.
+
+Every newer version opens older setlists and projects unchanged (and with the same picture). An older version refuses a newer setlist rather than quietly give a different result. Version 1 setlists, from an early design that glitched JPEG data, replay only at the git tag `archive/jpeg-bytes`.
 
 ## Running it on a server or for a phone
 
@@ -318,7 +327,7 @@ glitchrx serve --host 0.0.0.0 --token --root ~/Pictures   # from a phone over LA
 ```
 
 - `--host 0.0.0.0` listens on every network interface and prints a URL for each address.
-- **Use `--token`** whenever anything but this computer can reach it: there are no accounts, so anyone who can reach the port can use the server, and through it read and write in the server user's home folder. `--token` adds a generated secret to the printed URL; open that URL once per browser and a cookie keeps you signed in. `--token=SECRET` sets your own, so the URL stays the same across restarts. A browser without the cookie gets a sign-in page where you can paste it.
+- **Use `--token`** whenever anything but this computer can reach it: there are no accounts, so anyone who can reach the port can use the server, and through it read and write in the server user's home folder. `--token` adds a generated secret to the printed URL; open that URL once per browser and a cookie keeps you signed in. To keep the same token across restarts, set your own in the `GLITCHRX_TOKEN` environment variable or a file (`--token-file FILE`); it is then printed as `?token=...` and stays out of logs. `--token=SECRET` also works, but other users on the machine can see it with `ps`. A browser without the cookie gets a sign-in page where you can paste it.
 - **Reach it over your own network or a VPN** such as WireGuard. Do not forward the port to the internet; `docs/hosting.md` covers sharing it with friends safely.
 - **Folders:** `--root` fixes the folder Open browses. The folder pickers in Settings and Save As only reach folders inside the home folder of the user running the server.
 - **On a phone, add it to the home screen** (Safari: Share, then Add to Home Screen). It opens full screen with its own icon, like an app; it may ask for the token once, since it keeps its own cookies.
@@ -345,7 +354,7 @@ This builds the app and installs it for your user only: `~/.local/bin/glitchrx-d
 2. **Bend.** Each audio or data effect reads a stretch of those bytes as audio samples in its encoding, processes them in floating point the way Audacity would, and clips the result back to bytes. Clipping is where the bright, saturated colors come from. Pixel effects and adjustments work on whole pixels instead; a pull builds a displacement map from its strokes that says, for every pixel, where to read from.
 3. **Encode** the raster as TIFF, PNG, JPEG, WebP or AVIF, with the original color profile.
 
-The raster always keeps its length, so the image keeps its dimensions. The math uses only basic floating-point operations, which give identical results on every machine, and randomness comes from the seed alone, so a recipe reproduces the same bytes everywhere.
+The raster always keeps its length, so the image keeps its dimensions. The math uses only basic floating-point operations, which give identical results on every machine, and randomness comes from the seed alone, so a setlist reproduces the same bytes everywhere.
 
 **Earlier: JPEG byte glitching.** Until SPEC v0.3, glitchRx glitched the *compressed* data inside a JPEG. That gives flat color bands, not the databent look, and was retired. It is kept at the git tag `archive/jpeg-bytes`.
 

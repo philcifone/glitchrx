@@ -76,6 +76,7 @@ pub static INFO: EffectInfo = EffectInfo {
     // the GUI simply renders it exactly once the user pauses.
     exact_preview: true,
     strokes: false,
+    notes: &[],
     example: "glitchrx --pixelsort low=0.3,region=25%:100% photo.jpg",
     build,
 };

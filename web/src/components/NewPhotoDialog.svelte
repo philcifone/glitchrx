@@ -30,7 +30,7 @@
   <div class="body">
     <h2 id="new-photo-title">New photo</h2>
     <p>
-      Keep the {n === 1 ? 'step' : `${n} steps`} from the last photo, or start fresh? Starting fresh can be undone.
+      Keep the {n === 1 ? 'jam' : `${n} jams`} from the last photo, or start fresh? Starting fresh can be undone.
     </p>
     <label class="row">
       <span>Don't ask again</span>
@@ -40,7 +40,7 @@
       <p class="dim small">You can change this later in Settings.</p>
     {/if}
     <div class="buttons">
-      <button onclick={() => choose(false)}>Keep {n === 1 ? 'step' : 'steps'}</button>
+      <button onclick={() => choose(false)}>Keep {n === 1 ? 'jam' : 'jams'}</button>
       <button class="primary" onclick={() => choose(true)}>Start fresh</button>
     </div>
   </div>

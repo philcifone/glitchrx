@@ -12,6 +12,7 @@
   // the steps then run on the crop: outside it there is nothing bent to
   // show. For the result, it is the whole glitch, which the frame cuts
   // from without changing it.
+  import X from '@lucide/svelte/icons/x';
   import FlipHorizontal from '@lucide/svelte/icons/rectangle-horizontal';
   import FlipVertical from '@lucide/svelte/icons/rectangle-vertical';
   import { app } from '../lib/app.svelte';
@@ -261,7 +262,7 @@
       </button>
     </div>
     <div class="row">
-      <button class="plain" onclick={() => app.cancelCrop()}>Cancel</button>
+      <button class="icon" onclick={() => app.cancelCrop()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
       <button class="plain" onclick={reset}>Reset</button>
       <span class="size dim">{px.w}x{px.h}</span>
       <button class="primary" onclick={() => app.applyCrop()}>Crop</button>

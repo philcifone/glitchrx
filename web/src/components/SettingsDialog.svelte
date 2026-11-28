@@ -3,6 +3,7 @@
   // Save As starts (both folders on the server, shared by every device
   // using it), and what opening another photo does with the steps (this
   // device only).
+  import Check from '@lucide/svelte/icons/check';
   import Folder from '@lucide/svelte/icons/folder';
   import { app, type NewPhotoChoice } from '../lib/app.svelte';
   import { setTheme, themeChoice, type ThemeChoice } from '../lib/theme';
@@ -26,7 +27,7 @@
 
   const NEW_PHOTO: { id: NewPhotoChoice; label: string }[] = [
     { id: 'ask', label: 'Ask' },
-    { id: 'keep', label: 'Keep steps' },
+    { id: 'keep', label: 'Keep jams' },
     { id: 'fresh', label: 'Start fresh' },
   ];
 
@@ -48,7 +49,7 @@
 <dialog bind:this={dialog} aria-labelledby="settings-title">
   <div class="head">
     <h2 id="settings-title">Settings</h2>
-    <button class="plain" onclick={() => dialog.close()}>Done</button>
+    <button class="icon" onclick={() => dialog.close()} title="Done" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
   </div>
 
   <div class="body">
@@ -96,7 +97,7 @@
         </button>
       {/each}
     </div>
-    <p class="dim small note">What happens to the steps already in the stack. Applies to this device.</p>
+    <p class="dim small note">What happens to the jams already in the stack. Applies to this device.</p>
   </div>
 </dialog>
 

@@ -2,7 +2,7 @@
 
 Generated from the effect registry (`crates/glitchrx-core/src/effects`). Do not edit by hand; run `UPDATE_DOCS=1 cargo test -p glitchrx-core --test docs` to refresh.
 
-Every effect works on the decoded image as raw bytes: R, G, B for each pixel, row after row, the way an uncompressed TIFF stores it. Each step reads those bytes as audio samples in an *encoding* (as Audacity's Import Raw Data does), applies the effect, and clips the result back to bytes.
+Every effect works on the decoded image as raw bytes: R, G, B for each pixel, row after row, the way an uncompressed TIFF stores it. Each jam reads those bytes as audio samples in an *encoding* (as Audacity's Import Raw Data does), applies the effect, and clips the result back to bytes.
 
 Sizes take units: `%` of the image (which runs top to bottom), `rows` (a fractional row is that share of the width), `px`, or plain bytes. A distance of whole pixels keeps colors; `phase` adds 1 or 2 bytes, which rotates red into green into blue.
 
@@ -19,12 +19,12 @@ Sizes take units: `%` of the image (which runs top to bottom), `rows` (a fractio
 | `ulaw` | 1 | companded 8-bit: posterized neon blocks |
 | `alaw` | 1 | companded 8-bit: posterized neon blocks |
 
-Set once per recipe (`--encoding`, `--channels`), or per step with `encoding=` and `channels=` in the step's parameters.
+Set once per setlist (`--encoding`, `--channels`), or per jam with `encoding=` and `channels=` in the jam's parameters.
 
-## Every step
+## Every jam
 
-- `opacity` (0 to 1, default 1): blend the step's result over the picture it received, as with a layer's opacity. Example: `--echo opacity=0.5`.
-- A mask (recipe files and the GUI): where the result shows, made of brushes, gradients, circles and brightness ranges. See `[step.mask]` in SPEC section 8.
+- `opacity` (0 to 1, default 1): blend the jam's result over the picture it received, as with a layer's opacity. Example: `--echo opacity=0.5`.
+- A mask (setlist files and the GUI): where the result shows, made of brushes, gradients, circles and brightness ranges. See `[jam.mask]` in SPEC section 8.
 
 ## echo
 
@@ -130,9 +130,18 @@ glitchrx --amplify gain=12,hits=6 photo.jpg
 
 ## invert
 
-Flip every sample upside down.
+Flip every sample upside down, or invert the colors in one of seven ways.
 
-With `u8` this is close to a photographic negative. With `s8` and the multi-byte encodings the flip happens around a different point in each byte, so only some channels or some brightness ranges invert.
+`mode` picks how. `samples`, the default, flips the audio. The others invert colors and work on whole pixels, so the encoding and channels do not apply.
+
+- `mode=samples`: Audacity's Invert: every sample flips around the encoding's silence point. With `u8` this is close to a photographic negative; with `s8` and the multi-byte encodings the flip happens around a different point in each byte, so only some channels or some brightness ranges invert.
+- `mode=negative`: GIMP's Invert: each value becomes 255 minus itself. `channel` limits it to one color.
+- `mode=linear`: Inverts the light itself rather than its sRGB encoding, so midtones come out light and shadows bloom. `channel` limits it to one color.
+- `mode=value`: Inverts HSV value (a pixel's brightest channel) and keeps hue and saturation: black turns white, and bright pure colors turn black.
+- `mode=hue`: Turns every color halfway round the wheel and keeps its lightness: red becomes cyan, blue becomes yellow. Greys stay grey.
+- `mode=saturation`: Vivid colors turn grey and greys turn vivid red (a grey has no hue of its own, so it takes red's). Black and white stay.
+- `mode=lightness`: Inverts CIELAB lightness, which follows how bright we see a color: light and dark swap while the colors stay.
+- `mode=solarize`: Inverts only the values at or above `threshold`, as in the darkroom: low thresholds invert nearly everything, high ones only the highlights. `channel` limits it to one color.
 
 Follows Audacity's Invert. Version: 2.
 
@@ -140,6 +149,9 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
+| `mode` | `samples` | the audio (samples) or the colors |
+| `channel` | `rgb` | all three colors, or one (negative, linear, solarize) |
+| `threshold` | `128` | values at or above it invert (solarize) |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
 | `len` | `4%` | length of each window (%, rows, px or bytes); unused when hits=0 |
@@ -243,6 +255,62 @@ Example:
 glitchrx --shuffle block=2rows,fraction=1 photo.jpg
 ```
 
+## noise
+
+Mixes random samples into the picture: white for fine grain, pink and brown for blotchier color.
+
+Audacity's noise generator. `white` draws every sample afresh, evenly between -`amplitude` and `amplitude`: per-byte static. `pink` runs white noise through Paul Kellet's filter, as Audacity does, so neighboring samples lean together and the grain is coarser. `brown` adds up white noise with a slight leak back to zero: a slow random walk that drifts through colors along the rows. Each window and channel draws from its own stream of the seed.
+
+Follows Audacity's Noise (Generate menu). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed picks where hits land and what happens inside each window.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `color` | `white` | white, pink or brown: how much neighboring samples lean together |
+| `amplitude` | `0.8` | loudness of what is generated, 1 being full scale (Audacity's default is 0.8) |
+| `mix` | `0.3` | share of the generated signal in the output; 1 replaces the samples, as Audacity does |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --noise color=brown,mix=1,hits=6,len=2% photo.jpg
+```
+
+## tone
+
+Mixes a steady wave into the picture: even stripes, smooth or hard-edged.
+
+Audacity's tone generator: a sine, triangle, saw or square wave of `amplitude`, one cycle every `period`. A period of a few pixels makes stripes across each row; since a pixel's colors are neighboring samples, the stripes are colored unless the period is a whole number of pixels. A period that does not divide the row slants them.
+
+Follows Audacity's Tone (Generate menu). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `period` | `8px` | length of one cycle (px, rows, % or bytes) |
+| `wave` | `sine` | the wave's shape: sine, triangle, saw, inverse-saw or square |
+| `start` | `0` | where in its cycle the wave starts, in turns (0.5 is half way) |
+| `amplitude` | `0.8` | loudness of what is generated, 1 being full scale (Audacity's default is 0.8) |
+| `mix` | `0.3` | share of the generated signal in the output; 1 replaces the samples, as Audacity does |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --tone period=0.25rows,wave=square,mix=1,hits=4,len=3% photo.jpg
+```
+
 ## stutter
 
 Copy the first `chunk` of each window over the rest of it, again and again.
@@ -321,6 +389,117 @@ Example:
 
 ```
 glitchrx --wahwah period=8rows,resonance=6 photo.jpg
+```
+
+## tremolo
+
+Swells and fades the samples with a slow oscillator: soft bands of washed-out contrast.
+
+Audacity's tremolo: each sample is scaled by a gain that the oscillator sweeps between 1 and `1 - depth`, `y = x * ((1 - depth/2) + depth/2 * wave)`. Quieter samples sit nearer the middle of the encoding's range, so in a picture the dips are bands of flattened contrast (mid grey with `u8`). One `period` is one band; a square wave makes them hard-edged.
+
+Follows Audacity's Tremolo. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `period` | `2rows` | length of one swell (rows, px, % or bytes) |
+| `wave` | `sine` | the oscillator's shape: sine, triangle, saw, inverse-saw or square |
+| `start` | `0` | where in its cycle the oscillator starts, in turns (0.5 is half way) |
+| `depth` | `0.4` | how far the gain dips (Audacity's wet level) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --tremolo period=6rows,wave=square,depth=0.8 photo.jpg
+```
+
+## ringmod
+
+Multiplies the samples by a fast oscillator: stripes where the picture flips to its negative and back.
+
+`y = x * (1 - mix) + x * wave * mix`. Where the oscillator is negative the sample's sign flips, which in a picture is its negative (about the middle of the encoding's range); where it crosses zero the sample goes quiet. A `period` of a few pixels makes fine stripes across each row, a row or more makes bands.
+
+Follows Audacity's a ring modulator (Audacity has none built in; the usual Nyquist plug-ins). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `period` | `6px` | length of one cycle of the carrier (rows, px, % or bytes) |
+| `wave` | `sine` | the oscillator's shape: sine, triangle, saw, inverse-saw or square |
+| `start` | `0` | where in its cycle the oscillator starts, in turns (0.5 is half way) |
+| `mix` | `1` | share of the effect in the output (dry/wet) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --ringmod period=0.5rows,wave=square photo.jpg
+```
+
+## flanger
+
+Mixes in a copy delayed by a few samples, the delay swept back and forth: shimmering, combed color fringes.
+
+A delay line read at a delay the oscillator sweeps between 1 sample and `delay`, with `feedback` from the delayed signal back into the line, mixed with the input. The short delays cancel and reinforce neighboring samples, and since a pixel's colors are neighboring samples, the fringes change color as the delay sweeps. One `period` is one sweep, down and back.
+
+Follows Audacity's a flanger (Audacity has none built in; the usual Nyquist plug-ins). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `delay` | `3px` | the longest delay in the sweep (px, rows, % or bytes) |
+| `period` | `6rows` | length of one sweep (rows, px, % or bytes) |
+| `start` | `0` | where in its cycle the oscillator starts, in turns (0.5 is half way) |
+| `feedback` | `0.5` | delayed signal fed back into the line; negative inverts it |
+| `mix` | `0.5` | share of the effect in the output (dry/wet) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --flanger delay=8px,period=2rows,feedback=0.8 photo.jpg
+```
+
+## chorus
+
+Mixes in several copies, each delayed a little and wavering: a soft, doubled, swimming picture.
+
+`voices` copies read from one delay line, each at a delay its own oscillator sweeps between `delay` and `delay * (1 - depth)`, the oscillators spread evenly around the cycle. Their average is mixed with the input; there is no feedback, so unlike the flanger it ghosts rather than rings. Longer delays than the flanger's make separate ghosts instead of color fringes.
+
+Follows Audacity's a chorus (Audacity has none built in; the usual Nyquist plug-ins). Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `delay` | `12px` | the longest delay of each voice (px, rows, % or bytes) |
+| `depth` | `0.3` | how far each voice's delay wavers, as a share of the delay |
+| `voices` | `3` | delayed copies mixed in |
+| `period` | `4rows` | length of one waver (rows, px, % or bytes) |
+| `start` | `0` | where in its cycle the oscillator starts, in turns (0.5 is half way) |
+| `mix` | `0.5` | share of the effect in the output (dry/wet) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --chorus delay=1rows,voices=4,depth=0.6 photo.jpg
 ```
 
 ## distort
@@ -541,7 +720,7 @@ glitchrx --pixelsort low=0.3,region=25%:100% photo.jpg
 
 Drag pixels around by hand: strokes drawn on the photo pull what is under the brush along with them.
 
-A step made of strokes rather than settings, like Photoshop's Liquify forward warp: each stroke drags the pixels under the brush along its path, strongest at the center. Strokes are drawn in the GUI (or written as `[[step.pull]]` tables in a recipe: `size` as a share of the photo's longer side, `strength` 0 to 1, and `points` as x, y shares of the photo); added on the command line, the step has none and changes nothing. `sampling=pixels` keeps hard pixel edges; `smooth` blends neighbors, as Liquify does. Placement (`region`, `hits`, `len`) does not apply: the strokes are the placement. Opacity and a mask do, so a pull can be taken back from part of the picture.
+A jam made of strokes rather than settings, like Photoshop's Liquify forward warp: each stroke drags the pixels under the brush along its path, strongest at the center. Strokes are drawn in the GUI (or written as `[[jam.pull]]` tables in a setlist: `size` as a share of the photo's longer side, `strength` 0 to 1, and `points` as x, y shares of the photo); added on the command line, the jam has none and changes nothing. `sampling=pixels` keeps hard pixel edges; `smooth` blends neighbors, as Liquify does. Placement (`region`, `hits`, `len`) does not apply: the strokes are the placement. Opacity and a mask do, so a pull can be taken back from part of the picture.
 
 Version: 1.
 
@@ -556,7 +735,7 @@ Drawn by hand: no seed, and placement (`region`, `hits`, `len`) does not apply.
 Example:
 
 ```
-glitchrx --recipe pulled.toml photo.jpg
+glitchrx --setlist pulled.toml photo.jpg
 ```
 
 ## levels
@@ -567,7 +746,7 @@ Input values at or below `black` become `out_black`, at or above `white` become 
 
 Version: 2.
 
-An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any step.
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
 The seed only picks where hits land, so it has no effect with `hits=0`.
 
@@ -597,7 +776,7 @@ Reshape the tones with a curve through a few points.
 
 Version: 2.
 
-An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any step.
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
 The seed only picks where hits land, so it has no effect with `hits=0`.
 
@@ -623,7 +802,7 @@ Turn the hues, and change saturation and lightness.
 
 Version: 2.
 
-An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any step.
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
 The seed only picks where hits land, so it has no effect with `hits=0`.
 
@@ -647,11 +826,11 @@ glitchrx --hsl hue=40,saturation=-50 photo.jpg
 
 Tint the shadows, midtones or highlights.
 
-Pick the `tones`, then push them towards red or cyan, green or magenta, blue or yellow (-100 to 100; at 100 a full-weight pixel moves by about 100 of 255). Add a step for each range you want to tint: warm highlights and cool shadows are two steps. `luminosity=keep` restores each pixel's brightness so only the color changes.
+Pick the `tones`, then push them towards red or cyan, green or magenta, blue or yellow (-100 to 100; at 100 a full-weight pixel moves by about 100 of 255). Add a jam for each range you want to tint: warm highlights and cool shadows are two jams. `luminosity=keep` restores each pixel's brightness so only the color changes.
 
 Version: 2.
 
-An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any step.
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
 The seed only picks where hits land, so it has no effect with `hits=0`.
 

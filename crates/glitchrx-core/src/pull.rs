@@ -84,12 +84,12 @@ pub static INFO: EffectInfo = EffectInfo {
     upgrades: &[],
     audacity: "none (drawn by hand)",
     summary: "Drag pixels around by hand: strokes drawn on the photo pull what is under the brush along with them.",
-    details: "A step made of strokes rather than settings, like Photoshop's Liquify forward \
+    details: "A jam made of strokes rather than settings, like Photoshop's Liquify forward \
               warp: each stroke drags the pixels under the brush along its path, strongest \
-              at the center. Strokes are drawn in the GUI (or written as `[[step.pull]]` \
-              tables in a recipe: `size` as a share of the photo's longer side, `strength` \
+              at the center. Strokes are drawn in the GUI (or written as `[[jam.pull]]` \
+              tables in a setlist: `size` as a share of the photo's longer side, `strength` \
               0 to 1, and `points` as x, y shares of the photo); added on the command line, \
-              the step has none and changes nothing. `sampling=pixels` keeps hard pixel \
+              the jam has none and changes nothing. `sampling=pixels` keeps hard pixel \
               edges; `smooth` blends neighbors, as Liquify does. Placement (`region`, \
               `hits`, `len`) does not apply: the strokes are the placement. Opacity and a \
               mask do, so a pull can be taken back from part of the picture.",
@@ -107,7 +107,8 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: true,
-    example: "glitchrx --recipe pulled.toml photo.jpg",
+    notes: &[],
+    example: "glitchrx --setlist pulled.toml photo.jpg",
     build,
 };
 

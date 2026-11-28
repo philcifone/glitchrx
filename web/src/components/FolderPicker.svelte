@@ -6,6 +6,7 @@
   //
   // New folder (D-65) makes one inside the folder shown and opens it; only
   // when asked, the app never makes folders by itself.
+  import X from '@lucide/svelte/icons/x';
   import FolderPlus from '@lucide/svelte/icons/folder-plus';
   import DirList from './DirList.svelte';
   import * as api from '../lib/api';
@@ -75,7 +76,7 @@
 
 <dialog bind:this={dialog} aria-labelledby="folder-title" onclose={() => finish(null)}>
   <div class="head">
-    <button class="plain" onclick={() => finish(null)}>Cancel</button>
+    <button class="icon" onclick={() => finish(null)} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
     <h2 id="folder-title">{title}</h2>
     <button class="plain strong" onclick={() => finish(listing?.path ?? null)} disabled={!listing}>Choose</button>
   </div>
@@ -108,7 +109,7 @@
             spellcheck="false"
             onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), e.preventDefault(), (newName = null))}
           />
-          <button type="button" class="plain" onclick={() => (newName = null)}>Cancel</button>
+          <button type="button" class="icon" onclick={() => (newName = null)} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
           <button type="submit" class="primary" disabled={!newName.trim()}>Make</button>
         </form>
         {#if newError}<p class="err small">{newError}</p>{/if}

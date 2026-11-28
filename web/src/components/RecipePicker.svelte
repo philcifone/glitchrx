@@ -1,8 +1,9 @@
 <script lang="ts">
-  // Load a recipe saved on the server (SPEC 5e): every `.recipe.toml` in
+  // Load a recipe saved on the server (SPEC 5e): every `.setlist.toml` (or older `.recipe.toml`) in
   // the library and export folders, newest first, with those made on the
   // open photo at the top. No file picker, which on iOS cannot see the
   // server's folders anyway.
+  import X from '@lucide/svelte/icons/x';
   import FileText from '@lucide/svelte/icons/file-text';
   import * as api from '../lib/api';
   import { app } from '../lib/app.svelte';
@@ -32,7 +33,7 @@
     const rest = all.filter((r) => !mine.has(key(r)));
     return [
       { title: 'Made on this photo', list: here },
-      { title: here.length ? 'Other recipes' : 'Recipes', list: rest },
+      { title: here.length ? 'Other setlists' : 'Setlists', list: rest },
     ].filter((s) => s.list.length);
   });
 
@@ -52,8 +53,8 @@
 <dialog bind:this={dialog} aria-labelledby="recipes-title">
   <div class="head">
     <span></span>
-    <h2 id="recipes-title">Saved recipes</h2>
-    <button class="plain" onclick={() => dialog.close()}>Cancel</button>
+    <h2 id="recipes-title">Saved setlists</h2>
+    <button class="icon" onclick={() => dialog.close()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
   </div>
   <div class="body">
     {#if error}
@@ -62,7 +63,7 @@
       <p class="dim small">Looking in the library and export folders...</p>
     {:else if !all.length}
       <p class="dim small">
-        No recipes in the library or export folder yet. Turn on "Also save the recipe beside it" when saving, and they show up here.
+        No setlists in the library or export folder yet. Turn on "Also save the setlist beside it" when saving, and they show up here.
       </p>
     {:else}
       {#each sections as s (s.title)}
@@ -83,7 +84,7 @@
           {/each}
         </ul>
       {/each}
-      <p class="dim small">Loading replaces the steps; undo brings them back.</p>
+      <p class="dim small">Loading replaces the jams; undo brings them back.</p>
     {/if}
   </div>
 </dialog>
@@ -98,7 +99,7 @@
     border-bottom: var(--hairline);
   }
 
-  .head .plain {
+  .head .icon {
     justify-self: end;
   }
 

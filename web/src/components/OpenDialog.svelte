@@ -1,6 +1,7 @@
 <script lang="ts">
   // Open a photo or a project: upload from this device, or browse the
   // server's library (the folder chosen in Settings, or --root).
+  import X from '@lucide/svelte/icons/x';
   import Upload from '@lucide/svelte/icons/upload';
   import FileArchive from '@lucide/svelte/icons/file-archive';
   import DirList from './DirList.svelte';
@@ -62,7 +63,7 @@
 <dialog bind:this={dialog} aria-labelledby="open-title">
   <div class="head">
     <h2 id="open-title">Open</h2>
-    <button class="plain" onclick={() => dialog.close()}>Cancel</button>
+    <button class="icon" onclick={() => dialog.close()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
   </div>
 
   <div class="body">
@@ -79,7 +80,7 @@
         <button onclick={() => fileInput.click()} title="A photo from this device: JPEG, PNG or TIFF">
           <Upload size={18} strokeWidth={1.75} /> From Device
         </button>
-        <button onclick={() => projectInput.click()} title="A .glrx project: the original, its steps and a preview">
+        <button onclick={() => projectInput.click()} title="A .glrx project: the original, its jams and a preview">
           <FileArchive size={18} strokeWidth={1.75} /> Open .glrx
         </button>
       </div>

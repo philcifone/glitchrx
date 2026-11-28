@@ -332,7 +332,7 @@ impl Doc {
         cancel: Cancel<'_>,
     ) -> Result<(usize, usize, Vec<f32>)> {
         let step = recipe.steps.get(index).ok_or_else(|| {
-            glitchrx_core::Error::Recipe(format!("there is no step {}", index + 1))
+            glitchrx_core::Error::Recipe(format!("there is no jam {}", index + 1))
         })?;
         recipe.validate()?;
         let before = Recipe {
@@ -376,7 +376,7 @@ impl Doc {
     ) -> Result<[Vec<u32>; 4]> {
         if index > recipe.steps.len() {
             return Err(glitchrx_core::Error::Recipe(format!(
-                "there is no step {}",
+                "there is no jam {}",
                 index + 1
             )));
         }
@@ -402,6 +402,18 @@ impl Doc {
     /// a cached intermediate gives the same bytes as running them all,
     /// since each step only sees the bytes the one before it left.
     pub fn render_full(&self, recipe: &Recipe, cancel: Cancel<'_>) -> Result<Arc<Raster>> {
+        self.render_full_with(recipe, cancel, &|_, _| {})
+    }
+
+    /// [`Doc::render_full`], telling `progress` how many of the jams are
+    /// done after each one (an export's progress bar, D-85). Jams the cache
+    /// already holds count as done from the start.
+    pub fn render_full_with(
+        &self,
+        recipe: &Recipe,
+        cancel: Cancel<'_>,
+        progress: &dyn Fn(usize, usize),
+    ) -> Result<Arc<Raster>> {
         let prepared = recipe.prepare_for(self.photo_size())?;
         let canvas = self.canvas(recipe);
         let keys = step_keys(recipe, &prepared);
@@ -431,6 +443,7 @@ impl Doc {
         };
         let (w, h) = (canvas.width, canvas.height);
         let units = Self::units(&canvas, w, h);
+        progress(start, prepared.len());
         for (i, p) in prepared.iter().enumerate().skip(start) {
             if i == edit && i > start {
                 // Keep the picture as it arrives at the step being edited,
@@ -439,6 +452,7 @@ impl Doc {
                 self.lock_full().before = Some((keys[..i].to_vec(), Arc::new(bytes.clone())));
             }
             p.apply(&mut bytes, &units, cancel)?;
+            progress(i + 1, prepared.len());
         }
         let raster = Arc::new(Raster::new(w, h, bytes));
         self.lock_full().done = Some((keys, raster.clone()));
@@ -676,6 +690,25 @@ mod tests {
             r.apply(&mut want).unwrap();
             assert_eq!(*got, want, "edit {i}: {r:?}");
         }
+    }
+
+    /// An export's progress: every jam reported as it finishes, and jams
+    /// the cache holds counted as done from the start (D-85).
+    #[test]
+    fn full_render_reports_each_jam() {
+        let d = doc("baseline-420.jpg");
+        let r = recipe(
+            &[("echo", "", 1), ("invert", "", 2), ("bitcrush", "", 3)],
+            Encoding::U8,
+        );
+        let seen = std::sync::Mutex::new(Vec::new());
+        let log = |done: usize, total: usize| seen.lock().unwrap().push((done, total));
+        d.render_full_with(&r, NEVER, &log).unwrap();
+        assert_eq!(*seen.lock().unwrap(), [(0, 3), (1, 3), (2, 3), (3, 3)]);
+        // The same recipe again comes from the cache, all done at once.
+        seen.lock().unwrap().clear();
+        d.render_full_with(&r, NEVER, &log).unwrap();
+        assert!(seen.lock().unwrap().is_empty());
     }
 
     /// Editing one step keeps the picture before it; asking again for the

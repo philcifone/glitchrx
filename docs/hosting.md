@@ -78,8 +78,8 @@ For a handful of friends who you trust not to poke at it:
 
 A `--public` switch (or a separate small binary) that:
 
-- **Removes every disk endpoint** listed in section 1, and the presets
-  editor; built-in presets could stay, read-only and compiled in.
+- **Removes every disk endpoint** listed in section 1, and saving
+  setlists; built-in setlists could stay, read-only and compiled in.
 - **Gives each visitor their own session:** a random, HTTP-only, SameSite
   cookie; photos belong to the session that uploaded them, and requests for
   another session's photo get 404.
@@ -89,8 +89,9 @@ A `--public` switch (or a separate small binary) that:
 - **Deletes idle photos:** after 15 to 30 minutes without a request, and
   when the visitor leaves (a `navigator.sendBeacon` on page close). The
   memory is simply dropped; nothing was ever on disk.
-- **Caps picture size:** refuse anything over a pixel budget (say 50
-  megapixels) from the header, before decoding.
+- **Caps picture size:** done for every mode in 0.4.0 (D-90): anything
+  over 200 megapixels is refused from its header, before decoding. Public
+  mode may want a lower budget (say 50).
 - **Limits work:** renders at once no more than the CPU cores, at most one
   running per session, and a time limit on exports (under the tunnel's
   100 seconds, see section 4).
@@ -165,12 +166,12 @@ a 16-thread desktop:
 |---|---|---|
 | Server at rest | | about 120 MB |
 | One open photo, previews and an exact render | | about 100 MB more |
-| Live preview of a 3-step recipe (phone screen size) | 5 to 60 ms | |
+| Live preview of 3 jams (phone screen size) | 5 to 60 ms | |
 | Exact full-size render of the same | 20 to 400 ms (first one slowest) | |
 | JPEG export | about 50 ms after a render | |
 
 Memory grows with the photo: roughly 8 to 9 bytes per pixel while open
-(the original, the working canvas, cached steps and renders), so a
+(the original, the working canvas, cached jams and renders), so a
 24-megapixel photo takes about 200 MB and a 50-megapixel one about 450 MB.
 Renders use one core each.
 
@@ -261,7 +262,7 @@ local.
 
        git remote add origin git@github.com:USER/glitchrx.git
        git push -u origin main
-       git push origin archive/jpeg-bytes     # the README points old recipes here
+       git push origin archive/jpeg-bytes     # the README points old setlists here
 
 3. In the container, clone it:
    - public repository: `git clone https://github.com/USER/glitchrx.git`
@@ -352,8 +353,10 @@ ways out:
     cd ~/glitchrx
     just build-all
 
-A token keeps anyone else on the network out. Keep it in a file rather
-than the unit, so the unit can be shared:
+A token keeps anyone else on the network out. Keep it in an env file
+readable only by you; the server reads `GLITCHRX_TOKEN` from its
+environment. Not on the command line (`--token=...`): every user on the
+machine can read a process's arguments with `ps`.
 
     mkdir -p ~/.config/glitchrx
     printf 'GLITCHRX_TOKEN=%s\n' "$(openssl rand -hex 16)" > ~/.config/glitchrx/env
@@ -369,7 +372,7 @@ than the unit, so the unit can be shared:
     [Service]
     User=phil
     EnvironmentFile=/home/phil/.config/glitchrx/env
-    ExecStart=/home/phil/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 7878 --token=${GLITCHRX_TOKEN} --root /home/phil/media
+    ExecStart=/home/phil/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 7878 --root /home/phil/media
     Restart=on-failure
     NoNewPrivileges=yes
     PrivateTmp=yes
@@ -388,9 +391,16 @@ container running out of memory. If you cloned somewhere other than
 `~/glitchrx`, change the path in `ExecStart` (and in 8.5).
 
 Then `sudo systemctl daemon-reload && sudo systemctl enable --now glitchrx`.
-`journalctl -u glitchrx` shows the URLs it printed; the token is the one in
-the env file. Open `http://CONTAINER-IP:7878/?token=...` once on each
-device (and once in the home-screen app); a cookie remembers it.
+`journalctl -u glitchrx` shows the URLs it printed, with the token masked as
+`?token=...` so it never lands in the journal; the token is the one in the
+env file (`cat ~/.config/glitchrx/env`). Open
+`http://CONTAINER-IP:7878/?token=YOUR-TOKEN` once on each device (and once
+in the home-screen app); a cookie remembers it.
+
+To change the token, write a new env file (the `printf` line above) and
+`sudo systemctl restart glitchrx`; then open the new URL once on each
+device. `--token-file FILE` (the token alone on the first line) works too,
+if you'd rather not use an env file.
 
 Reach it on the LAN or over WireGuard only: no port forwarding, no tunnel.
 
@@ -401,7 +411,13 @@ the binary. After a pull, build and restart:
 
     cd ~/glitchrx && git pull --ff-only && just build-all && sudo systemctl restart glitchrx
 
-Recipes and projects from older versions always open in newer ones. If a
+Setlists and projects from older versions always open in newer ones.
+
+**Coming from 0.3.0 or earlier:** the unit used to pass
+`--token=${GLITCHRX_TOKEN}`. That still works, but drop it once the new
+build is running (`sudo systemctl edit --full glitchrx`, then
+`sudo systemctl daemon-reload && sudo systemctl restart glitchrx`), and
+change the token once, since the old one was printed in the journal. If a
 build fails, the old binary keeps running until the restart, so nothing is
 lost; fix the build (usually a newer Rust: `sudo pacman -Syu`) and run the
 line again.
@@ -409,10 +425,11 @@ line again.
 ### 8.6 Backups
 
 - The glitch dataset: ZFS snapshots on the host, as for any dataset.
-- Presets and settings live in the container, in `~/.config/glitchrx`
-  (`presets/` and `config.toml`). Include the container's root in
-  snapshots or backups, or move presets onto the glitch dataset with
-  `--presets /home/phil/media/glitch/presets`.
+- Saved setlists and settings live in the container, in
+  `~/.config/glitchrx` (`setlists/` and `config.toml`; `setlists/` was
+  `presets/` before 0.4.0 and is renamed on first start). Include the
+  container's root in snapshots or backups, or move setlists onto the
+  glitch dataset with `--setlists /home/phil/media/glitch/setlists`.
 
 Checklist:
 

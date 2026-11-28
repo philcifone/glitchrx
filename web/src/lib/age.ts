@@ -12,5 +12,5 @@ export function ago(then: number, now = Date.now() / 1000): string {
   return unit(Math.floor(s / (86400 * 365)), 'year');
 }
 
-/** A recipe file's name without `.recipe.toml`. */
-export const recipeTitle = (name: string) => name.replace(/\.recipe\.toml$/i, '');
+/** A setlist file's name without `.setlist.toml` (or the older `.recipe.toml`). */
+export const recipeTitle = (name: string) => name.replace(/\.(setlist|recipe)\.toml$/i, '');

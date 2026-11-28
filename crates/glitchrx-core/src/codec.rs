@@ -113,6 +113,26 @@ pub struct Image {
     pub orientation: u8,
 }
 
+/// The most pixels a picture may have: 200 megapixels, about 600 MB once
+/// decoded. A file's header says how large it is, and a few megabytes of
+/// near-blank data can claim 65,000 pixels a side (13 GB decoded): a
+/// "decompression bomb". Checking the header before decoding refuses one
+/// before any memory is spent on it. Medium-format cameras make about 100
+/// megapixels, so real photos fit with room to spare.
+pub const MAX_PIXELS: usize = 200_000_000;
+
+/// Refuse a picture larger than [`MAX_PIXELS`], from its header's size.
+fn check_pixels(w: usize, h: usize) -> Result<()> {
+    if w.saturating_mul(h) > MAX_PIXELS {
+        return Err(Error::Unsupported(format!(
+            "this picture is {w}x{h}, {} megapixels; the most it can open is {} megapixels",
+            w.saturating_mul(h) / 1_000_000,
+            MAX_PIXELS / 1_000_000
+        )));
+    }
+    Ok(())
+}
+
 /// Decode a JPEG, PNG or TIFF file.
 pub fn decode(bytes: &[u8]) -> Result<Image> {
     decode_scaled(bytes, None)
@@ -144,6 +164,11 @@ pub fn decode_scaled(bytes: &[u8], max: Option<(usize, usize)>) -> Result<Image>
 
 fn decode_jpeg(bytes: &[u8], max: Option<(usize, usize)>) -> Result<(Raster, Option<Vec<u8>>, u8)> {
     let orientation = jpeg_orientation(bytes);
+    // A JPEG without a frame header fails in the decoder, before it could
+    // allocate anything for it.
+    if let Some((w, h)) = jpeg_size(bytes) {
+        check_pixels(w, h)?;
+    }
     // Scale inside the decoder to the smallest size that still covers the
     // box. The box is in display orientation; the decoder sees the stored
     // image, whose sides are swapped for orientations 5-8.
@@ -165,6 +190,7 @@ fn decode_png(bytes: &[u8]) -> Result<(Raster, Option<Vec<u8>>, u8)> {
     // Palette -> RGB(A), low bit depths -> 8, tRNS -> alpha.
     dec.set_transformations(png::Transformations::EXPAND);
     let mut reader = dec.read_info().map_err(bad)?;
+    check_pixels(reader.info().width as usize, reader.info().height as usize)?;
     let icc = reader.info().icc_profile.as_ref().map(|c| c.to_vec());
     let size = reader
         .output_buffer_size()
@@ -206,6 +232,7 @@ fn decode_tiff(bytes: &[u8]) -> Result<(Raster, Option<Vec<u8>>, u8)> {
     let bad = |e: tiff::TiffError| Error::Malformed(format!("tiff: {e}"));
     let mut dec = Decoder::new(Cursor::new(bytes)).map_err(bad)?;
     let (w, h) = dec.dimensions().map_err(bad)?;
+    check_pixels(w as usize, h as usize)?;
     let color = dec.colortype().map_err(bad)?;
     let orientation = dec
         .get_tag_u32(Tag::Orientation)

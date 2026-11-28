@@ -4,7 +4,8 @@
 //! of the raster at a time, in one of two ways:
 //!
 //! - **Filters** (echo, delay, reverb, amplify, invert, bitcrush, phaser,
-//!   wahwah, distort, and the filters of `filters.rs`) read the
+//!   wahwah, distort, the filters of `filters.rs`, the modulation effects
+//!   of `modulation.rs` and the generators of `generate.rs`) read the
 //!   window's bytes as audio samples in the step's encoding, process them as
 //!   floating point, and clip them back to bytes ([`Window::filter`]). They
 //!   stream in blocks, so even a whole 26 MP photo never sits in memory as
@@ -37,9 +38,11 @@ mod delay;
 mod distort;
 mod echo;
 mod filters;
+mod generate;
 mod hsl;
 mod invert;
 mod levels;
+mod modulation;
 mod phaser;
 mod pixelsort;
 mod reverb;
@@ -57,6 +60,13 @@ const BLOCK: usize = 1 << 16;
 pub trait Effect: Send + Sync {
     /// Process one window. `rng` is this hit's own random stream.
     fn run(&self, w: &mut Window<'_>, rng: &mut Rng) -> Result<()>;
+
+    /// True if this step works on whole RGB pixels although its effect's
+    /// group works on samples: invert's color modes (D-84). Its windows
+    /// then start on whole pixels, as a pixel effect's do.
+    fn on_pixels(&self) -> bool {
+        false
+    }
 }
 
 /// A streaming sample processor; a fresh one is made for every window and
@@ -184,6 +194,14 @@ impl Group {
     }
 }
 
+/// What one value of a choice setting does: the GUI's More info shows the
+/// note for the value picked, and the reference lists them all.
+pub struct ChoiceNote {
+    pub param: &'static str,
+    pub value: &'static str,
+    pub text: &'static str,
+}
+
 /// Static description of an effect: identity, docs, parameters, constructor.
 pub struct EffectInfo {
     pub id: &'static str,
@@ -215,6 +233,9 @@ pub struct EffectInfo {
     /// True for a step drawn by hand (`pull`): it runs on the whole raster
     /// through the strokes kept in the step, so placement does not apply.
     pub strokes: bool,
+    /// Notes on single values of a choice setting, shown with the value
+    /// that is picked (invert's modes); empty for most effects.
+    pub notes: &'static [ChoiceNote],
     pub example: &'static str,
     pub build: fn(&Params) -> Result<Box<dyn Effect>>,
 }
@@ -266,9 +287,15 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &backwards::INFO,
     &shift::INFO,
     &shuffle::INFO,
+    &generate::NOISE,
+    &generate::TONE,
     &stutter::INFO,
     &phaser::INFO,
     &wahwah::INFO,
+    &modulation::TREMOLO,
+    &modulation::RINGMOD,
+    &modulation::FLANGER,
+    &modulation::CHORUS,
     &distort::INFO,
     &speed::INFO,
     &filters::LOWPASS,
@@ -311,7 +338,7 @@ pub fn markdown_reference() -> String {
     );
     s.push_str(
         "Every effect works on the decoded image as raw bytes: R, G, B for each pixel, row \
-         after row, the way an uncompressed TIFF stores it. Each step reads those bytes as \
+         after row, the way an uncompressed TIFF stores it. Each jam reads those bytes as \
          audio samples in an *encoding* (as Audacity's Import Raw Data does), applies the \
          effect, and clips the result back to bytes.\n\n",
     );
@@ -330,23 +357,29 @@ pub fn markdown_reference() -> String {
         ));
     }
     s.push_str(
-        "\nSet once per recipe (`--encoding`, `--channels`), or per step with \
-         `encoding=` and `channels=` in the step's parameters.\n\n",
+        "\nSet once per setlist (`--encoding`, `--channels`), or per jam with \
+         `encoding=` and `channels=` in the jam's parameters.\n\n",
     );
     s.push_str(
-        "## Every step
+        "## Every jam
 
 \
-         - `opacity` (0 to 1, default 1): blend the step's result over the picture it \
+         - `opacity` (0 to 1, default 1): blend the jam's result over the picture it \
          received, as with a layer's opacity. Example: `--echo opacity=0.5`.\n\
-         - A mask (recipe files and the GUI): where the result shows, made of \
-         brushes, gradients, circles and brightness ranges. See `[step.mask]` in SPEC section 8.\n\n",
+         - A mask (setlist files and the GUI): where the result shows, made of \
+         brushes, gradients, circles and brightness ranges. See `[jam.mask]` in SPEC section 8.\n\n",
     );
     for e in REGISTRY {
         s.push_str(&format!(
             "## {}\n\n{}\n\n{}\n\n",
             e.id, e.summary, e.details
         ));
+        for n in e.notes {
+            s.push_str(&format!("- `{}={}`: {}\n", n.param, n.value, n.text));
+        }
+        if !e.notes.is_empty() {
+            s.push('\n');
+        }
         if e.group.on_pixels() {
             s.push_str(&format!("Version: {}.\n\n", e.version));
         } else {
@@ -365,7 +398,7 @@ pub fn markdown_reference() -> String {
             s.push_str(
                 "An adjustment: a photo tool rather than a glitch. It works on whole RGB \
                  pixels, so the encoding and channels do not apply; masks, opacity and \
-                 placement do, as for any step.\n\n",
+                 placement do, as for any jam.\n\n",
             );
         }
         if e.strokes {

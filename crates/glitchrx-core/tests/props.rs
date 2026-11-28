@@ -43,6 +43,22 @@ fn params_for(effect: &'static str) -> BoxedStrategy<String> {
             .prop_map(|(b, f)| format!("block={b},fraction={f}"))
             .boxed(),
         "stutter" => size().prop_map(|c| format!("chunk={c}")).boxed(),
+        "invert" => (0usize..8, 0usize..4, 0u32..=255)
+            .prop_map(|(m, c, t)| {
+                let mode = [
+                    "samples",
+                    "negative",
+                    "linear",
+                    "value",
+                    "hue",
+                    "saturation",
+                    "lightness",
+                    "solarize",
+                ][m];
+                let channel = ["rgb", "red", "green", "blue"][c];
+                format!("mode={mode},channel={channel},threshold={t}")
+            })
+            .boxed(),
         _ => Just(String::new()).boxed(),
     };
     (own, placement)

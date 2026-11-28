@@ -275,6 +275,78 @@ fn damaged_files_never_panic() {
     }
 }
 
+/// A header claiming a huge picture is refused before decoding, instead of
+/// spending gigabytes on it (a decompression bomb).
+#[test]
+fn pictures_over_the_pixel_limit_are_refused_from_the_header() {
+    // A real JPEG whose frame header now says 60000 x 60000.
+    let mut jpeg = read("baseline-420.jpg");
+    let sof = jpeg
+        .windows(2)
+        .position(|w| w == [0xFF, 0xC0])
+        .expect("a baseline frame header");
+    jpeg[sof + 5..sof + 7].copy_from_slice(&60000u16.to_be_bytes());
+    jpeg[sof + 7..sof + 9].copy_from_slice(&60000u16.to_be_bytes());
+    let e = codec::decode(&jpeg).unwrap_err().to_string();
+    assert!(e.contains("megapixels"), "{e}");
+
+    // A PNG header for 30000 x 30000 and the start of its data: a bomb's
+    // shape, all header and a little compressed nothing.
+    let e = codec::decode(&png_claiming(30000, 30000))
+        .unwrap_err()
+        .to_string();
+    assert!(e.contains("megapixels"), "{e}");
+
+    // Under the limit, the same file is not refused for its size: it fails
+    // later, for its missing pixels.
+    let e = codec::decode(&png_claiming(100, 100))
+        .unwrap_err()
+        .to_string();
+    assert!(!e.contains("megapixels"), "{e}");
+}
+
+/// A PNG that claims `w` x `h` RGB pixels but holds only a few bytes of
+/// data: the signature, IHDR, one short IDAT and IEND.
+fn png_claiming(w: u32, h: u32) -> Vec<u8> {
+    // CRC-32 (IEEE), bit by bit: slow, but these chunks are tiny.
+    fn crc(data: &[u8]) -> u32 {
+        let mut c = 0xFFFF_FFFFu32;
+        for &b in data {
+            c ^= b as u32;
+            for _ in 0..8 {
+                c = if c & 1 != 0 {
+                    0xEDB8_8320 ^ (c >> 1)
+                } else {
+                    c >> 1
+                };
+            }
+        }
+        !c
+    }
+    fn chunk(out: &mut Vec<u8>, kind: &[u8], data: &[u8]) {
+        out.extend((data.len() as u32).to_be_bytes());
+        let start = out.len();
+        out.extend(kind);
+        out.extend(data);
+        let c = crc(&out[start..]);
+        out.extend(c.to_be_bytes());
+    }
+    let mut out = b"\x89PNG\r\n\x1a\n".to_vec();
+    let mut ihdr = Vec::new();
+    ihdr.extend(w.to_be_bytes());
+    ihdr.extend(h.to_be_bytes());
+    ihdr.extend([8, 2, 0, 0, 0]); // 8-bit RGB, no interlace
+    chunk(&mut out, b"IHDR", &ihdr);
+    // A zlib stream's header and a stored, empty, unfinished block.
+    chunk(
+        &mut out,
+        b"IDAT",
+        &[0x78, 0x01, 0x00, 0x00, 0x00, 0xFF, 0xFF],
+    );
+    chunk(&mut out, b"IEND", &[]);
+    out
+}
+
 #[test]
 fn every_effect_keeps_dimensions_and_stays_in_its_windows() {
     let base = decode("baseline-444.jpg").raster;
@@ -369,6 +441,28 @@ fn seeds_matter_exactly_when_something_is_random() {
 /// BLAKE3 of decode-then-bend for every effect at its defaults in every
 /// encoding (and `u8` in stereo and in three channels). Any change here means the output for an
 /// existing recipe changed: bump that effect's `version`.
+/// Invert's color modes work on whole pixels: the encoding and channels
+/// change nothing, and their bands start on pixel boundaries (D-84).
+#[test]
+fn invert_color_modes_ignore_the_encoding() {
+    let base = decode("baseline-420.jpg").raster;
+    for mode in ["negative", "hue", "lightness"] {
+        let list = format!("mode={mode},hits=9,len=3%");
+        let mut want = base.clone();
+        recipe("invert", &list, 7, Encoding::U8)
+            .apply(&mut want)
+            .unwrap();
+        for enc in [Encoding::S16Le, Encoding::S24Be, Encoding::ULaw] {
+            let mut out = base.clone();
+            let mut r = recipe("invert", &list, 7, enc);
+            r.channels = 2;
+            r.apply(&mut out).unwrap();
+            assert!(out.bytes == want.bytes, "{mode} in {enc}");
+        }
+        assert!(want.bytes != base.bytes, "{mode} changed nothing");
+    }
+}
+
 #[test]
 fn golden_hashes() {
     let base = decode("baseline-420.jpg").raster;
@@ -401,6 +495,32 @@ fn golden_hashes() {
         r.apply(&mut out).unwrap();
         hashes.insert(
             format!("{}/u8-rgb", e.id),
+            blake3::hash(&out.bytes).to_hex().to_string(),
+        );
+    }
+    // Invert's color modes (D-84), in seeded bands, which start on whole
+    // pixels. The encoding does not matter to them (tested below); s16le,
+    // whose frames are 2 bytes, would tear pixels if it did.
+    for mode in [
+        "negative",
+        "linear",
+        "value",
+        "hue",
+        "saturation",
+        "lightness",
+        "solarize",
+    ] {
+        let mut out = base.clone();
+        recipe(
+            "invert",
+            &format!("mode={mode},hits=6,len=5%"),
+            0xC0FFEE,
+            Encoding::S16Le,
+        )
+        .apply(&mut out)
+        .unwrap();
+        hashes.insert(
+            format!("invert-{mode}/hits"),
             blake3::hash(&out.bytes).to_hex().to_string(),
         );
     }

@@ -8,11 +8,13 @@
   import TopBar from './components/TopBar.svelte';
   import Preview from './components/Preview.svelte';
   import StepStack from './components/StepStack.svelte';
+  import EffectRail from './components/EffectRail.svelte';
   import StatusBar from './components/StatusBar.svelte';
   import OpenDialog from './components/OpenDialog.svelte';
   import ExportDialog from './components/ExportDialog.svelte';
   import PresetsDialog from './components/PresetsDialog.svelte';
   import NewPhotoDialog from './components/NewPhotoDialog.svelte';
+  import SaveViewer from './components/SaveViewer.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import { stepSize } from './lib/pull';
 
@@ -24,6 +26,8 @@
     else openDialog.show();
   }
   let exportDialog: ExportDialog;
+  /** The jam list: the rail adds jams through it, so the new card comes into view. */
+  let stepStack: StepStack;
   let presetsDialog: PresetsDialog;
   let settingsDialog: SettingsDialog;
   let sheetExpanded = $state(false);
@@ -240,10 +244,10 @@
   <main class="stage">
     <Preview onopen={open} />
   </main>
-  <aside class="sheet" aria-label="Steps">
+  <aside class="sheet" aria-label="Jams">
     <button
       class="handle"
-      aria-label={full ? 'Show the step panel' : sheetExpanded ? 'Shrink the step panel' : 'Expand the step panel'}
+      aria-label={full ? 'Show the jam panel' : sheetExpanded ? 'Shrink the jam panel' : 'Expand the jam panel'}
       aria-expanded={full ? false : sheetExpanded}
       onpointerdown={grabDown}
       onpointermove={grabMove}
@@ -261,9 +265,11 @@
     </button>
     <!-- Fades while the panel is down to its grabber. -->
     <div class="sheet-body">
-      <StepStack />
+      <StepStack bind:this={stepStack} />
     </div>
   </aside>
+  <!-- Desktops only: the effect groups at the right edge (D-87). -->
+  <EffectRail away={app.editingSteps} onpick={(e) => stepStack.add(e)} />
   <div class="bar status">
     <div class="bar-in" bind:offsetHeight={statusH}>
       <StatusBar />
@@ -273,6 +279,7 @@
 
 <OpenDialog bind:this={openDialog} />
 <ExportDialog bind:this={exportDialog} />
+<SaveViewer />
 <PresetsDialog bind:this={presetsDialog} />
 <NewPhotoDialog />
 <SettingsDialog bind:this={settingsDialog} />
@@ -288,12 +295,13 @@
     --ease: cubic-bezier(0.32, 0.72, 0, 1); /* an iOS sheet's settle */
     display: grid;
     height: 100dvh;
-    grid-template-columns: minmax(0, 1fr) 380px;
+    /* The photo, the jam panel, and the effect rail at the right edge. */
+    grid-template-columns: minmax(0, 1fr) 380px 72px;
     grid-template-rows: var(--top-h, auto) minmax(0, 1fr) var(--status-h, auto);
     grid-template-areas:
-      'top top'
-      'stage sheet'
-      'status status';
+      'top top top'
+      'stage sheet rail'
+      'status status status';
     transition:
       grid-template-rows 0.38s var(--ease),
       grid-template-columns 0.38s var(--ease);
@@ -375,7 +383,7 @@
 
   /* Full view: the bars and the panel shrink away; only the stage stays. */
   .app.full {
-    grid-template-columns: minmax(0, 1fr) 0px;
+    grid-template-columns: minmax(0, 1fr) 0px 0px;
     grid-template-rows: 0px minmax(0, 1fr) 0px;
   }
 

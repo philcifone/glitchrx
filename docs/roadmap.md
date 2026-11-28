@@ -11,9 +11,10 @@ Phases 1 to 8 are built and merged into `main` (2026-11-24): the CLI, the
 web GUI and desktop app, the effects (audio-style, data, pixel and
 adjustments), masks, presets, crop, work size, picking up old edits,
 project files, and the pull effect with brushes and pins. Releases since:
-0.2.0 (crop the result), 0.2.1 (panning past the edges) and 0.3.0
-(filters, mask switches and a tidier mask list, 2026-11-26); see
-`CHANGELOG.md`. It runs on Phil's Arch LXC behind a Cloudflare Tunnel with
+0.2.0 (crop the result), 0.2.1 (panning past the edges), 0.3.0
+(filters, mask switches and a tidier mask list, 2026-11-26) and 0.4.0
+(jams and setlists, the add tab and effect rail, six more effects,
+2026-11-28); see `CHANGELOG.md`. It runs on Phil's Arch LXC behind a Cloudflare Tunnel with
 Access, and Phil is using it for a week (from 2026-11-25), collecting notes
 before more changes.
 
@@ -21,18 +22,10 @@ before more changes.
 
 Agreed on 2026-11-25, to be done together with Phil's notes from the week.
 
-- **Keep the token off the command line and out of the journal.** Today
-  the systemd unit passes `--token=${GLITCHRX_TOKEN}`, so any user on the
-  machine can read it with `ps` or in `/proc`, and the startup lines print
-  the URL with the token, which the journal keeps. Plan: `serve` reads the
-  token from the `GLITCHRX_TOKEN` environment variable (and a
-  `--token-file`), the unit drops `--token=...`, and a token that came
-  from there prints as `?token=...` (masked); only a token generated on
-  the spot is printed in full, since there is no other way to learn it.
-  Tests for each source; update `docs/hosting.md` sections 6 and 8. No
-  change to the app. Plain text in a `chmod 600` env file stays: the
-  server must hold the secret to compare it, and a random token is not a
-  reused password, so hashing it buys little.
+- **Keep the token off the command line and out of the journal.** Done
+  (D-77, 2026-11-27): `GLITCHRX_TOKEN` or `--token-file`, masked in the
+  startup lines. Prod: drop `--token=...` from the unit and change the
+  token once (`docs/hosting.md` 8.5).
 - **One set of setup steps across the docs.** Setting up prod from the
   README, `docs/hosting.md` and the rest felt scattered, with steps missing
   from each (Phil, 2026-11-25). Review every place that tells someone how
@@ -43,6 +36,122 @@ Agreed on 2026-11-25, to be done together with Phil's notes from the week.
   from top to bottom and fix whatever is missing: packages, users and the
   idmap, the bind mounts, the env file, the unit, the tunnel, updating and
   rolling back.
+
+## 0.4.0 (Phil's notes from the week, agreed 2026-11-27)
+
+On branch `token-and-rename` so far: the token (D-77), the file format
+names (D-78), how to say `.glrx` ("glerks"), and Add mask (below).
+
+**Names (Phil's, settled 2026-11-27).** Only what people see changes;
+the code keeps its names, and VOCAB.md maps one to the other.
+- **Steps become jams** ("jamming" the picture).
+- **Recipes become setlists**, and the Presets sheet becomes Setlists.
+  The top bar's bookmark becomes Lucide's `list-restart`.
+- **Projects stay projects.** (`.glrx` is said "glerks"; no other use of
+  the word.)
+- **In the file:** setlists say `format = "glitchrx-setlist"` (D-78's
+  `glitchrx-recipe` never shipped) and write each jam as `[[jam]]`; both
+  older forms (`glitcharaxia-recipe`, `[[step]]`) still read.
+- **Command line:** new flags (`--setlist`, `--save-setlist`, ...) with the
+  old ones kept as hidden aliases.
+- **Sweep:** every label, tooltip, aria label, notice and server error
+  message, the README and the CLI help. A test that fails on a leftover
+  "step" or "recipe" in user-facing text.
+- **Done 2026-11-27 (D-79).** Also renamed, since people open them: the
+  `.setlist.toml` beside exports, `setlist.toml` inside a `.glrx`, and the
+  server's `setlists` folder (moved from `presets` on first start).
+
+**Icons across the app** (Claude builds, Phil reviews): a check for Done,
+a floppy disk (Lucide `save`) for Save, an X for Cancel. Each keeps its
+name in a tooltip and an aria label. After the rename, so the labels are
+swept once. Done 2026-11-27 (D-80).
+
+**Tweaks.**
+- Done: the mask section's button reads "Add mask", and the venetian
+  mask beside it is gone (the step header's does the same job).
+
+**Features** (brief and an options round each, per
+`~/.claude/feature-design.md`):
+- **Editing the jam list is a focus mode on phones** (done 2026-11-27,
+  D-81, on desktop too). The Encoding and
+  Canvas cards hide; a pinned bar at the top of the pane holds "Jams" and
+  a check to finish. A check also goes at the bottom, left of the dice,
+  copy and trash.
+- **Renaming jams** (done 2026-11-27, D-82). A jam can have its own name; in edit mode the
+  effect's name shows under it in grey. One optional field in the file.
+- **The export bar moves to the top** (done 2026-11-27, D-85), where "Rendering..." shows, with a
+  floppy disk and a trash can in place of the words. **Cancel**, and a
+  **progress bar**: per jam ("jam 3 of 7"), then an indeterminate bar
+  while encoding. An AVIF encode cannot be stopped once started; cancel
+  then discards the result when it finishes.
+- **More info on encodings and effects** (done 2026-11-27, D-83), behind
+  the More info chevron: what each encoding was for (mu-law and A-law were telephone
+  companding), and what the effect would do to sound. Claude drafts the
+  text, Phil edits; only where it earns its place.
+
+**Effects.**
+- **Invert gains color modes** (done 2026-11-27, D-84; Phil: into the existing invert, all of
+  them, top priority): GIMP's invert, linear invert (in linear light),
+  value invert (HSV), hue invert (rotate 180 degrees), saturation invert,
+  lightness invert keeping the color (LAB L), solarize (invert above a
+  threshold), and per-channel invert. Today's invert stays the default
+  mode, byte for byte.
+- **Audacity effects, the half without an FFT** (done 2026-11-28, D-89):
+  Tremolo, Ring modulation, Flanger, Chorus, Generate Noise, Generate
+  Tone. Their icons are provisional until Phil picks.
+- **The palette reorganization** (done 2026-11-28): the add tab on phones
+  (D-86), the effect rail on desktops (D-87), and six groups with a new
+  Modulation (D-89). Revisit as the FFT effects arrive.
+
+**From the 0.4.0 audit (2026-11-28; D-90 fixed the two urgent ones).**
+- **A server started without a token** has no other guard. A web page can
+  reach it through the browser by DNS rebinding and read the library.
+  Refuse requests whose `Host` is not the machine's own name or address
+  when there is no token, and warn when binding beyond 127.0.0.1 without
+  one. Small; 0.4.1. (Phil always uses a token, and the desktop app makes
+  one, so not urgent.)
+- **HTTPS on the LAN,** if the tunnel goes: a certificate the phones trust
+  (Caddy with its own CA installed on them, `mkcert`, or Tailscale's
+  `tailscale serve`). Brings the share sheet back in place of the save
+  viewer (D-92) and allows the Secure cookie flag. Setup, not code.
+- **The Secure cookie flag** once the page is served over HTTPS (behind the
+  tunnel): set it when the request came in over HTTPS
+  (`X-Forwarded-Proto`). With public mode.
+- **`cargo audit` in the gate**, to flag dependencies with security fixes.
+- **Check the container's hardening** on the box: an unprivileged LXC, the
+  unit's sandboxing (section 8.4 of `docs/hosting.md`), write access to
+  the glitch dataset only. An hour with Phil.
+- **Accessibility, small gaps:** on phones the effect descriptions are only
+  tooltips, which VoiceOver does not reliably read; opening the add tab
+  from a keyboard leaves focus on the + rather than in the groups; the
+  rail's menu has no Home and End; group labels are about 11 px. And one
+  pass with real VoiceOver on an iPhone.
+- **Data carried in pictures** (Phil's idea): an export carrying its
+  setlist, or any payload, in its metadata (XMP or EXIF in a JPEG, a text
+  chunk in a PNG), optionally encrypted with a passphrase of its own (not
+  the server token, or changing the token would orphan every earlier
+  picture), so it reads as noise without the key. A field of random bytes
+  shows that something is there, though not what. Hiding it in the pixels
+  themselves (steganography) survives only lossless formats and must come
+  after the effects. Brief and options round first.
+
+**After 0.4.0.**
+- **The docs and showcase site** (Astro, in `site/` in this repo, so docs
+  change in the same commit as the code; Phil, 2026-11-27): docs, a gallery with an easy
+  way to add pictures, hosting, contributing, licensing, about; plus a
+  glossary of Phil's words, the `.glrx` spec page, what's new, install,
+  and an FAQ. Informal but informative, styled like the app.
+- **0.5:** the shared FFT and the effects that need it (Change Pitch,
+  Paulstretch, Noise Reduction, Filter Curve EQ, Change Tempo, Sliding
+  Stretch).
+- **Groups of jams:** a parent jam holding others, with its own on/off,
+  mask and opacity. A file format change; full design first.
+- **Several pictures**, in this order: a library of mask cutouts to place
+  on other photos as a jam; an "image" jam that blends in a second photo;
+  only then tabs, linked edits or a project inside a project. Vocoder
+  waits for this.
+- **Odd uses of ordinary tools** as a batch: wild curves, posterize,
+  channel swaps, levels on one channel.
 
 ## For Phil before sharing
 
@@ -96,10 +205,10 @@ other tools recognize. Today a `.glrx` is a zip of `mimetype`,
 `preview.jpg` (1024 px on the long side, JPEG quality 85), so the photo
 and readable steps are recoverable with any unzip tool.
 
-**First: rename the media type to `glitchrx`.** The `mimetype` entry says
-`application/vnd.glitcharaxia.project`; make it
-`application/vnd.glitchrx.project` before anything is registered. New
-files write the new name; files with the old one keep opening.
+**Done (D-78, 2026-11-27): renamed to `glitchrx`.** New files say
+`application/vnd.glitchrx.project`, `glitchrx-project` and
+`glitchrx-recipe`; the desktop app id is `app.glitchrx`. Files with the
+old names keep opening.
 
 **Archival integrity:**
 - **A published format spec** (`docs/glrx-format.md`): every entry, every
@@ -116,11 +225,16 @@ files write the new name; files with the old one keep opening.
 - **The glitchRx version that made it**, recorded in the manifest. Every
   release is tagged, so any file can be replayed exactly years later.
 - **Optional title, author, notes and license fields.**
-- **A `README.txt` inside the zip** saying what the file is and how to
-  read it without the app.
+- **A `README.txt` inside the zip** saying what the file is, how to say
+  it (`.glrx`, "glerks"), and how to read it without the app.
 - **The Easter egg:** the zip's archive comment (`unzip -z` prints it,
   nothing else reads it), or the README. Not the `mimetype` entry, which
   has to match exactly for the app to recognize the file.
+
+**Phil wants to be closely involved** (2026-11-27): walk him through each
+step of making the format legitimate (the spec, the checksums, every
+registration) as it happens, explaining what it is and why, rather than
+doing it and reporting back. He makes the calls on names and wording.
 
 **Registration (after the spec and the rename):**
 - **IANA media type** in the vendor tree (RFC 6838): free, first come,
@@ -212,7 +326,7 @@ Filters palette group.
 8. **Noise Reduction.** Used for its artifacts: smeary, watercolor-like
    blocks. Needs the FFT and a "noise profile" (a region of the picture,
    or the whole of it).
-9. **Tremolo.** A wave on the volume: regular bands of light and dark that
+9. **Tremolo.** (Done in 0.4.0, D-89.) A wave on the volume: regular bands of light and dark that
    drift across the rows. Audacity's waveforms: sine, triangle, sawtooth,
    inverse sawtooth and square (the square gives hard stripes).
 
@@ -222,18 +336,18 @@ Filters palette group.
    another's shapes. The first two-input effect: it needs a way to pick
    the second picture (a recipe path, a project asset) and a home for it
    in `.glrx` projects.
-2. **Ring modulation.** Multiplying by a carrier wave: hard, regular
+2. **Ring modulation.** (Done in 0.4.0, D-89.) Multiplying by a carrier wave: hard, regular
    stripes and moire. (A Nyquist plug-in in Audacity, not built in.)
-3. **Flanger and Chorus.** Short delays that sway: wavy, doubled ghosts,
+3. **Flanger and Chorus.** (Done in 0.4.0, D-89.) Short delays that sway: wavy, doubled ghosts,
    a cousin of phaser. (Plug-ins in Audacity.)
 4. **Sliding Stretch.** Speed or pitch that changes along the window: a
    gradient from intact to smeared, which masks only approximate today.
 5. **Change Tempo.** Stretch without changing pitch, inside a window.
    Close to Paulstretch at small amounts; try both and keep one if they
    look alike.
-6. **Generate Noise, mixed in.** Grain in the data domain (white, pink,
+6. **Generate Noise, mixed in.** (Done in 0.4.0, D-89.) Grain in the data domain (white, pink,
    brown noise), seeded.
-7. **Generate Tone, mixed in.** A stripe or moire pattern laid over the
+7. **Generate Tone, mixed in.** (Done in 0.4.0, D-89.) A stripe or moire pattern laid over the
    photo (sine, square, sawtooth, at a chosen period in rows or px).
 
 **Low priority: rarely wanted results, listed for completeness**
@@ -252,7 +366,10 @@ Filters palette group.
 - **Auto Duck, Truncate Silence.** Need a second track or change length;
   probably not worth adapting.
 
-**Organizing the palette.** Today it has four groups (Audio, Data, Pixel,
+**Organizing the palette.** Since 0.4.0 it has six groups: Audio,
+Modulation, Data, Filters, Pixel and Adjust (D-89), the GUI's own, so an
+effect can sit where it looks at home without changing how it works.
+The plan below was the starting point. Before that it had four groups (Audio, Data, Pixel,
 Adjust) in rows of five. With up to twenty more effects, Audio alone
 would run to five rows. Plan before building: split Audio into smaller
 groups, for example

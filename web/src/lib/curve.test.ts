@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { curveFn, formatCurve, parseCurve } from './curve';
+import { MAX_POINTS, curveFn, formatCurve, parseCurve, withPoint, withoutPoints } from './curve';
 
 describe('curves', () => {
   it('reads and writes the core text form', () => {
@@ -21,5 +21,49 @@ describe('curves', () => {
     }
     expect(f(0)).toBe(10);
     expect(f(255)).toBe(240);
+  });
+});
+
+describe('adding and removing points', () => {
+  const line = parseCurve('0:0/255:255')!;
+
+  it('puts a tap near the line on it, leaving the shape alone', () => {
+    const r = withPoint(line, [100, 108])!;
+    expect(r.index).toBe(1);
+    const [x, y] = r.pts[1];
+    expect(y).toBe(x); // on the diagonal
+    expect(Math.abs(x - 104)).toBeLessThanOrEqual(1); // the nearest spot, not straight down
+  });
+
+  it('puts a tap away from the line where it landed', () => {
+    const r = withPoint(line, [100, 160])!;
+    expect(r.pts).toEqual([
+      [0, 0],
+      [100, 160],
+      [255, 255],
+    ]);
+  });
+
+  it('finds the line beside a steep stretch', () => {
+    // Nearly vertical from 120 to 130: a tap 8 to the side of it is on it.
+    const steep = parseCurve('0:0/120:20/130:235/255:255')!;
+    const r = withPoint(steep, [117, 128])!;
+    const [x, y] = r.pts[r.index];
+    expect(Math.abs(curveFn(steep)(x) - y)).toBeLessThanOrEqual(0.5);
+  });
+
+  it('refuses a second point at the same input, and past the limit', () => {
+    expect(withPoint(line, [0, 120])).toBeNull();
+    const full = Array.from({ length: MAX_POINTS }, (_, i) => [i * 17, i * 17] as [number, number]);
+    expect(withPoint(full, [9, 200])).toBeNull();
+  });
+
+  it('removes several at once, keeping two at least', () => {
+    const p = parseCurve('0:0/64:40/128:150/255:255')!;
+    expect(withoutPoints(p, [1, 2])).toEqual([
+      [0, 0],
+      [255, 255],
+    ]);
+    expect(withoutPoints(p, [0, 1, 2])).toBeNull();
   });
 });

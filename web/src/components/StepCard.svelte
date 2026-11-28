@@ -12,7 +12,7 @@
   import { app, CHANNELS_KEY, ENCODING_KEY } from '../lib/app.svelte';
   import { iconFor } from '../lib/icons';
   import { hold, tip } from '../lib/hold';
-  import { shakes, usesSamples } from '../lib/palette';
+  import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
   import type { Channels, StepState } from '../lib/types';
   import ParamField from './ParamField.svelte';
@@ -20,6 +20,8 @@
   import BlendSection from './BlendSection.svelte';
   import PullSection from './PullSection.svelte';
   import MaskToggle from './MaskToggle.svelte';
+  import MoreInfo from './MoreInfo.svelte';
+  import { ticks } from '../lib/ticks';
 
   let { step, index }: { step: StepState; index: number } = $props();
 
@@ -29,7 +31,21 @@
   // Photoshop); its other settings (channel) stay ordinary fields.
   const LEVEL_POINTS = ['black', 'white', 'gamma', 'out_black', 'out_white'];
   const levels = $derived(step.effect === 'levels' ? own.filter((p) => LEVEL_POINTS.includes(p.name)) : []);
-  const fields = $derived(levels.length ? own.filter((p) => !LEVEL_POINTS.includes(p.name)) : own);
+  // Settings that apply in the step's current mode only (invert's channel
+  // and threshold, D-84) hide in the others.
+  const fields = $derived(
+    (levels.length ? own.filter((p) => !LEVEL_POINTS.includes(p.name)) : own).filter((p) =>
+      paramShown(info!, p.name, step.params),
+    ),
+  );
+  /** The notes for the values picked (invert: its mode's), for More info. */
+  const picked = $derived(
+    (info?.notes ?? []).filter(
+      (n) => (step.params[n.param] ?? info?.params.find((p) => p.name === n.param)?.default) === n.value,
+    ),
+  );
+  /** The encoding and channels apply: not to pixel effects, nor to invert's color modes. */
+  const samples = $derived(stepUsesSamples(info, step.params));
   const placement = $derived(info?.params.filter((p) => p.placement) ?? []);
   /** Drawn by hand (pull): strokes take the place of placement and seed. */
   const drawn = $derived(!!info?.strokes);
@@ -54,6 +70,9 @@
   });
 </script>
 
+<!-- Text with `backticked` names set as code (the effects' write-ups). -->
+{#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
+
 <article class:off={!step.enabled}>
   <!-- Held (not on the switch): Edit mode for the whole list. -->
   <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
@@ -61,16 +80,21 @@
     <button class="name" onclick={() => app.toggleCollapsed(step.uid)} aria-expanded={open} title={info?.summary}>
       <span class="glyph"><Icon size={18} strokeWidth={1.75} /></span>
       <!-- The number in the system font: Young Serif's old-style 1 reads as "i". -->
-      <span class="label serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
-      {#if stepEncoding}<span class="enc">{stepEncoding}</span>{/if}
+      {#if step.name}
+        <!-- A name of its own (D-82), with the effect's in grey. -->
+        <span class="label serif">{step.name}</span><span class="effect">{app.effectLabel(step)}</span>
+      {:else}
+        <span class="label serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
+      {/if}
+      {#if stepEncoding && samples}<span class="enc">{stepEncoding}</span>{/if}
     </button>
     <!-- The badge is the mask's switch (D-75). -->
     {#if step.mask}
-      <MaskToggle off={!!step.mask.off} what="this step's mask" onclick={() => app.toggleMaskOff(step.uid)} />
+      <MaskToggle off={!!step.mask.off} what="this jam's mask" onclick={() => app.toggleMaskOff(step.uid)} />
     {/if}
     {#if opacity < 1}<span class="enc">{Math.round(opacity * 100)}%</span>{/if}
     <span class="grow"></span>
-    <label class="toggle" title={step.enabled ? 'Turn this step off' : 'Turn this step on'}>
+    <label class="toggle" title={step.enabled ? 'Turn this jam off' : 'Turn this jam on'}>
       <input class="switch" type="checkbox" checked={step.enabled} onchange={() => app.toggleStep(step.uid)} />
       <span class="visually-hidden">Enabled</span>
     </label>
@@ -84,7 +108,7 @@
           {#if own.length}<div class="shake-row">
             <h3 class="section-label">Settings</h3>
             {#if shakes(info) && !drawn}
-              <button class="plain" onclick={() => app.shake(step.uid)} title="Random settings for this step (placement stays)" aria-label="Shake settings">
+              <button class="plain" onclick={() => app.shake(step.uid)} title="Random settings for this jam (placement stays)" aria-label="Shake settings">
                 <Shuffle size={16} strokeWidth={1.75} /> Shake
               </button>
             {/if}
@@ -95,13 +119,21 @@
           {#if levels.length}
             <LevelsField uid={step.uid} specs={levels} params={step.params} />
           {/if}
+          <!-- What the effect does and how its settings play (2026-11-27):
+               the same write-up as docs/effects.md, folded away. -->
+          <MoreInfo>
+            {@render coded(`${info.summary} ${info.details}`)}
+            <!-- The picked mode's own note, on its own line (Phil, 2026-11-27). -->
+            {#each picked as n (n.param)}<span class="picked">{@render coded(`\`${n.value}\`: ${n.text}`)}</span>{/each}
+            {#if samples && !info.audacity.startsWith('none')}<span class="from">In Audacity: {info.audacity}.</span>{/if}
+          </MoreInfo>
         </section>
-        {#if usesSamples(info)}
+        {#if samples}
         <div class="sample">
           <label>
             <span>Encoding</span>
             <select value={stepEncoding} onchange={(e) => app.setStepEncoding(step.uid, e.currentTarget.value || null)}>
-              <option value="">Recipe ({app.recipe.encoding})</option>
+              <option value="">Setlist ({app.recipe.encoding})</option>
               {#each encodings as enc (enc.id)}
                 <option value={enc.id}>{enc.id}</option>
               {/each}
@@ -116,13 +148,16 @@
                 app.setStepChannels(step.uid, v ? (Number(v) as Channels) : null);
               }}
             >
-              <option value="">Recipe ({channelName(app.recipe.channels)})</option>
+              <option value="">Setlist ({channelName(app.recipe.channels)})</option>
               {#each CHANNEL_CHOICES as [n, name] (n)}
                 <option value={String(n)}>{name}</option>
               {/each}
             </select>
           </label>
         </div>
+        {:else if usesSamples(info)}
+        <!-- Invert in a color mode (D-84): say why the pickers went away. -->
+        <p class="dim pixels-note">Color modes work on whole pixels: Encoding doesn't apply.</p>
         {/if}
         {#if drawn}
         <PullSection {step} />
@@ -159,7 +194,7 @@
               disabled={!seeded}
               title={seeded
                 ? 'New seed: the same settings, landing somewhere else'
-                : 'Nothing random here: with hits=0 the step covers its whole region. Set hits above 0 to scatter it.'}
+                : 'Nothing random here: with hits=0 the jam covers its whole region. Set hits above 0 to scatter it.'}
               aria-label="Re-roll seed"
             >
               <Dices size={18} strokeWidth={1.75} />
@@ -174,7 +209,7 @@
 
       <!-- What to do with the step itself, apart from its settings: icons
            only (Phil, 2026-11-24); hold one for its name. -->
-      <div class="foot" role="group" aria-label="Step">
+      <div class="foot" role="group" aria-label="Jam">
         <button class="icon" {@attach tip} onclick={() => app.moveStep(step.uid, -1)} disabled={!app.canMoveStep(step.uid, -1)} title="Move up" aria-label="Move up">
           <ChevronUp size={20} strokeWidth={1.75} />
         </button>
@@ -185,7 +220,7 @@
           <Copy size={18} strokeWidth={1.75} />
         </button>
         <span class="grow"></span>
-        <button class="icon danger" {@attach tip} onclick={() => app.removeStep(step.uid)} title="Remove this step" aria-label="Remove step">
+        <button class="icon danger" {@attach tip} onclick={() => app.removeStep(step.uid)} title="Remove this jam" aria-label="Remove jam">
           <Trash2 size={18} strokeWidth={1.75} />
         </button>
       </div>
@@ -194,6 +229,11 @@
 </article>
 
 <style>
+  .pixels-note {
+    margin: 0 4px;
+    font-size: 0.8rem;
+  }
+
   .num {
     font-family: var(--font);
     font-variant-numeric: lining-nums tabular-nums;
@@ -257,6 +297,20 @@
     background: none;
     padding: 4px 2px;
     font-size: 1.05rem;
+  }
+
+  .label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .effect {
+    flex: none;
+    font-size: 0.8rem;
+    color: var(--fg-dim);
+    font-variant-numeric: lining-nums tabular-nums;
   }
 
   .name:hover:not(:disabled) {

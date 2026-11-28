@@ -11,6 +11,7 @@
   // One name, at the top, for every way of saving (Phil, 2026-11-24):
   // Download, Save next to original and Save As. The suggestion follows the
   // folder and format until the name is typed over.
+  import Check from '@lucide/svelte/icons/check';
   import Download from '@lucide/svelte/icons/download';
   import Save from '@lucide/svelte/icons/save';
   import Folder from '@lucide/svelte/icons/folder';
@@ -123,7 +124,7 @@
 
   /** Save over the project the photo was opened from, once asked. */
   function replaceProject() {
-    if (!doc?.project || !confirm(`Replace ${doc.project} with these steps?`)) return;
+    if (!doc?.project || !confirm(`Replace ${doc.project} with these jams?`)) return;
     void run(() => app.saveOnServer({ ...opts, replace: true }, false));
   }
   const out = $derived(app.outputSize);
@@ -168,7 +169,7 @@
 <dialog bind:this={dialog} aria-labelledby="export-title">
   <div class="head">
     <h2 id="export-title">Export</h2>
-    <button class="plain" onclick={() => dialog.close()}>Done</button>
+    <button class="icon" onclick={() => dialog.close()} title="Done" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
   </div>
 
   <div class="body">
@@ -195,7 +196,7 @@
     {#if project}
     <section class="group">
       <p class="small">
-        The original photo, every step and a preview, in one .glrx file: open it again on any device and carry on, as with a .psd.
+        The original photo, every jam and a preview, in one .glrx file: open it again on any device and carry on, as with a .psd.
       </p>
       <p class="dim small">The photo goes in as it is, except for where it was taken, which is left out.</p>
       <div class="buttons">
@@ -267,7 +268,7 @@
           </button>
         </div>
         <p class="dim small">
-          The steps run at the work size. Export it at that size, or enlarged back to the photo's with hard pixel edges, so the coarse texture stays crisp. Saved in the recipe.
+          The jams run at the work size. Export it at that size, or enlarged back to the photo's with hard pixel edges, so the coarse texture stays crisp. Saved in the setlist.
         </p>
       {/if}
       {#if isLossy(prefs)}
@@ -323,22 +324,22 @@
 
     {#if !project && (app.desktop || doc?.path || saveAsHere)}
       <label class="opt">
-        <span>Also save the recipe beside it</span>
+        <span>Also save the setlist beside it</span>
         <input class="switch" type="checkbox" bind:checked={withRecipe} />
       </label>
     {/if}
 
-    <h3 class="section-label">Recipe</h3>
+    <h3 class="section-label">Setlist</h3>
     <section class="group">
       <p class="dim small">
-        Every step, parameter and seed. Replay it with
-        <code>glitchrx --recipe FILE photo.jpg</code> or load it here.
+        Every jam, parameter and seed. Replay it with
+        <code>glitchrx --setlist FILE photo.jpg</code> or load it here.
       </p>
       <div class="buttons">
         {#if !app.desktop}
-          <button onclick={() => run(() => app.downloadRecipe())} disabled={app.recipe.steps.length === 0}>Download recipe</button>
+          <button onclick={() => run(() => app.downloadRecipe())} disabled={app.recipe.steps.length === 0}>Download setlist</button>
         {/if}
-        <button onclick={() => recipeInput.click()}>Load recipe</button>
+        <button onclick={() => recipeInput.click()}>Load setlist</button>
         <button onclick={() => recipes.open()}>Saved on the server</button>
         <!-- No accept filter: iOS has no file type for .toml and would grey the
              recipe out. The server checks what is picked. -->

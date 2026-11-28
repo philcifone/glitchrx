@@ -122,7 +122,7 @@ fn run(cli: &Cli, effects: &[EffectArg]) -> Result<(), Fail> {
     let given = cli.recipe.is_some() || !effects.is_empty();
     if given && jobs.iter().any(|j| is_project_path(&j.input)) {
         return Err(Fail::Usage(
-            "a project (.glrx) replays its own recipe; leave out --recipe and the effect flags"
+            "a project (.glrx) replays its own setlist; leave out --setlist and the effect flags"
                 .into(),
         ));
     }
@@ -133,7 +133,7 @@ fn run(cli: &Cli, effects: &[EffectArg]) -> Result<(), Fail> {
     };
     if jobs.len() > 1 && matches!(cli.save_recipe, Some(Some(_))) {
         return Err(Fail::Usage(
-            "--save-recipe=FILE takes a single input; omit FILE in batch mode".into(),
+            "--save-setlist=FILE takes a single input; omit FILE in batch mode".into(),
         ));
     }
     if jobs.len() > 1 && matches!(cli.project, Some(Some(_))) {
@@ -146,7 +146,7 @@ fn run(cli: &Cli, effects: &[EffectArg]) -> Result<(), Fail> {
         let prepared = recipe.prepare_all()?;
         for (i, (s, p)) in recipe.steps.iter().zip(&prepared).enumerate() {
             eprintln!(
-                "step {}: {} {} ({}, {} channel{}, seed {})",
+                "jam {}: {} {} ({}, {} channel{}, seed {})",
                 i + 1,
                 s.effect,
                 s.params_list(),
@@ -187,7 +187,7 @@ fn build_recipe(cli: &Cli, effects: &[EffectArg]) -> Result<(Recipe, Option<u64>
     let (mut recipe, master) = if let Some(path) = &cli.recipe {
         if !effects.is_empty() {
             return Err(Fail::Usage(
-                "use either --recipe or effect flags, not both".into(),
+                "use either --setlist or effect flags, not both".into(),
             ));
         }
         let text = fs::read_to_string(path)
@@ -343,7 +343,7 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
         let (recipe, seed) = adjust(cli, p.recipe)?;
         (p.original, p.name, recipe, seed)
     } else if is_project_path(input) {
-        return Err(Error::Project("not a glitcharaxia project".into()).into());
+        return Err(Error::Project("not a glitchRx project".into()).into());
     } else {
         let Some((recipe, seed)) = base else {
             return Err(Fail::Usage(
@@ -386,14 +386,14 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
     if let Some(save) = &cli.save_recipe {
         let path = save
             .clone()
-            .unwrap_or_else(|| output.with_extension("recipe.toml"));
+            .unwrap_or_else(|| output.with_extension("setlist.toml"));
         // Note the photo's name, so the GUI can offer to continue from it.
         let named = glitchrx_core::Recipe {
             source: Some(name.clone()),
             ..recipe.clone()
         };
         write_output(input, &path, named.to_toml().as_bytes(), cli.force)?;
-        extra.push(format!("recipe {}", path.display()));
+        extra.push(format!("setlist {}", path.display()));
     }
     if let Some(save) = &cli.project {
         // Beside the picture, with its name; but a picture made from a
@@ -449,9 +449,9 @@ fn print_project(bytes: &[u8]) -> Result<(), Fail> {
     println!("  original     {}", p.name);
     let steps: Vec<_> = p.recipe.steps.iter().map(|s| s.effect.as_str()).collect();
     let mut recipe = match steps.len() {
-        0 => "no steps".to_string(),
-        1 => format!("1 step: {}", steps[0]),
-        n => format!("{n} steps: {}", steps.join(", ")),
+        0 => "no jams".to_string(),
+        1 => format!("1 jam: {}", steps[0]),
+        n => format!("{n} jams: {}", steps.join(", ")),
     };
     if p.recipe.crop.is_some() {
         recipe.push_str(if p.recipe.crop_result {
@@ -463,7 +463,7 @@ fn print_project(bytes: &[u8]) -> Result<(), Fail> {
     if let Some(w) = p.recipe.work_size {
         recipe.push_str(&format!("; work size {w}"));
     }
-    println!("  recipe       {recipe}");
+    println!("  setlist      {recipe}");
     if let Some(pv) = &p.preview {
         let img = codec::decode(pv)?;
         println!(

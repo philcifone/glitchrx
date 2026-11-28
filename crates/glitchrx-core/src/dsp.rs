@@ -241,6 +241,132 @@ impl Allpass {
     }
 }
 
+/// An oscillator's waveform, for tremolo, ring modulation and tone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Wave {
+    Sine,
+    Triangle,
+    /// Rising ramp, then a drop.
+    Saw,
+    /// A drop, then a falling ramp (Audacity's "inverse sawtooth").
+    InverseSaw,
+    Square,
+}
+
+impl Wave {
+    /// The names a `wave` setting takes, in this order.
+    pub const NAMES: [&'static str; 5] = ["sine", "triangle", "saw", "inverse-saw", "square"];
+
+    /// The wave for one of [`Wave::NAMES`]; sine for anything else.
+    pub fn from_name(name: &str) -> Wave {
+        match name {
+            "triangle" => Wave::Triangle,
+            "saw" => Wave::Saw,
+            "inverse-saw" => Wave::InverseSaw,
+            "square" => Wave::Square,
+            _ => Wave::Sine,
+        }
+    }
+
+    /// The wave at `t` turns, -1 ..= 1. Every shape starts at 0 rising
+    /// (the square at +1), so `start` means the same for all of them.
+    pub fn at(self, t: f64) -> f64 {
+        let f = t - t.floor(); // 0 .. 1
+        match self {
+            Wave::Sine => sin_turns(t),
+            Wave::Triangle => {
+                let g = f + 0.25;
+                let g = g - g.floor();
+                1.0 - 4.0 * (g - 0.5).abs()
+            }
+            Wave::Saw => {
+                let g = f + 0.5;
+                2.0 * (g - g.floor()) - 1.0
+            }
+            Wave::InverseSaw => -Wave::Saw.at(t),
+            Wave::Square => {
+                if f < 0.5 {
+                    1.0
+                } else {
+                    -1.0
+                }
+            }
+        }
+    }
+}
+
+/// An oscillator with its period in samples, evaluated at every sample
+/// (unlike [`Lfo`], which steps): tones and ring modulation run at periods
+/// of a few samples, where steps would show.
+pub struct Osc {
+    wave: Wave,
+    period: f64,
+    start: f64,
+    n: u64,
+}
+
+impl Osc {
+    /// `period` in samples (at least 1); `start` in turns.
+    pub fn new(wave: Wave, period: usize, start: f64) -> Osc {
+        Osc {
+            wave,
+            period: period.max(1) as f64,
+            start,
+            n: 0,
+        }
+    }
+
+    /// The value at the current sample, -1 ..= 1, then advance one.
+    #[inline]
+    pub fn tick(&mut self) -> f64 {
+        // Phase from the count each time, as in Lfo, so it never drifts.
+        let t = self.start + (self.n % self.period as u64) as f64 / self.period;
+        self.n += 1;
+        self.wave.at(t)
+    }
+}
+
+/// A delay line read at fractional delays, by linear interpolation between
+/// the two nearest samples: the swept delays of the flanger and chorus.
+pub struct DelayLine {
+    buf: Vec<f64>,
+    /// Where the next value goes.
+    pos: usize,
+}
+
+impl DelayLine {
+    /// Room for delays up to `max` samples.
+    pub fn new(max: usize) -> DelayLine {
+        DelayLine {
+            buf: vec![0.0; max.max(1) + 2],
+            pos: 0,
+        }
+    }
+
+    /// The value from `d` samples ago (1 is the last one pushed), clamped
+    /// to the line's length. Silence before anything was pushed.
+    #[inline]
+    pub fn read(&self, d: f64) -> f64 {
+        let len = self.buf.len();
+        let d = d.clamp(1.0, (len - 2) as f64);
+        let k = d.floor();
+        let frac = d - k;
+        let k = k as usize;
+        let a = self.buf[(self.pos + len - k) % len];
+        let b = self.buf[(self.pos + len - k - 1) % len];
+        a + (b - a) * frac
+    }
+
+    #[inline]
+    pub fn push(&mut self, v: f64) {
+        self.buf[self.pos] = v;
+        self.pos += 1;
+        if self.pos == self.buf.len() {
+            self.pos = 0;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -331,5 +457,34 @@ mod tests {
             r.push(v as f64);
         }
         assert_eq!(out, [0.0, 0.0, 0.0, 1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    fn waves_start_at_zero_and_stay_in_range() {
+        for (name, at0) in Wave::NAMES.iter().zip([0.0, 0.0, 0.0, 0.0, 1.0]) {
+            let w = Wave::from_name(name);
+            assert!((w.at(0.0) - at0).abs() < 1e-12, "{name}");
+            for k in 0..=400 {
+                let v = w.at(k as f64 / 100.0 - 2.0);
+                assert!((-1.0..=1.0).contains(&v), "{name} {v}");
+            }
+        }
+        assert!((Wave::Triangle.at(0.25) - 1.0).abs() < 1e-12);
+        assert!((Wave::Saw.at(0.25) - 0.5).abs() < 1e-12);
+        assert!((Wave::InverseSaw.at(0.25) + 0.5).abs() < 1e-12);
+        assert_eq!(Wave::Square.at(0.75), -1.0);
+    }
+
+    #[test]
+    fn delay_line_reads_between_samples() {
+        let mut d = DelayLine::new(4);
+        for v in [1.0, 2.0, 3.0, 4.0] {
+            d.push(v);
+        }
+        assert_eq!(d.read(1.0), 4.0);
+        assert_eq!(d.read(3.0), 2.0);
+        assert_eq!(d.read(1.5), 3.5);
+        // Past its length it reads its oldest.
+        assert_eq!(d.read(99.0), 1.0);
     }
 }
