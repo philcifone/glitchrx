@@ -56,6 +56,12 @@ earlier version always open in a later one.
   get the panel's full height. A group opens a menu beside it with each
   effect's name and what it does; shift-click adds several. Arrow keys,
   Enter and Escape work in it.
+- **The curve editor takes deliberate gestures.** Tap the line to add a
+  point on it, or anywhere else in the box to add one there and bend the
+  curve; drag a point to move it; double-tap one to remove it; hold one to
+  mark it, then tap others to mark them too and remove them all with the
+  trash. Scrolling past the editor no longer adds points, and the editor is
+  a little smaller so it fits on a phone.
 - The mask section's "Add to mask" is now "Add mask", and the venetian
   mask beside it is gone: the one on the step's header switches the whole
   mask.
