@@ -12,6 +12,7 @@
 import type { EffectGroup, EffectInfo } from './types';
 
 export interface Group {
+  id: EffectGroup;
   label: string;
   effects: EffectInfo[];
 }
@@ -40,6 +41,7 @@ export function groupEffects(effects: EffectInfo[]): Group[] {
     return i < 0 ? ORDER.length : i;
   };
   return GROUPS.map((g) => ({
+    id: g.id,
     label: g.label,
     effects: effects.filter((e) => (e.group ?? 'audio') === g.id).sort((a, b) => rank(a.id) - rank(b.id)),
   })).filter((g) => g.effects.length > 0);

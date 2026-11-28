@@ -101,7 +101,7 @@ glitchrx serve
 Open `http://127.0.0.1:7878` in a browser, then:
 
 1. **Open** a photo (from this device, or from a folder on the computer once you choose one in Settings).
-2. Pick an effect from the palette (on a phone, behind the floating **+**), say **echo**. The preview updates as you move its sliders.
+2. Pick an effect from the palette (on a phone, behind the green tab on the right edge), say **echo**. The preview updates as you move its sliders.
 3. Add more jams; they run top to bottom. Switch one off to compare, or hold the photo to see the original.
 4. **Export** to download the picture, or save it beside the original. Your original is never changed.
 
@@ -113,7 +113,7 @@ To use it from your phone, see [Running it on a server or for a phone](#running-
 
 - **Top bar:** Open, Setlists, Undo, Redo, Export, Settings. Throughout, a check means Done, an X Cancel and a floppy disk Save. While you paint a mask or pull, it becomes an edit bar instead: what you are working on, compare, undo, redo and the check (**Done**).
 - **The photo.** Above the jams, two cards: **Encoding** (the encoding and channels) on the left; **Canvas** (crop, zoom and the work size) on the right. More info at the foot of each explains it.
-- **The jams:** a card per effect, top to bottom, in the order they run. On a phone the effect palette sits behind the floating **+** button.
+- **The jams:** a card per effect, top to bottom, in the order they run. On a phone the effect palette sits behind the green **add tab** on the right edge: pull it out (or tap the chevron beside its sliver), tap its **+**, then a group and an effect. It tucks away again on its own.
 - **Status bar:** the photo's name and size, how long the last render took, and whether the view is approximate or exact.
 
 Icon-only buttons show their name when you hold them on a phone (with a mouse, hover).

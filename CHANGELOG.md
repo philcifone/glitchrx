@@ -45,6 +45,13 @@ earlier version always open in a later one.
 - A jam can have its own name: in Edit mode, the pencil beside a selected
   jam renames it, and the effect's name stays beside it in grey. Saved in
   setlists and projects as `name` (setlist version 10, only when used).
+- **The add tab** (phones). Adding a jam starts from a green tab on the
+  right edge, in place of the floating + and its sheet. Tucked away, a
+  sliver of it shows with a chevron: pull it out, or tap. Its + opens a
+  column of effect groups, then the group's effects beside it. The cards
+  make room as it comes out, and it tucks away again once a jam is added
+  or after a few seconds unused. With no jams yet it stays out. Desktops
+  keep the palette in the panel.
 - The mask section's "Add to mask" is now "Add mask", and the venetian
   mask beside it is gone: the one on the step's header switches the whole
   mask.

@@ -31,6 +31,11 @@ import Activity from '@lucide/svelte/icons/activity';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 import Funnel from '@lucide/svelte/icons/funnel';
 import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
+import AudioLines from '@lucide/svelte/icons/audio-lines';
+import Binary from '@lucide/svelte/icons/binary';
+import Blend from '@lucide/svelte/icons/blend';
+import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
+import Contrast from '@lucide/svelte/icons/contrast';
 
 export type IconComponent = typeof Mountain;
 
@@ -73,6 +78,21 @@ const ICONS: Record<string, IconComponent> = {
 
 /** The effect's icon; effects added later fall back to sparkles. */
 export const iconFor = (effect: string): IconComponent => ICONS[effect] ?? Sparkles;
+
+// Each effect group's icon, for the add tab's first column (D-86), picked
+// by Phil from three candidates each (2026-11-27): sound for audio, ones
+// and zeros for data, two overlapping circles for filters (what passes
+// where they meet), a grid for pixels, and the contrast disc for adjust.
+const GROUP_ICONS: Record<string, IconComponent> = {
+  audio: AudioLines,
+  data: Binary,
+  filter: Blend,
+  pixel: Grid3x3,
+  adjust: Contrast,
+};
+
+/** The effect group's icon; groups added later fall back to sparkles. */
+export const groupIconFor = (group: string): IconComponent => GROUP_ICONS[group] ?? Sparkles;
 
 /**
  * The paths of Lucide icons that the app also shows struck through

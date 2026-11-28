@@ -1,7 +1,7 @@
 <script lang="ts">
   // The effect buttons, grouped (audio, data). One tap picks an effect.
-  // Used inline in the side panel on wide screens and inside the add
-  // sheet on phones.
+  // Used inline in the side panel on wide screens; phones have the add tab
+  // (EdgeTab, D-86).
   import { app } from '../lib/app.svelte';
   import { iconFor } from '../lib/icons';
   import { groupEffects } from '../lib/palette';
