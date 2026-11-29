@@ -136,31 +136,27 @@ swept once. Done 2026-11-27 (D-80).
   after the effects. Brief and options round first.
 
 **After 0.4.0.**
-- **The docs and showcase site**, under way on the `site` branch
-  (2026-11-29): the front page (option D of the mock-ups: the name and
-  titles in inverted text across pictures, the docs lists at the top, each
-  picture beside its setlist) and the gallery are built, with several
-  versions per photo (a filmstrip under each, press and hold for the
-  original; a folder per photo of drop-in `.glrx` projects, rendered at
-  build time; served as AVIF, whose full-resolution color keeps glitch
-  texture that WebP smears). **Phil's nine photos** came from his `.glrx`
-  files (2026-11-29); the projects are gitignored, being 9 to 33 MB each,
-  and live only in `site/src/content/gallery/PHOTO/` on this machine
-  (decided 2026-11-29: the site is built here and its output uploaded, so
-  the projects never need to travel). Not in git means not backed up by
-  git: they need this machine's own backups (a ZFS snapshot, for one). and four docs pages
-  render straight from the repo's Markdown (hosting, effects, glossary,
-  what's new). The docs pages are all there (2026-11-29): install, first jam,
-  setlists, hosting, glossary, `.glrx` and FAQ written for readers in
-  `site/src/content/guide`; effects and what's new straight from the
-  repo. Still to come: Phil's titles and wording (the drafts stand until
-  then), and hosting it: a VPS or this machine behind a Cloudflare Tunnel
-  (Phil, 2026-11-29). Either way the site is built here, where the
-  projects are, and only `site/dist` (plain files) goes out. (Astro, in `site/` in this repo, so docs
-  change in the same commit as the code; Phil, 2026-11-27): docs, a gallery with an easy
-  way to add pictures, hosting, contributing, licensing, about; plus a
-  glossary of Phil's words, the `.glrx` spec page, what's new, install,
-  and an FAQ. Informal but informative, styled like the app.
+- **The docs and showcase site** (Astro, in `site/` in this repo, so docs
+  change in the same commit as the code; Phil, 2026-11-27). Under way on
+  the `site` branch (2026-11-29):
+  - **Built:** the front page (option D of the mock-ups: the name and
+    titles in inverted text across pictures, the docs lists at the top);
+    the gallery, each photo with its versions in a filmstrip, press and hold
+    for the original, and setlist cards that show jam names with the
+    settings on demand; every docs page (install, first jam, setlists,
+    hosting, glossary, `.glrx` and FAQ written for readers in
+    `site/src/content/guide`; effects and what's new straight from the
+    repo). Pictures are served as AVIF, whose full-resolution color keeps
+    glitch texture that WebP smears.
+  - **The gallery's projects** (a folder per photo of drop-in `.glrx`
+    files, rendered at build time) are gitignored, being 9 to 33 MB each,
+    and live only in `site/src/content/gallery/PHOTO/` on this machine:
+    the site is built here and only `site/dist` (plain files) goes out, so
+    the projects never travel (decided 2026-11-29). Not in git means not
+    backed up by git: they need this machine's own backups.
+  - **Still to come:** Phil's titles and wording (the drafts stand until
+    then); about, contributing and licensing pages; hosting it, on a VPS
+    or on this machine behind a Cloudflare Tunnel (Phil, 2026-11-29).
 - **0.5:** the shared FFT and the effects that need it (Change Pitch,
   Paulstretch, Noise Reduction, Filter Curve EQ, Change Tempo, Sliding
   Stretch).
