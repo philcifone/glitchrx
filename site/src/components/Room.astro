@@ -82,7 +82,6 @@ const strip = frames.length > 1;
         </div>
       )
     }
-    {original && <p class="hint">Press and hold the picture to see the original.</p>}
 
     <!-- Every frame's card in one place, the size of the largest, so
          switching frames never moves the page. Each shows its jams' names;
@@ -293,6 +292,7 @@ const strip = frames.length > 1;
     width: 64px;
     height: 48px;
     padding: 0;
+    -webkit-tap-highlight-color: transparent;
     border: 0;
     border-radius: 8px;
     overflow: hidden;
@@ -323,12 +323,6 @@ const strip = frames.length > 1;
     margin-right: 6px;
   }
 
-  .hint {
-    margin: 0;
-    font-size: 0.8rem;
-    color: var(--fg-dim);
-  }
-
   /* The cards share one grid cell; the ones not on show keep their space
      but are invisible (and so hidden from screen readers too). */
   .cards {
@@ -357,6 +351,17 @@ const strip = frames.length > 1;
     color: var(--accent);
     font-size: calc(0.88rem * var(--mono-scale));
     line-height: 1.5;
+  }
+
+  /* At most three lines of names (all are in the settings): the cards
+     share the tallest one's height, so this keeps a short setlist's card
+     from being stretched by a long one. */
+  .names {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
   }
 
   /* A name never breaks at its hyphen ("invert-negative"). */
@@ -404,6 +409,14 @@ const strip = frames.length > 1;
     font: inherit;
     text-align: left;
     cursor: pointer;
+    /* No grey flash over the header on tap (iOS); keyboard focus still shows. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .more:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 6px;
   }
 
   .more :global(svg) {

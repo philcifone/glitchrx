@@ -122,6 +122,11 @@ img {
   font-size: 0.95rem;
 }
 
+/* Buttons side by side keep apart. */
+.btn + .btn {
+  margin-left: 12px;
+}
+
 .btn:hover {
   background: var(--fill-strong);
 }

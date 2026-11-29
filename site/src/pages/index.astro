@@ -78,7 +78,13 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
       </div>
     </section>
 
-    <h2 class="gallery-head inv" id="gallery">Gallery</h2>
+    <!-- The heading, and the gallery's one hint at its right. The row sets
+         no z-index, so the heading's inverted text still blends with the
+         picture under it. -->
+    <div class="gallery-head">
+      <h2 class="inv" id="gallery">Gallery</h2>
+      {rooms.some((r) => r.original) && <p class="hint">Press and hold a picture for the original</p>}
+    </div>
     <div class="rooms">
       {rooms.map((r, i) => <Room title={r.title} alt={r.alt} versions={r.versions} original={r.original} eager={i === 0} />)}
     </div>
@@ -158,10 +164,6 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
     padding-top: clamp(56px, 8vw, 96px);
   }
 
-  .pitch .btn + .btn {
-    margin-left: 12px;
-  }
-
   .pitch > p {
     color: var(--fg-dim);
     font-size: 1.05rem;
@@ -180,11 +182,29 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
      just inside. Positioned and raised so it draws over the picture (the
      picture's frame is positioned too, and comes later). */
   .gallery-head {
+    --size: clamp(3rem, 11vw, 7rem);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 96px 0 calc(var(--size) * -0.3) 12px;
+  }
+
+  .gallery-head h2 {
     position: relative;
     z-index: 1;
-    font-size: clamp(3rem, 11vw, 7rem);
+    font-size: var(--size);
     line-height: 1;
-    margin: 96px 0 -0.3em 12px;
+    margin: 0;
+  }
+
+  /* Sits just above the picture's top edge, where the heading hangs in. */
+  .gallery-head .hint {
+    margin: 0 0 calc(var(--size) * 0.3 + 10px);
+    max-width: 14em;
+    text-align: right;
+    font-size: 0.8rem;
+    color: var(--fg-dim);
   }
 
   /* "Make your own" across the top edge of the last picture. */
