@@ -144,6 +144,12 @@ phone (rail and add-tab labels, column titles at 0.62rem): Outfit may need
 a size or weight nudge where SF Pro was tuned for them. Then update SPEC
 and the GUI design rule in CLAUDE.md.
 
+**Later, unscheduled: the site's name tab in the app.** The site shows
+"glitchRx" in a dark grey tab hanging from the top edge, over the
+translucent bar (the edge tab's outline turned on its side; `TAB` and
+`tabPath` in `site/src/layouts/Base.astro`). Phil means to bring it to the
+app's top bar eventually (2026-11-29); not planned for a release yet.
+
 **After 0.4.0.**
 - **The docs and showcase site** (Astro, in `site/` in this repo, so docs
   change in the same commit as the code; Phil, 2026-11-27). Under way on
