@@ -42,8 +42,8 @@ const tabPath = (w: number, h: number, s: number) => {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
-    <header class="top">
-      <a class="mark" href="/" style={`--tab-w: ${TAB.width}px; --tab-h: ${TAB.depth}px`}>
+    <header class="top" style={`--tab-w: ${TAB.width}px; --tab-h: ${TAB.depth}px`}>
+      <a class="mark" href="/">
         <svg viewBox={`0 0 ${TAB.width} ${TAB.depth}`} preserveAspectRatio="none" aria-hidden="true">
           <path d={tabPath(TAB.width, TAB.depth, TAB.flare)} />
         </svg>
@@ -85,9 +85,18 @@ const tabPath = (w: number, h: number, s: number) => {
      busy pictures so the text stays readable. */
   .top {
     color: var(--bg);
-    /* brightness() darkens the negative a step; the tint is the text
-       color dimmed toward grey, so the bar reads darker but the text keeps
-       its contrast. */
+  }
+
+  /* The bar itself, on a layer behind the header's contents that starts
+     at the middle of the name's tab: nothing of it shows to the tab's left.
+     brightness() darkens the negative a step; the tint is the text color
+     dimmed toward grey, so the bar reads darker but the text keeps its
+     contrast. */
+  .top::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 calc(max(6px, env(safe-area-inset-left)) + var(--tab-w) / 2);
+    z-index: -1;
     background: color-mix(in srgb, color-mix(in srgb, var(--fg) 78%, #000) 55%, transparent);
     backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
     -webkit-backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
@@ -95,7 +104,7 @@ const tabPath = (w: number, h: number, s: number) => {
 
   /* Without backdrop filters, a plain solid negative of the page. */
   @supports not ((backdrop-filter: invert(1)) or (-webkit-backdrop-filter: invert(1))) {
-    .top {
+    .top::before {
       background: var(--fg);
     }
   }
