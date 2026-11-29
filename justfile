@@ -42,7 +42,7 @@ site:
 
 # The site's dev server with hot reload, on :4340 (0.0.0.0).
 site-dev:
-    cd site && npx astro dev
+    cd site && npm run dev
 
 # Run the desktop app (debug build; prints its internal server URL).
 desktop: web

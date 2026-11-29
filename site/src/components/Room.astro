@@ -1,66 +1,167 @@
 ---
-// One gallery picture beside its setlist, the title inverted across the
-// picture's bottom corner. Rooms alternate sides on wide screens.
+// One photo in the gallery: the version on show, the filmstrip of the
+// others under it, and its setlist beside it. Its title hangs inverted off
+// the picture's bottom corner. Rooms alternate sides on wide screens.
+//
+// Press and hold the picture to see the original; let go to come back.
+// The filmstrip's first frame is the original too, for keyboards, screen
+// readers and a longer look. A tap opens the version on show full screen.
 import { Image, getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import type { JamLine } from '../lib/setlist';
 
+export interface Version {
+  /** Its file name in the photo's folder, without the extension. */
+  stem: string;
+  image: ImageMetadata;
+  jams?: JamLine[];
+}
+
 interface Props {
   title: string;
-  picture: ImageMetadata;
   alt: string;
-  jams?: JamLine[];
-  /** Where the setlist file is served, to download it. */
-  setlistHref?: string;
-  /** Load the picture at once (the first room) rather than when near. */
+  versions: Version[];
+  original?: ImageMetadata;
+  /** Load the first picture at once (the first room) rather than when near. */
   eager?: boolean;
 }
 
-const { title, picture, alt, jams, setlistHref, eager = false } = Astro.props;
-// A large copy for the full-screen view.
-const large = await getImage({ src: picture, width: Math.min(picture.width, 2400), format: 'webp' });
+const { title, alt, versions, original, eager = false } = Astro.props;
+// Large copies for the full-screen view, one per frame.
+const large = async (img: ImageMetadata) =>
+  (await getImage({ src: img, width: Math.min(img.width, 2400), format: 'webp' })).src;
+const frames = [
+  ...(original ? [{ key: 'original', label: 'Original', image: original, alt: `${title}, the original photo` }] : []),
+  ...versions.map((v, i) => ({ key: v.stem, label: `Version ${i + 1}`, image: v.image, alt })),
+];
+const larges = await Promise.all(frames.map((f) => large(f.image)));
+// Open on the first version, not the original.
+const first = original ? 1 : 0;
+const strip = frames.length > 1;
 ---
 
-<section class="room">
+<section class="room" data-room>
   <div class="pic">
-    <a href={large.src} class="zoom" data-title={title}>
-      <Image
-        src={picture}
-        alt={alt}
-        widths={[480, 800, 1200, 1600]}
-        sizes="(max-width: 760px) 100vw, 680px"
-        loading={eager ? 'eager' : 'lazy'}
-      />
+    <a href={larges[first]} class="zoom" data-title={title} data-larges={JSON.stringify(larges)}>
+      {
+        frames.map((f, i) => (
+          <Image
+            src={f.image}
+            alt={f.alt}
+            widths={[480, 800, 1200, 1600]}
+            sizes="(max-width: 760px) 100vw, 680px"
+            loading={eager && i === first ? 'eager' : 'lazy'}
+            class:list={['frame', { on: i === first }]}
+            data-frame={i}
+          />
+        ))
+      }
+      {original && <Image src={original} alt="" widths={[480, 800, 1200, 1600]} sizes="(max-width: 760px) 100vw, 680px" loading="lazy" class="peek" />}
     </a>
     <h2 class="inv">{title}</h2>
   </div>
-  <div class="card">
+
+  <div class="side">
     {
-      jams ? (
-        <>
-          <span class="label">
-            Setlist · {jams.length} {jams.length === 1 ? 'jam' : 'jams'}
-          </span>
-          <ol class="setlist">
-            {jams.map((j) => (
-              <li>
-                <b>{j.name}</b> {j.detail}
-                {j.masked && <span class="masked">masked</span>}
-              </li>
-            ))}
-          </ol>
-          {setlistHref && (
-            <a href={setlistHref} download>
-              Download the setlist
-            </a>
-          )}
-        </>
-      ) : (
-        <span class="label">Setlist coming soon</span>
+      strip && (
+        <div class="strip" role="group" aria-label={`Versions of ${title}`}>
+          {frames.map((f, i) => (
+            <button type="button" class:list={['thumb', { orig: f.key === 'original' }]} aria-label={f.label} aria-pressed={i === first ? 'true' : 'false'} data-pick={i}>
+              <Image src={f.image} alt="" widths={[160]} sizes="80px" loading="lazy" />
+            </button>
+          ))}
+        </div>
       )
+    }
+    {original && <p class="hint">Press and hold the picture to see the original.</p>}
+
+    {
+      frames.map((f, i) => {
+        const v = versions.find((x) => x.stem === f.key);
+        return (
+          <div class="card" data-card={i} hidden={i !== first}>
+            {f.key === 'original' ? (
+              <span class="label">The photo before any jams</span>
+            ) : v?.jams ? (
+              <>
+                <span class="label">
+                  Setlist · {v.jams.length} {v.jams.length === 1 ? 'jam' : 'jams'}
+                </span>
+                <ol class="setlist">
+                  {v.jams.map((j) => (
+                    <li>
+                      <b>{j.name}</b> {j.detail}
+                      {j.masked && <span class="masked">masked</span>}
+                    </li>
+                  ))}
+                </ol>
+              </>
+            ) : (
+              <span class="label">Setlist coming soon</span>
+            )}
+          </div>
+        );
+      })
     }
   </div>
 </section>
+
+<script>
+  // Hold to peek at the original, tap to open full screen, filmstrip to pick
+  // a version. A hold starts after HOLD ms without moving, so a tap or a
+  // scroll never flashes the original.
+  const HOLD = 220;
+  const SLOP = 8;
+
+  for (const room of document.querySelectorAll<HTMLElement>('[data-room]')) {
+    const zoom = room.querySelector<HTMLAnchorElement>('a.zoom')!;
+    const frames = [...room.querySelectorAll<HTMLImageElement>('img.frame')];
+    const peek = room.querySelector<HTMLImageElement>('img.peek');
+    const larges: string[] = JSON.parse(zoom.dataset.larges ?? '[]');
+    const thumbs = [...room.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+    const cards = [...room.querySelectorAll<HTMLElement>('[data-card]')];
+
+    const show = (i: number) => {
+      frames.forEach((f, k) => f.classList.toggle('on', k === i));
+      thumbs.forEach((t, k) => t.setAttribute('aria-pressed', String(k === i)));
+      cards.forEach((c, k) => (c.hidden = k !== i));
+      zoom.href = larges[i];
+    };
+    thumbs.forEach((t, i) => t.addEventListener('click', () => show(i)));
+
+    if (!peek) continue;
+    let timer = 0;
+    let held = false;
+    let start = { x: 0, y: 0 };
+    const release = () => {
+      clearTimeout(timer);
+      peek.classList.remove('on');
+    };
+    zoom.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      held = false;
+      start = { x: e.clientX, y: e.clientY };
+      timer = window.setTimeout(() => {
+        held = true;
+        peek.classList.add('on');
+      }, HOLD);
+    });
+    zoom.addEventListener('pointermove', (e) => {
+      if (!held && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP) clearTimeout(timer);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) zoom.addEventListener(type, release);
+    // A hold is not a tap: no full-screen view after it.
+    zoom.addEventListener('click', (e) => {
+      if (held) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        held = false;
+      }
+    }, { capture: true });
+    // No long-press menu (Android) or link preview while holding.
+    zoom.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+</script>
 
 <style>
   .room {
@@ -83,14 +184,38 @@ const large = await getImage({ src: picture, width: Math.min(picture.width, 2400
     position: relative;
   }
 
-  .pic img {
-    width: 100%;
-    border-radius: 6px;
+  .zoom {
+    display: grid;
+    cursor: zoom-in;
+    /* Holding must not select, drag or offer to save the picture. */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
   }
 
-  .zoom {
-    display: block;
-    cursor: zoom-in;
+  .zoom :global(img) {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    -webkit-user-drag: none;
+  }
+
+  /* One frame shows at a time; the original lies over it while held. */
+  .zoom :global(img.frame:not(.on)) {
+    display: none;
+  }
+
+  .zoom :global(img.peek) {
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+
+  .zoom :global(img.peek.on) {
+    opacity: 1;
   }
 
   /* The title hangs off the picture's bottom corner, inverted where it
@@ -109,8 +234,64 @@ const large = await getImage({ src: picture, width: Math.min(picture.width, 2400
     right: -10px;
   }
 
-  .card {
+  .side {
     align-self: center;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* The filmstrip: small frames in a row, scrolling sideways if many. */
+  .strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px;
+  }
+
+  .thumb {
+    flex: none;
+    width: 64px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--fill);
+    cursor: pointer;
+    opacity: 0.55;
+    transition: opacity 0.15s ease;
+  }
+
+  .thumb :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .thumb:hover {
+    opacity: 0.85;
+  }
+
+  .thumb[aria-pressed='true'] {
+    opacity: 1;
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* The original's frame has a gap after it: it is not a version. */
+  .thumb.orig {
+    margin-right: 6px;
+  }
+
+  .hint {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--fg-dim);
+  }
+
+  .card {
     background: var(--card);
     border-radius: var(--radius);
     padding: 16px 18px;
@@ -122,7 +303,7 @@ const large = await getImage({ src: picture, width: Math.min(picture.width, 2400
     font-size: 0.82rem;
     line-height: 1.8;
     border-left: 2px solid var(--accent);
-    margin: 8px 0 12px;
+    margin: 8px 0 0;
     padding-left: 12px;
     overflow-wrap: anywhere;
   }
@@ -135,10 +316,6 @@ const large = await getImage({ src: picture, width: Math.min(picture.width, 2400
   .masked {
     color: var(--fg-dim);
     margin-left: 6px;
-  }
-
-  .card a {
-    font-size: 0.88rem;
   }
 
   @media (max-width: 760px) {
@@ -157,6 +334,13 @@ const large = await getImage({ src: picture, width: Math.min(picture.width, 2400
     .room:nth-of-type(even) .pic h2 {
       left: 8px;
       right: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .zoom :global(img.peek),
+    .thumb {
+      transition: none;
     }
   }
 </style>

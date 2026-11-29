@@ -228,4 +228,5 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Secure (cookie flag).** Tells the browser to send a cookie only over HTTPS. glitchRx cannot set it on the plain-HTTP LAN; it matters once the page is served over HTTPS.
 - **Astro.** The framework the docs and showcase site (`site/`) is built with. It turns Markdown and components into plain HTML files at build time (a **static site generator**), so the site needs no server program, just files.
 - **Content collection.** An Astro folder of entries with a checked shape, such as the gallery: one Markdown file per picture whose front matter (the `---` block at the top) gives its title, alt text and order.
+- **Filmstrip** (site gallery). The row of small frames beside a photo: the original, then each version. Press and hold the picture to peek at the original.
 - **Inverted text** (`mix-blend-mode: difference`). White text that subtracts itself from whatever is behind it, so over a pink picture it shows green, and over the page it shows dark or light. The site's big titles use it.

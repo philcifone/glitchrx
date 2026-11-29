@@ -24,7 +24,9 @@ const HIDDEN = new Set(['effect', 'effect_version', 'seed', 'name', 'mask', 'pul
 /** Reads `path` if it exists; undefined when the picture has no setlist. */
 export function readSetlist(path: string): JamLine[] | undefined {
   if (!existsSync(path)) return undefined;
-  const doc = parse(readFileSync(path, 'utf8')) as { jam?: Record<string, unknown>[]; step?: Record<string, unknown>[] };
+  // Seeds are 64-bit and overflow a JavaScript number: read those (only) as
+  // BigInts. They are never shown.
+  const doc = parse(readFileSync(path, 'utf8'), { integersAsBigInt: 'asNeeded' }) as { jam?: Record<string, unknown>[]; step?: Record<string, unknown>[] };
   // Setlists from before 0.4.0 call their jams `step`.
   const jams = doc.jam ?? doc.step ?? [];
   return jams

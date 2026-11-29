@@ -139,7 +139,10 @@ swept once. Done 2026-11-27 (D-80).
 - **The docs and showcase site**, under way on the `site` branch
   (2026-11-29): the front page (option D of the mock-ups: the name and
   titles in inverted text across pictures, the docs lists at the top, each
-  picture beside its setlist) and the gallery are built, and four docs pages
+  picture beside its setlist) and the gallery are built, with several
+  versions per photo (a filmstrip under each, press and hold for the
+  original; a folder per photo of drop-in `.glrx` projects, rendered at
+  build time), and four docs pages
   render straight from the repo's Markdown (hosting, effects, glossary,
   what's new). Still to come: Phil's titles, setlists and wording; install,
   first jam, setlists, `.glrx` and FAQ pages; site-specific versions of the

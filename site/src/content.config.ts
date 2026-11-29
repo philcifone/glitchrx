@@ -1,25 +1,26 @@
 // Content collections: the folders the site reads at build time.
 //
-// The gallery: one Markdown file per picture in src/content/gallery, next to
-// the picture itself and, if it has one, its setlist:
-//
-//   blue-hour.jpg
-//   blue-hour.md             title, alt text, order (the front matter)
-//   blue-hour.setlist.toml   optional: the jams, shown beside the picture
-//
-// The picture goes through Astro's image pipeline (resized, served as WebP
-// at the sizes a screen needs), so a full-size export can be dropped in.
+// The gallery: one folder per photo in src/content/gallery, its index.md
+// giving the title, alt text and order, beside the photo's versions
+// (.glrx projects or pictures). scripts/gallery.mjs turns the versions into
+// pictures and setlists under src/generated/gallery before Astro runs; see
+// it for the folder's layout. Astro then serves them as WebP at the sizes a
+// screen needs.
 import { defineCollection } from 'astro:content';
 import { glob } from 'astro/loaders';
 import { z } from 'astro/zod';
 
 const gallery = defineCollection({
-  loader: glob({ pattern: '*.md', base: './src/content/gallery' }),
-  schema: ({ image }) =>
+  loader: glob({
+    pattern: '*/index.md',
+    base: './src/content/gallery',
+    // Name each photo by its folder.
+    generateId: ({ entry }) => entry.split('/')[0],
+  }),
+  schema: () =>
     z.object({
       title: z.string(),
-      picture: image(),
-      /** What the picture shows, for screen readers. */
+      /** What the pictures show, for screen readers. */
       alt: z.string(),
       /** Place in the gallery, smallest first. */
       order: z.number().default(100),
