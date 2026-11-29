@@ -64,9 +64,12 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
      busy pictures so the text stays readable. */
   .top {
     color: var(--bg);
-    background: color-mix(in srgb, var(--fg) 52%, transparent);
-    backdrop-filter: invert(1) blur(18px) saturate(160%);
-    -webkit-backdrop-filter: invert(1) blur(18px) saturate(160%);
+    /* brightness() darkens the negative a step; the tint is the text
+       color dimmed toward grey, so the bar reads darker but the text keeps
+       its contrast. */
+    background: color-mix(in srgb, color-mix(in srgb, var(--fg) 78%, #000) 55%, transparent);
+    backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
+    -webkit-backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
   }
 
   /* Without backdrop filters, a plain solid negative of the page. */
