@@ -83,7 +83,7 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
          picture under it. -->
     <div class="gallery-head">
       <h2 class="inv" id="gallery">Gallery</h2>
-      {rooms.some((r) => r.original) && <p class="hint">Press and hold a picture for the original</p>}
+      {rooms.some((r) => r.original) && <p class="hint">Press and hold to see original</p>}
     </div>
     <div class="rooms">
       {rooms.map((r, i) => <Room title={r.title} alt={r.alt} versions={r.versions} original={r.original} eager={i === 0} />)}
@@ -201,7 +201,7 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
   /* Sits just above the picture's top edge, where the heading hangs in. */
   .gallery-head .hint {
     margin: 0 0 calc(var(--size) * 0.3 + 10px);
-    max-width: 14em;
+    white-space: nowrap;
     text-align: right;
     font-size: 0.8rem;
     color: var(--fg-dim);
@@ -279,6 +279,19 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
 
     .gallery-head {
       margin-top: 72px;
+      gap: 8px;
+    }
+
+    /* The smallest phones: a slightly smaller heading makes the room. */
+    @media (max-width: 380px) {
+      .gallery-head {
+        --size: 2.6rem;
+      }
+    }
+
+    /* One line beside "Gallery" on a small phone. */
+    .gallery-head .hint {
+      font-size: 0.74rem;
     }
   }
 </style>
