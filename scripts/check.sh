@@ -25,4 +25,12 @@ else
     echo "==> web: skipped (run \`just web\` to install and build the GUI)"
 fi
 
+# The docs and showcase site, likewise when installed (`just site`).
+if [ -d site/node_modules ]; then
+    echo "==> site: astro check"
+    (cd site && npx --no-install astro check)
+else
+    echo "==> site: skipped (run \`just site\` to install and build it)"
+fi
+
 echo "==> gate passed"

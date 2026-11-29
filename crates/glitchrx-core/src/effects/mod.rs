@@ -332,9 +332,11 @@ pub(crate) const PHASE: ParamSpec = ParamSpec {
 pub fn markdown_reference() -> String {
     let mut s = String::new();
     s.push_str("# Effect reference\n\n");
+    // A note for whoever edits the file, as an HTML comment: Markdown viewers
+    // and the docs site leave it out, so readers see only the reference.
     s.push_str(
-        "Generated from the effect registry (`crates/glitchrx-core/src/effects`). \
-         Do not edit by hand; run `UPDATE_DOCS=1 cargo test -p glitchrx-core --test docs` to refresh.\n\n",
+        "<!-- Generated from the effect registry (`crates/glitchrx-core/src/effects`). \
+         Do not edit by hand; run `UPDATE_DOCS=1 cargo test -p glitchrx-core --test docs` to refresh. -->\n\n",
     );
     s.push_str(
         "Every effect works on the decoded image as raw bytes: R, G, B for each pixel, row \
@@ -366,8 +368,9 @@ pub fn markdown_reference() -> String {
 \
          - `opacity` (0 to 1, default 1): blend the jam's result over the picture it \
          received, as with a layer's opacity. Example: `--echo opacity=0.5`.\n\
-         - A mask (setlist files and the GUI): where the result shows, made of \
-         brushes, gradients, circles and brightness ranges. See `[jam.mask]` in SPEC section 8.\n\n",
+         - A mask: where the result shows, drawn in the app from brushes, gradients, \
+         circles, rectangles, pen paths and brightness ranges, and saved in the setlist \
+         with the jam.\n\n",
     );
     for e in REGISTRY {
         s.push_str(&format!(

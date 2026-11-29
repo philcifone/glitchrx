@@ -1,0 +1,104 @@
+---
+// A grouped list of doc pages, as in iOS Settings: an icon, a title, a line
+// under it and a chevron. Pages not written yet show dimmed, without a link.
+import Icon from './Icon.astro';
+
+export interface Doc {
+  title: string;
+  line: string;
+  icon: string;
+  /** Where it lives; none while it is still to be written. */
+  href?: string;
+}
+
+interface Props {
+  label: string;
+  docs: Doc[];
+}
+
+const { label, docs } = Astro.props;
+---
+
+<section>
+  <h2 class="label">{label}</h2>
+  <ul class="list">
+    {
+      docs.map((d) => (
+        <li>
+          {d.href ? (
+            <a href={d.href}>
+              <Icon name={d.icon} />
+              <span class="t">
+                {d.title}
+                <small>{d.line}</small>
+              </span>
+              <span class="chev" aria-hidden="true">›</span>
+            </a>
+          ) : (
+            <span class="row soon">
+              <Icon name={d.icon} />
+              <span class="t">
+                {d.title}
+                <small>Coming soon</small>
+              </span>
+            </span>
+          )}
+        </li>
+      ))
+    }
+  </ul>
+</section>
+
+<style>
+  h2.label {
+    font-family: var(--sans);
+    margin: 0 4px 8px;
+  }
+
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--card);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  a,
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 16px;
+    color: var(--fg);
+  }
+
+  a:hover {
+    background: var(--fill);
+  }
+
+  .t {
+    flex: 1;
+    padding: 12px 0;
+  }
+
+  /* The hairline starts under the text, not under the icon (iOS lists). */
+  li + li .t {
+    border-top: 1px solid var(--line);
+  }
+
+  small {
+    display: block;
+    color: var(--fg-dim);
+    font-size: 0.8rem;
+  }
+
+  .chev {
+    color: var(--fg-dim);
+    font-size: 1.2rem;
+  }
+
+  .soon {
+    opacity: 0.55;
+  }
+</style>

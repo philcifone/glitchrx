@@ -1,0 +1,297 @@
+---
+// The front page: the name across a picture, the pitch, the docs lists, then
+// the gallery, each picture beside the setlist that made it.
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import DocList, { type Doc } from '../components/DocList.astro';
+import Room, { type Version } from '../components/Room.astro';
+import Tagline from '../components/Tagline.astro';
+import { readSetlist } from '../lib/setlist';
+import type { ImageMetadata } from 'astro';
+
+// Every prepared picture (scripts/gallery.mjs), by its path.
+const files = import.meta.glob<ImageMetadata>('../generated/gallery/*/*.png', { eager: true, import: 'default' });
+const picture = (photo: string, stem: string) => files[`../generated/gallery/${photo}/${stem}.png`];
+
+const START: Doc[] = [
+  { title: 'Install', line: 'Desktop app, server or command line', icon: 'download', href: '/docs/install/' },
+  { title: 'Your first jam', line: 'Open a photo, add an effect, export', icon: 'circle-plus', href: '/docs/first-jam/' },
+  { title: 'Setlists', line: 'Save a look, replay it on any photo', icon: 'list-restart', href: '/docs/setlists/' },
+  { title: 'Hosting', line: 'On your LAN, or for friends', icon: 'server', href: '/docs/hosting/' },
+];
+
+const REFERENCE: Doc[] = [
+  { title: 'Effects', line: 'Every effect and its settings', icon: 'audio-lines', href: '/docs/effects/' },
+  { title: 'Glossary', line: 'Jams, setlists, pulls and the rest', icon: 'book-open', href: '/docs/glossary/' },
+  { title: 'The .glrx format', line: 'What a project file holds', icon: 'file-archive', href: '/docs/glrx/' },
+  { title: "What's new", line: 'Every release, newest first', icon: 'asterisk', href: '/docs/whats-new/' },
+  { title: 'FAQ', line: 'Short answers', icon: 'circle-help', href: '/docs/faq/' },
+];
+
+// The gallery, in order: each photo with its versions (in file name order),
+// their setlists, and the original when one of them carries it.
+const photos = (await getCollection('gallery', ({ data }) => !data.draft)).sort((a, b) => a.data.order - b.data.order);
+const rooms = photos
+  .map((p) => {
+    const stems = Object.keys(files)
+      .filter((f) => f.startsWith(`../generated/gallery/${p.id}/`))
+      .map((f) => f.split('/').pop()!.replace(/\.png$/, ''))
+      .filter((s) => s !== 'original')
+      .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    const versions: Version[] = stems.map((stem) => ({
+      stem,
+      image: picture(p.id, stem),
+      jams: readSetlist(`src/generated/gallery/${p.id}/${stem}.setlist.toml`),
+    }));
+    return { id: p.id, ...p.data, versions, original: picture(p.id, 'original') };
+  })
+  .filter((r) => r.versions.length > 0);
+
+// The pictures behind the name and behind "Make your own": the first
+// version of two of them (any photo will do if those are gone).
+const band = picture('penn-6433', '1') ?? rooms[0]?.versions[0]?.image;
+const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
+---
+
+<Base>
+  <section class="band">
+    {band && <Image src={band} alt="" widths={[800, 1400, 2000]} sizes="100vw" format="avif" quality={72} loading="eager" />}
+    <h1 class="inv">glitchRx</h1>
+  </section>
+
+  <main class="wrap">
+    <section class="intro">
+      <div class="pitch">
+        <span class="label">Edit photos with sound</span>
+        <Tagline words={['intention', 'style', 'control']} />
+        <p>
+          Run a photo's pixel data through real audio effects. Every glitch is another jam you can edit, mask, and
+          visualize in real time.
+        </p>
+        <a class="btn primary" href="#get">Get it</a>
+        <a class="btn" href="/docs/whats-new/">What's new</a>
+      </div>
+      <div class="lists" id="docs">
+        <DocList label="Start here" docs={START} />
+        <DocList label="Reference" docs={REFERENCE} />
+      </div>
+    </section>
+
+    <!-- The heading, and the gallery's one hint at its right. The row sets
+         no z-index, so the heading's inverted text still blends with the
+         picture under it. -->
+    <div class="gallery-head">
+      <h2 class="inv" id="gallery">Gallery</h2>
+      {rooms.some((r) => r.original) && <p class="hint">Press and hold to see original</p>}
+    </div>
+    <div class="rooms">
+      {rooms.map((r, i) => <Room title={r.title} alt={r.alt} versions={r.versions} original={r.original} eager={i === 0} />)}
+    </div>
+  </main>
+
+  <section class="end" id="get">
+    <div class="pic">
+      {end && <Image src={end} alt="" widths={[800, 1400, 2000]} sizes="100vw" format="avif" quality={72} />}
+      <h2 class="inv">Make your own</h2>
+    </div>
+    <div class="wrap">
+      <p>A small app for your own machine: a desktop app, a server for your home network, or a command line. Free and open source.</p>
+      <a class="btn primary" href="/docs/install/">Install</a>
+      <a class="btn" href="/docs/first-jam/">Your first jam</a>
+    </div>
+  </section>
+
+  <!-- The full-screen view: a tap on a gallery picture opens its large copy. -->
+  <dialog class="viewer" aria-label="Picture">
+    <img alt="" />
+    <p></p>
+  </dialog>
+</Base>
+
+<script>
+  // Open gallery pictures in the full-screen view rather than following the
+  // link (which still works without scripts). A tap anywhere, or Escape,
+  // closes it.
+  const viewer = document.querySelector<HTMLDialogElement>('dialog.viewer')!;
+  const img = viewer.querySelector('img')!;
+  const caption = viewer.querySelector('p')!;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.zoom')) {
+    a.addEventListener('click', (e) => {
+      // A press and hold (Room.astro) is not a tap.
+      if (e.defaultPrevented) return;
+      e.preventDefault();
+      const small = a.querySelector<HTMLImageElement>('img.frame.on') ?? a.querySelector('img')!;
+      img.src = a.href;
+      img.alt = small.alt;
+      caption.textContent = a.dataset.title ?? '';
+      viewer.showModal();
+    });
+  }
+  viewer.addEventListener('click', () => viewer.close());
+</script>
+
+<style>
+  /* The name across the bottom edge of a picture, half on it, half off. The
+     picture starts below the top bar, so none of it hides behind the bar
+    . */
+  .band {
+    position: relative;
+    margin-top: var(--bar);
+    height: clamp(220px, 40svh, 420px);
+  }
+
+  .band img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .band h1 {
+    --size: clamp(3.6rem, 15vw, 10rem);
+    position: absolute;
+    left: 16px;
+    bottom: calc(-0.38 * var(--size));
+    font-size: var(--size);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .intro {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 28px;
+    padding-top: clamp(56px, 8vw, 96px);
+  }
+
+  .pitch > p {
+    color: var(--fg-dim);
+    font-size: 1.05rem;
+    margin: 10px 0 18px;
+    max-width: 26em;
+  }
+
+  .lists {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  /* "Gallery" across the top edge of the first picture: above it, its foot
+     just inside. Positioned and raised so it draws over the picture (the
+     picture's frame is positioned too, and comes later). */
+  .gallery-head {
+    --size: clamp(3rem, 11vw, 7rem);
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    margin: 96px 0 calc(var(--size) * -0.3) 12px;
+  }
+
+  .gallery-head h2 {
+    position: relative;
+    z-index: 1;
+    font-size: var(--size);
+    line-height: 1;
+    margin: 0;
+  }
+
+  /* Sits just above the picture's top edge, where the heading hangs in. */
+  .gallery-head .hint {
+    margin: 0 0 calc(var(--size) * 0.3 + 10px);
+    white-space: nowrap;
+    text-align: right;
+    font-size: 0.8rem;
+    color: var(--fg-dim);
+  }
+
+  /* "Make your own" across the top edge of the last picture. */
+  .end {
+    margin-top: 40px;
+  }
+
+  .end .pic {
+    position: relative;
+  }
+
+  .end img {
+    width: 100%;
+    height: clamp(200px, 36svh, 380px);
+    object-fit: cover;
+  }
+
+  .end h2 {
+    position: absolute;
+    top: 0;
+    left: 16px;
+    translate: 0 -62%;
+    font-size: clamp(2.4rem, 9vw, 5.5rem);
+    line-height: 1;
+  }
+
+  .end .wrap {
+    padding-top: 24px;
+  }
+
+  .end p {
+    color: var(--fg-dim);
+    max-width: 34em;
+    margin: 0 0 16px;
+  }
+
+  .viewer {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    max-width: 96vw;
+    max-height: 96svh;
+  }
+
+  .viewer::backdrop {
+    background: rgb(0 0 0 / 0.88);
+  }
+
+  .viewer img {
+    max-width: 96vw;
+    max-height: 88svh;
+  }
+
+  .viewer p {
+    margin: 10px 0 0;
+    color: #ebdbb2;
+    text-align: center;
+    font-family: var(--head);
+  }
+
+  @media (max-width: 860px) {
+    .intro {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .lists {
+      grid-template-columns: 1fr;
+    }
+
+    .gallery-head {
+      margin-top: 72px;
+      gap: 8px;
+    }
+
+    /* The smallest phones: a slightly smaller heading makes the room. */
+    @media (max-width: 380px) {
+      .gallery-head {
+        --size: 2.6rem;
+      }
+    }
+
+    /* One line beside "Gallery" on a small phone. */
+    .gallery-head .hint {
+      font-size: 0.74rem;
+    }
+  }
+</style>

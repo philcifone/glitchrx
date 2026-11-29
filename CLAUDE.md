@@ -12,6 +12,7 @@ Run `just check` (or `scripts/check.sh` if `just` is not installed) before calli
 - `cargo clippy --workspace --all-targets -- -D warnings`
 - `cargo test --workspace`
 - `svelte-check` and `vitest` in `web/`, when `web/node_modules` exists (`just web` installs it)
+- `astro check` in `site/` (the docs and showcase site), when `site/node_modules` exists (`just site`)
 
 Report the real output. Never assume success.
 
@@ -47,7 +48,7 @@ Report the real output. Never assume success.
 
 Overrides Phil's global design defaults (Phil, 2026-11-22): minimal and professional, like an iOS app.
 
-- Young Serif (regular weight only) for headings: the app title, dialog titles and step names. Everything else uses the system font stack (SF Pro on Apple devices).
+- Young Serif (regular weight only) for headings: the app title, dialog titles and step names. Outfit for all other text, Courier Prime for monospace (Phil, 2026-11-29: approved for the site and the app; the site has them, the app switches in 0.4.1 or 0.5.0, see `docs/roadmap.md`). All self-hosted.
 - Muted Gruvbox palette with one green accent; tokens live in `web/src/app.css`.
 - Grouped rounded cards, hairline separators, no bold borders. iOS-style switches, segmented controls and translucent bars.
 - Lucide icons at stroke 1.75, tinted with the accent; effect icons are in `web/src/lib/icons.ts`.

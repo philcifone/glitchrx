@@ -36,6 +36,14 @@ serve root="samples/jpeg": build-all
 web-dev:
     cd web && npm run dev
 
+# Install and build the docs and showcase site (site/dist, plain static files).
+site:
+    cd site && npm ci && npm run build
+
+# The site's dev server with hot reload, on :4340 (0.0.0.0).
+site-dev:
+    cd site && npm run dev
+
 # Run the desktop app (debug build; prints its internal server URL).
 desktop: web
     cargo run -p glitchrx-desktop

@@ -1,0 +1,472 @@
+---
+// One photo in the gallery: the version on show, the filmstrip of the
+// others under it, and its setlist beside it. Its title hangs inverted off
+// the picture's bottom corner. Rooms alternate sides on wide screens.
+//
+// Press and hold the picture to see the original; let go to come back.
+// The filmstrip's first frame is the original too, for keyboards, screen
+// readers and a longer look. A tap opens the version on show full screen.
+import { Image, getImage } from 'astro:assets';
+import type { ImageMetadata } from 'astro';
+import type { JamLine } from '../lib/setlist';
+import Icon from './Icon.astro';
+
+export interface Version {
+  /** Its file name in the photo's folder, without the extension. */
+  stem: string;
+  image: ImageMetadata;
+  jams?: JamLine[];
+}
+
+interface Props {
+  title: string;
+  alt: string;
+  versions: Version[];
+  original?: ImageMetadata;
+  /** Load the first picture at once (the first room) rather than when near. */
+  eager?: boolean;
+}
+
+const { title, alt, versions, original, eager = false } = Astro.props;
+// Pictures are served as AVIF with full-resolution color (sharp's AVIF
+// default, 4:4:4): glitch art changes color from pixel to pixel, which
+// WebP and ordinary JPEG store at half resolution and smear. It is also the
+// smaller file. (Measured 2026-11-29: mean error 2 against WebP's 18 on a
+// test card, at 40% less size.)
+const QUALITY = 72;
+// Large copies for the full-screen view, one per frame.
+const large = async (img: ImageMetadata) =>
+  (await getImage({ src: img, width: Math.min(img.width, 2400), format: 'avif', quality: 80 })).src;
+const frames = [
+  ...(original ? [{ key: 'original', label: 'Original', image: original, alt: `${title}, the original photo` }] : []),
+  ...versions.map((v, i) => ({ key: v.stem, label: `Version ${i + 1}`, image: v.image, alt })),
+];
+const larges = await Promise.all(frames.map((f) => large(f.image)));
+// Open on the first version, not the original.
+const first = original ? 1 : 0;
+const strip = frames.length > 1;
+---
+
+<section class="room" data-room>
+  <div class="pic">
+    <a href={larges[first]} class="zoom" data-title={title} data-larges={JSON.stringify(larges)}>
+      {
+        frames.map((f, i) => (
+          <Image
+            src={f.image}
+            alt={f.alt}
+            widths={[480, 800, 1200, 1600]}
+            sizes="(max-width: 760px) 100vw, 680px"
+            format="avif"
+            quality={QUALITY}
+            loading={eager && i === first ? 'eager' : 'lazy'}
+            class:list={['frame', { on: i === first }]}
+            data-frame={i}
+          />
+        ))
+      }
+      {original && <Image src={original} alt="" widths={[480, 800, 1200, 1600]} sizes="(max-width: 760px) 100vw, 680px" format="avif" quality={QUALITY} loading="lazy" class="peek" />}
+    </a>
+    <h2 class="inv">{title}</h2>
+  </div>
+
+  <div class="side">
+    {
+      strip && (
+        <div class="strip" role="group" aria-label={`Versions of ${title}`}>
+          {frames.map((f, i) => (
+            <button type="button" class:list={['thumb', { orig: f.key === 'original' }]} aria-label={f.label} aria-pressed={i === first ? 'true' : 'false'} data-pick={i}>
+              <Image src={f.image} alt="" widths={[160]} sizes="80px" format="avif" quality={QUALITY} loading="lazy" />
+            </button>
+          ))}
+        </div>
+      )
+    }
+
+    <!-- Every frame's card in one place, the size of the largest, so
+         switching frames never moves the page. Each shows its jams' names;
+         the chevron in any card opens the details on all of them together. -->
+    <div class="cards">
+      {
+        frames.map((f, i) => {
+          const v = versions.find((x) => x.stem === f.key);
+          return (
+            <div class="card" data-card={i} data-on={i === first ? '' : undefined}>
+              {f.key === 'original' ? (
+                <span class="label">The photo before any jams</span>
+              ) : v?.jams ? (
+                <>
+                  <button type="button" class="more" aria-expanded="false">
+                    <span class="label">
+                      Setlist · {v.jams.length} {v.jams.length === 1 ? 'jam' : 'jams'}
+                    </span>
+                    <Icon name="chevron-down" />
+                    <span class="visually-hidden">Show settings</span>
+                  </button>
+                  <p class="names">
+                    {v.jams.map((j, k) => (
+                      <>
+                        {k > 0 && ' · '}
+                        <span>{j.name}</span>
+                      </>
+                    ))}
+                  </p>
+                  <ol class="setlist">
+                    {v.jams.map((j) => (
+                      <li>
+                        <b>{j.name}</b> {j.detail}
+                        {j.masked && <span class="masked">masked</span>}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : (
+                <span class="label">Setlist coming soon</span>
+              )}
+            </div>
+          );
+        })
+      }
+    </div>
+  </div>
+</section>
+
+<script>
+  // Hold to peek at the original, tap to open full screen, filmstrip to pick
+  // a version. A hold starts after HOLD ms without moving, so a tap or a
+  // scroll never flashes the original.
+  const HOLD = 220;
+  const SLOP = 8;
+
+  for (const room of document.querySelectorAll<HTMLElement>('[data-room]')) {
+    const zoom = room.querySelector<HTMLAnchorElement>('a.zoom')!;
+    const frames = [...room.querySelectorAll<HTMLImageElement>('img.frame')];
+    const peek = room.querySelector<HTMLImageElement>('img.peek');
+    const larges: string[] = JSON.parse(zoom.dataset.larges ?? '[]');
+    const thumbs = [...room.querySelectorAll<HTMLButtonElement>('[data-pick]')];
+    const cards = [...room.querySelectorAll<HTMLElement>('[data-card]')];
+    const mores = [...room.querySelectorAll<HTMLButtonElement>('button.more')];
+
+    const show = (i: number) => {
+      frames.forEach((f, k) => f.classList.toggle('on', k === i));
+      thumbs.forEach((t, k) => t.setAttribute('aria-pressed', String(k === i)));
+      cards.forEach((c, k) => c.toggleAttribute('data-on', k === i));
+      zoom.href = larges[i];
+    };
+    thumbs.forEach((t, i) => t.addEventListener('click', () => show(i)));
+
+    // Show settings: the details of every version's jams, or just the names.
+    for (const more of mores)
+      more.addEventListener('click', () => {
+        const open = !room.classList.contains('details');
+        room.classList.toggle('details', open);
+        for (const m of mores) {
+          m.setAttribute('aria-expanded', String(open));
+          m.querySelector('.visually-hidden')!.textContent = open ? 'Hide settings' : 'Show settings';
+        }
+      });
+
+    if (!peek) continue;
+    let timer = 0;
+    let held = false;
+    let start = { x: 0, y: 0 };
+    const release = () => {
+      clearTimeout(timer);
+      peek.classList.remove('on');
+    };
+    zoom.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      held = false;
+      start = { x: e.clientX, y: e.clientY };
+      timer = window.setTimeout(() => {
+        held = true;
+        peek.classList.add('on');
+      }, HOLD);
+    });
+    zoom.addEventListener('pointermove', (e) => {
+      if (!held && Math.hypot(e.clientX - start.x, e.clientY - start.y) > SLOP) clearTimeout(timer);
+    });
+    for (const type of ['pointerup', 'pointercancel', 'pointerleave'] as const) zoom.addEventListener(type, release);
+    // A hold is not a tap: no full-screen view after it.
+    zoom.addEventListener('click', (e) => {
+      if (held) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        held = false;
+      }
+    }, { capture: true });
+    // No long-press menu (Android) or link preview while holding.
+    zoom.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+</script>
+
+<style>
+  .room {
+    display: grid;
+    grid-template-columns: minmax(0, 1.7fr) minmax(240px, 1fr);
+    gap: 28px;
+    align-items: start;
+    margin: 0 0 88px;
+  }
+
+  .room:nth-of-type(even) {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 1.7fr);
+  }
+
+  .room:nth-of-type(even) .pic {
+    order: 2;
+  }
+
+  .pic {
+    position: relative;
+  }
+
+  .zoom {
+    display: grid;
+    cursor: zoom-in;
+    /* Holding must not select, drag or offer to save the picture. */
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+    touch-action: manipulation;
+  }
+
+  .zoom :global(img) {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+    -webkit-user-drag: none;
+  }
+
+  /* One frame shows at a time; the original lies over it while held. */
+  .zoom :global(img.frame:not(.on)) {
+    display: none;
+  }
+
+  .zoom :global(img.peek) {
+    height: 100%;
+    object-fit: contain;
+    opacity: 0;
+    transition: opacity 0.12s ease;
+  }
+
+  .zoom :global(img.peek.on) {
+    opacity: 1;
+  }
+
+  /* The title hangs off the picture's bottom corner, inverted where it
+     overlaps. */
+  .pic h2 {
+    position: absolute;
+    bottom: -0.45em;
+    left: -10px;
+    font-size: clamp(2rem, 6vw, 3.8rem);
+    line-height: 1;
+    pointer-events: none;
+  }
+
+  .room:nth-of-type(even) .pic h2 {
+    left: auto;
+    right: -10px;
+  }
+
+  .side {
+    align-self: center;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  /* The filmstrip: small frames in a row, scrolling sideways if many. */
+  .strip {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px;
+  }
+
+  .thumb {
+    flex: none;
+    width: 64px;
+    height: 48px;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent;
+    border: 0;
+    border-radius: 8px;
+    overflow: hidden;
+    background: var(--fill);
+    cursor: pointer;
+    opacity: 0.55;
+    transition: opacity 0.15s ease;
+  }
+
+  .thumb :global(img) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .thumb:hover {
+    opacity: 0.85;
+  }
+
+  .thumb[aria-pressed='true'] {
+    opacity: 1;
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  /* The original's frame has a gap after it: it is not a version. */
+  .thumb.orig {
+    margin-right: 6px;
+  }
+
+  /* The cards share one grid cell; the ones not on show keep their space
+     but are invisible (and so hidden from screen readers too). */
+  .cards {
+    display: grid;
+  }
+
+  /* The whole card in Courier Prime, like a printed setlist. */
+  .card {
+    grid-area: 1 / 1;
+    background: var(--card);
+    border-radius: var(--radius);
+    padding: 16px 18px;
+    font-family: var(--mono);
+  }
+
+  .card .label {
+    font-family: var(--mono);
+  }
+
+  .card:not([data-on]) {
+    visibility: hidden;
+  }
+
+  .names {
+    margin: 6px 0 0;
+    color: var(--accent);
+    font-size: calc(0.88rem * var(--mono-scale));
+    line-height: 1.5;
+  }
+
+  /* At most three lines of names (all are in the settings): the cards
+     share the tallest one's height, so this keeps a short setlist's card
+     from being stretched by a long one. */
+  .names {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+    overflow: hidden;
+  }
+
+  /* A name never breaks at its hyphen ("invert-negative"). */
+  .names span {
+    white-space: nowrap;
+  }
+
+  /* The details replace the names when Show settings is on. */
+  .setlist {
+    display: none;
+    list-style: none;
+    font-family: var(--mono);
+    font-size: calc(0.82rem * var(--mono-scale));
+    line-height: 1.8;
+    border-left: 2px solid var(--accent);
+    margin: 8px 0 0;
+    padding-left: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .details .setlist {
+    display: block;
+  }
+
+  .details .names {
+    display: none;
+  }
+
+  .setlist b {
+    color: var(--accent);
+    font-weight: 400;
+  }
+
+  /* The card's header is its toggle: the label, and a chevron that turns
+     over when the settings are open. */
+  .more {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    /* No grey flash over the header on tap (iOS); keyboard focus still shows. */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .more:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 4px;
+    border-radius: 6px;
+  }
+
+  .more :global(svg) {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    transition: transform 0.2s ease;
+  }
+
+  .details .more :global(svg) {
+    transform: rotate(180deg);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .masked {
+    color: var(--fg-dim);
+    margin-left: 6px;
+  }
+
+  @media (max-width: 760px) {
+    .room,
+    .room:nth-of-type(even) {
+      grid-template-columns: 1fr;
+      gap: 22px;
+      margin-bottom: 44px;
+    }
+
+    .room:nth-of-type(even) .pic {
+      order: 0;
+    }
+
+    .pic h2,
+    .room:nth-of-type(even) .pic h2 {
+      left: 8px;
+      right: auto;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .zoom :global(img.peek),
+    .thumb {
+      transition: none;
+    }
+  }
+</style>

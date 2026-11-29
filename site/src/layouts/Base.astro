@@ -1,0 +1,104 @@
+---
+// Every page: the head, the top bar and the footer. The top bar is a
+// frosted negative of what lies under it: pictures pass beneath it
+// inverted and blurred, and over the page itself it reads as the page's
+// opposite (pale in dark mode, dark in light mode). Its text takes the
+// page's own background color, which always contrasts with that.
+import '../styles/site.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+}
+
+const { title, description = 'Corrupt your photos with intention: edit photos with sound.' } = Astro.props;
+const full = title ? `${title} · glitchRx` : 'glitchRx';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <header class="top">
+      <a class="mark" href="/">glitchRx</a>
+      <nav aria-label="Site">
+        <a href="/#gallery">Gallery</a>
+        <a href="/#docs">Docs</a>
+        <a href="/#get">Get it</a>
+      </nav>
+    </header>
+    <slot />
+    <footer class="site">
+      <span>glitchRx 0.4.0</span>
+      <span>Free and open source (GPL-3.0)</span>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .top {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    height: var(--bar);
+    padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    font-size: 0.92rem;
+  }
+
+  .top a {
+    color: inherit;
+  }
+
+  /* invert() turns what is behind into its negative; the tint (the text
+     color of the page, which is the negative of its background) evens out
+     busy pictures so the text stays readable. */
+  .top {
+    color: var(--bg);
+    /* brightness() darkens the negative a step; the tint is the text
+       color dimmed toward grey, so the bar reads darker but the text keeps
+       its contrast. */
+    background: color-mix(in srgb, color-mix(in srgb, var(--fg) 78%, #000) 55%, transparent);
+    backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
+    -webkit-backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
+  }
+
+  /* Without backdrop filters, a plain solid negative of the page. */
+  @supports not ((backdrop-filter: invert(1)) or (-webkit-backdrop-filter: invert(1))) {
+    .top {
+      background: var(--fg);
+    }
+  }
+
+  .mark {
+    font-family: var(--head);
+    font-size: 1.2rem;
+    margin-right: auto;
+  }
+
+  nav {
+    display: flex;
+    gap: 18px;
+  }
+
+  footer.site {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 18px;
+    border-top: 1px solid var(--line);
+    margin-top: 40px;
+    padding: 28px 16px max(40px, env(safe-area-inset-bottom));
+    color: var(--fg-dim);
+    font-size: 0.85rem;
+  }
+</style>

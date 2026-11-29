@@ -1,0 +1,130 @@
+---
+// A docs page, rendered from one of the repo's Markdown files (see DOCS in
+// content.config.ts).
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { DOCS } from '../../content.config';
+
+export async function getStaticPaths() {
+  const docs = await getCollection('docs');
+  return docs.map((doc) => ({ params: { slug: doc.id }, props: { doc } }));
+}
+
+const { doc } = Astro.props;
+const { Content } = await render(doc);
+const title = DOCS[doc.id]?.title;
+---
+
+<Base title={title}>
+  <main class="wrap doc">
+    <a class="back" href="/#docs">‹ Docs</a>
+    <article>
+      <Content />
+    </article>
+  </main>
+</Base>
+
+<style>
+  /* Readable Markdown in the app's look: Young Serif headings, cards for
+     tables and code, hairlines between rows. */
+  .doc {
+    max-width: 780px;
+    padding-top: calc(var(--bar) + 20px);
+  }
+
+  .back {
+    display: inline-block;
+    margin-bottom: 18px;
+    font-size: 0.92rem;
+  }
+
+  article {
+    overflow-wrap: break-word;
+  }
+
+  article :global(h1) {
+    font-size: clamp(2.2rem, 7vw, 3.4rem);
+    line-height: 1.1;
+    margin: 0 0 18px;
+  }
+
+  article :global(h2) {
+    font-size: 1.6rem;
+    line-height: 1.2;
+    margin: 44px 0 12px;
+  }
+
+  article :global(h3) {
+    font-size: 1.2rem;
+    margin: 28px 0 8px;
+  }
+
+  article :global(p),
+  article :global(li) {
+    max-width: 40em;
+  }
+
+  article :global(code) {
+    font-family: var(--mono);
+    font-size: calc(0.86em * var(--mono-scale));
+    background: var(--fill);
+    border-radius: 5px;
+    padding: 1px 5px;
+  }
+
+  article :global(pre) {
+    background: var(--card) !important;
+    color: var(--fg) !important;
+    border-radius: var(--radius);
+    padding: 14px 16px;
+    overflow-x: auto;
+    font-size: calc(0.86rem * var(--mono-scale));
+    line-height: 1.6;
+  }
+
+  article :global(pre code) {
+    background: none;
+    padding: 0;
+  }
+
+  /* Wide tables scroll inside their card, not the page. */
+  article :global(table) {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+    background: var(--card);
+    border-radius: var(--radius);
+    font-size: 0.9rem;
+    margin: 12px 0 20px;
+  }
+
+  article :global(th),
+  article :global(td) {
+    text-align: left;
+    vertical-align: top;
+    padding: 9px 14px;
+  }
+
+  article :global(th) {
+    font-weight: 500;
+    color: var(--fg-dim);
+  }
+
+  article :global(tr + tr) :global(td),
+  article :global(tbody tr:first-child td) {
+    border-top: 1px solid var(--line);
+  }
+
+  article :global(blockquote) {
+    margin: 12px 0;
+    padding: 2px 16px;
+    border-left: 2px solid var(--accent);
+    color: var(--fg-dim);
+  }
+
+  article :global(hr) {
+    border: 0;
+    border-top: 1px solid var(--line);
+    margin: 32px 0;
+  }
+</style>

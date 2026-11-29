@@ -1,0 +1,151 @@
+/*
+ * The site's look: the app's (web/src/app.css), muted Gruvbox with one green
+ * accent, Young Serif headings, Outfit for text and Courier Prime for code
+ * and setlists (approved for the site and the app, 2026-11-29). The color
+ * tokens are copied from the app; keep the two in step.
+ */
+@import '@fontsource/young-serif/400.css';
+@import '@fontsource-variable/outfit/wght.css';
+@import '@fontsource/courier-prime/400.css';
+
+:root {
+  --bg: #f4efe0; /* page */
+  --card: #fbf7ec; /* cards */
+  --fill: rgb(60 56 54 / 0.07); /* buttons */
+  --fill-strong: rgb(60 56 54 / 0.14); /* pressed */
+  --fg: #3c3836;
+  --fg-dim: #928374;
+  --accent: #79740e;
+  --accent-fg: #fbf7ec;
+  --line: #ddd3ba; /* hairlines */
+
+  --head: 'Young Serif', Georgia, serif;
+  --sans: 'Outfit Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* Courier Prime is set small for its size, so code runs a touch larger. */
+  --mono: 'Courier Prime', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --mono-scale: 1.12;
+  --radius: 14px;
+  /* The top bar's height: pages start below it, and links that jump within
+     a page stop below it. */
+  --bar: calc(56px + env(safe-area-inset-top));
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1d2021;
+    --card: #282828;
+    --fill: rgb(235 219 178 / 0.08);
+    --fill-strong: rgb(235 219 178 / 0.16);
+    --fg: #ebdbb2;
+    --fg-dim: #928374;
+    --accent: #b8bb26;
+    --accent-fg: #1d2021;
+    --line: #3a3735;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--sans);
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Young Serif has one weight: never fake a bold. */
+h1,
+h2,
+h3 {
+  font-family: var(--head);
+  font-weight: 400;
+  font-synthesis: none;
+  margin: 0;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+[id] {
+  scroll-margin-top: calc(var(--bar) + 12px);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* The page's width, with a 16px gutter on phones. */
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 16px;
+}
+
+/* Small grey capitals above a group, as in iOS Settings. */
+.label {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--fg-dim);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 18px;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--fg);
+  font-weight: 500;
+  font-size: 0.95rem;
+}
+
+/* Buttons side by side keep apart. */
+.btn + .btn {
+  margin-left: 12px;
+}
+
+.btn:hover {
+  background: var(--fill-strong);
+}
+
+.btn.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/*
+ * Inverted text: white, blended by difference with whatever lies under it.
+ * Over a picture it takes the picture's opposite colors (green over pink);
+ * over the page it reads dark on cream, light on charcoal. Its color always
+ * depends on what is behind it, so keep it to big type.
+ *
+ * Its ancestors must not isolate it (no z-index with position, opacity,
+ * transform or filter on them), or it blends only with them.
+ */
+.inv {
+  color: #fff;
+  mix-blend-mode: difference;
+}
