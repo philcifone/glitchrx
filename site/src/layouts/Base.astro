@@ -1,7 +1,9 @@
 ---
-// Every page: the head, the top bar and the footer. The top bar is
-// translucent and frosted, as in the app: inverted text there was hard to
-// read over pale pictures and collided with text.
+// Every page: the head, the top bar and the footer. The top bar is a
+// frosted negative of what lies under it: pictures pass beneath it
+// inverted and blurred, and over the page itself it reads as the page's
+// opposite (pale in dark mode, dark in light mode). Its text takes the
+// page's own background color, which always contrasts with that.
 import '../styles/site.css';
 
 interface Props {
@@ -9,7 +11,7 @@ interface Props {
   description?: string;
 }
 
-const { title, description = 'Corrupt your files beautifully: edit photos with sound.' } = Astro.props;
+const { title, description = 'Corrupt your photos with intention: edit photos with sound.' } = Astro.props;
 const full = title ? `${title} · glitchRx` : 'glitchRx';
 ---
 
@@ -57,11 +59,21 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
     color: inherit;
   }
 
+  /* invert() turns what is behind into its negative; the tint (the text
+     color of the page, which is the negative of its background) evens out
+     busy pictures so the text stays readable. */
   .top {
-    border-bottom: 1px solid var(--line);
-    background: color-mix(in srgb, var(--bg) 82%, transparent);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    color: var(--bg);
+    background: color-mix(in srgb, var(--fg) 52%, transparent);
+    backdrop-filter: invert(1) blur(18px) saturate(160%);
+    -webkit-backdrop-filter: invert(1) blur(18px) saturate(160%);
+  }
+
+  /* Without backdrop filters, a plain solid negative of the page. */
+  @supports not ((backdrop-filter: invert(1)) or (-webkit-backdrop-filter: invert(1))) {
+    .top {
+      background: var(--fg);
+    }
   }
 
   .mark {

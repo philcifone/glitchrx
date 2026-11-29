@@ -1,0 +1,134 @@
+---
+// The tagline: "Corrupt your photos with intention." The last word cycles
+// through intention, style and control. Leaving, its letters flip one by
+// one into inverted cells (solid blocks, like corrupted pixels) at slightly
+// random moments; the next word is written underneath, and its cells flip
+// back into legible letters the same way.
+//
+// Screen readers get the whole line once, with all three words; the moving
+// part is hidden from them. With reduced motion the first word stays put.
+interface Props {
+  words: string[];
+}
+
+const { words } = Astro.props;
+const list = words.join(', ').replace(/, ([^,]*)$/, ' and $1');
+---
+
+<p class="tag">
+  <span class="visually-hidden">Corrupt your photos with {list}.</span>
+  <span aria-hidden="true">
+    Corrupt your photos with <span class="cycle" data-words={words.join(',')}>{words[0]}.</span>
+  </span>
+</p>
+
+<script>
+  // Timings in ms.
+  const HOLD = 3200; // a word stays legible
+  const FLIP = 260; // the spread of the cells' random flip times
+  const BLOCK = 140; // how long the cells stay solid while the word changes
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  for (const el of document.querySelectorAll<HTMLElement>('.cycle')) {
+    const words = (el.dataset.words ?? '').split(',').map((w) => `${w}.`);
+    if (words.length < 2) continue;
+
+    // Reserve the widest word's width, so the line never reflows.
+    const fit = () => {
+      el.style.minWidth = '';
+      const probe = el.cloneNode() as HTMLElement;
+      probe.style.position = 'absolute';
+      probe.style.visibility = 'hidden';
+      el.after(probe);
+      let widest = 0;
+      for (const w of words) {
+        probe.textContent = w;
+        widest = Math.max(widest, probe.getBoundingClientRect().width);
+      }
+      probe.remove();
+      el.style.minWidth = `${Math.ceil(widest)}px`;
+    };
+    document.fonts.ready.then(fit);
+    addEventListener('resize', fit);
+
+    /** One cell per letter, `n` of them (blank past the word's end). */
+    const cells = (word: string, n: number) => {
+      el.replaceChildren(
+        ...Array.from({ length: n }, (_, i) => {
+          const c = document.createElement('span');
+          c.className = 'cell';
+          c.textContent = word[i] ?? '';
+          return c;
+        }),
+      );
+      return [...el.children] as HTMLElement[];
+    };
+
+    /** Flip every cell, each at a random moment within FLIP. */
+    const flipAll = async (list: HTMLElement[], on: boolean) => {
+      for (const c of list) setTimeout(() => c.classList.toggle('inv', on), Math.random() * FLIP);
+      await sleep(FLIP + 60);
+    };
+
+    (async () => {
+      let i = 0;
+      for (;;) {
+        await sleep(HOLD);
+        if (reduced.matches || document.hidden) continue;
+        const now = words[i];
+        const next = words[(i + 1) % words.length];
+        const n = Math.max(now.length, next.length);
+        // Out: the word corrupts into solid cells...
+        const out = cells(now, n).filter((c) => c.textContent);
+        await flipAll(out, true);
+        // ...the next word is written under them...
+        const into = cells(next, n);
+        into.forEach((c) => c.classList.toggle('inv', !!c.textContent));
+        await sleep(BLOCK);
+        // ...and resolves back into letters.
+        await flipAll(into, false);
+        el.textContent = next;
+        i = (i + 1) % words.length;
+      }
+    })();
+  }
+</script>
+
+<style>
+  .tag {
+    font-family: var(--head);
+    font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+    line-height: 1.1;
+    margin: 4px 0 0;
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .cycle {
+    display: inline-block;
+    white-space: nowrap;
+  }
+
+  /* A letter cell; inverted, it is a solid block of the text color with
+     the letter cut out in the page's color. */
+  .cycle :global(.cell) {
+    transition:
+      background-color 0.08s steps(2),
+      color 0.08s steps(2);
+  }
+
+  .cycle :global(.cell.inv) {
+    background-color: var(--fg);
+    color: var(--bg);
+    box-shadow: 0 0 0 1px var(--fg);
+  }
+</style>
