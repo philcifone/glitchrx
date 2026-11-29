@@ -66,7 +66,7 @@ const title = DOCS[doc.id]?.title;
 
   article :global(code) {
     font-family: var(--mono);
-    font-size: 0.86em;
+    font-size: calc(0.86em * var(--mono-scale));
     background: var(--fill);
     border-radius: 5px;
     padding: 1px 5px;
@@ -78,7 +78,7 @@ const title = DOCS[doc.id]?.title;
     border-radius: var(--radius);
     padding: 14px 16px;
     overflow-x: auto;
-    font-size: 0.86rem;
+    font-size: calc(0.86rem * var(--mono-scale));
     line-height: 1.6;
   }
 

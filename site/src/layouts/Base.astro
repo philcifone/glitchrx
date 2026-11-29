@@ -22,6 +22,11 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
     <meta name="description" content={description} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <!-- The font trial's comparison switch (site.css): ?fonts=system. -->
+    <script is:inline>
+      if (new URLSearchParams(location.search).get('fonts') === 'system')
+        document.documentElement.classList.add('system-fonts');
+    </script>
   </head>
   <body>
     <header class="top">
