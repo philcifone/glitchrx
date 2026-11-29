@@ -10,4 +10,14 @@ export default defineConfig({
   server: { host: '0.0.0.0', port: 4340 },
   // No telemetry, no prefetching from other hosts: a quiet static site.
   devToolbar: { enabled: false },
+  vite: {
+    build: {
+      // The browsers to build CSS for. The minifier adds vendor prefixes
+      // these need (Safari's -webkit-backdrop-filter) by itself, so the
+      // source writes only the standard property. Writing both by hand
+      // does not work: the minifier merges them and keeps one, which left
+      // the bar without its effect everywhere but Safari.
+      cssTarget: ['chrome111', 'firefox113', 'safari16.2', 'ios16.2'],
+    },
+  },
 });

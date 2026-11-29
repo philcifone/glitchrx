@@ -517,6 +517,12 @@ server {
 nginx -t && systemctl enable --now nginx
 ```
 
+**If cloudflared runs on the host** (or another machine) rather than in this
+container, the tunnel cannot reach the container's `127.0.0.1`: use
+`listen 8080;` instead, and point the tunnel at the container's address
+(`http://CONTAINER-IP:8080`) in 9.3. The LAN can then reach the site too,
+which is harmless: it is the same public site.
+
 ### 9.3 Cloudflare Tunnel
 
 In the Cloudflare dashboard: Zero Trust, Networks, Tunnels, **Create a
@@ -537,16 +543,31 @@ itself.
 
 ### 9.4 Publishing
 
-On the dev machine, once (in `~/.bashrc`):
+On the dev machine, an entry in `~/.ssh/config`:
+
+```
+Host glitchrx-site
+    HostName CONTAINER-IP
+    User deploy
+```
+
+Connect once by hand (`ssh glitchrx-site`) to check and accept its host
+key. Then, once, in `~/.bashrc`:
 
 ```sh
-export SITE_DEST=deploy@glitchrx-site:/srv/glitchrx-site/
+export SITE_DEST=glitchrx-site:/srv/glitchrx-site/
 ```
 
 Then, for every update:
 
 ```sh
 just site-deploy      # builds the site, then rsyncs site/dist across
+```
+
+Without `just` (`pacman -S just` installs it), the same by hand:
+
+```sh
+cd site && npm run build && rsync -a --delete dist/ "$SITE_DEST"
 ```
 
 `--delete` removes files the new build no longer has, so the container
@@ -556,7 +577,7 @@ Checklist:
 
 - [ ] Container created, packages installed, `deploy` user with the dev machine's key
 - [ ] Password and root logins off in sshd
-- [ ] nginx on 127.0.0.1:8080, `nginx -t` clean
+- [ ] nginx on 127.0.0.1:8080 (or `listen 8080;` with cloudflared on the host), `nginx -t` clean
 - [ ] Tunnel installed, public hostname pointing at `http://localhost:8080`
 - [ ] `SITE_DEST` set; `just site-deploy` run once; the site opens at its hostname
 - [ ] Container in the host's snapshots (cheap: it can be rebuilt from the repo)

@@ -96,12 +96,13 @@ const tabPath = (w: number, h: number, s: number) => {
     inset: 0 0 0 calc(env(safe-area-inset-left) + var(--tab-w) / 2);
     z-index: -1;
     background: color-mix(in srgb, color-mix(in srgb, var(--fg) 78%, #000) 55%, transparent);
+    /* Only the standard property: the build adds Safari's -webkit- copy
+       (cssTarget in astro.config.mjs). */
     backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
-    -webkit-backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
   }
 
   /* Without backdrop filters, a plain solid negative of the page. */
-  @supports not ((backdrop-filter: invert(1)) or (-webkit-backdrop-filter: invert(1))) {
+  @supports not (backdrop-filter: invert(1)) {
     .top::before {
       background: var(--fg);
     }
