@@ -145,15 +145,18 @@ swept once. Done 2026-11-27 (D-80).
   build time; served as AVIF, whose full-resolution color keeps glitch
   texture that WebP smears). **Phil's nine photos** came from his `.glrx`
   files (2026-11-29); the projects are gitignored, being 9 to 33 MB each,
-  so the site only builds where they are. To decide before hosting: Git LFS,
-  a copy kept beside the repo, or committing the prepared pictures. and four docs pages
+  and live only in `site/src/content/gallery/PHOTO/` on this machine
+  (decided 2026-11-29: the site is built here and its output uploaded, so
+  the projects never need to travel). Not in git means not backed up by
+  git: they are covered by this machine's own backups. and four docs pages
   render straight from the repo's Markdown (hosting, effects, glossary,
   what's new). The docs pages are all there (2026-11-29): install, first jam,
   setlists, hosting, glossary, `.glrx` and FAQ written for readers in
   `site/src/content/guide`; effects and what's new straight from the
   repo. Still to come: Phil's titles and wording (the drafts stand until
-  then); a reader-facing intro on the effects page, whose first lines are
-  for development; shorter setlist cards; where it is hosted. (Astro, in `site/` in this repo, so docs
+  then), and hosting it: a VPS or this machine behind a Cloudflare Tunnel
+  (Phil, 2026-11-29). Either way the site is built here, where the
+  projects are, and only `site/dist` (plain files) goes out. (Astro, in `site/` in this repo, so docs
   change in the same commit as the code; Phil, 2026-11-27): docs, a gallery with an easy
   way to add pictures, hosting, contributing, licensing, about; plus a
   glossary of Phil's words, the `.glrx` spec page, what's new, install,

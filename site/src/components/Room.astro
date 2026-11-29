@@ -83,33 +83,53 @@ const strip = frames.length > 1;
     }
     {original && <p class="hint">Press and hold the picture to see the original.</p>}
 
+    <!-- Every frame's card in one place, the size of the largest, so
+         switching frames never moves the page. Each shows its jams' names;
+         Show settings opens the details on all of them together. -->
+    <div class="cards">
+      {
+        frames.map((f, i) => {
+          const v = versions.find((x) => x.stem === f.key);
+          return (
+            <div class="card" data-card={i} data-on={i === first ? '' : undefined}>
+              {f.key === 'original' ? (
+                <span class="label">The photo before any jams</span>
+              ) : v?.jams ? (
+                <>
+                  <span class="label">
+                    Setlist · {v.jams.length} {v.jams.length === 1 ? 'jam' : 'jams'}
+                  </span>
+                  <p class="names">
+                    {v.jams.map((j, k) => (
+                      <>
+                        {k > 0 && ' · '}
+                        <span>{j.name}</span>
+                      </>
+                    ))}
+                  </p>
+                  <ol class="setlist">
+                    {v.jams.map((j) => (
+                      <li>
+                        <b>{j.name}</b> {j.detail}
+                        {j.masked && <span class="masked">masked</span>}
+                      </li>
+                    ))}
+                  </ol>
+                </>
+              ) : (
+                <span class="label">Setlist coming soon</span>
+              )}
+            </div>
+          );
+        })
+      }
+    </div>
     {
-      frames.map((f, i) => {
-        const v = versions.find((x) => x.stem === f.key);
-        return (
-          <div class="card" data-card={i} hidden={i !== first}>
-            {f.key === 'original' ? (
-              <span class="label">The photo before any jams</span>
-            ) : v?.jams ? (
-              <>
-                <span class="label">
-                  Setlist · {v.jams.length} {v.jams.length === 1 ? 'jam' : 'jams'}
-                </span>
-                <ol class="setlist">
-                  {v.jams.map((j) => (
-                    <li>
-                      <b>{j.name}</b> {j.detail}
-                      {j.masked && <span class="masked">masked</span>}
-                    </li>
-                  ))}
-                </ol>
-              </>
-            ) : (
-              <span class="label">Setlist coming soon</span>
-            )}
-          </div>
-        );
-      })
+      versions.some((v) => v.jams?.length) && (
+        <button type="button" class="more" aria-expanded="false">
+          Show settings
+        </button>
+      )
     }
   </div>
 </section>
@@ -128,14 +148,23 @@ const strip = frames.length > 1;
     const larges: string[] = JSON.parse(zoom.dataset.larges ?? '[]');
     const thumbs = [...room.querySelectorAll<HTMLButtonElement>('[data-pick]')];
     const cards = [...room.querySelectorAll<HTMLElement>('[data-card]')];
+    const more = room.querySelector<HTMLButtonElement>('button.more');
 
     const show = (i: number) => {
       frames.forEach((f, k) => f.classList.toggle('on', k === i));
       thumbs.forEach((t, k) => t.setAttribute('aria-pressed', String(k === i)));
-      cards.forEach((c, k) => (c.hidden = k !== i));
+      cards.forEach((c, k) => c.toggleAttribute('data-on', k === i));
       zoom.href = larges[i];
     };
     thumbs.forEach((t, i) => t.addEventListener('click', () => show(i)));
+
+    // Show settings: the details of every version's jams, or just the names.
+    more?.addEventListener('click', () => {
+      const open = more.getAttribute('aria-expanded') !== 'true';
+      more.setAttribute('aria-expanded', String(open));
+      more.textContent = open ? 'Hide settings' : 'Show settings';
+      room.classList.toggle('details', open);
+    });
 
     if (!peek) continue;
     let timer = 0;
@@ -299,13 +328,38 @@ const strip = frames.length > 1;
     color: var(--fg-dim);
   }
 
+  /* The cards share one grid cell; the ones not on show keep their space
+     but are invisible (and so hidden from screen readers too). */
+  .cards {
+    display: grid;
+  }
+
   .card {
+    grid-area: 1 / 1;
     background: var(--card);
     border-radius: var(--radius);
     padding: 16px 18px;
   }
 
+  .card:not([data-on]) {
+    visibility: hidden;
+  }
+
+  .names {
+    margin: 6px 0 0;
+    color: var(--accent);
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+
+  /* A name never breaks at its hyphen ("invert-negative"). */
+  .names span {
+    white-space: nowrap;
+  }
+
+  /* The details replace the names when Show settings is on. */
   .setlist {
+    display: none;
     list-style: none;
     font-family: var(--mono);
     font-size: 0.82rem;
@@ -316,9 +370,28 @@ const strip = frames.length > 1;
     overflow-wrap: anywhere;
   }
 
+  .details .setlist {
+    display: block;
+  }
+
+  .details .names {
+    display: none;
+  }
+
   .setlist b {
     color: var(--accent);
     font-weight: 400;
+  }
+
+  .more {
+    align-self: flex-start;
+    border: 0;
+    padding: 4px 2px;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 0.88rem;
+    cursor: pointer;
   }
 
   .masked {
