@@ -1,0 +1,31 @@
+---
+// Not found. nginx serves this for any missing path (docs/hosting.md, 9).
+import Base from '../layouts/Base.astro';
+---
+
+<Base title="Not found">
+  <main class="wrap">
+    <h1 class="inv">404</h1>
+    <p>This page does not exist, or has moved.</p>
+    <a class="btn primary" href="/">Home</a>
+    <a class="btn" href="/#docs">Docs</a>
+  </main>
+</Base>
+
+<style>
+  main {
+    padding-top: calc(var(--bar) + 12vh);
+    padding-bottom: 20vh;
+  }
+
+  h1 {
+    font-size: clamp(5rem, 22vw, 12rem);
+    line-height: 1;
+    margin: 0;
+  }
+
+  p {
+    color: var(--fg-dim);
+    margin: 8px 0 24px;
+  }
+</style>

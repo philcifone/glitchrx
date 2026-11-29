@@ -7,6 +7,7 @@ been done yet.
 
 For running it for yourself, in a container of your own with your photo
 library mounted, see [section 8](#8-personal-use-your-own-container-from-github).
+For the docs and showcase site, see [section 9](#9-the-docs-site-its-own-container).
 
 ## 1. Where it stands today
 
@@ -441,3 +442,121 @@ Checklist:
 - [ ] Token file, service enabled, URL opened once per device
 - [ ] Export folder set to `~/media/glitch` in Settings
 - [ ] Snapshots for the glitch dataset and the container
+
+## 9. The docs site: its own container
+
+The site (`site/`) is plain static files: no program runs to serve it but
+nginx. It gets a container of its own, separate from the glitchRx one in
+section 8. That container holds the photo library, a writable glitch
+folder and the app's token, and must never sit behind a tunnel; this one
+holds nothing but the built site, so a break-in there reaches nothing
+personal. Private things in one container, public things in the other; any
+future public site can join this one.
+
+The site is always built on the dev machine, where the gallery's `.glrx`
+projects are (they are not in git), and only `site/dist` is copied over.
+
+### 9.1 The container
+
+- **Arch LXC, unprivileged:** 1 core, 256 MB of RAM, 4 GB of disk. No
+  mounts from the host: it needs none.
+- Packages, and a user that owns the site and nothing else:
+
+  ```sh
+  pacman -Syu nginx cloudflared rsync openssh
+  useradd -m deploy
+  install -d -o deploy -g deploy /srv/glitchrx-site
+  install -d -m 700 -o deploy -g deploy /home/deploy/.ssh
+  # Paste the dev machine's public key, for rsync:
+  vim /home/deploy/.ssh/authorized_keys
+  chown deploy:deploy /home/deploy/.ssh/authorized_keys
+  systemctl enable --now sshd
+  ```
+
+- In `/etc/ssh/sshd_config`: `PasswordAuthentication no` and
+  `PermitRootLogin no`, then `systemctl restart sshd`.
+
+### 9.2 nginx
+
+Replace the `server { ... }` block inside `http { }` in
+`/etc/nginx/nginx.conf` with:
+
+```nginx
+server {
+    # Only the tunnel (on this container) talks to nginx.
+    listen 127.0.0.1:8080;
+    server_name _;
+    root /srv/glitchrx-site;
+    # /docs/install redirects to /docs/install/; keep that redirect relative,
+    # or nginx would point browsers at its own port 8080 behind the tunnel.
+    absolute_redirect off;
+
+    # Astro writes /docs/install/index.html; a missing page gets the site's 404.
+    location / {
+        try_files $uri $uri/ =404;
+    }
+    error_page 404 /404.html;
+
+    # Pictures, fonts, CSS and JS have their content's hash in the name:
+    # a new build gives new names, so browsers may keep them for good.
+    location /_astro/ {
+        expires max;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    gzip on;
+    gzip_types text/css application/javascript image/svg+xml;
+
+    add_header X-Content-Type-Options nosniff always;
+    add_header Referrer-Policy strict-origin-when-cross-origin always;
+    server_tokens off;
+}
+```
+
+```sh
+nginx -t && systemctl enable --now nginx
+```
+
+### 9.3 Cloudflare Tunnel
+
+In the Cloudflare dashboard: Zero Trust, Networks, Tunnels, **Create a
+tunnel** (Cloudflared). Name it, copy the install command it shows and
+run it in the container:
+
+```sh
+cloudflared service install TOKEN-FROM-THE-DASHBOARD
+```
+
+Then, in the tunnel's **Public hostname** tab, add the site's hostname
+(for example `glitchrx.example.com`) with service `http://localhost:8080`.
+Cloudflare provides HTTPS; the container opens no port to the internet.
+
+On a VPS instead, the same nginx block works behind the same tunnel; or
+drop the tunnel and serve it directly with Caddy, which handles HTTPS by
+itself.
+
+### 9.4 Publishing
+
+On the dev machine, once (in `~/.bashrc`):
+
+```sh
+export SITE_DEST=deploy@glitchrx-site:/srv/glitchrx-site/
+```
+
+Then, for every update:
+
+```sh
+just site-deploy      # builds the site, then rsyncs site/dist across
+```
+
+`--delete` removes files the new build no longer has, so the container
+always matches the build exactly. Nothing needs restarting.
+
+Checklist:
+
+- [ ] Container created, packages installed, `deploy` user with the dev machine's key
+- [ ] Password and root logins off in sshd
+- [ ] nginx on 127.0.0.1:8080, `nginx -t` clean
+- [ ] Tunnel installed, public hostname pointing at `http://localhost:8080`
+- [ ] `SITE_DEST` set; `just site-deploy` run once; the site opens at its hostname
+- [ ] Container in the host's snapshots (cheap: it can be rebuilt from the repo)

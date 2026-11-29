@@ -40,6 +40,13 @@ web-dev:
 site:
     cd site && npm ci && npm run build
 
+# Build the site and copy it to the server that hosts it (docs/hosting.md,
+# section 9). The destination comes from SITE_DEST, for example
+# `export SITE_DEST=deploy@glitchrx-site:/srv/glitchrx-site/`.
+site-deploy: site
+    test -n "${SITE_DEST:-}" || { echo "set SITE_DEST (user@host:/path/)"; exit 1; }
+    rsync -a --delete --info=stats1 site/dist/ "$SITE_DEST"
+
 # The site's dev server with hot reload, on :4340 (0.0.0.0).
 site-dev:
     cd site && npm run dev
