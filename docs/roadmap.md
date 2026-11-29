@@ -148,10 +148,12 @@ swept once. Done 2026-11-27 (D-80).
   so the site only builds where they are. To decide before hosting: Git LFS,
   a copy kept beside the repo, or committing the prepared pictures. and four docs pages
   render straight from the repo's Markdown (hosting, effects, glossary,
-  what's new). Still to come: Phil's titles, setlists and wording; install,
-  first jam, setlists, `.glrx` and FAQ pages; site-specific versions of the
-  glossary and hosting pages, which are written for development; where it
-  is hosted. (Astro, in `site/` in this repo, so docs
+  what's new). The docs pages are all there (2026-11-29): install, first jam,
+  setlists, hosting, glossary, `.glrx` and FAQ written for readers in
+  `site/src/content/guide`; effects and what's new straight from the
+  repo. Still to come: Phil's titles and wording (the drafts stand until
+  then); a reader-facing intro on the effects page, whose first lines are
+  for development; shorter setlist cards; where it is hosted. (Astro, in `site/` in this repo, so docs
   change in the same commit as the code; Phil, 2026-11-27): docs, a gallery with an easy
   way to add pictures, hosting, contributing, licensing, about; plus a
   glossary of Phil's words, the `.glrx` spec page, what's new, install,

@@ -14,18 +14,18 @@ const files = import.meta.glob<ImageMetadata>('../generated/gallery/*/*.png', { 
 const picture = (photo: string, stem: string) => files[`../generated/gallery/${photo}/${stem}.png`];
 
 const START: Doc[] = [
-  { title: 'Install', line: 'Desktop app, server or command line', icon: 'download' },
-  { title: 'Your first jam', line: 'Open a photo, add an effect, export', icon: 'circle-plus' },
-  { title: 'Setlists', line: 'Save a look, replay it on any photo', icon: 'list-music' },
+  { title: 'Install', line: 'Desktop app, server or command line', icon: 'download', href: '/docs/install/' },
+  { title: 'Your first jam', line: 'Open a photo, add an effect, export', icon: 'circle-plus', href: '/docs/first-jam/' },
+  { title: 'Setlists', line: 'Save a look, replay it on any photo', icon: 'list-music', href: '/docs/setlists/' },
   { title: 'Hosting', line: 'On your LAN, or for friends', icon: 'server', href: '/docs/hosting/' },
 ];
 
 const REFERENCE: Doc[] = [
   { title: 'Effects', line: 'Every effect and its settings', icon: 'audio-lines', href: '/docs/effects/' },
   { title: 'Glossary', line: 'Jams, setlists, pulls and the rest', icon: 'book-open', href: '/docs/glossary/' },
-  { title: 'The .glrx format', line: 'What a project file holds', icon: 'file-archive' },
+  { title: 'The .glrx format', line: 'What a project file holds', icon: 'file-archive', href: '/docs/glrx/' },
   { title: "What's new", line: 'Every release, newest first', icon: 'sparkles', href: '/docs/whats-new/' },
-  { title: 'FAQ', line: 'Short answers', icon: 'circle-help' },
+  { title: 'FAQ', line: 'Short answers', icon: 'circle-help', href: '/docs/faq/' },
 ];
 
 // The gallery, in order: each photo with its versions (in file name order),
@@ -89,8 +89,9 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
       <h2 class="inv">Make your own</h2>
     </div>
     <div class="wrap">
-      <p>A small app for your own machine: a desktop app, a server for your home network, or a command line. The install guide is coming; until then, the README has the steps.</p>
-      <a class="btn" href="#docs">Read the docs</a>
+      <p>A small app for your own machine: a desktop app, a server for your home network, or a command line. Free and open source.</p>
+      <a class="btn primary" href="/docs/install/">Install</a>
+      <a class="btn" href="/docs/first-jam/">Your first jam</a>
     </div>
   </section>
 
@@ -124,9 +125,12 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
 </script>
 
 <style>
-  /* The name across the bottom edge of a picture, half on it, half off. */
+  /* The name across the bottom edge of a picture, half on it, half off. The
+     picture starts below the top bar, so none of it hides behind the bar
+    . */
   .band {
     position: relative;
+    margin-top: var(--bar);
     height: clamp(220px, 40svh, 420px);
   }
 

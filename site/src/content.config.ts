@@ -30,15 +30,25 @@ const gallery = defineCollection({
 });
 
 /**
- * The docs: Markdown files that live in the repo beside the code, so a change
- * to the app and to its docs land in the same commit. Each maps a file to the
- * page it becomes (/docs/NAME/). Their first heading is the page's title.
+ * The docs: Markdown files in the repo, so a change to the app and to its
+ * docs land in the same commit. Each maps a file (from the repo's root) to
+ * the page it becomes (/docs/NAME/); its first heading is the page's title.
+ *
+ * Most are written for the site, in site/src/content/guide. Effects and
+ * What's new come straight from the repo's own docs/effects.md (generated
+ * from the code) and CHANGELOG.md. The repo's hosting.md and VOCAB.md are
+ * for development; the site has its own versions for readers.
  */
 export const DOCS: Record<string, { file: string; title: string }> = {
-  hosting: { file: 'docs/hosting.md', title: 'Hosting' },
+  install: { file: 'site/src/content/guide/install.md', title: 'Install' },
+  'first-jam': { file: 'site/src/content/guide/first-jam.md', title: 'Your first jam' },
+  setlists: { file: 'site/src/content/guide/setlists.md', title: 'Setlists' },
+  hosting: { file: 'site/src/content/guide/hosting.md', title: 'Hosting' },
   effects: { file: 'docs/effects.md', title: 'Effects' },
-  glossary: { file: 'VOCAB.md', title: 'Glossary' },
+  glossary: { file: 'site/src/content/guide/glossary.md', title: 'Glossary' },
+  glrx: { file: 'site/src/content/guide/glrx.md', title: 'The .glrx format' },
   'whats-new': { file: 'CHANGELOG.md', title: "What's new" },
+  faq: { file: 'site/src/content/guide/faq.md', title: 'FAQ' },
 };
 
 const docs = defineCollection({

@@ -20,6 +20,9 @@
   --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --radius: 14px;
+  /* The top bar's height: pages start below it, and links that jump within
+     a page stop below it. */
+  --bar: calc(56px + env(safe-area-inset-top));
   color-scheme: light dark;
 }
 
@@ -74,6 +77,10 @@ img {
   display: block;
   max-width: 100%;
   height: auto;
+}
+
+[id] {
+  scroll-margin-top: calc(var(--bar) + 12px);
 }
 
 :focus-visible {

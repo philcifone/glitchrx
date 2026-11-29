@@ -1,7 +1,7 @@
 ---
 // Every page: the head, the top bar and the footer. The top bar is
 // translucent and frosted, as in the app: inverted text there was hard to
-// read over pale pictures and collided with text (Phil, 2026-11-29).
+// read over pale pictures and collided with text.
 import '../styles/site.css';
 
 interface Props {
@@ -48,8 +48,8 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
     display: flex;
     align-items: center;
     gap: 18px;
-    padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 14px
-      max(16px, env(safe-area-inset-left));
+    height: var(--bar);
+    padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
     font-size: 0.92rem;
   }
 
