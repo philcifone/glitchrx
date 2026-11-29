@@ -15,19 +15,17 @@ const { title, description = 'Corrupt your photos with intention: edit photos wi
 const full = title ? `${title} · glitchRx` : 'glitchRx';
 
 // The name's tab: the app's edge tab (docs: ~/.claude/patterns/edge-tab.md)
-// turned to hang from the top of the screen, without the slide. Each end is
-// one cubic Bezier from the screen's top edge down to the tab's foot, both
-// control points level with the edge and the foot, so the curve leaves the
-// edge tangent to it and meets the foot tangent too: no corner anywhere,
-// which is what makes it look grown out of the edge. Sizes in px.
-const TAB = { width: 132, depth: 62, flare: 24 };
+// turned to hang from the top of the screen, without the slide. It sits
+// flush against the screen's left edge, so only its right end curves: one
+// cubic Bezier from the tab's foot up to the screen's top edge, both
+// control points level with the foot and the edge, so the curve leaves the
+// foot tangent to it and meets the edge tangent too: no corner, which is
+// what makes it look grown out of the edge. Sizes in px.
+const TAB = { width: 124, depth: 62, flare: 24 };
 const tabPath = (w: number, h: number, s: number) => {
   const k = 0.55; // how far along the S each control point sits
   const n = (v: number) => +v.toFixed(2);
-  return (
-    `M 0 0 C ${n(k * s)} 0 ${n((1 - k) * s)} ${h} ${s} ${h} ` +
-    `L ${w - s} ${h} C ${n(w - (1 - k) * s)} ${h} ${n(w - k * s)} 0 ${w} 0 Z`
-  );
+  return `M 0 0 L 0 ${h} L ${w - s} ${h} C ${n(w - (1 - k) * s)} ${h} ${n(w - k * s)} 0 ${w} 0 Z`;
 };
 ---
 
@@ -95,7 +93,7 @@ const tabPath = (w: number, h: number, s: number) => {
   .top::before {
     content: '';
     position: absolute;
-    inset: 0 0 0 calc(max(6px, env(safe-area-inset-left)) + var(--tab-w) / 2);
+    inset: 0 0 0 calc(env(safe-area-inset-left) + var(--tab-w) / 2);
     z-index: -1;
     background: color-mix(in srgb, color-mix(in srgb, var(--fg) 78%, #000) 55%, transparent);
     backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
@@ -109,18 +107,20 @@ const tabPath = (w: number, h: number, s: number) => {
     }
   }
 
-  /* The name, in a dark grey tab hanging from the top edge, on top of the
-     bar and reaching 10 px below it. Its colors stay the same in light and
+  /* The name, in a dark grey tab hanging from the top edge against the
+     left side, on top of the bar and reaching 6 px below it. Its colors stay the same in light and
      dark mode. */
   .top .mark {
     position: absolute;
     top: 0;
-    left: max(6px, env(safe-area-inset-left));
-    width: var(--tab-w);
+    left: 0;
+    width: calc(var(--tab-w) + env(safe-area-inset-left));
     height: calc(var(--tab-h) + env(safe-area-inset-top));
     padding-top: env(safe-area-inset-top);
+    padding-left: max(16px, env(safe-area-inset-left));
     display: grid;
-    place-items: center;
+    align-items: center;
+    justify-items: start;
     font-family: var(--head);
     font-size: 1.15rem;
     color: #d5c4a1;
