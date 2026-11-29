@@ -1,12 +1,10 @@
 /*
  * The site's look: the app's (web/src/app.css), muted Gruvbox with one green
- * accent, Young Serif headings and the system font for everything else.
- * The color tokens are copied from the app; keep the two in step.
+ * accent, Young Serif headings, Outfit for text and Courier Prime for code
+ * and setlists (approved for the site and the app, 2026-11-29). The color
+ * tokens are copied from the app; keep the two in step.
  */
 @import '@fontsource/young-serif/400.css';
-/* On trial (2026-11-29): Outfit for text, Courier Prime for code and
-   setlists. Add ?fonts=system to a page's address to compare with the
-   system fonts (Base.astro). */
 @import '@fontsource-variable/outfit/wght.css';
 @import '@fontsource/courier-prime/400.css';
 
@@ -31,13 +29,6 @@
      a page stop below it. */
   --bar: calc(56px + env(safe-area-inset-top));
   color-scheme: light dark;
-}
-
-/* The comparison: the system fonts, as before the trial. */
-:root.system-fonts {
-  --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  --mono-scale: 1;
 }
 
 @media (prefers-color-scheme: dark) {

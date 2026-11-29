@@ -135,6 +135,15 @@ swept once. Done 2026-11-27 (D-80).
   themselves (steganography) survives only lossless formats and must come
   after the effects. Brief and options round first.
 
+**0.4.1 (or 0.5.0): the app's fonts.** Outfit for all text but headings
+(Young Serif stays), Courier Prime for monospace, as the site already has
+(Phil, 2026-11-29). Self-hosted like Young Serif (`@fontsource-variable/outfit`,
+`@fontsource/courier-prime`); `--font` in `web/src/app.css`, and the two
+monospace stacks (app.css, MoreInfo.svelte). Check the smallest labels on a
+phone (rail and add-tab labels, column titles at 0.62rem): Outfit may need
+a size or weight nudge where SF Pro was tuned for them. Then update SPEC
+and the GUI design rule in CLAUDE.md.
+
 **After 0.4.0.**
 - **The docs and showcase site** (Astro, in `site/` in this repo, so docs
   change in the same commit as the code; Phil, 2026-11-27). Under way on
