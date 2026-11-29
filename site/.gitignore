@@ -3,3 +3,6 @@ dist/
 .astro/
 src/generated/
 .cache/
+# Projects hold full-size originals: far too big for git (see the roadmap).
+src/content/gallery/**/*.glrx
+src/content/gallery/**/*.skip

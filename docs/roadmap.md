@@ -142,7 +142,11 @@ swept once. Done 2026-11-27 (D-80).
   picture beside its setlist) and the gallery are built, with several
   versions per photo (a filmstrip under each, press and hold for the
   original; a folder per photo of drop-in `.glrx` projects, rendered at
-  build time), and four docs pages
+  build time; served as AVIF, whose full-resolution color keeps glitch
+  texture that WebP smears). **Phil's nine photos** came from his `.glrx`
+  files (2026-11-29); the projects are gitignored, being 9 to 33 MB each,
+  so the site only builds where they are. To decide before hosting: Git LFS,
+  a copy kept beside the repo, or committing the prepared pictures. and four docs pages
   render straight from the repo's Markdown (hosting, effects, glossary,
   what's new). Still to come: Phil's titles, setlists and wording; install,
   first jam, setlists, `.glrx` and FAQ pages; site-specific versions of the

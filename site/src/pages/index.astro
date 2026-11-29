@@ -10,8 +10,8 @@ import { readSetlist } from '../lib/setlist';
 import type { ImageMetadata } from 'astro';
 
 // Every prepared picture (scripts/gallery.mjs), by its path.
-const files = import.meta.glob<ImageMetadata>('../generated/gallery/*/*.jpg', { eager: true, import: 'default' });
-const picture = (photo: string, stem: string) => files[`../generated/gallery/${photo}/${stem}.jpg`];
+const files = import.meta.glob<ImageMetadata>('../generated/gallery/*/*.png', { eager: true, import: 'default' });
+const picture = (photo: string, stem: string) => files[`../generated/gallery/${photo}/${stem}.png`];
 
 const START: Doc[] = [
   { title: 'Install', line: 'Desktop app, server or command line', icon: 'download' },
@@ -35,7 +35,7 @@ const rooms = photos
   .map((p) => {
     const stems = Object.keys(files)
       .filter((f) => f.startsWith(`../generated/gallery/${p.id}/`))
-      .map((f) => f.split('/').pop()!.replace(/\.jpg$/, ''))
+      .map((f) => f.split('/').pop()!.replace(/\.png$/, ''))
       .filter((s) => s !== 'original')
       .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     const versions: Version[] = stems.map((stem) => ({
@@ -49,13 +49,13 @@ const rooms = photos
 
 // The pictures behind the name and behind "Make your own": the first
 // version of two of them (any photo will do if those are gone).
-const band = picture('boardwalk', '1') ?? rooms[0]?.versions[0]?.image;
-const end = picture('blue-hour', '1') ?? rooms.at(-1)?.versions[0]?.image;
+const band = picture('penn-6433', '1') ?? rooms[0]?.versions[0]?.image;
+const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
 ---
 
 <Base>
   <section class="band">
-    {band && <Image src={band} alt="" widths={[800, 1400, 2000]} sizes="100vw" loading="eager" />}
+    {band && <Image src={band} alt="" widths={[800, 1400, 2000]} sizes="100vw" format="avif" quality={72} loading="eager" />}
     <h1 class="inv">glitchRx</h1>
   </section>
 
@@ -85,7 +85,7 @@ const end = picture('blue-hour', '1') ?? rooms.at(-1)?.versions[0]?.image;
 
   <section class="end" id="get">
     <div class="pic">
-      {end && <Image src={end} alt="" widths={[800, 1400, 2000]} sizes="100vw" />}
+      {end && <Image src={end} alt="" widths={[800, 1400, 2000]} sizes="100vw" format="avif" quality={72} />}
       <h2 class="inv">Make your own</h2>
     </div>
     <div class="wrap">

@@ -15,15 +15,17 @@
 //
 // For each version it writes, under src/generated/gallery/PHOTO/:
 //
-//   NAME.jpg             the picture: the export beside the project, or the
+//   NAME.png             the picture: the export beside the project, or the
 //                        project rendered by the glitchrx binary at full size
 //   NAME.setlist.toml    its setlist
-//   original.jpg         the photo before, from the first project (or
+//   original.png         the photo before, from the first project (or
 //                        original.* in the folder)
 //
-// Every picture is re-encoded on the way (at most 2400 px on the longer
-// side), so nothing but pixels reaches the site: camera, date and any other
-// file information are dropped. Renders are cached in .cache/ by the
+// Every picture is re-saved on the way (at most 2400 px on the longer side),
+// so nothing but pixels reaches the site: camera, date and any other file
+// information are dropped. It is saved as a lossless PNG: Astro compresses it
+// once, as AVIF, for the page. (Compressing twice, and JPEG's half-resolution
+// color in particular, smeared the pixel-sized color of glitch art.) Renders are cached in .cache/ by the
 // project's contents, so an unchanged project is rendered once.
 
 import { createHash } from 'node:crypto';
@@ -44,12 +46,12 @@ const BIN = process.env.GLITCHRX ?? join(SITE, '../target/release/glitchrx');
 const SIDE = 2400;
 const PICTURE = new Set(['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff', '.avif']);
 
-/** Re-encodes a picture as a JPEG, metadata dropped (sharp's default). */
+/** Re-saves a picture as a PNG, metadata dropped (sharp's default). */
 async function writePicture(input, path) {
   await sharp(input, { limitInputPixels: 200_000_000 })
     .rotate() // apply the orientation tag before it is dropped
     .resize({ width: SIDE, height: SIDE, fit: 'inside', withoutEnlargement: true })
-    .jpeg({ quality: 92, mozjpeg: true })
+    .png({ compressionLevel: 3 })
     .toFile(path);
 }
 
@@ -90,7 +92,7 @@ for (const photo of readdirSync(SOURCE, { withFileTypes: true })) {
   const stems = (ext) => names.filter((n) => extname(n).toLowerCase() === ext).map((n) => basename(n, extname(n)));
   const pictureFor = (stem) => names.find((n) => basename(n, extname(n)) === stem && PICTURE.has(extname(n).toLowerCase()));
   let original = names.find((n) => basename(n, extname(n)) === 'original' && PICTURE.has(extname(n).toLowerCase()));
-  if (original) await writePicture(join(dir, original), join(out, 'original.jpg'));
+  if (original) await writePicture(join(dir, original), join(out, 'original.png'));
 
   // Versions with a project: its setlist, the export beside it or a render.
   const projects = stems('.glrx');
@@ -98,16 +100,16 @@ for (const photo of readdirSync(SOURCE, { withFileTypes: true })) {
     const p = openProject(join(dir, `${stem}.glrx`));
     if (p.setlist) writeFileSync(join(out, `${stem}.setlist.toml`), p.setlist);
     if (!original && p.original) {
-      await writePicture(Buffer.from(p.original), join(out, 'original.jpg'));
+      await writePicture(Buffer.from(p.original), join(out, 'original.png'));
       original = 'from a project';
     }
     const exported = pictureFor(stem);
     const source = exported ? join(dir, exported) : render(join(dir, `${stem}.glrx`));
     if (source) {
-      await writePicture(source, join(out, `${stem}.jpg`));
+      await writePicture(source, join(out, `${stem}.png`));
     } else if (p.preview) {
       console.warn(`gallery: ${photo.name}/${stem}.glrx: no glitchrx binary at ${BIN}; using its small preview`);
-      await writePicture(Buffer.from(p.preview), join(out, `${stem}.jpg`));
+      await writePicture(Buffer.from(p.preview), join(out, `${stem}.png`));
     }
     count++;
   }
@@ -117,7 +119,7 @@ for (const photo of readdirSync(SOURCE, { withFileTypes: true })) {
     const ext = extname(name).toLowerCase();
     const stem = basename(name, extname(name));
     if (!PICTURE.has(ext) || stem === 'original' || projects.includes(stem)) continue;
-    await writePicture(join(dir, name), join(out, `${stem}.jpg`));
+    await writePicture(join(dir, name), join(out, `${stem}.png`));
     const setlist = join(dir, `${stem}.setlist.toml`);
     if (existsSync(setlist)) writeFileSync(join(out, `${stem}.setlist.toml`), readFileSync(setlist));
     count++;
