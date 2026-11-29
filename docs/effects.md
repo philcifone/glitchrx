@@ -1,6 +1,6 @@
 # Effect reference
 
-Generated from the effect registry (`crates/glitchrx-core/src/effects`). Do not edit by hand; run `UPDATE_DOCS=1 cargo test -p glitchrx-core --test docs` to refresh.
+<!-- Generated from the effect registry (`crates/glitchrx-core/src/effects`). Do not edit by hand; run `UPDATE_DOCS=1 cargo test -p glitchrx-core --test docs` to refresh. -->
 
 Every effect works on the decoded image as raw bytes: R, G, B for each pixel, row after row, the way an uncompressed TIFF stores it. Each jam reads those bytes as audio samples in an *encoding* (as Audacity's Import Raw Data does), applies the effect, and clips the result back to bytes.
 
@@ -24,7 +24,7 @@ Set once per setlist (`--encoding`, `--channels`), or per jam with `encoding=` a
 ## Every jam
 
 - `opacity` (0 to 1, default 1): blend the jam's result over the picture it received, as with a layer's opacity. Example: `--echo opacity=0.5`.
-- A mask (setlist files and the GUI): where the result shows, made of brushes, gradients, circles and brightness ranges. See `[jam.mask]` in SPEC section 8.
+- A mask: where the result shows, drawn in the app from brushes, gradients, circles, rectangles, pen paths and brightness ranges, and saved in the setlist with the jam.
 
 ## echo
 
