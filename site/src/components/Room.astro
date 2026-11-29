@@ -9,6 +9,7 @@
 import { Image, getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import type { JamLine } from '../lib/setlist';
+import Icon from './Icon.astro';
 
 export interface Version {
   /** Its file name in the photo's folder, without the extension. */
@@ -85,7 +86,7 @@ const strip = frames.length > 1;
 
     <!-- Every frame's card in one place, the size of the largest, so
          switching frames never moves the page. Each shows its jams' names;
-         Show settings opens the details on all of them together. -->
+         the chevron in any card opens the details on all of them together. -->
     <div class="cards">
       {
         frames.map((f, i) => {
@@ -96,9 +97,13 @@ const strip = frames.length > 1;
                 <span class="label">The photo before any jams</span>
               ) : v?.jams ? (
                 <>
-                  <span class="label">
-                    Setlist · {v.jams.length} {v.jams.length === 1 ? 'jam' : 'jams'}
-                  </span>
+                  <button type="button" class="more" aria-expanded="false">
+                    <span class="label">
+                      Setlist · {v.jams.length} {v.jams.length === 1 ? 'jam' : 'jams'}
+                    </span>
+                    <Icon name="chevron-down" />
+                    <span class="visually-hidden">Show settings</span>
+                  </button>
                   <p class="names">
                     {v.jams.map((j, k) => (
                       <>
@@ -124,13 +129,6 @@ const strip = frames.length > 1;
         })
       }
     </div>
-    {
-      versions.some((v) => v.jams?.length) && (
-        <button type="button" class="more" aria-expanded="false">
-          Show settings
-        </button>
-      )
-    }
   </div>
 </section>
 
@@ -148,7 +146,7 @@ const strip = frames.length > 1;
     const larges: string[] = JSON.parse(zoom.dataset.larges ?? '[]');
     const thumbs = [...room.querySelectorAll<HTMLButtonElement>('[data-pick]')];
     const cards = [...room.querySelectorAll<HTMLElement>('[data-card]')];
-    const more = room.querySelector<HTMLButtonElement>('button.more');
+    const mores = [...room.querySelectorAll<HTMLButtonElement>('button.more')];
 
     const show = (i: number) => {
       frames.forEach((f, k) => f.classList.toggle('on', k === i));
@@ -159,12 +157,15 @@ const strip = frames.length > 1;
     thumbs.forEach((t, i) => t.addEventListener('click', () => show(i)));
 
     // Show settings: the details of every version's jams, or just the names.
-    more?.addEventListener('click', () => {
-      const open = more.getAttribute('aria-expanded') !== 'true';
-      more.setAttribute('aria-expanded', String(open));
-      more.textContent = open ? 'Hide settings' : 'Show settings';
-      room.classList.toggle('details', open);
-    });
+    for (const more of mores)
+      more.addEventListener('click', () => {
+        const open = !room.classList.contains('details');
+        room.classList.toggle('details', open);
+        for (const m of mores) {
+          m.setAttribute('aria-expanded', String(open));
+          m.querySelector('.visually-hidden')!.textContent = open ? 'Hide settings' : 'Show settings';
+        }
+      });
 
     if (!peek) continue;
     let timer = 0;
@@ -334,11 +335,17 @@ const strip = frames.length > 1;
     display: grid;
   }
 
+  /* The whole card in Courier Prime, like a printed setlist. */
   .card {
     grid-area: 1 / 1;
     background: var(--card);
     border-radius: var(--radius);
     padding: 16px 18px;
+    font-family: var(--mono);
+  }
+
+  .card .label {
+    font-family: var(--mono);
   }
 
   .card:not([data-on]) {
@@ -348,7 +355,7 @@ const strip = frames.length > 1;
   .names {
     margin: 6px 0 0;
     color: var(--accent);
-    font-size: 0.92rem;
+    font-size: calc(0.88rem * var(--mono-scale));
     line-height: 1.5;
   }
 
@@ -383,15 +390,40 @@ const strip = frames.length > 1;
     font-weight: 400;
   }
 
+  /* The card's header is its toggle: the label, and a chevron that turns
+     over when the settings are open. */
   .more {
-    align-self: flex-start;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
     border: 0;
-    padding: 4px 2px;
+    padding: 0;
     background: none;
     color: var(--accent);
     font: inherit;
-    font-size: 0.88rem;
+    text-align: left;
     cursor: pointer;
+  }
+
+  .more :global(svg) {
+    width: 20px;
+    height: 20px;
+    flex: none;
+    transition: transform 0.2s ease;
+  }
+
+  .details .more :global(svg) {
+    transform: rotate(180deg);
+  }
+
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .masked {
@@ -403,8 +435,8 @@ const strip = frames.length > 1;
     .room,
     .room:nth-of-type(even) {
       grid-template-columns: 1fr;
-      gap: 30px;
-      margin-bottom: 72px;
+      gap: 22px;
+      margin-bottom: 44px;
     }
 
     .room:nth-of-type(even) .pic {
