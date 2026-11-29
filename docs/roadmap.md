@@ -148,7 +148,7 @@ swept once. Done 2026-11-27 (D-80).
   and live only in `site/src/content/gallery/PHOTO/` on this machine
   (decided 2026-11-29: the site is built here and its output uploaded, so
   the projects never need to travel). Not in git means not backed up by
-  git: they are covered by this machine's own backups. and four docs pages
+  git: they need this machine's own backups (a ZFS snapshot, for one). and four docs pages
   render straight from the repo's Markdown (hosting, effects, glossary,
   what's new). The docs pages are all there (2026-11-29): install, first jam,
   setlists, hosting, glossary, `.glrx` and FAQ written for readers in
