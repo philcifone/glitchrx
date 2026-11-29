@@ -1,6 +1,6 @@
 ---
 // One gallery picture beside its setlist, the title inverted across the
-// picture's top edge. Rooms alternate sides on wide screens.
+// picture's bottom corner. Rooms alternate sides on wide screens.
 import { Image, getImage } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import type { JamLine } from '../lib/setlist';
@@ -93,13 +93,12 @@ const large = await getImage({ src: picture, width: Math.min(picture.width, 2400
     cursor: zoom-in;
   }
 
-  /* The title sits across the picture's top edge: most of it above, its
-     foot just inside the picture, inverted where it overlaps. */
+  /* The title hangs off the picture's bottom corner, inverted where it
+     overlaps. */
   .pic h2 {
     position: absolute;
-    top: 0;
-    left: -6px;
-    translate: 0 -62%;
+    bottom: -0.45em;
+    left: -10px;
     font-size: clamp(2rem, 6vw, 3.8rem);
     line-height: 1;
     pointer-events: none;
@@ -107,7 +106,7 @@ const large = await getImage({ src: picture, width: Math.min(picture.width, 2400
 
   .room:nth-of-type(even) .pic h2 {
     left: auto;
-    right: -6px;
+    right: -10px;
   }
 
   .card {
@@ -146,7 +145,7 @@ const large = await getImage({ src: picture, width: Math.min(picture.width, 2400
     .room,
     .room:nth-of-type(even) {
       grid-template-columns: 1fr;
-      gap: 20px;
+      gap: 30px;
       margin-bottom: 72px;
     }
 

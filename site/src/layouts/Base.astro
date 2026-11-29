@@ -1,18 +1,15 @@
 ---
-// Every page: the head, the top bar and the footer. On the front page the
-// top bar floats over everything with inverted text, turning into the
-// colors' opposite as pictures scroll under it; over pages of text that
-// would collide with the words, so there it is a translucent bar (`solid`).
+// Every page: the head, the top bar and the footer. The top bar is
+// translucent and frosted, as in the app: inverted text there was hard to
+// read over pale pictures and collided with text (Phil, 2026-11-29).
 import '../styles/site.css';
 
 interface Props {
   title?: string;
   description?: string;
-  /** A translucent bar instead of inverted text (pages of text). */
-  solid?: boolean;
 }
 
-const { title, solid = false, description = 'Corrupt your files beautifully: edit photos with sound.' } = Astro.props;
+const { title, description = 'Corrupt your files beautifully: edit photos with sound.' } = Astro.props;
 const full = title ? `${title} · glitchRx` : 'glitchRx';
 ---
 
@@ -27,7 +24,7 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
-    <header class:list={['top', solid ? 'solid' : 'inv']}>
+    <header class="top">
       <a class="mark" href="/">glitchRx</a>
       <nav aria-label="Site">
         <a href="/#gallery">Gallery</a>
@@ -60,7 +57,7 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
     color: inherit;
   }
 
-  .top.solid {
+  .top {
     border-bottom: 1px solid var(--line);
     background: color-mix(in srgb, var(--bg) 82%, transparent);
     backdrop-filter: saturate(180%) blur(20px);

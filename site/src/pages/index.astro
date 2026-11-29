@@ -152,10 +152,15 @@ const rooms = pictures.map((p) => ({
     align-items: start;
   }
 
+  /* "Gallery" across the top edge of the first picture: above it, its foot
+     just inside. Positioned and raised so it draws over the picture (the
+     picture's frame is positioned too, and comes later). */
   .gallery-head {
+    position: relative;
+    z-index: 1;
     font-size: clamp(3rem, 11vw, 7rem);
     line-height: 1;
-    margin: 96px 0 72px;
+    margin: 96px 0 -0.3em 12px;
   }
 
   /* "Make your own" across the top edge of the last picture. */
@@ -229,7 +234,7 @@ const rooms = pictures.map((p) => ({
     }
 
     .gallery-head {
-      margin: 72px 0 56px;
+      margin-top: 72px;
     }
   }
 </style>
