@@ -1,0 +1,92 @@
+---
+// Every page: the head, the top bar and the footer. On the front page the
+// top bar floats over everything with inverted text, turning into the
+// colors' opposite as pictures scroll under it; over pages of text that
+// would collide with the words, so there it is a translucent bar (`solid`).
+import '../styles/site.css';
+
+interface Props {
+  title?: string;
+  description?: string;
+  /** A translucent bar instead of inverted text (pages of text). */
+  solid?: boolean;
+}
+
+const { title, solid = false, description = 'Corrupt your files beautifully: edit photos with sound.' } = Astro.props;
+const full = title ? `${title} · glitchRx` : 'glitchRx';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  </head>
+  <body>
+    <header class:list={['top', solid ? 'solid' : 'inv']}>
+      <a class="mark" href="/">glitchRx</a>
+      <nav aria-label="Site">
+        <a href="/#gallery">Gallery</a>
+        <a href="/#docs">Docs</a>
+        <a href="/#get">Get it</a>
+      </nav>
+    </header>
+    <slot />
+    <footer class="site">
+      <span>glitchRx 0.4.0</span>
+      <span>Free and open source (GPL-3.0)</span>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .top {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: max(14px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 14px
+      max(16px, env(safe-area-inset-left));
+    font-size: 0.92rem;
+  }
+
+  .top a {
+    color: inherit;
+  }
+
+  .top.solid {
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: saturate(180%) blur(20px);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  .mark {
+    font-family: var(--head);
+    font-size: 1.2rem;
+    margin-right: auto;
+  }
+
+  nav {
+    display: flex;
+    gap: 18px;
+  }
+
+  footer.site {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 18px;
+    border-top: 1px solid var(--line);
+    margin-top: 40px;
+    padding: 28px 16px max(40px, env(safe-area-inset-bottom));
+    color: var(--fg-dim);
+    font-size: 0.85rem;
+  }
+</style>

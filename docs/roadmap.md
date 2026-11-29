@@ -136,7 +136,15 @@ swept once. Done 2026-11-27 (D-80).
   after the effects. Brief and options round first.
 
 **After 0.4.0.**
-- **The docs and showcase site** (Astro, in `site/` in this repo, so docs
+- **The docs and showcase site**, under way on the `site` branch
+  (2026-11-29): the front page (option D of the mock-ups: the name and
+  titles in inverted text across pictures, the docs lists at the top, each
+  picture beside its setlist) and the gallery are built, and four docs pages
+  render straight from the repo's Markdown (hosting, effects, glossary,
+  what's new). Still to come: Phil's titles, setlists and wording; install,
+  first jam, setlists, `.glrx` and FAQ pages; site-specific versions of the
+  glossary and hosting pages, which are written for development; where it
+  is hosted. (Astro, in `site/` in this repo, so docs
   change in the same commit as the code; Phil, 2026-11-27): docs, a gallery with an easy
   way to add pictures, hosting, contributing, licensing, about; plus a
   glossary of Phil's words, the `.glrx` spec page, what's new, install,

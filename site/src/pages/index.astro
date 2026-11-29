@@ -1,0 +1,235 @@
+---
+// The front page: the name across a picture, the pitch, the docs lists, then
+// the gallery, each picture beside the setlist that made it.
+import { getCollection } from 'astro:content';
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import DocList, { type Doc } from '../components/DocList.astro';
+import Room from '../components/Room.astro';
+import { readSetlist } from '../lib/setlist';
+import band from '../content/gallery/boardwalk.jpg';
+import end from '../content/gallery/blue-hour.jpg';
+
+const START: Doc[] = [
+  { title: 'Install', line: 'Desktop app, server or command line', icon: 'download' },
+  { title: 'Your first jam', line: 'Open a photo, add an effect, export', icon: 'circle-plus' },
+  { title: 'Setlists', line: 'Save a look, replay it on any photo', icon: 'list-music' },
+  { title: 'Hosting', line: 'On your LAN, or for friends', icon: 'server', href: '/docs/hosting/' },
+];
+
+const REFERENCE: Doc[] = [
+  { title: 'Effects', line: 'Every effect and its settings', icon: 'audio-lines', href: '/docs/effects/' },
+  { title: 'Glossary', line: 'Jams, setlists, pulls and the rest', icon: 'book-open', href: '/docs/glossary/' },
+  { title: 'The .glrx format', line: 'What a project file holds', icon: 'file-archive' },
+  { title: "What's new", line: 'Every release, newest first', icon: 'sparkles', href: '/docs/whats-new/' },
+  { title: 'FAQ', line: 'Short answers', icon: 'circle-help' },
+];
+
+// The gallery, in order; each picture's setlist sits beside it, if any.
+const pictures = (await getCollection('gallery', ({ data }) => !data.draft)).sort((a, b) => a.data.order - b.data.order);
+const rooms = pictures.map((p) => ({
+  ...p.data,
+  jams: readSetlist(`src/content/gallery/${p.id}.setlist.toml`),
+}));
+---
+
+<Base>
+  <section class="band">
+    <Image src={band} alt="" widths={[800, 1400, 2000]} sizes="100vw" loading="eager" />
+    <h1 class="inv">glitchRx</h1>
+  </section>
+
+  <main class="wrap">
+    <section class="intro">
+      <div class="pitch">
+        <span class="label">Edit photos with sound</span>
+        <p class="tag">Corrupt your files beautifully.</p>
+        <p>
+          Run a photo's pixel data through real audio effects. Every glitch is another jam you can edit, mask, and
+          visualize in real time. Corrupt your files, with control.
+        </p>
+        <a class="btn primary" href="#get">Get it</a>
+        <a class="btn" href="/docs/whats-new/">What's new</a>
+      </div>
+      <div class="lists" id="docs">
+        <DocList label="Start here" docs={START} />
+        <DocList label="Reference" docs={REFERENCE} />
+      </div>
+    </section>
+
+    <h2 class="gallery-head inv" id="gallery">Gallery</h2>
+    <div class="rooms">
+      {rooms.map((r, i) => <Room {...r} eager={i === 0} />)}
+    </div>
+  </main>
+
+  <section class="end" id="get">
+    <div class="pic">
+      <Image src={end} alt="" widths={[800, 1400, 2000]} sizes="100vw" />
+      <h2 class="inv">Make your own</h2>
+    </div>
+    <div class="wrap">
+      <p>A small app for your own machine: a desktop app, a server for your home network, or a command line. The install guide is coming; until then, the README has the steps.</p>
+      <a class="btn" href="#docs">Read the docs</a>
+    </div>
+  </section>
+
+  <!-- The full-screen view: a tap on a gallery picture opens its large copy. -->
+  <dialog class="viewer" aria-label="Picture">
+    <img alt="" />
+    <p></p>
+  </dialog>
+</Base>
+
+<script>
+  // Open gallery pictures in the full-screen view rather than following the
+  // link (which still works without scripts). A tap anywhere, or Escape,
+  // closes it.
+  const viewer = document.querySelector<HTMLDialogElement>('dialog.viewer')!;
+  const img = viewer.querySelector('img')!;
+  const caption = viewer.querySelector('p')!;
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('a.zoom')) {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      const small = a.querySelector('img')!;
+      img.src = a.href;
+      img.alt = small.alt;
+      caption.textContent = a.dataset.title ?? '';
+      viewer.showModal();
+    });
+  }
+  viewer.addEventListener('click', () => viewer.close());
+</script>
+
+<style>
+  /* The name across the bottom edge of a picture, half on it, half off. */
+  .band {
+    position: relative;
+    height: clamp(220px, 40svh, 420px);
+  }
+
+  .band img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .band h1 {
+    --size: clamp(3.6rem, 15vw, 10rem);
+    position: absolute;
+    left: 16px;
+    bottom: calc(-0.38 * var(--size));
+    font-size: var(--size);
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .intro {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr;
+    gap: 28px;
+    padding-top: clamp(56px, 8vw, 96px);
+  }
+
+  .tag {
+    font-family: var(--head);
+    font-size: clamp(1.7rem, 3.4vw, 2.3rem);
+    line-height: 1.1;
+    margin: 4px 0 0;
+  }
+
+  .pitch p:not(.tag) {
+    color: var(--fg-dim);
+    font-size: 1.05rem;
+    margin: 10px 0 18px;
+    max-width: 26em;
+  }
+
+  .lists {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .gallery-head {
+    font-size: clamp(3rem, 11vw, 7rem);
+    line-height: 1;
+    margin: 96px 0 72px;
+  }
+
+  /* "Make your own" across the top edge of the last picture. */
+  .end {
+    margin-top: 40px;
+  }
+
+  .end .pic {
+    position: relative;
+  }
+
+  .end img {
+    width: 100%;
+    height: clamp(200px, 36svh, 380px);
+    object-fit: cover;
+  }
+
+  .end h2 {
+    position: absolute;
+    top: 0;
+    left: 16px;
+    translate: 0 -62%;
+    font-size: clamp(2.4rem, 9vw, 5.5rem);
+    line-height: 1;
+  }
+
+  .end .wrap {
+    padding-top: 24px;
+  }
+
+  .end p {
+    color: var(--fg-dim);
+    max-width: 34em;
+    margin: 0 0 16px;
+  }
+
+  .viewer {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    max-width: 96vw;
+    max-height: 96svh;
+  }
+
+  .viewer::backdrop {
+    background: rgb(0 0 0 / 0.88);
+  }
+
+  .viewer img {
+    max-width: 96vw;
+    max-height: 88svh;
+  }
+
+  .viewer p {
+    margin: 10px 0 0;
+    color: #ebdbb2;
+    text-align: center;
+    font-family: var(--head);
+  }
+
+  @media (max-width: 860px) {
+    .intro {
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .lists {
+      grid-template-columns: 1fr;
+    }
+
+    .gallery-head {
+      margin: 72px 0 56px;
+    }
+  }
+</style>
