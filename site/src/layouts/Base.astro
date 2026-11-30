@@ -21,7 +21,7 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
 // control points level with the foot and the edge, so the curve leaves the
 // foot tangent to it and meets the edge tangent too: no corner, which is
 // what makes it look grown out of the edge. Sizes in px.
-const TAB = { width: 124, depth: 62, flare: 24 };
+const TAB = { width: 124, depth: 62, flare: 34 }; // flare as in the app's tabs (2026-11-30)
 const tabPath = (w: number, h: number, s: number) => {
   const k = 0.55; // how far along the S each control point sits
   const n = (v: number) => +v.toFixed(2);
