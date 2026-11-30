@@ -249,9 +249,19 @@ select:focus {
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
+/* No spinner arrows: sliders and handles do that job, and the arrows took
+   about 15 px of a narrow box on desktop browsers, cutting values off
+   (levels' 0.99 showed as "0.9("). Firefox reads `appearance`; Chrome and
+   Safari need their own pseudo-elements. */
 input[type='number'] {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
 /* A flat select with a chevron; the grey works on both themes. */
