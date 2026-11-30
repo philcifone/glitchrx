@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/app-desktop.webp" alt="glitchRx on a computer: a glitched photo of a boardwalk through a pink forest, beside its stack of nine jams" width="880">
+  <img src="docs/images/app-desktop.webp" alt="glitchRx on a computer: rooftops glitched into hot pink, purple and teal, beside their stack of four jams" width="880">
 </p>
 
 # glitchRx (glitcharaxia)
@@ -20,7 +20,7 @@
 
 <p align="center">
   <img src="docs/images/gallery-athens.webp" alt="Lights over Athens(ville): a bare tree against a blue night sky, a lit building below, cut by streaks of colored lines" width="32%">
-  <img src="docs/images/gallery-alley.webp" alt="View from the Alley: rooftops and chimneys in hot pink, purple and teal under a red sky" width="32%">
+  <img src="docs/images/gallery-trips.webp" alt="Trips End: a boardwalk through a forest turned pink and violet, smeared sideways" width="32%">
   <img src="docs/images/gallery-commute.webp" alt="Her Commute: a figure on a subway stairwell, the tiles smeared into orange, green and magenta" width="32%">
 </p>
 
