@@ -31,11 +31,21 @@ const ADD_TAB_BEND = (3 * 0.55 * 0.55 * 46 * 46) / (2 * 34);
 const TAB = { width: 140, depth: 62 }; // as wide as the app's name tab
 const CURVE_K = 0.7;
 const flare = Math.sqrt((2 * TAB.depth * ADD_TAB_BEND) / (3 * CURVE_K * CURVE_K)); // about 49 px
-const tabPath = (w: number, h: number, s: number) => {
-  const k = CURVE_K; // how far along the S each control point sits
+// Each tab is a flat block and, at its inner end, this curve, drawn on
+// its own at a fixed size so it keeps its shape whatever the tab's width
+// (the Host it tab narrows on phones). The box is one pixel wider than
+// the curve, overlapping the flat part so no seam shows; the right tab
+// mirrors it. As in the app (hangingPath in web/src/lib/edgetab.ts).
+const curvePath = (s: number, h: number, k: number) => {
   const n = (v: number) => +v.toFixed(2);
-  return `M 0 0 L 0 ${h} L ${n(w - s)} ${h} C ${n(w - (1 - k) * s)} ${h} ${n(w - k * s)} 0 ${w} 0 Z`;
+  return `M 0 0 L 0 ${h} L 1 ${h} C ${n(1 + k * s)} ${h} ${n(1 + (1 - k) * s)} 0 ${n(s + 1)} 0 Z`;
 };
+const curve = { box: `0 0 ${(flare + 1).toFixed(2)} ${TAB.depth}`, path: curvePath(flare, TAB.depth, CURVE_K) };
+// Phones under 360 px wide (the iPhone SE) have room only for narrower
+// tabs, so a shorter curve, its control points as far along as they go
+// (k 0.9): as the app's top bar does at that width.
+const SMALL = { flare: 28, k: 0.9 };
+const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath(SMALL.flare, TAB.depth, SMALL.k) };
 ---
 
 <!doctype html>
@@ -50,17 +60,21 @@ const tabPath = (w: number, h: number, s: number) => {
   </head>
   <body>
     <header class="top" style={`--tab-w: ${TAB.width}px; --tab-h: ${TAB.depth}px; --flare: ${flare.toFixed(2)}px`}>
-      <a class="mark" href="/">
-        <svg viewBox={`0 0 ${TAB.width} ${TAB.depth}`} preserveAspectRatio="none" aria-hidden="true">
-          <path d={tabPath(TAB.width, TAB.depth, flare)} />
-        </svg>
+      <a class="tab mark" href="/">
+        <svg class="big" viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
+        <svg class="small" viewBox={curveSmall.box} preserveAspectRatio="none" aria-hidden="true"><path d={curveSmall.path} /></svg>
         <span>glitchRx</span>
       </a>
       <nav aria-label="Site">
         <a href="/#gallery">Gallery</a>
         <a href="/#docs">Docs</a>
-        <a href="/#get">Get it</a>
       </nav>
+      <!-- The name tab's mirror image, green, as the app's Export tab. -->
+      <a class="tab host" href="/#host">
+        <svg class="big" viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
+        <svg class="small" viewBox={curveSmall.box} preserveAspectRatio="none" aria-hidden="true"><path d={curveSmall.path} /></svg>
+        <span>Host it</span>
+      </a>
     </header>
     <slot />
     <footer class="site">
@@ -74,6 +88,11 @@ const tabPath = (w: number, h: number, s: number) => {
 
 <style>
   .top {
+    /* The Host it tab: as wide as the name tab where there is room, and
+       closer around its words on phones. */
+    --name-w: var(--tab-w);
+    --host-w: var(--tab-w);
+    --curve: var(--flare);
     position: fixed;
     inset: 0 0 auto;
     z-index: 20;
@@ -81,82 +100,140 @@ const tabPath = (w: number, h: number, s: number) => {
     align-items: center;
     gap: 18px;
     height: var(--bar);
-    padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    padding: env(safe-area-inset-top) calc(var(--host-w) + env(safe-area-inset-right) + 14px) 0 max(16px, env(safe-area-inset-left));
     font-size: 0.92rem;
+    color: var(--fg);
   }
 
   .top a {
     color: inherit;
   }
 
-  /* invert() turns what is behind into its negative; the tint (the text
-     color of the page, which is the negative of its background) evens out
-     busy pictures so the text stays readable. */
-  .top {
-    color: var(--bg);
-  }
-
-  /* The bar itself, on a layer behind the header's contents that starts
-     at the middle of the name's tab: nothing of it shows to the tab's left.
-     brightness() darkens the negative a step; the tint is the text color
-     dimmed toward grey, so the bar reads darker but the text keeps its
-     contrast. */
+  /* The bar itself: the cards' color, frosted, on a layer behind the
+     header's contents. It runs from the middle of one tab to the middle
+     of the other, so none of it shows beyond them. */
   .top::before {
     content: '';
     position: absolute;
-    inset: 0 0 0 calc(env(safe-area-inset-left) + var(--tab-w) / 2);
+    inset: 0 calc(env(safe-area-inset-right) + var(--host-w) / 2) 0 calc(env(safe-area-inset-left) + var(--name-w) / 2);
     z-index: -1;
-    background: color-mix(in srgb, color-mix(in srgb, var(--fg) 78%, #000) 55%, transparent);
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--card) 78%, transparent);
     /* Only the standard property: the build adds Safari's -webkit- copy
        (cssTarget in astro.config.mjs). */
-    backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
+    backdrop-filter: saturate(180%) blur(20px);
   }
 
-  /* Without backdrop filters, a plain solid negative of the page. */
-  @supports not (backdrop-filter: invert(1)) {
+  /* Without backdrop filters, the cards' color, solid. */
+  @supports not (backdrop-filter: blur(1px)) {
     .top::before {
-      background: var(--fg);
+      background: var(--card);
     }
   }
 
-  /* The name, in a dark grey tab hanging from the top edge against the
-     left side, on top of the bar and reaching 6 px below it. Its colors stay the same in light and
-     dark mode. */
-  .top .mark {
+  /* ---- The tabs: the name at the left, Host it at the right. Each hangs
+     from the top edge against its side, on top of the bar and reaching
+     6 px below it, and stretches over the safe area (home-screen mode).
+     Its words are centered on its visible body: from the screen edge to
+     the middle of its curve, about where the curve crosses the line the
+     text sits on (as in the app). */
+  .top .tab {
     position: absolute;
     top: 0;
-    left: 0;
-    width: calc(var(--tab-w) + env(safe-area-inset-left));
     height: calc(var(--tab-h) + env(safe-area-inset-top));
     padding-top: env(safe-area-inset-top);
-    /* The name centered on the tab's visible body: from the screen edge
-       to the middle of its curve, about where the curve crosses the line
-       the text sits on (as in the app). */
-    padding-left: env(safe-area-inset-left);
-    padding-right: calc(var(--flare) / 2);
     display: grid;
     align-items: center;
     justify-items: center;
-    font-family: var(--head);
-    font-size: 1.15rem;
-    color: #d5c4a1;
     filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.25));
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* Stretches over the safe area (home-screen mode) as well. */
-  .mark svg {
+  /* The flat part, up to where the curve starts... */
+  .tab::before {
+    content: '';
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    fill: #1d2021; /* the dark page background, in both modes */
+    inset: 0 var(--curve) 0 0;
+    background: var(--fill);
   }
 
-  .mark span {
+  /* ...and the curve, its own fixed size. */
+  .tab svg {
+    position: absolute;
+    top: 0;
+    left: calc(100% - var(--curve) - 1px);
+    width: calc(var(--curve) + 1px);
+    height: 100%;
+    fill: var(--fill);
+  }
+
+  .tab span {
     position: relative;
+    white-space: nowrap;
     /* Level with the nav's text, in the bar's middle. */
     margin-bottom: calc(var(--tab-h) - var(--bar) + env(safe-area-inset-top));
+  }
+
+  /* The name: the dark page background and a light grey, the same in
+     light and dark mode. */
+  .top .mark {
+    --fill: #1d2021;
+    left: 0;
+    width: calc(var(--name-w) + env(safe-area-inset-left));
+    padding-left: env(safe-area-inset-left);
+    padding-right: calc(var(--curve) / 2);
+    font-family: var(--head);
+    font-size: 1.15rem;
+    color: #d5c4a1;
+  }
+
+  /* Host it: the mirror image, in the accent, as the app's Export tab. */
+  .top .host {
+    --fill: var(--accent);
+    right: 0;
+    width: calc(var(--host-w) + env(safe-area-inset-right));
+    padding-right: env(safe-area-inset-right);
+    padding-left: calc(var(--curve) / 2);
+    color: var(--accent-fg);
+    font-weight: 600;
+  }
+
+  .host::before {
+    inset: 0 0 0 var(--curve);
+  }
+
+  .host svg {
+    left: 0;
+    transform: scaleX(-1);
+  }
+
+  .tab .small {
+    display: none;
+  }
+
+  @media (max-width: 599px) {
+    .top {
+      --host-w: 112px;
+    }
+  }
+
+  /* The smallest phones: narrower tabs, the shorter curve, a smaller
+     name, as in the app. */
+  @media (max-width: 359px) {
+    .top {
+      --name-w: 98px;
+      --host-w: 90px;
+      --curve: 28px;
+    }
+    .tab .big {
+      display: none;
+    }
+    .tab .small {
+      display: block;
+    }
+    .top .mark {
+      font-size: 0.98rem;
+    }
   }
 
   nav {
