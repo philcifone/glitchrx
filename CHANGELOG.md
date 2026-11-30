@@ -8,6 +8,30 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-30
+
+### Changed
+
+- **The top bar, as on the website.** "glitchRx" sits in a dark tab
+  hanging from the top-left corner, and Export in its green mirror image
+  at the top right; between them, a frosted bar in the cards' color. The
+  tools stay in the middle, and Settings moves beside Export. On a phone
+  the five icons spread evenly across the bar, and Export is an icon. While
+  painting a mask or a pull, the green tab is Done.
+- **Outfit for text, Courier Prime for numbers and code,** the website's
+  typefaces, with Young Serif still for headings. All are built in, as
+  before; nothing is fetched.
+
+### Fixed
+
+- Levels' values were cut off in Chrome and Safari on a computer, which
+  draw spinner arrows inside number fields. The arrows are gone.
+- The frosted bars, the rail and the dialogs were blurred only in Safari;
+  Chrome and Firefox showed them sharp. Every browser blurs them now.
+- **Security:** updated `zip` (to 9) and `cookie` (to 0.18.3), clearing nine
+  published advisories. Most concerned zip extraction, which glitchRx does
+  not use; the development gate now runs `cargo audit` to catch these.
+
 ## [0.4.0] - 2026-11-28
 
 ### Added
@@ -181,9 +205,10 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/USER/glitchrx/compare/v0.4.0...HEAD
-[0.4.0]: https://github.com/USER/glitchrx/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/USER/glitchrx/compare/v0.2.1...v0.3.0
-[0.2.1]: https://github.com/USER/glitchrx/compare/v0.2.0...v0.2.1
-[0.2.0]: https://github.com/USER/glitchrx/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/USER/glitchrx/releases/tag/v0.1.0
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/philcifone/glitchrx/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/philcifone/glitchrx/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/philcifone/glitchrx/compare/v0.2.1...v0.3.0
+[0.2.1]: https://github.com/philcifone/glitchrx/compare/v0.2.0...v0.2.1
+[0.2.0]: https://github.com/philcifone/glitchrx/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/philcifone/glitchrx/releases/tag/v0.1.0
