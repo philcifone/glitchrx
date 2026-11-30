@@ -236,9 +236,10 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
     }
   }
 
-  /* Gallery and Docs, centered on the bar as it shows: from the middle of
-     one tab's curve to the middle of the other's (Phil, 2026-11-30, as
-     the app's tools). */
+  /* Gallery and Docs, centered on phones on the bar as it shows: from the
+     middle of one tab's curve to the middle of the other's, as the app's
+     tools. On wider screens they sit at the right, by Host it (Phil,
+     2026-11-30). */
   nav {
     position: absolute;
     top: env(safe-area-inset-top);
@@ -249,6 +250,14 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
     align-items: center;
     justify-content: center;
     gap: 18px;
+  }
+
+  @media (min-width: 600px) {
+    nav {
+      justify-content: flex-end;
+      /* Clear of where the curve starts at the top. */
+      padding-right: calc(var(--curve) / 2 + 14px);
+    }
   }
 
   footer.site {
