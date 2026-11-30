@@ -30,7 +30,7 @@ rgb = "0.8"
 avif-serialize = "0.8"
 # Project files (.glrx) are zips; deflate only, through flate2's pure-Rust
 # backend. 8.x is the newest line that builds on our rust-version.
-zip = { version = "8.6", default-features = false, features = ["deflate-flate2"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 crc32fast = "1"
 tempfile = "3"
