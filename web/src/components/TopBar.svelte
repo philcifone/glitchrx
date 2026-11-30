@@ -60,7 +60,7 @@
 
   {#if drawing}
     {@const pull = !app.maskTarget}
-    <div class="middle">
+    <div class="middle editing">
       <div class="mode" role="status">
         <span class="kind">{pull ? 'Pull' : 'Mask'}</span>
         <span class="what">Jam {drawing.n}: {app.stepName(drawing.step)}{drawing.step.enabled ? '' : ' (off)'}</span>
@@ -121,11 +121,12 @@
         <button class="icon" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
           <Redo2 size={18} strokeWidth={1.75} />
         </button>
+        <!-- Beside Export on wider screens; the fifth of the row on phones. -->
+        <button class="icon settings" onclick={onsettings} title="Settings: appearance, folders" aria-label="Settings">
+          <Settings size={18} strokeWidth={1.75} />
+        </button>
       </div>
     </div>
-    <button class="icon settings" onclick={onsettings} title="Settings: appearance, folders" aria-label="Settings">
-      <Settings size={18} strokeWidth={1.75} />
-    </button>
     <!-- Export, in the name tab's mirror image, green. -->
     <button class="tab end" bind:clientWidth={endW} onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
       <svg viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
@@ -140,8 +141,8 @@
        sized for its word; the Export tab mirrors it where there is room for
        its label, and is narrower where it is an icon. */
     --bar-h: 52px;
-    --name-w: 124px;
-    --end-w: 124px;
+    --name-w: 140px;
+    --end-w: 140px;
     --safe-top: env(safe-area-inset-top);
     --safe-left: env(safe-area-inset-left);
     --safe-right: env(safe-area-inset-right);
@@ -153,11 +154,9 @@
     grid-template-columns:
       calc(var(--name-w) + var(--safe-left))
       minmax(0, 1fr)
-      auto
       calc(var(--end-w) + var(--safe-right));
     grid-template-rows: var(--bar-h);
     align-items: center;
-    gap: 4px;
     padding-top: var(--safe-top);
     /* On the bar, icons and text take the page's own background color,
        which always contrasts with the negative behind them. */
@@ -222,14 +221,17 @@
     fill: var(--fill);
   }
 
+  /* Each tab's contents are centered on its visible body: from the
+     screen edge to the middle of its curve, which is about where the
+     curve crosses the line the icons sit on. */
+
   /* The name: the dark page background and a light grey, the same in
      light and dark mode. */
-  /* Each piece in its own column, so Done (while drawing, with no
-     Settings) still sits flush right. */
   .name {
     grid-column: 1;
-    padding-left: max(16px, var(--safe-left));
-    justify-items: start;
+    padding-left: var(--safe-left);
+    padding-right: calc(var(--flare) / 2);
+    justify-items: center;
     color: #d5c4a1;
   }
 
@@ -251,13 +253,13 @@
 
   /* Export (or Done): the name tab's mirror image, in the accent. */
   .end {
-    grid-column: 4;
+    grid-column: 3;
     min-height: 0;
     border: 0;
     border-radius: 0;
     background: none;
-    padding: var(--safe-top) max(14px, var(--safe-right)) 0 0;
-    justify-items: end;
+    padding: var(--safe-top) var(--safe-right) 0 calc(var(--flare) / 2);
+    justify-items: center;
     color: var(--accent-fg);
     font-weight: 600;
     cursor: pointer;
@@ -282,6 +284,19 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+  }
+
+  /* Only the painted tab takes taps, not the empty corner above its
+     curve, which on phones lies just right of Settings. (Taps on the
+     parts still reach the button's handler.) */
+  .end {
+    pointer-events: none;
+  }
+
+  .end::before,
+  .end svg path,
+  .end .in {
+    pointer-events: auto;
   }
 
   .end:disabled {
@@ -309,8 +324,13 @@
 
   /* ---- The middle -------------------------------------------------- */
 
+  /* The tools, centered on the bar as it shows: from the middle of one
+     tab's curve to the middle of the other's. */
   .middle {
+    position: relative;
     grid-column: 2;
+    grid-row: 1;
+    margin-inline: calc(var(--flare) / -2);
     min-width: 0;
     display: flex;
     align-items: center;
@@ -332,9 +352,11 @@
     color: inherit;
   }
 
-  .settings {
-    grid-column: 3;
-    justify-self: end;
+  /* Settings sits at the bar's right end, beside Export, outside the
+     centering (on phones it joins the row instead, below). */
+  .tools .settings {
+    position: absolute;
+    right: calc(var(--flare) / 2);
   }
 
   /* While drawing: what is being drawn. The jam's name gives way first. */
@@ -394,7 +416,7 @@
      narrower tab around its icon. */
   @media (max-width: 599px) {
     header {
-      --name-w: 112px;
+      --name-w: 122px;
       --end-w: 68px;
     }
     .label {
@@ -403,43 +425,60 @@
     .mode .what {
       display: none;
     }
+    /* Too narrow for four centered tools and Settings apart: all five
+       spread evenly from curve to curve, like an iOS toolbar (Phil,
+       2026-11-30). */
+    /* Equal buttons, and the row inset by half a button's spare width,
+       so the icons themselves are evenly spaced, the gaps at the ends
+       included. */
+    header {
+      --tool-w: 38px;
+    }
+    .tools {
+      flex: 1;
+      justify-content: space-evenly;
+      gap: 0;
+      padding-inline: calc((var(--tool-w) - 18px) / 2);
+    }
+    .tools > button {
+      flex: 0 0 var(--tool-w);
+      min-width: 0;
+      padding-inline: 0;
+      justify-content: center;
+    }
+    .tools .settings {
+      position: static;
+    }
+    /* While drawing, "Mask" (or "Pull") is the first of the evenly spaced
+       items, so it keeps clear of the name tab's curve. */
+    .editing {
+      justify-content: space-evenly;
+      padding-inline: calc((var(--tool-w) - 18px) / 2);
+    }
+    .editing .tools {
+      display: contents;
+    }
   }
 
   /* Phones up to the Pro Max (430 px): tighter, still tappable. */
   @media (max-width: 429px) {
     header {
-      --name-w: 104px;
+      --name-w: 114px;
       --end-w: 64px;
-      gap: 0;
-    }
-    .name {
-      padding-left: max(12px, var(--safe-left));
     }
     .name h1 {
       font-size: 1.08rem;
-    }
-    header button.icon,
-    header button.plain {
-      min-width: 38px;
-      padding-left: 4px;
-      padding-right: 4px;
     }
   }
 
   @media (max-width: 359px) {
     header {
-      --name-w: 86px;
+      --name-w: 98px;
       --end-w: 52px;
-    }
-    .name {
-      padding-left: max(10px, var(--safe-left));
+      --tool-w: 34px;
     }
     .name h1 {
       font-size: 0.98rem;
-    }
-    header button.icon,
-    header button.plain {
-      min-width: 34px;
     }
   }
 </style>
