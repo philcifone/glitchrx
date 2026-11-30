@@ -10,6 +10,12 @@ export default defineConfig({
   server: { host: '0.0.0.0', port: 4340 },
   // No telemetry, no prefetching from other hosts: a quiet static site.
   devToolbar: { enabled: false },
+  // Astro's cache, above all the gallery's encoded images, kept out of
+  // node_modules (its usual home): `npm ci`, which `just site` runs, wipes
+  // node_modules, and every deploy then re-encoded all ~140 images from the
+  // full-size originals, minutes instead of seconds. Gitignored (.cache/);
+  // delete it to force a full re-encode.
+  cacheDir: './.cache/astro',
   vite: {
     // The app screenshots live in ../docs/images, shared with the README;
     // the dev server may read files there.
