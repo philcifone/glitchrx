@@ -1,6 +1,30 @@
+<p align="center">
+  <img src="docs/images/app-desktop.webp" alt="glitchRx on a computer: a glitched photo of a boardwalk through a pink forest, beside its stack of nine jams" width="880">
+</p>
+
 # glitchRx (glitcharaxia)
 
-Create your own glitch art from digital images through databending. Inspired by my previous workflow for glitch art: importing a photo's raw data into Audacity pixels as if they were audio, running audio effects over them (echo, reverb, delay, amplify &c.) and turning the result back into an image. This old process was arduous, non-responsive, and if one wasn't careful: destructive. I've had this idea for years now, to create a glitch-specific photo editor that uses the same effects from Audacity but with a live visual editor so you can see in real time what the distan different settings and encodings do. Previously in audacity, all you would see was a sound wave. The glitch artist would have to take a wild guess at settings, export and add the file extension, and then open in an image viewer before you could see the result. With the help of Claude, I created a photo editor to replicate this workflow but also added the features listed below to overcome hurdles I'd often run into.
+**Corrupt your photos with intention.** Edit photos with sound: run a photo's pixel data through real audio effects, and every glitch is another jam you can edit, mask and see in real time.
+
+<p>
+  <a href="https://github.com/philcifone/glitchrx/tags"><img alt="Version" src="https://img.shields.io/github/v/tag/philcifone/glitchrx?label=version&style=flat-square&labelColor=1d2021&color=79740e"></a>
+  <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-d79921?style=flat-square&labelColor=1d2021">
+  <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-458588?style=flat-square&labelColor=1d2021"></a>
+  <img alt="Rust 1.88 or newer" src="https://img.shields.io/badge/rust-1.88%2B-a89984?style=flat-square&labelColor=1d2021&logo=rust&logoColor=d5c4a1">
+  <img alt="Runs on Linux, and in the browser on any device" src="https://img.shields.io/badge/runs%20on-Linux%20%C2%B7%20any%20browser-a89984?style=flat-square&labelColor=1d2021">
+  <a href="https://glitchrx.app"><img alt="Website: glitchrx.app" src="https://img.shields.io/badge/website-glitchrx.app-79740e?style=flat-square&labelColor=1d2021"></a>
+  <a href="#beta-testers-wanted"><img alt="Beta testers wanted" src="https://img.shields.io/badge/beta%20testers-wanted-cc241d?style=flat-square&labelColor=1d2021"></a>
+</p>
+
+**[Website](https://glitchrx.app)** · **[Docs](https://glitchrx.app/docs/install/)** · **[What's new](CHANGELOG.md)** · **[Beta testing](#beta-testers-wanted)**
+
+<p align="center">
+  <img src="docs/images/gallery-athens.webp" alt="Lights over Athens(ville): a bare tree against a blue night sky, a lit building below, cut by streaks of colored lines" width="32%">
+  <img src="docs/images/gallery-alley.webp" alt="View from the Alley: rooftops and chimneys in hot pink, purple and teal under a red sky" width="32%">
+  <img src="docs/images/gallery-commute.webp" alt="Her Commute: a figure on a subway stairwell, the tiles smeared into orange, green and magenta" width="32%">
+</p>
+
+Create your own glitch art from digital images through databending. Inspired by my previous workflow for glitch art: importing a photo's raw data into Audacity as if its pixels were audio, running audio effects over them (echo, reverb, delay, amplify &c.) and turning the result back into an image. This old process was arduous, non-responsive, and if one wasn't careful: destructive. I've had this idea for years now, to create a glitch-specific photo editor that uses the same effects from Audacity but with a live visual editor so you can see in real time what the different settings and encodings do. Previously in Audacity, all you would see was a sound wave. The glitch artist would have to take a wild guess at settings, export and add the file extension, and then open in an image viewer before you could see the result. With the help of Claude, I created a photo editor to replicate this workflow but also added the features listed below to overcome hurdles I'd often run into.
 
 ### glitchRx:
 
@@ -9,9 +33,9 @@ Create your own glitch art from digital images through databending. Inspired by 
 - previews live, fast enough to use from a phone. This was developed outside of my home network on a WireGuard VPN, accessing and editing remotely was a breeze.
 - keeps your photo's size, orientation and color profile
 
-Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on
+Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.4.0; see `CHANGELOG.md`).** Three ways to use it, all from one build:
+**Status: beta (0.4.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux today; macOS planned) with the same GUI in its own window.
@@ -25,8 +49,23 @@ It reads JPEG, PNG and TIFF photos and its own project files (`.glrx`), and writ
 - The desktop app uses the system's Open and Save dialogs instead of the in-app folder browser.
 - Appearance, export format and brush settings are remembered per browser or device. Setlists are kept per machine; they are plain setlist files, so copy them to share.
 
+## Beta testers wanted
+
+glitchRx is in beta, and looking for artists to try it, break it and say what is missing: on a computer, from a phone, or on a home server. Write to **[beta@glitchrx.app](mailto:beta@glitchrx.app)**.
+
+## On a phone
+
+The same GUI, served from your own computer and opened in the phone's browser. Added to the home screen, it runs full screen like an app.
+
+<p align="center">
+  <img src="docs/images/app-phone.webp" alt="glitchRx on a phone: the photo at the top, the encoding and canvas settings and the jams in a sheet below" width="300">
+  &nbsp;
+  <img src="docs/images/app-phone-palette.webp" alt="glitchRx on a phone with the add tab pulled out: effect groups and the audio effects, echo to speed" width="300">
+</p>
+
 ## Contents
 
+- [Beta testers wanted](#beta-testers-wanted)
 - [Install](#install)
 - [Quick start](#quick-start)
 - [Using the GUI](#using-the-gui)
@@ -65,7 +104,7 @@ Distribution Node.js packages are sometimes old; if the GUI build complains, ins
 ### Build
 
 ```
-git clone <this repository's URL> glitchrx
+git clone https://github.com/philcifone/glitchrx.git
 cd glitchrx
 just build-all                       # the GUI, then the program with the GUI inside
 cp target/release/glitchrx ~/.local/bin/     # optional: put it on your PATH
@@ -393,7 +432,10 @@ Layout:
 - `crates/glitchrx-desktop`: the desktop app (Tauri), which embeds that server
 - `web/`: the Svelte GUI, embedded into the program at build time
 - `tools/`: fixture generator, contact sheets
-- `docs/`: effect reference, roadmap, hosting, macOS build, decision records
+- `docs/`: effect reference, roadmap, hosting, macOS build, decision records, README images
+- `site/`: the website, docs and gallery (Astro)
+
+The website ([glitchrx.app](https://glitchrx.app)) is built from `site/`; see `site/README.md`.
 
 `SPEC.md` describes how everything behaves and why, with every design decision dated; `VOCAB.md` defines the terms. Plans and ideas are in `docs/roadmap.md`.
 
