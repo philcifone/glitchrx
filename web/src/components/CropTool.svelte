@@ -473,7 +473,6 @@
     padding: 8px 12px 10px;
     background: var(--glass);
     backdrop-filter: saturate(180%) blur(16px);
-    -webkit-backdrop-filter: saturate(180%) blur(16px);
     border-top: var(--hairline);
   }
 

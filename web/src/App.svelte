@@ -236,7 +236,7 @@
 >
   <!-- The bars sit in clipping wrappers, so their rows can shrink to
        nothing and slide them off the screen. -->
-  <div class="bar top">
+  <div class="bar top" class:shown={!full}>
     <div class="bar-in" bind:offsetHeight={topH}>
       <TopBar onopen={open} onexport={() => exportDialog.show()} onpresets={() => presetsDialog.show()} onsettings={() => settingsDialog.show()} />
     </div>
@@ -330,6 +330,12 @@
     z-index: 2;
     display: flex;
     flex-direction: column;
+  }
+
+  /* While the top bar shows, its tabs may hang below it, over the photo
+     (TopBar.svelte); it clips again as it slides away. */
+  .bar.top.shown {
+    overflow: visible;
   }
 
   .bar.top {

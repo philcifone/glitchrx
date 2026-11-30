@@ -1,8 +1,19 @@
 <script lang="ts">
-  // Title, open, presets, undo/redo, export, settings. While a mask is
-  // being painted it becomes an edit bar, as in iOS: what is being masked,
-  // undo/redo (used constantly while painting) and Done. Nothing floats
-  // over the photo, and Open and Export wait until painting is done.
+  // The top bar, as on the site (Phil, 2026-11-30): "glitchRx" in a dark
+  // tab hanging from the top-left corner, its mirror image at the top right
+  // as the green Export button, and between them a frosted negative of
+  // what lies behind (pale in dark mode, dark in light mode). The tools sit
+  // in the middle, Settings just left of Export.
+  //
+  // While a mask or pull is being drawn it becomes an edit bar, as in iOS:
+  // what is being drawn, compare, undo and redo in the middle, and the
+  // right tab turns into Done. Open and Export wait until drawing is done.
+  //
+  // The tabs are the add tab's shape turned to hang from the top edge
+  // (docs: ~/.claude/patterns/edge-tab.md): flush against the screen's
+  // side, so only the inner end curves, in one cubic Bezier from the tab's
+  // foot up to the top edge, tangent to both. They reach a little below
+  // the bar.
   import Check from '@lucide/svelte/icons/check';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import ListRestart from '@lucide/svelte/icons/list-restart';
@@ -19,140 +30,319 @@
     onpresets,
     onsettings,
   }: { onopen: () => void; onexport: () => void; onpresets: () => void; onsettings: () => void } = $props();
+
+  /**
+   * A tab flush against the left edge, `w` wide and `h` deep, whose right
+   * end curves up to the top edge over the last `s` px. The right tab is
+   * the same path, mirrored in CSS.
+   */
+  function tabPath(w: number, h: number, s: number): string {
+    const k = 0.55; // how far along the S each control point sits
+    const n = (v: number) => +v.toFixed(2);
+    return `M 0 0 L 0 ${h} L ${w - s} ${h} C ${n(w - (1 - k) * s)} ${h} ${n(w - k * s)} 0 ${w} 0 Z`;
+  }
+
+  // One path drawn into a 100 x 100 box and stretched to each tab's size
+  // (preserveAspectRatio none) would bend the curve differently per tab, so
+  // the curve's share of the width is fixed here and the sizes live in CSS:
+  // the viewBox is the desktop tab, and narrower tabs keep its proportions.
+  const VIEW = { w: 124, h: 58, flare: 24 };
+  const path = tabPath(VIEW.w, VIEW.h, VIEW.flare);
+
+  const drawing = $derived(app.maskTarget ?? app.pullTarget);
 </script>
 
 <header>
-  {#if app.maskTarget || app.pullTarget}
-    {@const t = (app.maskTarget ?? app.pullTarget)!}
-    {@const pull = !app.maskTarget}
-    <div class="mode" role="status">
-      <h1>{pull ? 'Pull' : 'Mask'}</h1>
-      <span class="what">Jam {t.n}: {app.stepName(t.step)}{t.step.enabled ? '' : ' (off)'}</span>
-    </div>
-    <div class="actions">
-      <!-- Holding the photo paints here, so comparing has its own button. -->
-      <button
-        class="icon compare"
-        class:on={app.comparing}
-        onpointerdown={(e) => {
-          (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-          app.compare(true);
-        }}
-        onpointerup={() => app.compare(false)}
-        onpointercancel={() => app.compare(false)}
-        onlostpointercapture={() => app.compare(false)}
-        oncontextmenu={(e) => e.preventDefault()}
-        title="Hold to see the original (or hold the \ key)"
-        aria-label="Hold to see the original"
-      >
-        <!-- The disc that fills while held: a circle centred on the icon,
-             whatever shape the button's touch area is. -->
-        <span class="disc"><SquareSplitHorizontal size={18} strokeWidth={1.75} /></span>
-      </button>
-      <button class="icon" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo the last stroke (Ctrl+Z)" aria-label="Undo">
-        <Undo2 size={18} strokeWidth={1.75} />
-      </button>
-      <button class="icon" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
-        <Redo2 size={18} strokeWidth={1.75} />
-      </button>
-      <button
-        class="primary"
-        onclick={() => (pull ? app.stopPulling() : app.stopMasking())}
-        title={pull ? 'Done pulling (Enter)' : 'Done painting (Enter)'}
-        aria-label="Done"><Check size={20} strokeWidth={2} /></button
-      >
-    </div>
-  {:else}
+  <!-- The name, in its dark tab at the left. -->
+  <div class="tab name">
+    <svg viewBox="0 0 {VIEW.w} {VIEW.h}" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
     <h1>glitchRx</h1>
-    <div class="actions">
-      <button class="plain" onclick={onopen} title="Open a photo" aria-label="Open">
-        <FolderOpen size={18} strokeWidth={1.75} />
-        <span class="label">Open</span>
-      </button>
-      {#if app.config?.presets}
-        <button class="icon" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
-          <ListRestart size={18} strokeWidth={1.75} />
+  </div>
+
+  {#if drawing}
+    {@const pull = !app.maskTarget}
+    <div class="middle">
+      <div class="mode" role="status">
+        <span class="kind">{pull ? 'Pull' : 'Mask'}</span>
+        <span class="what">Jam {drawing.n}: {app.stepName(drawing.step)}{drawing.step.enabled ? '' : ' (off)'}</span>
+      </div>
+      <div class="tools">
+        <!-- Holding the photo paints here, so comparing has its own button. -->
+        <button
+          class="icon compare"
+          class:on={app.comparing}
+          onpointerdown={(e) => {
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            app.compare(true);
+          }}
+          onpointerup={() => app.compare(false)}
+          onpointercancel={() => app.compare(false)}
+          onlostpointercapture={() => app.compare(false)}
+          oncontextmenu={(e) => e.preventDefault()}
+          title="Hold to see the original (or hold the \ key)"
+          aria-label="Hold to see the original"
+        >
+          <!-- The disc that fills while held: a circle centred on the icon,
+               whatever shape the button's touch area is. -->
+          <span class="disc"><SquareSplitHorizontal size={18} strokeWidth={1.75} /></span>
         </button>
-      {/if}
-      <button class="icon" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
-        <Undo2 size={18} strokeWidth={1.75} />
-      </button>
-      <button class="icon" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
-        <Redo2 size={18} strokeWidth={1.75} />
-      </button>
-      <button class="primary" onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
-        <Download size={18} strokeWidth={2} />
-        <span class="label">Export</span>
-      </button>
-      <button class="icon" onclick={onsettings} title="Settings: appearance, folders" aria-label="Settings">
-        <Settings size={18} strokeWidth={1.75} />
-      </button>
+        <button class="icon" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo the last stroke (Ctrl+Z)" aria-label="Undo">
+          <Undo2 size={18} strokeWidth={1.75} />
+        </button>
+        <button class="icon" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+          <Redo2 size={18} strokeWidth={1.75} />
+        </button>
+      </div>
     </div>
+    <button
+      class="tab end"
+      onclick={() => (pull ? app.stopPulling() : app.stopMasking())}
+      title={pull ? 'Done pulling (Enter)' : 'Done painting (Enter)'}
+      aria-label="Done"
+    >
+      <svg viewBox="0 0 {VIEW.w} {VIEW.h}" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
+      <span class="in"><Check size={20} strokeWidth={2} /><span class="label">Done</span></span>
+    </button>
+  {:else}
+    <div class="middle">
+      <div class="tools">
+        <button class="plain" onclick={onopen} title="Open a photo" aria-label="Open">
+          <FolderOpen size={18} strokeWidth={1.75} />
+          <span class="label">Open</span>
+        </button>
+        {#if app.config?.presets}
+          <button class="icon" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
+            <ListRestart size={18} strokeWidth={1.75} />
+          </button>
+        {/if}
+        <button class="icon" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+          <Undo2 size={18} strokeWidth={1.75} />
+        </button>
+        <button class="icon" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+          <Redo2 size={18} strokeWidth={1.75} />
+        </button>
+      </div>
+    </div>
+    <button class="icon settings" onclick={onsettings} title="Settings: appearance, folders" aria-label="Settings">
+      <Settings size={18} strokeWidth={1.75} />
+    </button>
+    <!-- Export, in the name tab's mirror image, green. -->
+    <button class="tab end" onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
+      <svg viewBox="0 0 {VIEW.w} {VIEW.h}" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
+      <span class="in"><Download size={18} strokeWidth={2} /><span class="label">Export</span></span>
+    </button>
   {/if}
 </header>
 
 <style>
-  /* A translucent navigation bar, as on iOS. */
   header {
+    /* The bar, and the tabs that hang a little below it. The name tab is
+       sized for its word; the Export tab mirrors it where there is room for
+       its label, and is narrower where it is an icon. */
+    --bar-h: 52px;
+    --tab-h: 58px;
+    --name-w: 124px;
+    --end-w: 124px;
+    --safe-top: env(safe-area-inset-top);
+    --safe-left: env(safe-area-inset-left);
+    --safe-right: env(safe-area-inset-right);
+
     grid-area: top;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--pad);
-    padding: 6px 12px 6px var(--pad);
-    padding-top: max(6px, env(safe-area-inset-top));
-    border-bottom: var(--hairline);
-    background: var(--bar);
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
     position: relative;
     z-index: 2;
+    display: grid;
+    grid-template-columns:
+      calc(var(--name-w) + var(--safe-left))
+      minmax(0, 1fr)
+      auto
+      calc(var(--end-w) + var(--safe-right));
+    grid-template-rows: var(--bar-h);
+    align-items: center;
+    gap: 4px;
+    padding-top: var(--safe-top);
+    /* On the bar, icons and text take the page's own background color,
+       which always contrasts with the negative behind them. */
+    color: var(--bg);
   }
 
-  /* The title gives way first, so the buttons never leave the screen. */
-  h1 {
-    font-size: 1.3rem;
-    flex: 0 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  /* The bar itself: a layer behind the contents, from the middle of one
+     tab to the middle of the other, so none of it shows beyond them.
+     invert() turns what is behind into its negative (here mostly the
+     app's background, so the bar reads as its opposite); brightness()
+     darkens that a step, and the tint (the text color dimmed toward grey)
+     evens it out. The site's bar, exactly. */
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0 calc(var(--safe-right) + var(--end-w) / 2) 0 calc(var(--safe-left) + var(--name-w) / 2);
+    z-index: -1;
+    background: color-mix(in srgb, color-mix(in srgb, var(--fg) 78%, #000) 55%, transparent);
+    /* Only the standard property: the build adds Safari's -webkit- copy
+       (cssTarget in vite.config.ts). */
+    backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
+  }
+
+  /* Without backdrop filters, a plain solid negative of the page. */
+  @supports not (backdrop-filter: invert(1)) {
+    header::before {
+      background: var(--fg);
+    }
+  }
+
+  /* ---- The tabs ---------------------------------------------------- */
+
+  .tab {
+    position: relative;
+    align-self: start;
+    /* Up through the safe area (home-screen mode) and down past the bar. */
+    margin-top: calc(-1 * var(--safe-top));
+    height: calc(var(--tab-h) + var(--safe-top));
+    padding-top: var(--safe-top);
+    display: grid;
+    align-items: center;
+    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.25));
+  }
+
+  .tab svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* The name: the dark page background and a light grey, the same in
+     light and dark mode. */
+  /* Each piece in its own column, so Done (while drawing, with no
+     Settings) still sits flush right. */
+  .name {
+    grid-column: 1;
+    padding-left: max(16px, var(--safe-left));
+    justify-items: start;
+    color: #d5c4a1;
+  }
+
+  .name svg {
+    fill: #1d2021;
+  }
+
+  /* Level with the bar's icons, in the bar's middle rather than the tab's. */
+  .name h1,
+  .end .in {
+    position: relative;
+    margin-bottom: calc(var(--tab-h) - var(--bar-h));
+  }
+
+  .name h1 {
+    font-size: 1.15rem;
     white-space: nowrap;
   }
 
-  .mode {
+  /* Export (or Done): the name tab's mirror image, in the accent. */
+  .end {
+    grid-column: 4;
+    min-height: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    padding: var(--safe-top) max(14px, var(--safe-right)) 0 0;
+    justify-items: end;
+    color: var(--accent-fg);
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .end svg {
+    fill: var(--accent);
+    transform: scaleX(-1);
+  }
+
+  .end .in {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .end:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+
+  .end:disabled svg {
+    fill: color-mix(in srgb, var(--accent) 45%, var(--fg-dim));
+  }
+
+  .end:disabled .in {
+    opacity: 0.6;
+  }
+
+  .end:focus-visible {
+    outline: none;
+  }
+
+  .end:focus-visible svg {
+    stroke: var(--fg);
+    stroke-width: 2;
+  }
+
+  /* ---- The middle -------------------------------------------------- */
+
+  .middle {
+    grid-column: 2;
+    min-width: 0;
     display: flex;
-    align-items: baseline;
+    align-items: center;
+    justify-content: center;
     gap: 10px;
-    min-width: 0;
   }
 
-  /* While masking, the step name gives way, never the title. */
-  .mode h1 {
-    flex: none;
-  }
-
-  .what {
-    min-width: 0;
-    color: var(--fg-dim);
-    font-size: 0.95rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .actions {
+  .tools {
     flex: none;
     display: flex;
     align-items: center;
     gap: 2px;
   }
 
+  /* Icons take the bar's color, not the accent: the accent's green would
+     sit on a negative that is sometimes green too. */
+  header button.icon,
+  header button.plain {
+    color: inherit;
+  }
+
+  .settings {
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  /* While drawing: what is being drawn. The jam's name gives way first. */
+  .mode {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .kind {
+    flex: none;
+    font-family: var(--font-head);
+    font-size: 1.05rem;
+  }
+
+  .what {
+    min-width: 0;
+    opacity: 0.75;
+    font-size: 0.9rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* The compare button. Held, its disc fills at once: one change, no
      fades. A dim on press, a fade of the fill and an instant change of the
      icon's color all overlapped on iOS, and the icon showed twice, offset,
      halfway through (Phil, 2026-11-24). */
-  .actions .compare,
-  .actions .compare:active:not(:disabled) {
+  .tools .compare,
+  .tools .compare:active:not(:disabled) {
     opacity: 1;
     transition: none;
     background: none;
@@ -171,53 +361,61 @@
     color: var(--accent-fg);
   }
 
-  .actions .icon {
+  .tools .icon {
     touch-action: none;
     -webkit-touch-callout: none;
   }
 
-  .actions .primary {
-    margin: 0 6px;
-    border-radius: 999px;
-    padding: 6px 16px;
-  }
-
   /* Text labels only where there is room: tablets and desktops. Every
-     phone, up to a Pro Max at 430 px, gets icons. */
+     phone, up to a Pro Max at 430 px, gets icons, and Export becomes a
+     narrower tab around its icon. */
   @media (max-width: 599px) {
+    header {
+      --name-w: 112px;
+      --end-w: 68px;
+    }
     .label {
       display: none;
     }
-    .actions .primary {
-      padding: 6px 12px;
+    .mode .what {
+      display: none;
     }
   }
 
   /* Phones up to the Pro Max (430 px): tighter, still tappable. */
   @media (max-width: 429px) {
     header {
-      gap: 8px;
-      padding-left: 12px;
-      padding-right: 6px;
+      --name-w: 104px;
+      --end-w: 64px;
+      gap: 0;
     }
-    .actions .icon,
-    .actions .plain {
+    .name {
+      padding-left: max(12px, var(--safe-left));
+    }
+    .name h1 {
+      font-size: 1.08rem;
+    }
+    header button.icon,
+    header button.plain {
       min-width: 38px;
       padding-left: 4px;
       padding-right: 4px;
     }
-    .actions .primary {
-      margin: 0 3px;
-      padding: 6px 10px;
-    }
   }
 
-  @media (max-width: 340px) {
-    h1 {
-      font-size: 1.12rem;
+  @media (max-width: 359px) {
+    header {
+      --name-w: 86px;
+      --end-w: 52px;
     }
-    .actions .icon,
-    .actions .plain {
+    .name {
+      padding-left: max(10px, var(--safe-left));
+    }
+    .name h1 {
+      font-size: 0.98rem;
+    }
+    header button.icon,
+    header button.plain {
       min-width: 34px;
     }
   }
