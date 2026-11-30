@@ -236,9 +236,18 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
     }
   }
 
+  /* Gallery and Docs, centered on the bar as it shows: from the middle of
+     one tab's curve to the middle of the other's (Phil, 2026-11-30, as
+     the app's tools). */
   nav {
-    margin-left: auto;
+    position: absolute;
+    top: env(safe-area-inset-top);
+    bottom: 0;
+    left: calc(env(safe-area-inset-left) + var(--name-w) - var(--curve) / 2);
+    right: calc(env(safe-area-inset-right) + var(--host-w) - var(--curve) / 2);
     display: flex;
+    align-items: center;
+    justify-content: center;
     gap: 18px;
   }
 

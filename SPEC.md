@@ -632,8 +632,8 @@ format changes.
   pull edit bar.
 - **The site's bar to match (Phil, 2026-11-30).** "Get it" becomes "Host
   it" in a green tab at the right, the name tab's mirror image (the hero
-  button too; the section's anchor is `#host`). Gallery and Docs stay at
-  the right, by it. The bar takes the card color, as in the app, and
+  button too; the section's anchor is `#host`). Gallery and Docs are
+  centered on the bar, as the app's tools. The bar takes the card color, as in the app, and
   under 360 px both tabs narrow with a shorter curve.
 - **Blur in every browser.** The app's blurs (top bar, rail, palette,
   dialogs) shipped only Safari's `-webkit-backdrop-filter`: the CSS
