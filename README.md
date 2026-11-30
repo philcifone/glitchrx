@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/app-desktop.webp" alt="glitchRx on a computer: rooftops glitched into hot pink, purple and teal, beside their stack of four jams" width="880">
+  <img src="docs/images/app-desktop.webp" alt="glitchRx on a computer: rooftops glitched into hot pink, purple and teal, beside the first of its four jams, levels, open with its histogram" width="880">
 </p>
 
 # glitchRx (glitcharaxia)
