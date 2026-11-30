@@ -31,31 +31,34 @@
     onsettings,
   }: { onopen: () => void; onexport: () => void; onpresets: () => void; onsettings: () => void } = $props();
 
+  // A tab is a plain block for its flat part and, at its inner end, the
+  // curve: drawn on its own, FLARE px long whatever the tab's width, so
+  // both tabs curve alike at every screen size. (Stretching one path over
+  // the whole tab made a narrow tab's curve short and steep.)
+  const FLARE = 34; // px; the site's tab uses 24
+  const DEPTH = 58; // px, the tab's height below the safe area
+
   /**
-   * A tab flush against the left edge, `w` wide and `h` deep, whose right
-   * end curves up to the top edge over the last `s` px. The right tab is
-   * the same path, mirrored in CSS.
+   * The curve at a tab's right end, in a box FLARE + 1 wide and DEPTH
+   * deep: from the tab's foot up to the top edge, leaving the foot level
+   * and meeting the edge level (both control points lie along them), so
+   * there is no corner at either end. The extra pixel overlaps the flat
+   * part, so no seam shows between them. The right tab mirrors it in CSS.
    */
-  function tabPath(w: number, h: number, s: number): string {
+  function curvePath(s: number, h: number): string {
     const k = 0.55; // how far along the S each control point sits
     const n = (v: number) => +v.toFixed(2);
-    return `M 0 0 L 0 ${h} L ${w - s} ${h} C ${n(w - (1 - k) * s)} ${h} ${n(w - k * s)} 0 ${w} 0 Z`;
+    return `M 0 0 L 0 ${h} L 1 ${h} C ${n(1 + k * s)} ${h} ${n(1 + (1 - k) * s)} 0 ${s + 1} 0 Z`;
   }
-
-  // One path drawn into a 100 x 100 box and stretched to each tab's size
-  // (preserveAspectRatio none) would bend the curve differently per tab, so
-  // the curve's share of the width is fixed here and the sizes live in CSS:
-  // the viewBox is the desktop tab, and narrower tabs keep its proportions.
-  const VIEW = { w: 124, h: 58, flare: 24 };
-  const path = tabPath(VIEW.w, VIEW.h, VIEW.flare);
+  const curve = curvePath(FLARE, DEPTH);
 
   const drawing = $derived(app.maskTarget ?? app.pullTarget);
 </script>
 
-<header>
+<header style:--flare="{FLARE}px" style:--tab-h="{DEPTH}px">
   <!-- The name, in its dark tab at the left. -->
   <div class="tab name">
-    <svg viewBox="0 0 {VIEW.w} {VIEW.h}" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
+    <svg viewBox="0 0 {FLARE + 1} {DEPTH}" preserveAspectRatio="none" aria-hidden="true"><path d={curve} /></svg>
     <h1>glitchRx</h1>
   </div>
 
@@ -100,7 +103,7 @@
       title={pull ? 'Done pulling (Enter)' : 'Done painting (Enter)'}
       aria-label="Done"
     >
-      <svg viewBox="0 0 {VIEW.w} {VIEW.h}" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
+      <svg viewBox="0 0 {FLARE + 1} {DEPTH}" preserveAspectRatio="none" aria-hidden="true"><path d={curve} /></svg>
       <span class="in"><Check size={20} strokeWidth={2} /><span class="label">Done</span></span>
     </button>
   {:else}
@@ -128,7 +131,7 @@
     </button>
     <!-- Export, in the name tab's mirror image, green. -->
     <button class="tab end" onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
-      <svg viewBox="0 0 {VIEW.w} {VIEW.h}" preserveAspectRatio="none" aria-hidden="true"><path d={path} /></svg>
+      <svg viewBox="0 0 {FLARE + 1} {DEPTH}" preserveAspectRatio="none" aria-hidden="true"><path d={curve} /></svg>
       <span class="in"><Download size={18} strokeWidth={2} /><span class="label">Export</span></span>
     </button>
   {/if}
@@ -140,7 +143,6 @@
        sized for its word; the Export tab mirrors it where there is room for
        its label, and is narrower where it is an icon. */
     --bar-h: 52px;
-    --tab-h: 58px;
     --name-w: 124px;
     --end-w: 124px;
     --safe-top: env(safe-area-inset-top);
@@ -203,11 +205,22 @@
     filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.25));
   }
 
+  /* The flat part, up to where the curve starts... */
+  .tab::before {
+    content: '';
+    position: absolute;
+    inset: 0 var(--flare) 0 0;
+    background: var(--fill);
+  }
+
+  /* ...and the curve, its own fixed length. */
   .tab svg {
     position: absolute;
-    inset: 0;
-    width: 100%;
+    top: 0;
+    left: calc(100% - var(--flare) - 1px);
+    width: calc(var(--flare) + 1px);
     height: 100%;
+    fill: var(--fill);
   }
 
   /* The name: the dark page background and a light grey, the same in
@@ -221,8 +234,8 @@
     color: #d5c4a1;
   }
 
-  .name svg {
-    fill: #1d2021;
+  .name {
+    --fill: #1d2021;
   }
 
   /* Level with the bar's icons, in the bar's middle rather than the tab's. */
@@ -251,8 +264,18 @@
     cursor: pointer;
   }
 
+  /* The mirror image: the flat part from the right edge, the curve at
+     the left end, flipped. */
+  .end {
+    --fill: var(--accent);
+  }
+
+  .end::before {
+    inset: 0 0 0 var(--flare);
+  }
+
   .end svg {
-    fill: var(--accent);
+    left: 0;
     transform: scaleX(-1);
   }
 
@@ -267,8 +290,8 @@
     cursor: default;
   }
 
-  .end:disabled svg {
-    fill: color-mix(in srgb, var(--accent) 45%, var(--fg-dim));
+  .end:disabled {
+    --fill: color-mix(in srgb, var(--accent) 45%, var(--fg-dim));
   }
 
   .end:disabled .in {
@@ -279,9 +302,10 @@
     outline: none;
   }
 
-  .end:focus-visible svg {
-    stroke: var(--fg);
-    stroke-width: 2;
+  .end:focus-visible .in {
+    outline: 2px solid var(--accent-fg);
+    outline-offset: 4px;
+    border-radius: 6px;
   }
 
   /* ---- The middle -------------------------------------------------- */
