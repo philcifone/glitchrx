@@ -88,10 +88,10 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
 
 <style>
   .top {
-    /* The Host it tab: as wide as the name tab where there is room, and
-       closer around its words on phones. */
+    /* The Host it tab: close around its words, narrower than the name
+       tab (Phil, 2026-11-30), and closer still on phones. */
     --name-w: var(--tab-w);
-    --host-w: var(--tab-w);
+    --host-w: 116px;
     --curve: var(--flare);
     position: fixed;
     inset: 0 0 auto;
@@ -213,7 +213,7 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
 
   @media (max-width: 599px) {
     .top {
-      --host-w: 112px;
+      --host-w: 104px;
     }
   }
 
@@ -222,7 +222,7 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
   @media (max-width: 359px) {
     .top {
       --name-w: 98px;
-      --host-w: 90px;
+      --host-w: 86px;
       --curve: 28px;
     }
     .tab .big {
