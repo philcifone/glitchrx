@@ -28,7 +28,7 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
 // This tab is deeper, so its control points sit further along (k 0.7) to
 // bend as roundly over a run of about the same length.
 const ADD_TAB_BEND = (3 * 0.55 * 0.55 * 46 * 46) / (2 * 34);
-const TAB = { width: 124, depth: 62 };
+const TAB = { width: 140, depth: 62 }; // as wide as the app's name tab
 const CURVE_K = 0.7;
 const flare = Math.sqrt((2 * TAB.depth * ADD_TAB_BEND) / (3 * CURVE_K * CURVE_K)); // about 49 px
 const tabPath = (w: number, h: number, s: number) => {
@@ -49,7 +49,7 @@ const tabPath = (w: number, h: number, s: number) => {
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
-    <header class="top" style={`--tab-w: ${TAB.width}px; --tab-h: ${TAB.depth}px`}>
+    <header class="top" style={`--tab-w: ${TAB.width}px; --tab-h: ${TAB.depth}px; --flare: ${flare.toFixed(2)}px`}>
       <a class="mark" href="/">
         <svg viewBox={`0 0 ${TAB.width} ${TAB.depth}`} preserveAspectRatio="none" aria-hidden="true">
           <path d={tabPath(TAB.width, TAB.depth, flare)} />
@@ -129,10 +129,14 @@ const tabPath = (w: number, h: number, s: number) => {
     width: calc(var(--tab-w) + env(safe-area-inset-left));
     height: calc(var(--tab-h) + env(safe-area-inset-top));
     padding-top: env(safe-area-inset-top);
-    padding-left: max(16px, env(safe-area-inset-left));
+    /* The name centered on the tab's visible body: from the screen edge
+       to the middle of its curve, about where the curve crosses the line
+       the text sits on (as in the app). */
+    padding-left: env(safe-area-inset-left);
+    padding-right: calc(var(--flare) / 2);
     display: grid;
     align-items: center;
-    justify-items: start;
+    justify-items: center;
     font-family: var(--head);
     font-size: 1.15rem;
     color: #d5c4a1;
