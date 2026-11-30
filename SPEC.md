@@ -634,7 +634,9 @@ format changes.
   it" in a green tab at the right, the name tab's mirror image (the hero
   button too; the section's anchor is `#host`). Gallery and Docs are
   centered on the bar on phones, as the app's tools, and sit at the
-  right by Host it from 600 px up. The bar takes the card color, as in the app, and
+  right by Host it from 600 px up. "Make your own" becomes "Host it
+  yourself", and the Host it links land with the whole heading below
+  the bar. The bar takes the card color, as in the app, and
   under 360 px both tabs narrow with a shorter curve.
 - **Blur in every browser.** The app's blurs (top bar, rail, palette,
   dialogs) shipped only Safari's `-webkit-backdrop-filter`: the CSS
