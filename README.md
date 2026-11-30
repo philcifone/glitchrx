@@ -416,7 +416,7 @@ The raster always keeps its length, so the image keeps its dimensions. The math 
 ## Development
 
 ```
-just check        # fmt, clippy (warnings denied), all tests; or scripts/check.sh
+just check        # fmt, clippy (warnings denied), all tests, cargo audit if installed; or scripts/check.sh
 just web          # install web deps and build the GUI into web/dist
 just web-check    # svelte-check and vitest (also part of `just check` once web deps exist)
 just web-dev      # GUI with hot reload on :5173, proxying /api to `glitchrx serve` on :7878
