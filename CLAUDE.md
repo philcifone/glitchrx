@@ -2,7 +2,7 @@
 
 Operational rules for agents working on glitcharaxia. `SPEC.md` is the source of truth for behaviour, and `VOCAB.md` defines the terms.
 
-Beyond the planned phases: `docs/roadmap.md` (unscheduled ideas, RAW and macOS plans, notes for Phil) and `docs/hosting.md` (sharing it with friends or the public: steps, hardware, Cloudflare Tunnel, the public mode still to build). Keep both current when plans change.
+Beyond the planned phases: `docs/roadmap.md` (the coming releases, one section per version, then ideas without a version and the longer write-ups; a version leaves it once shipped, and the next one or two are specified in `SPEC.md` section 10) and `docs/hosting.md` (sharing it with friends or the public: steps, hardware, Cloudflare Tunnel, the public mode still to build). Keep both current when plans change.
 
 ## Gate
 

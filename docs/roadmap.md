@@ -1,147 +1,177 @@
 # Roadmap
 
-Where glitcharaxia is going after the planned phases. `SPEC.md` section 10
-holds the phases that were planned and built; this file holds everything
-else: ideas not yet scheduled, things deliberately put off, and what is
-needed before sharing the tool more widely. Updated 2026-11-30.
+Where glitcharaxia is going, release by release. Each coming version has a
+section saying what goes in it; the next one or two are specified in
+`SPEC.md` section 10, and their decisions go in its decision log. Once a
+version ships it leaves this file: what changed is in `CHANGELOG.md`, and
+why in the decision log. Ideas without a version wait under
+[Later](#later-in-no-set-order), and the longer write-ups behind several
+items are under [Reference](#reference). Updated 2026-11-30.
 
 ## Where it stands
 
-Phases 1 to 8 are built and merged into `main` (2026-11-24): the CLI, the
-web GUI and desktop app, the effects (audio-style, data, pixel and
-adjustments), masks, presets, crop, work size, picking up old edits,
-project files, and the pull effect with brushes and pins. Releases since:
-0.2.0 (crop the result), 0.2.1 (panning past the edges), 0.3.0
-(filters, mask switches and a tidier mask list, 2026-11-26) and 0.4.0
-(jams and setlists, the add tab and effect rail, six more effects,
-2026-11-28); see `CHANGELOG.md`. It runs on Phil's Arch LXC behind a Cloudflare Tunnel with
-Access, and Phil is using it for a week (from 2026-11-25), collecting notes
-before more changes.
+Released: 0.1.0 to 0.4.0 (2026-11-28; jams and setlists, the add tab and
+effect rail, six more effects). Phases 1 to 8 of the spec are built. It
+runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
+2026-11-29 the repository is public on GitHub, the site is live at
+https://glitchrx.app, and the README and the site ask for beta testers at
+beta@glitchrx.app.
 
-## Release plan (Phil, 2026-11-30)
+## 0.4.1: small fixes
 
-The order of the next releases. Details of each item live further down
-(linked); this section is the schedule. Each feature still gets a brief
-and an options round before it is built (`~/.claude/feature-design.md`).
+Spec: `SPEC.md` section 10, "0.4.1".
 
-### 0.4.1: small fixes
+- **The levels midtone field is too narrow** (Phil, 2026-11-29). On a
+  desktop, 0.99 shows as "0.9(". Seen in the README screenshot of View
+  from the Alley's levels jam.
+- **The app's fonts:** Outfit for all text but headings (Young Serif
+  stays), Courier Prime for monospace, as the site has (Phil, 2026-11-29).
+- **`cargo audit` in the gate,** to flag dependencies with published
+  security advisories.
 
-- **The levels midtone field** is too narrow (details below, under 0.4.0).
-- **The app's fonts:** Outfit and Courier Prime, as on the site (details below, under 0.4.0).
-- **`cargo audit` in the gate:** flags dependencies with published
-  security advisories. It downloads the advisory database, so it runs
-  in the gate (on this machine) and never in the app. Skipped with a note
-  when `cargo-audit` is not installed, as the web checks are without
-  `node_modules`.
+## 0.4.2: the name tab, saving and speed
 
-Crossed off: the Host check for a server without a token (Phil: not
-needed; he always uses a token, and the desktop app makes one).
+Spec: `SPEC.md` section 10, "0.4.2". From [Phil's notes of
+2026-11-28](#phils-notes-2026-11-28). Three phases, each merged on its own;
+released as 0.4.2 however large it gets (Phil: "nerd number").
 
-### 0.4.2: the name tab, saving, and speed
+1. **Saving and names** (D-93). Saving the same work again suggests the
+   same name and asks before replacing it (Replace, Keep both, Cancel),
+   instead of making `-1`, `-2`, ... every time. The ending stays
+   `-glitch` (Phil, 2026-11-30). The original is never written.
+2. **The name tab and its menu.** "glitchRx" in a static dark tab at the
+   top left, as on the site; a tap opens a menu in the add tab's style:
+   New photo, Setlists, Export As, Save, Add jam, Settings. Mock-ups
+   first.
+3. **Rendering speed.** Measure every jam first. Then keep the renders of
+   the last few work sizes (today switching 4K, 1K and back to Full throws
+   them all away), use more than one of the machine's cores where the
+   bytes cannot change, speed up the slowest effects, and only then
+   discuss sacrifices for heavy stacks. Notes for Phil, in short:
+   - Jams before the one you change are already cached, so adjustments
+     kept at the end are already cheap to tweak; a zone that keeps them
+     there waits for the measurements.
+   - Freezing ("smushing") jams into one picture gains little over the
+     cache within a session; it pays off after reopening a project and as
+     a way to lock finished work, so it comes with groups of jams (0.5.3).
 
-Three phases, in this order, all released as 0.4.2 however large it gets
-(Phil: "nerd number"). Each phase merges on its own; the tag comes at the
-end. From [Phil's notes of 2026-11-28](#phils-notes-2026-11-28).
+## 0.5.0: the FFT, and the first effects that need it
 
-**Phase 1: saving and names.** Today every export takes the next free
-name (`photo-glitch`, `photo-glitch-1`, ...), so saving the same work
-again makes a new copy each time. The rule was only ever meant to protect
-the original.
-- Proposed: the first export of a photo suggests `photo-glitch`. After
-  that, the session remembers the name it saved under, and the next
-  export suggests the same name; saving onto it asks first ("photo-glitch.tif
-  already exists. Replace it?" Replace / Cancel). A new copy only when you
-  type a new name or choose "Save as new". This is what Photoshop and GIMP
-  do: the first save asks for a name, later saves go back to the same file.
-- The original is never written, as now; the command line keeps its rule
-  (`--force` to overwrite).
-- Open question for Phil: the ending, `-glitch` (says what it is, short)
-  or `-glitchrx` (the brand). Claude leans to `-glitch`: exports carry no
-  metadata, so the name is the only label, and "glitch" tells a stranger
-  more than the brand does.
-- Changes the spec's safety rules (a decision record, and SPEC's "never
-  overwritten without --force" gains the GUI's confirmed replace).
+One shared, deterministic FFT (D-25's rules), then Filter Curve EQ
+(reusing the curves editor), Change Pitch and Paulstretch. See [More
+Audacity effects](#more-audacity-effects). Check the palette groups as
+they fill.
 
-**Phase 2: the name tab and its menu.** "glitchRx" in a dark tab at the
-top left, as on the site, static (it does not slide like the add tab).
-Tapping it opens a menu in the add tab's style ([Phil's list](#phils-notes-2026-11-28)):
-New photo, Setlists, Export As, Save (replace the current export beside
-the original, from phase 1), Add jam, Settings. Mock-ups first: what stays
-in the top bar once the menu has it all, and how it looks on a phone and
-a desktop. Replaces the "name tab in the app" idea below.
+## 0.5.1: the rest of the FFT effects
 
-**Phase 3: rendering speed.** Measure first, then fix the biggest costs.
-What is known today (2026-11-30):
-- **The engine uses one core.** This machine has 16. Many jams split
-  cleanly between threads without changing a byte: adjustments (every
-  pixel on its own), pixel effects, masks, pull, and audio effects in
-  stereo or RGB (each channel is processed alone). Audio effects in mono
-  over the whole picture cannot: each sample depends on the ones before
-  it. Those need faster code instead (chorus with 5 voices does 5 times
-  the work of one).
-- **Changing the work size throws away every cached render**
-  (`Doc::canvas` in `crates/glitchrx-serve/src/docs.rs`). Switching 4K →
-  1K → Full renders everything again from scratch. Fix: keep the caches of
-  the last two or three work sizes (memory permitting), so switching back
-  is instant.
-- **Jams before the one you change are already cached.** Edit jam 10 of
-  12 and only 10 to 12 run again. Moving a jam re-runs everything from its
-  old or new place, whichever is earlier. So Phil's "adjustment zone" (cheap
-  adjustments on top of the heavy effects) already pays off today by
-  keeping adjustments last. A zone that keeps them there could also merge
-  several adjustments into one pass over the picture (levels, curves, hsl,
-  invert and balance are all "this color becomes that color"). Worth
-  doing only if measuring shows adjustments cost much; they are probably
-  the cheapest jams.
-- **The 12-second renders** are most likely the exact render at Full size
-  after an edit early in a long stack. Options, with their sacrifices: run
-  the exact render only on request when the stack is heavy (the preview
-  stays approximate until you ask); render it in pieces so the screen
-  fills in as it goes; or work at 4K by default.
-- **How to find the rest:** time every jam (log it, and show it in the
-  status bar or on the card in a debug mode), and profile the slow ones
-  (`perf` and a flame graph show which lines of code the time goes to).
-  The modulation effects are the first suspects.
-- **"Smushing" (freezing jams into one picture)** is a real feature, and
-  the setlist could keep the jams to unfreeze later. Within a session it
-  gains little over the cache, which already keeps the picture after each
-  jam. It pays off where the cache cannot: after reopening a project
-  (stored in the `.glrx`, at the cost of a full-size picture in the file),
-  and as a way to lock finished work. It belongs with [groups of jams](#05x-the-rest-in-order)
-  (a frozen group), so it waits for 0.5.x.
+Noise Reduction (needs a "noise profile": a region of the picture, or all
+of it), Change Tempo and Sliding Stretch.
 
-### 0.5.x: the rest, in order
+## 0.5.2: ready for beta testers
 
-- **0.5.0: the FFT, and the first effects that need it.** One shared,
-  deterministic FFT (D-25 rules), then Filter Curve EQ (reusing the curves
-  editor), Change Pitch and Paulstretch ([More Audacity effects](#more-audacity-effects)).
-  Check the palette groups as they fill.
-- **0.5.1: the rest of the FFT effects.** Noise Reduction (needs a "noise
-  profile": a region of the picture, or all of it), Change Tempo and
-  Sliding Stretch.
-- **0.5.2: ready for beta testers.** [One set of setup steps](#next-round-after-the-week-of-use)
-  across the docs, checked by building a fresh Arch container from the
-  hosting guide alone; the accessibility gaps (from the 0.4.0 audit, below)
-  and a pass with VoiceOver on an iPhone; the site's about, contributing
-  and licensing pages. Could move ahead of 0.5.0 (as a 0.4.3) if testers
-  struggle to install it.
-- **0.5.3: groups of jams, and freezing.** A parent jam holding others,
-  with its own switch, mask and opacity; a group can be frozen into one
-  picture and unfrozen. A file format change (setlist version 9): full
-  design first.
-- **0.5.4: the `.glrx` format made official.** The published spec,
-  checksums and `glitchrx verify`, the version that made the file, the
-  README inside it; then registration (IANA, shared-mime-info, `file`,
-  PRONOM). Phil wants to be walked through each step
-  ([details](#the-glrx-project-file-archival-integrity-and-registration)).
-- **Later, in no set order:** several pictures (mask cutouts, then an
-  image jam, then the vocoder); data carried in pictures (brief first);
-  odd uses of ordinary tools as a batch; BMP layout; desktop keyboard
-  shortcuts; the low-priority Audacity effects.
-- **Big enough for 0.6:** 16-bit pictures (and DNG export with it).
-- **With public mode:** the Secure cookie flag and HTTPS on the LAN.
-- **Not code:** checking the prod container's hardening (an hour
-  together, before sharing it wider).
+Could move ahead of 0.5.0, as a 0.4.3, if testers struggle to install it.
+
+- **One set of setup steps across the docs.** Setting up prod from the
+  README, `docs/hosting.md` and the rest felt scattered, with steps missing
+  from each (Phil, 2026-11-25). Review every place that tells someone how
+  to build, install, serve or host it (README, `docs/hosting.md`,
+  `docs/macos.md`, `CLAUDE.md`, `justfile` comments, the CLI's own help),
+  give each step one home, and have the others link to it instead of
+  repeating it. Then walk a fresh Arch container through the hosting doc
+  from top to bottom and fix whatever is missing: packages, users and the
+  idmap, the bind mounts, the env file, the unit, the tunnel, updating and
+  rolling back.
+- **Accessibility, small gaps:** on phones the effect descriptions are only
+  tooltips, which VoiceOver does not reliably read; opening the add tab
+  from a keyboard leaves focus on the + rather than in the groups; the
+  rail's menu has no Home and End; group labels are about 11 px. And one
+  pass with real VoiceOver on an iPhone.
+- **The site's about, contributing and licensing pages.**
+- **Trimming the README:** its reference parts into the site's docs, once
+  each step has one home.
+
+## 0.5.3: groups of jams, and freezing
+
+- **Groups of jams:** a parent jam holding others, with its own on/off,
+  mask and opacity. A file format change; full design first.
+- **Freezing** ("smushing", Phil, 2026-11-28): a group rendered into one
+  picture and worked on top of, with its jams kept in the setlist so it
+  can be unfrozen. Stored in a `.glrx` it saves re-rendering after
+  reopening, at the cost of a full-size picture in the file. Designed
+  together with groups.
+
+## 0.5.4: the .glrx format made official
+
+The published spec, checksums and `glitchrx verify`, the version that made
+the file, the README inside it; then registration (IANA,
+shared-mime-info, `file`, PRONOM). Phil wants to be walked through each
+step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and-registration).
+
+## Later, in no set order
+
+- **Several pictures**, in this order: a library of mask cutouts to place
+  on other photos as a jam; an "image" jam that blends in a second photo;
+  only then tabs, linked edits or a project inside a project. Vocoder
+  waits for this.
+- **Data carried in pictures** (Phil's idea): an export carrying its
+  setlist, or any payload, in its metadata (XMP or EXIF in a JPEG, a text
+  chunk in a PNG), optionally encrypted with a passphrase of its own (not
+  the server token, or changing the token would orphan every earlier
+  picture), so it reads as noise without the key. A field of random bytes
+  shows that something is there, though not what. Hiding it in the pixels
+  themselves (steganography) survives only lossless formats and must come
+  after the effects. Brief and options round first.
+- **Odd uses of ordinary tools** as a batch: wild curves, posterize,
+  channel swaps, levels on one channel.
+- **BMP layout.** See [BMP layout](#bmp-layout).
+- **Desktop keyboard shortcuts.** See [Desktop keyboard shortcuts](#desktop-keyboard-shortcuts).
+- **The low-priority Audacity effects** and the second-priority ones not
+  yet built (vocoder, which waits for several pictures). See [More
+  Audacity effects](#more-audacity-effects).
+- **Smaller ideas.** See [Smaller ideas](#smaller-ideas).
+
+## 0.6: 16-bit pictures
+
+Big enough for a minor version of its own, with DNG export alongside. See
+[16-bit pictures](#16-bit-pictures) and [DNG export](#dng-export).
+
+## With public mode
+
+A mode for sharing beyond a close circle, with separate sessions and no
+access to the server's files (`docs/hosting.md`). See [Public
+hosting](#public-hosting).
+
+- **The Secure cookie flag** once the page is served over HTTPS (behind the
+  tunnel): set it when the request came in over HTTPS
+  (`X-Forwarded-Proto`). With public mode.
+- **HTTPS on the LAN,** if the tunnel goes: a certificate the phones trust
+  (Caddy with its own CA installed on them, `mkcert`, or Tailscale's
+  `tailscale serve`). Brings the share sheet back in place of the save
+  viewer (D-92) and allows the Secure cookie flag. Setup, not code.
+
+## Before sharing more widely (not code)
+
+- **Check the container's hardening** on the box: an unprivileged LXC, the
+  unit's sandboxing (section 8.4 of `docs/hosting.md`), write access to
+  the glitch dataset only. An hour with Phil.
+- Decide how friends will reach it: the desktop app (see
+  [macOS](#macos-build-for-friends)) or a hosted page (see
+  `docs/hosting.md`).
+
+## Crossed off
+
+- **A Host check for a server started without a token** (DNS rebinding).
+  Phil, 2026-11-30: not needed; he always uses a token, and the desktop
+  app makes one.
+- **App icon.** Phil likes it (2026-11-23). Revisit only when he wants to
+  play with it again.
+- **Recipe work size.** Built in Phase 5b (D-48).
+- **Several hsl color ranges at once.** Built after Phase 6 (D-57).
+- **A histogram in the levels editor.** Built as the classic levels view (D-60).
+
+## Reference
+
+The longer write-ups behind items above.
 
 ### Phil's notes 2026-11-28
 
@@ -168,200 +198,35 @@ In Phil's words, lightly tidied; the plan above answers them.
   "smushing" to flatten the picture and work from that, with the jams kept
   in the TOML to recreate and ungroup it later.
 
-## Next round (after the week of use)
+### The docs and showcase site
 
-Agreed on 2026-11-25, to be done together with Phil's notes from the week.
-
-- **Keep the token off the command line and out of the journal.** Done
-  (D-77, 2026-11-27): `GLITCHRX_TOKEN` or `--token-file`, masked in the
-  startup lines. Prod: drop `--token=...` from the unit and change the
-  token once (`docs/hosting.md` 8.5).
-- **One set of setup steps across the docs.** Setting up prod from the
-  README, `docs/hosting.md` and the rest felt scattered, with steps missing
-  from each (Phil, 2026-11-25). Review every place that tells someone how
-  to build, install, serve or host it (README, `docs/hosting.md`,
-  `docs/macos.md`, `CLAUDE.md`, `justfile` comments, the CLI's own help),
-  give each step one home, and have the others link to it instead of
-  repeating it. Then walk a fresh Arch container through the hosting doc
-  from top to bottom and fix whatever is missing: packages, users and the
-  idmap, the bind mounts, the env file, the unit, the tunnel, updating and
-  rolling back.
-
-## 0.4.0 (Phil's notes from the week, agreed 2026-11-27)
-
-On branch `token-and-rename` so far: the token (D-77), the file format
-names (D-78), how to say `.glrx` ("glerks"), and Add mask (below).
-
-**Names (Phil's, settled 2026-11-27).** Only what people see changes;
-the code keeps its names, and VOCAB.md maps one to the other.
-- **Steps become jams** ("jamming" the picture).
-- **Recipes become setlists**, and the Presets sheet becomes Setlists.
-  The top bar's bookmark becomes Lucide's `list-restart`.
-- **Projects stay projects.** (`.glrx` is said "glerks"; no other use of
-  the word.)
-- **In the file:** setlists say `format = "glitchrx-setlist"` (D-78's
-  `glitchrx-recipe` never shipped) and write each jam as `[[jam]]`; both
-  older forms (`glitcharaxia-recipe`, `[[step]]`) still read.
-- **Command line:** new flags (`--setlist`, `--save-setlist`, ...) with the
-  old ones kept as hidden aliases.
-- **Sweep:** every label, tooltip, aria label, notice and server error
-  message, the README and the CLI help. A test that fails on a leftover
-  "step" or "recipe" in user-facing text.
-- **Done 2026-11-27 (D-79).** Also renamed, since people open them: the
-  `.setlist.toml` beside exports, `setlist.toml` inside a `.glrx`, and the
-  server's `setlists` folder (moved from `presets` on first start).
-
-**Icons across the app** (Claude builds, Phil reviews): a check for Done,
-a floppy disk (Lucide `save`) for Save, an X for Cancel. Each keeps its
-name in a tooltip and an aria label. After the rename, so the labels are
-swept once. Done 2026-11-27 (D-80).
-
-**Tweaks.**
-- Done: the mask section's button reads "Add mask", and the venetian
-  mask beside it is gone (the step header's does the same job).
-
-**Features** (brief and an options round each, per
-`~/.claude/feature-design.md`):
-- **Editing the jam list is a focus mode on phones** (done 2026-11-27,
-  D-81, on desktop too). The Encoding and
-  Canvas cards hide; a pinned bar at the top of the pane holds "Jams" and
-  a check to finish. A check also goes at the bottom, left of the dice,
-  copy and trash.
-- **Renaming jams** (done 2026-11-27, D-82). A jam can have its own name; in edit mode the
-  effect's name shows under it in grey. One optional field in the file.
-- **The export bar moves to the top** (done 2026-11-27, D-85), where "Rendering..." shows, with a
-  floppy disk and a trash can in place of the words. **Cancel**, and a
-  **progress bar**: per jam ("jam 3 of 7"), then an indeterminate bar
-  while encoding. An AVIF encode cannot be stopped once started; cancel
-  then discards the result when it finishes.
-- **More info on encodings and effects** (done 2026-11-27, D-83), behind
-  the More info chevron: what each encoding was for (mu-law and A-law were telephone
-  companding), and what the effect would do to sound. Claude drafts the
-  text, Phil edits; only where it earns its place.
-
-**Effects.**
-- **Invert gains color modes** (done 2026-11-27, D-84; Phil: into the existing invert, all of
-  them, top priority): GIMP's invert, linear invert (in linear light),
-  value invert (HSV), hue invert (rotate 180 degrees), saturation invert,
-  lightness invert keeping the color (LAB L), solarize (invert above a
-  threshold), and per-channel invert. Today's invert stays the default
-  mode, byte for byte.
-- **Audacity effects, the half without an FFT** (done 2026-11-28, D-89):
-  Tremolo, Ring modulation, Flanger, Chorus, Generate Noise, Generate
-  Tone. Their icons are provisional until Phil picks.
-- **The palette reorganization** (done 2026-11-28): the add tab on phones
-  (D-86), the effect rail on desktops (D-87), and six groups with a new
-  Modulation (D-89). Revisit as the FFT effects arrive.
-
-**From the 0.4.0 audit (2026-11-28; D-90 fixed the two urgent ones).**
-- **A server started without a token** has no other guard. A web page can
-  reach it through the browser by DNS rebinding and read the library.
-  Refuse requests whose `Host` is not the machine's own name or address
-  when there is no token, and warn when binding beyond 127.0.0.1 without
-  one. **Crossed off** (Phil, 2026-11-30: not needed; he always uses a
-  token, and the desktop app makes one).
-- **HTTPS on the LAN,** if the tunnel goes: a certificate the phones trust
-  (Caddy with its own CA installed on them, `mkcert`, or Tailscale's
-  `tailscale serve`). Brings the share sheet back in place of the save
-  viewer (D-92) and allows the Secure cookie flag. Setup, not code.
-- **The Secure cookie flag** once the page is served over HTTPS (behind the
-  tunnel): set it when the request came in over HTTPS
-  (`X-Forwarded-Proto`). With public mode.
-- **`cargo audit` in the gate**, to flag dependencies with security fixes. In 0.4.1.
-- **Check the container's hardening** on the box: an unprivileged LXC, the
-  unit's sandboxing (section 8.4 of `docs/hosting.md`), write access to
-  the glitch dataset only. An hour with Phil.
-- **Accessibility, small gaps:** on phones the effect descriptions are only
-  tooltips, which VoiceOver does not reliably read; opening the add tab
-  from a keyboard leaves focus on the + rather than in the groups; the
-  rail's menu has no Home and End; group labels are about 11 px. And one
-  pass with real VoiceOver on an iPhone.
-- **Data carried in pictures** (Phil's idea): an export carrying its
-  setlist, or any payload, in its metadata (XMP or EXIF in a JPEG, a text
-  chunk in a PNG), optionally encrypted with a passphrase of its own (not
-  the server token, or changing the token would orphan every earlier
-  picture), so it reads as noise without the key. A field of random bytes
-  shows that something is there, though not what. Hiding it in the pixels
-  themselves (steganography) survives only lossless formats and must come
-  after the effects. Brief and options round first.
-
-**0.4.1 (or 0.5.0): the app's fonts.** Outfit for all text but headings
-(Young Serif stays), Courier Prime for monospace, as the site already has
-(Phil, 2026-11-29). Self-hosted like Young Serif (`@fontsource-variable/outfit`,
-`@fontsource/courier-prime`); `--font` in `web/src/app.css`, and the two
-monospace stacks (app.css, MoreInfo.svelte). Check the smallest labels on a
-phone (rail and add-tab labels, column titles at 0.62rem): Outfit may need
-a size or weight nudge where SF Pro was tuned for them. Then update SPEC
-and the GUI design rule in CLAUDE.md.
-
-**0.4.1: the levels midtone field is too narrow** (Phil, 2026-11-29). On a
-desktop, the gamma box between the input sliders' black and white numbers
-cuts its value off: 0.99 shows as "0.9(". Seen in the README screenshot
-of View from the Alley's levels jam. The field is the middle `input.num`
-in `web/src/components/LevelsField.svelte`; size it for four characters
-(`1.00`, `0.99`, `10.0`) like its neighbors, check the same row on a phone,
-and look for other number fields that are too narrow while there.
-
-**0.4.2 phase 2: the site's name tab in the app.** The site shows
-"glitchRx" in a dark grey tab hanging from the top edge, over the
-translucent bar (the edge tab's outline turned on its side; `TAB` and
-`tabPath` in `site/src/layouts/Base.astro`). Scheduled with its menu in
-the [release plan](#042-the-name-tab-saving-and-speed) (2026-11-30).
-
-**After 0.4.0.**
-- **The docs and showcase site** (Astro, in `site/` in this repo, so docs
-  change in the same commit as the code; Phil, 2026-11-27). Under way on
-  the `site` branch (2026-11-29):
-  - **Built:** the front page (option D of the mock-ups: the name and
-    titles in inverted text across pictures, the docs lists at the top);
-    the gallery, each photo with its versions in a filmstrip, press and hold
-    for the original, and setlist cards that show jam names with the
-    settings on demand; every docs page (install, first jam, setlists,
-    hosting, glossary, `.glrx` and FAQ written for readers in
-    `site/src/content/guide`; effects and what's new straight from the
-    repo). Pictures are served as AVIF, whose full-resolution color keeps
-    glitch texture that WebP smears.
-  - **The gallery's projects** (a folder per photo of drop-in `.glrx`
-    files, rendered at build time) are gitignored, being 9 to 33 MB each,
-    and live only in `site/src/content/gallery/PHOTO/` on this machine:
-    the site is built here and only `site/dist` (plain files) goes out, so
-    the projects never travel (decided 2026-11-29). Not in git means not
-    backed up by git: they need this machine's own backups.
-  - **Merged into main and live** at https://glitchrx.app (2026-11-29):
-    its own container, nginx and a Cloudflare Tunnel (`docs/hosting.md`
-    section 9), published with `just site-deploy`. The README has badges
-    and screenshots (`docs/images/`, shared with the site), and both call
-    for beta testers at beta@glitchrx.app. **Still to come:** about,
-    contributing and licensing pages (0.5.2).
-- **0.5:** the shared FFT and the effects that need it (Change Pitch,
-  Paulstretch, Noise Reduction, Filter Curve EQ, Change Tempo, Sliding
-  Stretch).
-- **Groups of jams:** a parent jam holding others, with its own on/off,
-  mask and opacity. A file format change; full design first.
-- **Several pictures**, in this order: a library of mask cutouts to place
-  on other photos as a jam; an "image" jam that blends in a second photo;
-  only then tabs, linked edits or a project inside a project. Vocoder
-  waits for this.
-- **Odd uses of ordinary tools** as a batch: wild curves, posterize,
-  channel swaps, levels on one channel.
-
-## For Phil before sharing
-
-- **Rewrite the README in your own voice.** Done (2026-11-29): your intro,
-  a screenshot, gallery pictures, badges and the beta call at the top; the
-  reference parts below. Trimming the reference into the site's docs is
-  still open (0.5.2 covers the setup steps).
-- Decide how friends will reach it: the desktop app (see
-  [macOS](#macos-build-for-friends)) or a hosted page (see
-  `docs/hosting.md`).
-
-## Candidates for the next phase
-
-Unscheduled; pick any.
+Astro, in `site/` in this repo, so docs change in the same commit as the
+code (Phil, 2026-11-27). Built 2026-11-29:
+- **Built:** the front page (option D of the mock-ups: the name and
+  titles in inverted text across pictures, the docs lists at the top);
+  the gallery, each photo with its versions in a filmstrip, press and hold
+  for the original, and setlist cards that show jam names with the
+  settings on demand; every docs page (install, first jam, setlists,
+  hosting, glossary, `.glrx` and FAQ written for readers in
+  `site/src/content/guide`; effects and what's new straight from the
+  repo). Pictures are served as AVIF, whose full-resolution color keeps
+  glitch texture that WebP smears.
+- **The gallery's projects** (a folder per photo of drop-in `.glrx`
+  files, rendered at build time) are gitignored, being 9 to 33 MB each,
+  and live only in `site/src/content/gallery/PHOTO/` on this machine:
+  the site is built here and only `site/dist` (plain files) goes out, so
+  the projects never travel (decided 2026-11-29). Not in git means not
+  backed up by git: they need this machine's own backups.
+- **Merged into main and live** at https://glitchrx.app (2026-11-29):
+  its own container, nginx and a Cloudflare Tunnel (`docs/hosting.md`
+  section 9), published with `just site-deploy`. The README has badges
+  and screenshots (`docs/images/`, shared with the site), and both call
+  for beta testers at beta@glitchrx.app. **Still to come:** about,
+  contributing and licensing pages (0.5.2).
 
 ### 16-bit pictures
 
-**Phil wants this** (2026-11-26). It stays here until it is scheduled.
+**Phil wants this** (2026-11-26). Scheduled as 0.6 (2026-11-30).
 
 **What it is.** Today every picture is 8 bits per color channel (256
 levels) inside the tool. 16-bit TIFFs and PNGs already open, but they are
@@ -594,16 +459,6 @@ details before the first one goes.
   (about 0.4 s a frame for 40 strokes on a 12 MP photo). Each small step of
   a stroke reads the map as it was and writes afterwards, so its rows can
   be shared out between threads without changing a byte.
-
-## Done or crossed off
-
-- **App icon.** Phil likes it (2026-11-23). Revisit only when he wants to
-  play with it again.
-- **Recipe work size.** Built in Phase 5b (D-48).
-- **Several hsl color ranges at once.** Built after Phase 6 (D-57).
-- **A histogram in the levels editor.** Built as the classic levels view (D-60).
-
-## Future (after the tool is shared)
 
 ### RAW import
 

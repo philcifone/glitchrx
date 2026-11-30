@@ -97,6 +97,7 @@ Decisions from earlier versions keep their numbers. Superseded ones say so.
 | D-82 | **A jam can have its own name** (Phil, 2026-11-27) | In Edit mode a selected jam shows a pencil beside its name; it turns the name into a text field, a plain fill with no outline and no grey effect name until the name is kept (Enter or leaving the field keeps it, Escape drops it, a blank name goes back to the effect's). The name shows in place of the effect's on the card, in Edit mode and in the mask and pull bars, with the effect's label (`echo-1`) beside it in grey on the card and under it in Edit mode. Stored as `name` on the `[[jam]]` (at most 60 characters, one line), setlist version 10, written only when some jam has a name (D-70's oldest-version rule). The name is left out of what is sent for a render, so renaming never re-renders; it is kept in saved setlists, projects and the setlist saved beside an export, and renaming a jam of a setlist group counts as modifying it. |
 | D-83 | **More info on every jam** (Phil, 2026-11-27) | Each jam card has a More info toggle under its settings, closed by default, with the effect's summary and write-up (the same text as `docs/effects.md`, names in backticks set as code) and, for effects from Audacity, which one. The Encoding card's More info adds where the encoding comes from in audio (ulaw and alaw are telephone companding) and a sentence on what an encoding is. Toggleable everywhere, so nothing grows unless asked. |
 | D-84 | **Invert gains color modes** (Phil, 2026-11-27) | Invert has a `mode`: `samples` (the default, today's Audacity invert, byte for byte, so the version stays 2), `negative` (GIMP's Invert, 255 minus each value), `linear` (inverted in linear light), `value` (HSV value; hue and saturation kept), `hue` (turned 180 degrees: `max + min - c` per channel), `saturation` (HSL), `lightness` (CIELAB L; a and b kept) and `solarize` (values at or above `threshold`, 0 to 255, default 128). `channel` (rgb, red, green, blue, as levels and curves have) limits `negative`, `linear` and `solarize`; it is the per-channel invert. The color modes work on whole pixels: the encoding and channels do not apply, and their bands start on pixel boundaries (an effect can say it works on pixels per step, `Effect::on_pixels`, beside its group). In the GUI the mode is a dropdown; Channel shows only for the three modes it limits and Threshold only for solarize, and in a color mode the Encoding and Channels pickers give way to "Color modes work on whole pixels: Encoding doesn't apply." More info gives the general line and then the note for the mode picked (each mode's note lives with the effect as a `ChoiceNote`, so the reference lists them all); "In Audacity" shows only for `samples`. Phil picked short plain mode names, a Channel setting over three extra modes, a Threshold slider, and hiding the pickers. All in basic `f64` operations (D-25): sRGB curves by table and search, cube roots by Newton's method. |
+| D-93 | **Saving again keeps the name** (Phil, 2026-11-30; planned for 0.4.2, not yet built) | Exports kept taking the next free name (`photo-glitch`, `photo-glitch-1`, ...), so saving the same work again made a new copy every time; the rule was only meant to protect the original. (1) The ending stays `-glitch` (Phil chose it over `-glitchrx`: exports carry no metadata, so the name is their only label, and it says what the file is). (2) In the GUI, a new photo's first export suggests `NAME-glitch`; after that, the open photo remembers the name it was last saved under, and Export suggests that again. (3) Saving onto a name that is taken asks first: **Replace**, **Keep both** (the next free `-N`, today's behavior) or **Cancel**. Replace also replaces the `.setlist.toml` beside it. (4) The open photo's own file is never offered or replaced: a photo that is itself `photo-glitch.tif` suggests `photo-glitch-1`. Inputs are never written, as before. (5) The command line is unchanged: automatic names continue the sequence, and only `--force` overwrites. Section 13 gains the GUI's confirmed replace when this is built. |
 | D-92 | **The save viewer** (Phil, 2026-11-28, option A of three) | Browsers give the share sheet (Web Share) only to secure contexts, so over plain HTTP on the LAN a phone fell back to a download, which in the home-screen app opens the file in place with only a swipe back. Now a touch device without the share sheet keeps the export's download link as the waiting export, and the floppy disk opens it in a full-screen viewer (`SaveViewer.svelte`, a modal `<dialog>`): the file name, the export fit to the screen, "Press and hold the picture to save it to Photos" (the browser saves the file it loaded, the full export, so nothing is downscaled), and **Download file** (the old download) for Files or when the picture cannot show. States: a spinner while it loads; "can't show it here" when the browser cannot draw it (too large, or TIFF outside Safari); "no longer on the server" when the ten-minute link has gone (a HEAD answering 404), which also clears the waiting export. The X and Escape close it and focus returns to Save; the export stays waiting until discarded. HTTPS (the tunnel) keeps the share sheet; desktops download as before. Rejected: the export in the bottom panel (smaller), or in the stage (its long press would fight the stage's gestures). HTTPS on the LAN would make it unused again (roadmap). |
 | D-91 | **Column titles and three icons** (Phil, 2026-11-28) | The palette's columns get small grey titles, **Type** over the groups and **Effect** over the effects: on the phone's add tab, over each column; on the desktop, over the rail (which had none, D-87) and as the menu's heading in place of the group's name. Icons: Adjust becomes Lucide's `aperture` (was `contrast`), Modulation `chart-bell-curve` (was `waves`, which the low-pass filter also uses), and curves a tone curve of its own (`CurvesIcon.svelte`): Lucide's `chart-spline` axes with a photo editor's S curve in place of its wandering line, built on Lucide's `Icon` so it takes the same props. |
 | D-90 | **Before 0.4.0: a pixel limit, and the add tab under focus** (Phil, 2026-11-28, from a security and accessibility audit) | (1) A file's header can claim a picture far larger than the file (a decompression bomb: a few MB of near-blank JPEG or PNG claiming 65,000 pixels a side, 13 GB decoded), and nothing checked before decoding. Now `codec` refuses more than `MAX_PIXELS` (200 megapixels, about 600 MB decoded) from the header's size, for JPEG, PNG and TIFF, on every path: uploads, projects, thumbnails, the CLI and the desktop app. Medium-format cameras make about 100 MP. Public mode may set a lower budget (`docs/hosting.md`). (2) The add tab tucked away 4 s after showing even with a keyboard's or screen reader's focus on it. Now focus that is `:focus-visible` holds it out (a tap's focus is not, or a tapped + on Android would stay), and the usual 4 s pause starts when focus leaves; Escape leaves it out while focus is on the tab. Other findings went to the roadmap. |
@@ -589,6 +590,130 @@ Section 8.2. Each part ends green and usable:
 Phil's answers (2026-11-24): hard `pixels` sampling by default; only the pull tool for now.
 
 Effort: a little larger than Phase 7; the GUI mode is most of it, and it reuses the mask painter's gestures. 8d is small and independent, so it can go first.
+
+### 0.4.1: small fixes (planned with Phil, 2026-11-30)
+
+Three independent parts, each its own commit; a patch release, so no
+format changes.
+
+- **The levels midtone field.** On a desktop the gamma box between the
+  input slider's black and white numbers cuts its value off (0.99 shows as
+  "0.9("). The middle `input.num` in `web/src/components/LevelsField.svelte`
+  gets room for four characters (`0.99`, `1.00`, `10.0`), like its
+  neighbors. Check the row on a phone (390 px) and a desktop, and sweep
+  the other number fields for the same fault (curves points, hsl, balance,
+  the parameter boxes beside sliders). Done when every number field shows
+  its longest value whole at both widths.
+- **The app's fonts** (Phil, 2026-11-29). Outfit for all text but headings
+  (Young Serif stays), Courier Prime for monospace, as on the site.
+  Self-hosted from `@fontsource-variable/outfit` and
+  `@fontsource/courier-prime` and embedded in the binary like Young Serif;
+  `--font` in `web/src/app.css` and the two monospace stacks (`app.css`,
+  `MoreInfo.svelte`). Outfit is wider than SF Pro at the same size, so
+  check the smallest labels on a phone (the rail and add tab labels, the
+  column titles at 0.62rem, segmented controls, the status bar) and nudge
+  size or weight where they crowd; a layout that no longer fits is a
+  design question for Phil, not a CSS squeeze. Then update the GUI design
+  rule in `CLAUDE.md` and the README's privacy line, which says body text
+  uses the system font.
+- **`cargo audit` in the gate.** `scripts/check.sh` and `just check` run
+  `cargo audit` after the tests when it is installed (`pacman -S
+  cargo-audit` or `cargo install cargo-audit`), and print a note and carry
+  on when it is not, as the web checks do without `node_modules`. It fails
+  on published vulnerabilities; "unmaintained" and similar warnings are
+  printed but do not fail the gate. It downloads the advisory database,
+  which is fine for a development tool; the app still makes no network
+  calls.
+- **Release.** The CHANGELOG entry and the version in `Cargo.toml`,
+  `web/package.json`, `package-lock.json` (two places), `tauri.conf.json`
+  and the site's footer (`site/src/layouts/Base.astro`). Tag `v0.4.1`
+  once Phil has merged it.
+
+Effort: small; a day at most, most of it the font check on a phone.
+
+### 0.4.2: the name tab, saving and speed (planned with Phil, 2026-11-30)
+
+From Phil's notes of 2026-11-28 (`docs/roadmap.md`). Three phases, each
+merged on its own once Phil has tried it; the release is 0.4.2 however
+large it grows (Phil). Phases 2 and 3 each start with a brief and an
+options round.
+
+**Phase 1: saving and names (D-93).**
+- The open photo remembers its export name in the session (the server's
+  document, so every device editing it agrees; lost when the photo is
+  closed or the server restarts). Set by every successful save: Save next
+  to original, Save As, and a download (the name typed).
+- Export's Name suggests it; with none yet, `NAME-glitch` (or the
+  project's name for a picture from a project, as now), skipping the open
+  photo's own file name.
+- Saving onto a taken name (picture, its setlist, or a project as a new
+  file) opens a confirmation: "photo-glitch.tif already exists." with
+  Replace, Keep both and Cancel. Replace overwrites it and the
+  `.setlist.toml` beside it; Keep both saves under the next free `-N` and
+  remembers that name; Cancel saves nothing. Never offered for the open
+  photo's own file, or for a file outside the folders the server may
+  write. The server checks again when it writes (the file may have
+  appeared since).
+- The desktop app's system Save dialog already asks before replacing; it
+  only gains the suggested name.
+- The command line does not change.
+- Tests: a second save suggests the same name; Replace writes over an
+  earlier export and its setlist; Keep both writes `-1`; the open photo's
+  file is never replaced (also through a symlink or hard link, as the
+  safety rules test today); the name survives switching photos and back
+  within the store's limit of open photos.
+
+**Phase 2: the name tab and its menu.**
+- "glitchRx" in the top bar becomes a static dark tab at the left edge,
+  as on the site (`#1d2021`, text `#d5c4a1`, one curve on the right; the
+  site's `TAB` and `tabPath` in `site/src/layouts/Base.astro`). It does
+  not slide.
+- A tap opens a menu in the add tab's style, with Phil's list: New photo
+  (today's Open), Setlists, Export As, Save (to the remembered export
+  name, from phase 1; before the first export it acts as Export As), Add
+  jam, Settings. A keyboard opens it with Enter or Space; arrows move,
+  Escape closes; it is announced as a menu.
+- For the options round: what leaves the top bar once the menu holds it
+  all (undo and redo stay in reach); whether Add jam earns a place beside
+  the add tab and the rail; how the tab and menu look on a phone and a
+  desktop, in light and dark; a keyboard shortcut for Save.
+
+**Phase 3: rendering speed.** Measure, then fix the biggest costs, without
+changing a byte of any output (golden hashes unchanged, no effect
+`VERSION` bumps) unless Phil agrees to one.
+- **3a Measure.** A timing per jam in the server's debug log and, behind a
+  setting, beside each jam card; a benchmark (`cargo test --release
+  speed -- --ignored`, like pull's) over a procedural 24 MP picture and a
+  12-jam setlist that includes the modulation effects, at Full and 4K;
+  a flame graph of the slowest jams. Record the baseline here before 3b.
+- **3b Keep renders across work sizes.** Today a new framing (work size
+  or crop) drops every cached render (`Doc::canvas` in
+  `crates/glitchrx-serve/src/docs.rs`). Keep the canvas and both caches
+  for the last three framings, within the memory budget (evicting the
+  oldest first), so switching back to a work size shows its render at
+  once.
+- **3c Threads.** Split work across cores where the bytes cannot change:
+  adjustments and pixel effects by rows, masks, pull's displacement map
+  (see the roadmap's smaller ideas), and audio effects in stereo or RGB
+  by channel. Mono audio effects run over one stream of samples, each
+  depending on the last, and stay on one core. Tests: every effect's
+  output with threads equals its output on one thread, byte for byte, at
+  several sizes; the golden hashes pass unchanged.
+- **3d The slowest effects.** Whatever 3a finds at the top (the modulation
+  effects are the first suspects): faster code with the same bytes, or a
+  proposal to Phil where a faster version would change the look.
+- **3e Exact renders on heavy stacks.** Only if 3b to 3d leave the exact
+  render too slow: an options round on the sacrifices (render the exact
+  view only on request above a time limit, render it in pieces as it
+  goes, or a smaller default work size).
+- Done when 3a's benchmark is rerun and reported against the baseline.
+
+Not in 0.4.2: freezing ("smushing") jams into one picture waits for
+groups of jams (0.5.3), and an adjustment zone waits for 3a's numbers.
+
+Effort: large for a patch release. Phase 1 is small to medium; phase 2
+medium, most of it the options round; phase 3 medium to large, depending
+on 3a.
 
 ### Parked
 
