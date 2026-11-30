@@ -1,7 +1,7 @@
 /* glitchrx web GUI: global styles.
  *
- * An iOS-style look in a muted Gruvbox palette: the system font (SF Pro on
- * Apple devices), grouped cards on a tinted background, hairline
+ * An iOS-style look in a muted Gruvbox palette: Outfit for text, Young
+ * Serif for headings, grouped cards on a tinted background, hairline
  * separators, rounded controls, and one accent color. The photo should be
  * the only loud thing on screen.
  *
@@ -74,7 +74,11 @@
 
 :root {
   --font-head: 'Young Serif', Georgia, serif;
-  --font: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --font: 'Outfit Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
+  /* Courier Prime runs small beside Outfit (a lower x-height), so code is
+     set a little larger to match, as on the site. */
+  --font-mono: 'Courier Prime', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --mono-scale: 1.12;
   --hairline: 1px solid var(--line);
   --radius: 10px; /* controls */
   --radius-lg: 14px; /* cards, dialogs */
@@ -102,6 +106,10 @@ body {
   font-family: var(--font);
   font-size: 15px;
   line-height: 1.4;
+  /* Outfit's word space is narrow (0.2em; most UI fonts use about 0.26),
+     which at the app's small sizes ran words together: "More info" read
+     as "Moreinfo". This brings it to the usual width. */
+  word-spacing: 0.06em;
   -webkit-text-size-adjust: 100%;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -119,13 +127,14 @@ h3 {
 
 /* Headings in Young Serif. It has a single weight, so no bold (browsers
    would fake one by smearing the outlines). Small section labels stay in
-   the system font. */
+   Outfit. Young Serif has a word space of its own. */
 h1,
 h2:not(.section-label),
 .serif {
   font-family: var(--font-head);
   font-weight: 400;
   letter-spacing: 0;
+  word-spacing: normal;
 }
 
 /* iOS-style section header: small, upper case, grey. */
@@ -143,6 +152,8 @@ select,
 textarea {
   font: inherit;
   color: inherit;
+  /* Browsers reset word spacing on form controls; take the page's. */
+  word-spacing: inherit;
 }
 
 /* ---------------------------------------------------------------------------
@@ -422,8 +433,9 @@ a {
 }
 
 code {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 0.9em;
+  font-family: var(--font-mono);
+  font-size: calc(0.9em * var(--mono-scale));
+  word-spacing: normal;
 }
 
 .dim {

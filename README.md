@@ -407,7 +407,7 @@ The raster always keeps its length, so the image keeps its dimensions. The math 
 ## Privacy
 
 - glitchRx makes **no outgoing network connections**, ever. `glitchrx serve` only answers the browsers that connect to it.
-- Every font, script and icon of the GUI is built into the program (body text uses the device's own system font), and a Content-Security-Policy stops the page from loading anything from elsewhere. No analytics, no tracking.
+- Every font, script and icon of the GUI is built into the program (Young Serif, Outfit and Courier Prime), and a Content-Security-Policy stops the page from loading anything from elsewhere. No analytics, no tracking.
 - **Exports carry no EXIF:** no GPS position, camera serial or date leaves with a picture. The color profile is kept.
 - **Projects** keep the photo's metadata except its location, which is removed.
 - Photos opened from a phone live in the server's memory only, unless you save them.

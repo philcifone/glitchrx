@@ -79,7 +79,7 @@
     <span class="n">{index + 1}</span>
     <button class="name" onclick={() => app.toggleCollapsed(step.uid)} aria-expanded={open} title={info?.summary}>
       <span class="glyph"><Icon size={18} strokeWidth={1.75} /></span>
-      <!-- The number in the system font: Young Serif's old-style 1 reads as "i". -->
+      <!-- The number in Outfit: Young Serif's old-style 1 reads as "i". -->
       {#if step.name}
         <!-- A name of its own (D-82), with the effect's in grey. -->
         <span class="label serif">{step.name}</span><span class="effect">{app.effectLabel(step)}</span>
