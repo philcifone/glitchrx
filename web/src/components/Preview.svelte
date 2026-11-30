@@ -418,7 +418,6 @@
     border-radius: 999px;
     background: var(--glass);
     backdrop-filter: saturate(180%) blur(16px);
-    -webkit-backdrop-filter: saturate(180%) blur(16px);
     box-shadow: var(--shadow);
     z-index: 2;
     font-size: 0.9rem;
@@ -517,7 +516,6 @@
   .working {
     background: var(--glass);
     backdrop-filter: saturate(180%) blur(16px);
-    -webkit-backdrop-filter: saturate(180%) blur(16px);
     box-shadow: var(--shadow);
     border-radius: 999px;
     position: absolute;

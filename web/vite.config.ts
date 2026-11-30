@@ -12,6 +12,13 @@ export default defineConfig({
   plugins: [svelte()],
   build: {
     target: 'es2022',
+    // The browsers to build CSS for. The minifier adds the vendor prefixes
+    // these need (Safari's -webkit-backdrop-filter) by itself, so the
+    // source writes only the standard property. Writing both by hand does
+    // not work: the minifier merges them and keeps one, which left every
+    // blur in the app working in Safari only (found 2026-11-30, as on the
+    // site).
+    cssTarget: ['chrome111', 'firefox113', 'safari16.2', 'ios16.2'],
     // Fonts are small; keep them as files rather than inlined data URIs.
     assetsInlineLimit: 0,
   },

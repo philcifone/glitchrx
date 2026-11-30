@@ -43,8 +43,8 @@
 
   /* Parameter and value names in an effect's write-up. */
   .note :global(code) {
-    font-family: ui-monospace, 'SF Mono', Menlo, monospace;
-    font-size: 0.95em;
+    font-family: var(--font-mono);
+    font-size: calc(0.95em * var(--mono-scale));
     color: var(--fg);
   }
 

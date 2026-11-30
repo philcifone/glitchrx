@@ -27,7 +27,19 @@ Spec: `SPEC.md` section 10, "0.4.1".
 - **The app's fonts:** Outfit for all text but headings (Young Serif
   stays), Courier Prime for monospace, as the site has (Phil, 2026-11-29).
 - **`cargo audit` in the gate,** to flag dependencies with published
-  security advisories.
+  security advisories. Its first run found 9 (in `zip` and `cookie`),
+  fixed by upgrading.
+- **The top bar as on the site** (moved here from 0.4.2, Phil,
+  2026-11-30): "glitchRx" in the dark name tab, Export in its green mirror
+  image at the right, a frosted card-colored bar between, the tools
+  centered and Settings beside Export (D-94).
+- **Blur in every browser:** the app's frosted bars and dialogs were
+  blurred only in Safari (the CSS minifier kept one of two hand-written
+  copies, as on the site).
+- **Site bar to match:** "Get it" becomes "Host it", in a green tab at
+  the bar's right like the app's Export tab (the hero button and the
+  section's anchor follow, `#host`); the bar takes the card color; the
+  tabs narrow under 360 px, as in the app.
 
 ## 0.4.2: the name tab, saving and speed
 
@@ -39,10 +51,9 @@ released as 0.4.2 however large it gets (Phil: "nerd number").
    same name and asks before replacing it (Replace, Keep both, Cancel),
    instead of making `-1`, `-2`, ... every time. The ending stays
    `-glitch` (Phil, 2026-11-30). The original is never written.
-2. **The name tab and its menu.** "glitchRx" in a static dark tab at the
-   top left, as on the site; a tap opens a menu in the add tab's style:
-   New photo, Setlists, Export As, Save, Add jam, Settings. Mock-ups
-   first.
+2. **The name tab's menu.** (The tab itself came in 0.4.1.) A tap opens
+   a menu in the add tab's style: New photo, Setlists, Export As, Save,
+   Add jam, Settings. Mock-ups first.
 3. **Rendering speed.** Measure every jam first. Then keep the renders of
    the last few work sizes (today switching 4K, 1K and back to Full throws
    them all away), use more than one of the machine's cores where the

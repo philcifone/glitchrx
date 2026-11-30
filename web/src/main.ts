@@ -1,6 +1,10 @@
-// Entry point: the heading font, global styles, then the app. Body text
-// uses the system font, so Young Serif is the only font bundled.
+// Entry point: the fonts, global styles, then the app. All three fonts are
+// bundled (and embedded in the binary), as the site has them: Young Serif
+// for headings, Outfit (variable weight, latin subset) for the rest, and
+// Courier Prime for monospace (Phil, 2026-11-29).
 import '@fontsource/young-serif/400.css';
+import '@fontsource-variable/outfit/wght.css';
+import '@fontsource/courier-prime/400.css';
 import './app.css';
 
 import { mount } from 'svelte';

@@ -35,7 +35,7 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.4.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
+**Status: beta (0.4.1; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux today; macOS planned) with the same GUI in its own window.
@@ -407,7 +407,7 @@ The raster always keeps its length, so the image keeps its dimensions. The math 
 ## Privacy
 
 - glitchRx makes **no outgoing network connections**, ever. `glitchrx serve` only answers the browsers that connect to it.
-- Every font, script and icon of the GUI is built into the program (body text uses the device's own system font), and a Content-Security-Policy stops the page from loading anything from elsewhere. No analytics, no tracking.
+- Every font, script and icon of the GUI is built into the program (Young Serif, Outfit and Courier Prime), and a Content-Security-Policy stops the page from loading anything from elsewhere. No analytics, no tracking.
 - **Exports carry no EXIF:** no GPS position, camera serial or date leaves with a picture. The color profile is kept.
 - **Projects** keep the photo's metadata except its location, which is removed.
 - Photos opened from a phone live in the server's memory only, unless you save them.
@@ -416,7 +416,7 @@ The raster always keeps its length, so the image keeps its dimensions. The math 
 ## Development
 
 ```
-just check        # fmt, clippy (warnings denied), all tests; or scripts/check.sh
+just check        # fmt, clippy (warnings denied), all tests, cargo audit if installed; or scripts/check.sh
 just web          # install web deps and build the GUI into web/dist
 just web-check    # svelte-check and vitest (also part of `just check` once web deps exist)
 just web-dev      # GUI with hot reload on :5173, proxying /api to `glitchrx serve` on :7878

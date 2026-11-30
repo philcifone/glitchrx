@@ -247,7 +247,6 @@
     font-size: 0.7rem;
     background: var(--glass);
     backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
     color: var(--accent);
   }
 

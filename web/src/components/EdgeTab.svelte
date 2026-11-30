@@ -554,7 +554,6 @@
     border-radius: 22px;
     background: color-mix(in srgb, var(--card) 86%, transparent);
     backdrop-filter: saturate(180%) blur(22px);
-    -webkit-backdrop-filter: saturate(180%) blur(22px);
     box-shadow:
       0 2px 6px rgb(0 0 0 / 0.12),
       0 12px 32px rgb(0 0 0 / 0.2);

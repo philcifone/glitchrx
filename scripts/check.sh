@@ -13,6 +13,19 @@ cargo clippy --workspace --all-targets -- -D warnings
 echo "==> cargo test"
 cargo test --workspace
 
+# Dependencies with published security advisories (RustSec), when
+# cargo-audit is installed (`sudo pacman -S cargo-audit`, or `cargo install
+# cargo-audit`). A vulnerability fails the gate; warnings such as
+# "unmaintained" or "yanked" are printed but do not. It fetches the
+# advisory database, so it needs the network: a development check only,
+# the app itself still makes no network calls.
+if cargo audit --version >/dev/null 2>&1; then
+    echo "==> cargo audit"
+    cargo audit
+else
+    echo "==> cargo audit: skipped (install it with \`sudo pacman -S cargo-audit\`)"
+fi
+
 # The web GUI is checked when its dependencies are installed (`just web`).
 # A Rust-only checkout still passes the gate: the server then embeds a
 # placeholder page instead of the GUI.

@@ -55,7 +55,7 @@ const rooms = photos
   })
   .filter((r) => r.versions.length > 0);
 
-// The pictures behind the name and behind "Make your own": the first
+// The pictures behind the name and behind "Host it yourself": the first
 // version of two of them (any photo will do if those are gone).
 const band = picture('penn-6433', '1') ?? rooms[0]?.versions[0]?.image;
 const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
@@ -75,7 +75,7 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
           Edit photos with sound. Run a photo's pixel data through real audio effects. Every glitch is another jam you can edit, mask, and
           visualize in real time.
         </p>
-        <a class="btn primary" href="#get">Get it</a>
+        <a class="btn primary" href="#host">Host it</a>
         <a class="btn" href="/docs/whats-new/">What's new</a>
         <p class="beta">In beta, and looking for testers: <a href={`mailto:${BETA}`}>{BETA}</a></p>
       </div>
@@ -97,10 +97,10 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
     </div>
   </main>
 
-  <section class="end" id="get">
+  <section class="end" id="host">
     <div class="pic">
       {end && <Image src={end} alt="" widths={[800, 1400, 2000]} sizes="100vw" format="avif" quality={72} />}
-      <h2 class="inv">Make your own</h2>
+      <h2 class="inv">Host it yourself</h2>
     </div>
     <div class="wrap">
       <p>A small app for your own machine: a desktop app, a server for your home network, or a command line. Free and open source.</p>
@@ -224,9 +224,20 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
     color: var(--fg-dim);
   }
 
-  /* "Make your own" across the top edge of the last picture. */
+  /* "Host it yourself" across the top edge of the last picture. */
   .end {
+    --head-size: clamp(2.4rem, 9vw, 5.5rem);
     margin-top: 40px;
+    /* The Host it links land here: below the top bar, with room for the
+       part of the heading that stands above the picture. */
+    scroll-margin-top: calc(var(--bar) + 16px + 0.62 * var(--head-size));
+  }
+
+  /* The smallest phones: the heading a little smaller, to keep its margin. */
+  @media (max-width: 359px) {
+    .end {
+      --head-size: 2.2rem;
+    }
   }
 
   .end .pic {
@@ -244,7 +255,7 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
     top: 0;
     left: 16px;
     translate: 0 -62%;
-    font-size: clamp(2.4rem, 9vw, 5.5rem);
+    font-size: var(--head-size);
     line-height: 1;
   }
 
