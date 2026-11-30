@@ -1,9 +1,9 @@
 <script lang="ts">
   // The top bar, as on the site (Phil, 2026-11-30): "glitchRx" in a dark
   // tab hanging from the top-left corner, its mirror image at the top right
-  // as the green Export button, and between them a frosted negative of
-  // what lies behind (pale in dark mode, dark in light mode). The tools sit
-  // in the middle, Settings just left of Export.
+  // as the green Export button, and between them a frosted bar in the
+  // cards' color. The tools sit in the middle, Settings just left of
+  // Export (on phones, the fifth of an evenly spaced row).
   //
   // While a mask or pull is being drawn it becomes an edit bar, as in iOS:
   // what is being drawn, compare, undo and redo in the middle, and the
@@ -158,34 +158,30 @@
     grid-template-rows: var(--bar-h);
     align-items: center;
     padding-top: var(--safe-top);
-    /* On the bar, icons and text take the page's own background color,
-       which always contrasts with the negative behind them. */
-    color: var(--bg);
+    color: var(--fg);
   }
 
-  /* The bar itself: a layer behind the contents, from under one tab's
-     flat part to under the other's (so it runs beneath the whole curve),
-     and none of it shows beyond them.
-     invert() turns what is behind into its negative (here mostly the
-     app's background, so the bar reads as its opposite); brightness()
-     darkens that a step, and the tint (the text color dimmed toward grey)
-     evens it out. The site's bar, exactly. */
+  /* The bar itself: the cards' color, frosted, on a layer behind the
+     contents (Phil, 2026-11-30, as on the site). It runs from under one
+     tab's flat part to under the other's, beneath the whole curve, and
+     none of it shows beyond them. */
   header::before {
     content: '';
     position: absolute;
     inset: 0 calc(var(--safe-right) + max(0px, var(--end-w) - var(--flare) - 6px)) 0
       calc(var(--safe-left) + max(0px, var(--name-w) - var(--flare) - 6px));
     z-index: -1;
-    background: color-mix(in srgb, color-mix(in srgb, var(--fg) 78%, #000) 55%, transparent);
+    border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--card) 78%, transparent);
     /* Only the standard property: the build adds Safari's -webkit- copy
        (cssTarget in vite.config.ts). */
-    backdrop-filter: invert(1) brightness(0.78) blur(18px) saturate(160%);
+    backdrop-filter: saturate(180%) blur(20px);
   }
 
-  /* Without backdrop filters, a plain solid negative of the page. */
-  @supports not (backdrop-filter: invert(1)) {
+  /* Without backdrop filters, the cards' color, solid. */
+  @supports not (backdrop-filter: blur(1px)) {
     header::before {
-      background: var(--fg);
+      background: var(--card);
     }
   }
 
@@ -343,13 +339,6 @@
     display: flex;
     align-items: center;
     gap: 2px;
-  }
-
-  /* Icons take the bar's color, not the accent: the accent's green would
-     sit on a negative that is sometimes green too. */
-  header button.icon,
-  header button.plain {
-    color: inherit;
   }
 
   /* Settings sits at the bar's right end, beside Export, outside the

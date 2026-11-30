@@ -31,11 +31,15 @@ Spec: `SPEC.md` section 10, "0.4.1".
   fixed by upgrading.
 - **The top bar as on the site** (moved here from 0.4.2, Phil,
   2026-11-30): "glitchRx" in the dark name tab, Export in its green mirror
-  image at the right, the frosted negative bar between, the tools
+  image at the right, a frosted card-colored bar between, the tools
   centered and Settings beside Export (D-94).
 - **Blur in every browser:** the app's frosted bars and dialogs were
   blurred only in Safari (the CSS minifier kept one of two hand-written
   copies, as on the site).
+- **Site bar to match:** "Get it" becomes "Host it", in a green tab at
+  the bar's right like the app's Export tab (the hero button and the
+  section's anchor follow, `#host`); the bar takes the card color; the
+  tabs narrow under 360 px, as in the app.
 
 ## 0.4.2: the name tab, saving and speed
 
