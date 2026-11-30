@@ -23,6 +23,7 @@
   import SquareSplitHorizontal from '@lucide/svelte/icons/square-split-horizontal';
   import Settings from '@lucide/svelte/icons/settings';
   import { app } from '../lib/app.svelte';
+  import { hangingCurve, hangingPath } from '../lib/edgetab';
 
   let {
     onopen,
@@ -32,33 +33,28 @@
   }: { onopen: () => void; onexport: () => void; onpresets: () => void; onsettings: () => void } = $props();
 
   // A tab is a plain block for its flat part and, at its inner end, the
-  // curve: drawn on its own, FLARE px long whatever the tab's width, so
-  // both tabs curve alike at every screen size. (Stretching one path over
-  // the whole tab made a narrow tab's curve short and steep.)
-  const FLARE = 34; // px; the site's tab uses 24
-  const DEPTH = 58; // px, the tab's height below the safe area
-
-  /**
-   * The curve at a tab's right end, in a box FLARE + 1 wide and DEPTH
-   * deep: from the tab's foot up to the top edge, leaving the foot level
-   * and meeting the edge level (both control points lie along them), so
-   * there is no corner at either end. The extra pixel overlaps the flat
-   * part, so no seam shows between them. The right tab mirrors it in CSS.
-   */
-  function curvePath(s: number, h: number): string {
-    const k = 0.55; // how far along the S each control point sits
-    const n = (v: number) => +v.toFixed(2);
-    return `M 0 0 L 0 ${h} L 1 ${h} C ${n(1 + k * s)} ${h} ${n(1 + (1 - k) * s)} 0 ${s + 1} 0 Z`;
-  }
-  const curve = curvePath(FLARE, DEPTH);
+  // curve, drawn on its own so it keeps its shape whatever the tab's width.
+  // Its corners bend exactly as the add tab's do (Phil, 2026-11-30; the
+  // geometry is in lib/edgetab.ts). The tabs are measured, because their
+  // depth changes in a home-screen app (they reach up behind the status
+  // bar) and their width with the screen; the curve leaves the Export tab
+  // room for its icon.
+  const DEPTH = 58; // px below the safe area: the bar's 52, and 6 more
+  let tabH = $state(DEPTH);
+  let nameW = $state(124);
+  let endW = $state(124);
+  const curve = $derived.by(() => {
+    const { s, k } = hangingCurve(tabH, Math.min(52, Math.min(nameW, endW) - 24));
+    return { s, path: hangingPath(tabH, s, k), box: `0 0 ${(s + 1).toFixed(2)} ${tabH}` };
+  });
 
   const drawing = $derived(app.maskTarget ?? app.pullTarget);
 </script>
 
-<header style:--flare="{FLARE}px" style:--tab-h="{DEPTH}px">
+<header style:--flare="{curve.s.toFixed(2)}px" style:--tab-h="{DEPTH}px">
   <!-- The name, in its dark tab at the left. -->
-  <div class="tab name">
-    <svg viewBox="0 0 {FLARE + 1} {DEPTH}" preserveAspectRatio="none" aria-hidden="true"><path d={curve} /></svg>
+  <div class="tab name" bind:clientHeight={tabH} bind:clientWidth={nameW}>
+    <svg viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
     <h1>glitchRx</h1>
   </div>
 
@@ -99,11 +95,12 @@
     </div>
     <button
       class="tab end"
+      bind:clientWidth={endW}
       onclick={() => (pull ? app.stopPulling() : app.stopMasking())}
       title={pull ? 'Done pulling (Enter)' : 'Done painting (Enter)'}
       aria-label="Done"
     >
-      <svg viewBox="0 0 {FLARE + 1} {DEPTH}" preserveAspectRatio="none" aria-hidden="true"><path d={curve} /></svg>
+      <svg viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
       <span class="in"><Check size={20} strokeWidth={2} /><span class="label">Done</span></span>
     </button>
   {:else}
@@ -130,8 +127,8 @@
       <Settings size={18} strokeWidth={1.75} />
     </button>
     <!-- Export, in the name tab's mirror image, green. -->
-    <button class="tab end" onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
-      <svg viewBox="0 0 {FLARE + 1} {DEPTH}" preserveAspectRatio="none" aria-hidden="true"><path d={curve} /></svg>
+    <button class="tab end" bind:clientWidth={endW} onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
+      <svg viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
       <span class="in"><Download size={18} strokeWidth={2} /><span class="label">Export</span></span>
     </button>
   {/if}
@@ -167,8 +164,9 @@
     color: var(--bg);
   }
 
-  /* The bar itself: a layer behind the contents, from the middle of one
-     tab to the middle of the other, so none of it shows beyond them.
+  /* The bar itself: a layer behind the contents, from under one tab's
+     flat part to under the other's (so it runs beneath the whole curve),
+     and none of it shows beyond them.
      invert() turns what is behind into its negative (here mostly the
      app's background, so the bar reads as its opposite); brightness()
      darkens that a step, and the tint (the text color dimmed toward grey)
@@ -176,7 +174,8 @@
   header::before {
     content: '';
     position: absolute;
-    inset: 0 calc(var(--safe-right) + var(--end-w) / 2) 0 calc(var(--safe-left) + var(--name-w) / 2);
+    inset: 0 calc(var(--safe-right) + max(0px, var(--end-w) - var(--flare) - 6px)) 0
+      calc(var(--safe-left) + max(0px, var(--name-w) - var(--flare) - 6px));
     z-index: -1;
     background: color-mix(in srgb, color-mix(in srgb, var(--fg) 78%, #000) 55%, transparent);
     /* Only the standard property: the build adds Safari's -webkit- copy

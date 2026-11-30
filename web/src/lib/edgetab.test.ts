@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TAB, TAB_HEIGHT, roomFor, settlesOut, tabPath } from './edgetab';
+import { TAB, TAB_BEND, TAB_HEIGHT, bendRadius, hangingCurve, hangingPath, roomFor, settlesOut, tabPath } from './edgetab';
 
 /** The numbers in a path, in order. */
 const nums = (d: string) => d.match(/-?\d+(\.\d+)?/g)!.map(Number);
@@ -47,5 +47,33 @@ describe('settlesOut', () => {
   it('goes the way it was flicked', () => {
     expect(settlesOut(0.1, 0.5)).toBe(true);
     expect(settlesOut(0.9, -0.5)).toBe(false);
+  });
+});
+
+describe('hanging tabs (the top bar)', () => {
+  it('knows the add tab bends at about 28 px', () => {
+    expect(TAB_BEND).toBeCloseTo(28.24, 1);
+  });
+
+  it('bends exactly as the add tab does, at the top bar depths', () => {
+    for (const d of [58, 62, 78, 110]) {
+      const { s, k } = hangingCurve(d);
+      expect(bendRadius(s, d, k)).toBeCloseTo(TAB_BEND, 6);
+      expect(s).toBeLessThanOrEqual(52);
+      expect(k).toBeGreaterThanOrEqual(0.55);
+      expect(k).toBeLessThanOrEqual(0.9);
+    }
+  });
+
+  it('runs about as far along the edge as the add tab, not 78 px', () => {
+    const { s } = hangingCurve(58);
+    expect(s).toBeGreaterThan(40);
+    expect(s).toBeLessThan(TAB.flare + 4);
+  });
+
+  it('starts at the foot and ends on the top edge', () => {
+    const p = hangingPath(58, 47, 0.7);
+    expect(p.startsWith('M 0 0 L 0 58 L 1 58 C ')).toBe(true);
+    expect(p.endsWith(' 48 0 Z')).toBe(true);
   });
 });

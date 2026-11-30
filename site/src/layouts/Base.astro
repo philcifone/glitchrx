@@ -21,11 +21,20 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
 // control points level with the foot and the edge, so the curve leaves the
 // foot tangent to it and meets the edge tangent too: no corner, which is
 // what makes it look grown out of the edge. Sizes in px.
-const TAB = { width: 124, depth: 62, flare: 34 }; // flare as in the app's tabs (2026-11-30)
+// The curve's corners bend exactly as the app's add tab's do (Phil,
+// 2026-11-30): the add tab's S runs 46 px for 34 px of depth with its
+// control points 0.55 of the way along, which bends its ends at a radius
+// of about 28 px (3 k^2 s^2 / 2d; web/src/lib/edgetab.ts has the working).
+// This tab is deeper, so its control points sit further along (k 0.7) to
+// bend as roundly over a run of about the same length.
+const ADD_TAB_BEND = (3 * 0.55 * 0.55 * 46 * 46) / (2 * 34);
+const TAB = { width: 124, depth: 62 };
+const CURVE_K = 0.7;
+const flare = Math.sqrt((2 * TAB.depth * ADD_TAB_BEND) / (3 * CURVE_K * CURVE_K)); // about 49 px
 const tabPath = (w: number, h: number, s: number) => {
-  const k = 0.55; // how far along the S each control point sits
+  const k = CURVE_K; // how far along the S each control point sits
   const n = (v: number) => +v.toFixed(2);
-  return `M 0 0 L 0 ${h} L ${w - s} ${h} C ${n(w - (1 - k) * s)} ${h} ${n(w - k * s)} 0 ${w} 0 Z`;
+  return `M 0 0 L 0 ${h} L ${n(w - s)} ${h} C ${n(w - (1 - k) * s)} ${h} ${n(w - k * s)} 0 ${w} 0 Z`;
 };
 ---
 
@@ -43,7 +52,7 @@ const tabPath = (w: number, h: number, s: number) => {
     <header class="top" style={`--tab-w: ${TAB.width}px; --tab-h: ${TAB.depth}px`}>
       <a class="mark" href="/">
         <svg viewBox={`0 0 ${TAB.width} ${TAB.depth}`} preserveAspectRatio="none" aria-hidden="true">
-          <path d={tabPath(TAB.width, TAB.depth, TAB.flare)} />
+          <path d={tabPath(TAB.width, TAB.depth, flare)} />
         </svg>
         <span>glitchRx</span>
       </a>
