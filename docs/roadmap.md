@@ -144,6 +144,14 @@ phone (rail and add-tab labels, column titles at 0.62rem): Outfit may need
 a size or weight nudge where SF Pro was tuned for them. Then update SPEC
 and the GUI design rule in CLAUDE.md.
 
+**0.4.1: the levels midtone field is too narrow** (Phil, 2026-11-29). On a
+desktop, the gamma box between the input sliders' black and white numbers
+cuts its value off: 0.99 shows as "0.9(". Seen in the README screenshot
+of View from the Alley's levels jam. The field is the middle `input.num`
+in `web/src/components/LevelsField.svelte`; size it for four characters
+(`1.00`, `0.99`, `10.0`) like its neighbors, check the same row on a phone,
+and look for other number fields that are too narrow while there.
+
 **Later, unscheduled: the site's name tab in the app.** The site shows
 "glitchRx" in a dark grey tab hanging from the top edge, over the
 translucent bar (the edge tab's outline turned on its side; `TAB` and

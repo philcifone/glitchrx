@@ -9,6 +9,13 @@ import Room, { type Version } from '../components/Room.astro';
 import Tagline from '../components/Tagline.astro';
 import { readSetlist } from '../lib/setlist';
 import type { ImageMetadata } from 'astro';
+// Screenshots of the app, shared with the repo's README (docs/images/).
+import shotDesktop from '../../../docs/images/app-desktop.webp';
+import shotPhone from '../../../docs/images/app-phone.webp';
+import shotPalette from '../../../docs/images/app-phone-palette.webp';
+
+// Where beta testers write (a Cloudflare email route to the maintainer).
+const BETA = 'beta@glitchrx.app';
 
 // Every prepared picture (scripts/gallery.mjs), by its path.
 const files = import.meta.glob<ImageMetadata>('../generated/gallery/*/*.png', { eager: true, import: 'default' });
@@ -70,6 +77,7 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
         </p>
         <a class="btn primary" href="#get">Get it</a>
         <a class="btn" href="/docs/whats-new/">What's new</a>
+        <p class="beta">In beta, and looking for testers: <a href={`mailto:${BETA}`}>{BETA}</a></p>
       </div>
       <div class="lists" id="docs">
         <DocList label="Start here" docs={START} />
@@ -96,8 +104,18 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
     </div>
     <div class="wrap">
       <p>A small app for your own machine: a desktop app, a server for your home network, or a command line. Free and open source.</p>
+      <!-- The app itself: on a computer, then on a phone (photo and jams,
+           and the add tab pulled out). Columns in proportion to each
+           picture's shape, so all three stand the same height. -->
+      <div class="shots">
+        <Image src={shotDesktop} alt="glitchRx on a computer: a glitched photo of rooftops beside its four jams, the last of them, highpass, open" widths={[800, 1400, 2000]} sizes="(max-width: 720px) 100vw, 60vw" format="avif" quality={78} />
+        <Image src={shotPhone} alt="glitchRx on a phone: the photo, with the encoding, canvas and jams in a sheet below" widths={[390, 780]} sizes="(max-width: 720px) 50vw, 20vw" format="avif" quality={78} />
+        <Image src={shotPalette} alt="glitchRx on a phone, the add tab pulled out to show the audio effects" widths={[390, 780]} sizes="(max-width: 720px) 50vw, 20vw" format="avif" quality={78} />
+      </div>
       <a class="btn primary" href="/docs/install/">Install</a>
       <a class="btn" href="/docs/first-jam/">Your first jam</a>
+      <a class="btn" href="https://github.com/philcifone/glitchrx">Source</a>
+      <p class="beta">glitchRx is in beta. To try it early and say what is missing, write to <a href={`mailto:${BETA}`}>{BETA}</a>.</p>
     </div>
   </section>
 
@@ -240,6 +258,37 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
     margin: 0 0 16px;
   }
 
+  /* One line under the buttons: small, dim, the address in the accent. */
+  .pitch .beta,
+  .end .beta {
+    margin: 16px 0 0;
+    font-size: 0.9rem;
+    color: var(--fg-dim);
+  }
+
+  .beta a {
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: calc(1em * var(--mono-scale));
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  .shots {
+    display: grid;
+    /* The pictures' widths over their heights: 1.6, then 0.587 twice. */
+    grid-template-columns: 1.6fr 0.587fr 0.587fr;
+    gap: 14px;
+    margin: 8px 0 24px;
+  }
+
+  .shots img {
+    width: 100%;
+    height: auto;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+  }
+
   .viewer {
     border: 0;
     padding: 0;
@@ -268,6 +317,18 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
     .intro {
       grid-template-columns: 1fr;
       gap: 12px;
+    }
+  }
+
+  /* Phones: the computer across the top, the two phones side by side. */
+  @media (max-width: 720px) {
+    .shots {
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .shots img:first-child {
+      grid-column: 1 / -1;
     }
   }
 
