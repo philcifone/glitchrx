@@ -79,3 +79,13 @@ rsync -a --delete dist/ USER@HOST:/srv/glitchrx-site/
 
 Any static web server works (nginx, Caddy), on a VPS or behind a Cloudflare
 Tunnel.
+
+## App screenshots
+
+The screenshots on the front page live in `../docs/images/`, shared with the
+repo's README. To retake them after the app's look changes: run a throwaway
+`glitchrx serve` with `--root` on a folder of gallery projects (and its own
+`--config` and `--setlists`, so yours are untouched), open each project in
+a dark-mode browser at 1440 x 900 (computer, 2x) and 390 x 664 (phone, 3x),
+fold the jams, and save them as WebP: 2000 px wide for the computer, 780 px
+for the phones. Keep the same file names and both pages pick them up.

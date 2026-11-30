@@ -11,6 +11,9 @@ export default defineConfig({
   // No telemetry, no prefetching from other hosts: a quiet static site.
   devToolbar: { enabled: false },
   vite: {
+    // The app screenshots live in ../docs/images, shared with the README;
+    // the dev server may read files there.
+    server: { fs: { allow: ['..'] } },
     build: {
       // The browsers to build CSS for. The minifier adds vendor prefixes
       // these need (Safari's -webkit-backdrop-filter) by itself, so the
