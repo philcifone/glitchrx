@@ -300,8 +300,9 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
   }
 
   /* Where you are, or what you are looking at (Phil, 2026-12-01): Gallery
-     and Docs underlined in the accent, Host it in black. The underline is
-     always there, clear, so it fades in and out. */
+     and Docs underlined in the accent, Host it in its own text color
+     (cream in light mode, near-black in dark). The underline is always
+     there, clear, so it fades in and out. */
   nav a,
   .host span {
     text-decoration-line: underline;
@@ -316,7 +317,7 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
   }
 
   .host.on span {
-    text-decoration-color: #1d2021;
+    text-decoration-color: currentColor;
   }
 
   footer.site {
