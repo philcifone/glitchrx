@@ -218,6 +218,7 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Edge tab.** A control flush with a screen edge whose ends curve out to meet it in an S (a **reverse curve**; its hollow half is also called an inverse fillet), so it looks grown out of the edge. CSS `border-radius` only rounds corners outwards, so the shape is an SVG path.
 - **Edge swipe.** A drag that starts at a screen edge. Safari on iPhone keeps some for itself (back from the left edge, forward from the right), so a control there should be grabbed a little in from the edge, and should also work with a tap.
 - **Scrim.** The dimming layer behind an open sheet, drawer or menu; tapping it closes what is open.
+- **Scroll spy.** A page's navigation marking the section you have scrolled to, worked out from the scroll position as you go. On the site's front page, the bar's Gallery, Docs or Host it is underlined by one (Phil: "while active or in view"). **`aria-current`** is the attribute that tells a screen reader a link is the current page, as Docs is on a docs page.
 - **Spring animation.** Motion driven by a simulated spring (stiffness and damping) instead of a fixed duration and curve: it can overshoot a little and settle, and when interrupted it carries on from where it is. CSS can approximate one with a `linear()` easing; Svelte has `Spring` in `svelte/motion`.
 - **svelte-check / vitest.** The frontend's type checker and unit-test runner. Both are part of the gate once web dependencies are installed.
 - **tokio.** The async runtime under axum.
