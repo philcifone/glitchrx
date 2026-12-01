@@ -8,6 +8,13 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Changed
+
+- **A shorter top bar,** in the app and on the site: 44 px, with the
+  name tab and the green tab reaching 4 px below it (it was 52 px in the
+  app and 56 px on the site). The tabs look less tall, and the bar now
+  matches philcifone.com and photo.philcifone.com.
+
 ## [0.4.1] - 2026-11-30
 
 ### Changed

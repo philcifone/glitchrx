@@ -66,6 +66,10 @@ released as 0.4.2 however large it gets (Phil: "nerd number").
      cache within a session; it pays off after reopening a project and as
      a way to lock finished work, so it comes with groups of jams (0.5.3).
 
+Already merged for it: the top bar 44 px tall with 48 px tabs, in the app
+and on the site, as across Phil's sites (Phil, 2026-12-01; it rides along
+rather than taking a version of its own).
+
 ## 0.5.0: the FFT, and the first effects that need it
 
 One shared, deterministic FFT (D-25's rules), then Filter Curve EQ
