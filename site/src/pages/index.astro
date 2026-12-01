@@ -79,7 +79,7 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
         <a class="btn" href="/docs/whats-new/">What's new</a>
         <p class="beta">In beta, and looking for testers: <a href={`mailto:${BETA}`}>{BETA}</a></p>
       </div>
-      <div class="lists" id="docs">
+      <div class="lists" id="docs" data-section="docs">
         <DocList label="Start here" docs={START} />
         <DocList label="Reference" docs={REFERENCE} />
       </div>
@@ -88,16 +88,16 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
     <!-- The heading, and the gallery's one hint at its right. The row sets
          no z-index, so the heading's inverted text still blends with the
          picture under it. -->
-    <div class="gallery-head">
+    <div class="gallery-head" data-section="gallery">
       <h2 class="inv" id="gallery">Gallery</h2>
       {rooms.some((r) => r.original) && <p class="hint">Press and hold to see original</p>}
     </div>
-    <div class="rooms">
+    <div class="rooms" data-section="gallery">
       {rooms.map((r, i) => <Room title={r.title} alt={r.alt} versions={r.versions} original={r.original} eager={i === 0} />)}
     </div>
   </main>
 
-  <section class="end" id="host">
+  <section class="end" id="host" data-section="host">
     <div class="pic">
       {end && <Image src={end} alt="" widths={[800, 1400, 2000]} sizes="100vw" format="avif" quality={72} />}
       <h2 class="inv">Host it yourself</h2>

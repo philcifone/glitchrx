@@ -13,6 +13,9 @@ interface Props {
 
 const { title, description = 'Corrupt your photos with intention: edit photos with sound.' } = Astro.props;
 const full = title ? `${title} · glitchRx` : 'glitchRx';
+// On a docs page, Docs is underlined in the bar; on the front page, the
+// script at the foot underlines the part in view instead.
+const inDocs = Astro.url.pathname.startsWith('/docs/');
 
 // The name's tab: the app's edge tab (docs: ~/.claude/patterns/edge-tab.md)
 // turned to hang from the top of the screen, without the slide. It sits
@@ -66,11 +69,11 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
         <span>glitchRx</span>
       </a>
       <nav aria-label="Site">
-        <a href="/#gallery">Gallery</a>
-        <a href="/#docs">Docs</a>
+        <a href="/#gallery" data-spy="gallery">Gallery</a>
+        <a href="/#docs" data-spy="docs" class:list={{ on: inDocs }} aria-current={inDocs ? 'page' : undefined}>Docs</a>
       </nav>
       <!-- The name tab's mirror image, green, as the app's Export tab. -->
-      <a class="tab host" href="/#host">
+      <a class="tab host" href="/#host" data-spy="host">
         <svg class="big" viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
         <svg class="small" viewBox={curveSmall.box} preserveAspectRatio="none" aria-hidden="true"><path d={curveSmall.path} /></svg>
         <span>Host it</span>
@@ -83,6 +86,42 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
       <a href="https://github.com/philcifone/glitchrx">Source on GitHub</a>
       <a href="mailto:beta@glitchrx.app">Beta testing: beta@glitchrx.app</a>
     </footer>
+    <script>
+      // Which part of the front page is in view, underlined in the bar
+      // (Phil, 2026-12-01). The parts are marked data-section; a part is
+      // current from when its top passes the middle of the screen until
+      // the next one's does, so the gaps between parts keep the last one.
+      // At the very bottom the last part wins, even if it is too short to
+      // reach the middle. Pages without parts (the docs) are left alone.
+      const parts = [...document.querySelectorAll<HTMLElement>('[data-section]')];
+      const links = [...document.querySelectorAll<HTMLElement>('.top [data-spy]')];
+      let queued = false;
+
+      function update() {
+        queued = false;
+        const middle = innerHeight / 2;
+        let current: string | undefined;
+        for (const part of parts) {
+          if (part.getBoundingClientRect().top <= middle) current = part.dataset.section;
+        }
+        if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = parts.at(-1)?.dataset.section;
+        for (const link of links) link.classList.toggle('on', link.dataset.spy === current);
+      }
+
+      // At most once a frame, however fast the scroll events come.
+      function queue() {
+        if (!queued) {
+          queued = true;
+          requestAnimationFrame(update);
+        }
+      }
+
+      if (parts.length) {
+        addEventListener('scroll', queue, { passive: true });
+        addEventListener('resize', queue);
+        update();
+      }
+    </script>
   </body>
 </html>
 
@@ -258,6 +297,27 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
       /* Clear of where the curve starts at the top. */
       padding-right: calc(var(--curve) / 2 + 14px);
     }
+  }
+
+  /* Where you are, or what you are looking at (Phil, 2026-12-01): Gallery
+     and Docs underlined in the accent, Host it in its own text color
+     (cream in light mode, near-black in dark). The underline is always
+     there, clear, so it fades in and out. */
+  nav a,
+  .host span {
+    text-decoration-line: underline;
+    text-decoration-thickness: 2px;
+    text-decoration-color: transparent;
+    text-underline-offset: 6px;
+    transition: text-decoration-color 0.2s;
+  }
+
+  nav a.on {
+    text-decoration-color: var(--accent);
+  }
+
+  .host.on span {
+    text-decoration-color: currentColor;
   }
 
   footer.site {
