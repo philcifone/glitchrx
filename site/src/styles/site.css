@@ -27,7 +27,7 @@
   --radius: 14px;
   /* The top bar's height: pages start below it, and links that jump within
      a page stop below it. */
-  --bar: calc(56px + env(safe-area-inset-top));
+  --bar: calc(44px + env(safe-area-inset-top)); /* the family bar, 44 px since 2026-12-01 (was 56) */
   color-scheme: light dark;
 }
 

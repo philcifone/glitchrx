@@ -39,7 +39,7 @@
   // depth changes in a home-screen app (they reach up behind the status
   // bar) and their width with the screen; the curve leaves the Export tab
   // room for its icon.
-  const DEPTH = 58; // px below the safe area: the bar's 52, and 6 more
+  const DEPTH = 48; // px below the safe area: the bar's 44, and 4 more (the family's 44/48, 2026-12-01; was 52/58)
   let tabH = $state(DEPTH);
   let nameW = $state(124);
   let endW = $state(124);
@@ -140,7 +140,7 @@
     /* The bar, and the tabs that hang a little below it. The name tab is
        sized for its word; the Export tab mirrors it where there is room for
        its label, and is narrower where it is an icon. */
-    --bar-h: 52px;
+    --bar-h: 44px;
     --name-w: 140px;
     --end-w: 140px;
     --safe-top: env(safe-area-inset-top);

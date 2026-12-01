@@ -28,7 +28,7 @@ const full = title ? `${title} · glitchRx` : 'glitchRx';
 // This tab is deeper, so its control points sit further along (k 0.7) to
 // bend as roundly over a run of about the same length.
 const ADD_TAB_BEND = (3 * 0.55 * 0.55 * 46 * 46) / (2 * 34);
-const TAB = { width: 140, depth: 62 }; // as wide as the app's name tab
+const TAB = { width: 140, depth: 48 }; // as wide as the app's name tab; 4 px below the 44 px bar (was 56/62 until 2026-12-01)
 const CURVE_K = 0.7;
 const flare = Math.sqrt((2 * TAB.depth * ADD_TAB_BEND) / (3 * CURVE_K * CURVE_K)); // about 49 px
 // Each tab is a flat block and, at its inner end, this curve, drawn on
@@ -133,7 +133,7 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
 
   /* ---- The tabs: the name at the left, Host it at the right. Each hangs
      from the top edge against its side, on top of the bar and reaching
-     6 px below it, and stretches over the safe area (home-screen mode).
+     4 px below it, and stretches over the safe area (home-screen mode).
      Its words are centered on its visible body: from the screen edge to
      the middle of its curve, about where the curve crosses the line the
      text sits on (as in the app). */
