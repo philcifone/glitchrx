@@ -203,6 +203,11 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Lookup table.** Values computed once and then read instead of recomputed. Exact when the table holds the very same computation, so the bytes cannot change: the plan for the oscillators, whose wave repeats every period.
 - **Newton's method.** Finding a root (here a cube root) by repeated refinement: each step roughly doubles the correct digits. Invert's lightness mode runs 12 steps, three times a pixel.
 - **Embarrassingly parallel.** Work that splits into independent pieces with nothing shared, like the rows of an adjustment or a mask: easy to spread over cores. Its opposite here is a **serial dependency**: a mono audio effect's samples each depend on the one before, so one stream stays on one core.
+- **Thread pool / rayon.** A set of worker threads, one per core, kept running and handed pieces of work. rayon is Rust's standard library for it: `par_chunks_mut` splits a buffer into pieces for the pool. (Phil's "multithreading".)
+- **Data parallelism.** Doing the same work on many pieces of data at once, one piece per core: the pixels of an adjustment, the rows of a mask. Opposite: **task parallelism**, different jobs at once.
+- **Branch misprediction.** The processor guesses which way an `if` goes before it knows; on noisy data it guesses wrong often, and each wrong guess costs about 15 cycles. Why a rounding with fewer instructions but two `if`s was no faster.
+- **LRU (least recently used).** A cache that throws out what was used longest ago when it is full. The kept masks and the earlier framings work this way.
+- **Framing.** The work size and crop together: what decides the canvas the jams run on. glitchRx keeps the renders of the last three framings.
 - **Timing log.** `GLITCHRX_TIMINGS=1` makes the server print one line per render: its size, how many jams came from the cache, and each jam's time.
 
 ## Tools and stack

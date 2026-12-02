@@ -708,8 +708,9 @@ changing a byte of any output (golden hashes unchanged, no effect
   --nocapture`; `GLITCHRX_SPEED_SETLISTS=site/src/generated/gallery` adds
   the gallery's setlists), and `GLITCHRX_TIMINGS=1` makes the server log
   one line per render with each jam's time. The timing beside each jam
-  card waits for Phil's call on how it looks. No flame graph yet: `perf`
-  is not installed, and reading the code found the hot loops (below).
+  card is parked (Phil, 2026-12-01; roadmap, Later). Profiled with `perf`
+  (a flat profile: `perf record -e cpu-clock:u`, as call graphs are not
+  allowed on this machine's settings), which agreed with the code.
 
   *Baseline* (Ryzen 7 7700X, one core; 6000x4000, so 24 M samples in
   mono; 4K is 3840x2560; preview 1600x1067):
@@ -748,6 +749,11 @@ changing a byte of any output (golden hashes unchanged, no effect
   for the last three framings, within the memory budget (evicting the
   oldest first), so switching back to a work size shows its render at
   once.
+
+  *Built (2026-12-01):* the framing set aside keeps its canvas, preview
+  cache and finished full render (not the picture before the edited jam,
+  to save memory), for two framings besides the current one. Opening
+  another photo drops their full renders, as it drops the current one's.
 - **3c Threads.** Split work across cores where the bytes cannot change:
   adjustments and pixel effects by rows, masks, pull's displacement map
   (see the roadmap's smaller ideas), and audio effects in stereo or RGB
@@ -755,14 +761,47 @@ changing a byte of any output (golden hashes unchanged, no effect
   depending on the last, and stay on one core. Tests: every effect's
   output with threads equals its output on one thread, byte for byte, at
   several sizes; the golden hashes pass unchanged.
+
+  *Built (2026-12-01)* with rayon (already built in for the AVIF
+  encoder): `per_pixel` (adjustments, invert's color modes), pixelsort
+  (each line alone), mask drawing (stroke coverage by rows, the feather
+  blur by rows and column strips), compositing, `Window::map` for the
+  pointwise effects (amplify, bitcrush, distort, invert's samples mode,
+  which run on every core even in mono), and `Window::filter`'s channels
+  in stereo and RGB. A filter is now given its channel's number (noise
+  picked its streams by the order its filters were made). The test
+  `threads_give_the_same_bytes_as_one_core` covers every effect, invert
+  mode, pixelsort's directions and partial windows, and both test masks,
+  in mono, stereo and RGB. Pull's displacement map is not done yet.
 - **3d The slowest effects.** Whatever 3a finds at the top (the modulation
   effects are the first suspects): faster code with the same bytes, or a
   proposal to Phil where a faster version would change the look.
+
+  *Built (2026-12-01):* the oscillators (`dsp::Osc`) keep one period of
+  their wave in a table, computed exactly as before; the delay line
+  wraps its index without a division; drawn masks that do not read the
+  picture are kept for the next render (up to 384 MB). Tried and dropped:
+  a rounding without the library call, exact but no faster (its branches
+  mispredict on noisy samples). Left as they are: phaser, wahwah, the
+  filters, reverb, echo and delay in mono, whose time is a chain of
+  dependent multiplications that cannot be reordered without changing
+  the bytes.
 - **3e Exact renders on heavy stacks.** Only if 3b to 3d leave the exact
   render too slow: an options round on the sacrifices (render the exact
   view only on request above a time limit, render it in pieces as it
   goes, or a smaller default work size).
 - Done when 3a's benchmark is rerun and reported against the baseline.
+
+  *Rerun (2026-12-01, after 3b to 3d), same machine, all 16 threads:*
+  the 12-jam setlist (RGB) 19.4 s to 2.7 s at Full, 1.36 s to 0.20 s for
+  a preview; the gallery's nyc-9611 (RGB, 11 jams, Full) 14.3 s to 1.3 s,
+  1.0 s to 0.09 s; the gallery's 4096 setlists 5.5 to 6.5 s to about
+  0.6 s. One at a time at Full: chorus 8.1 s to 1.5 s (0.55 s in RGB),
+  flanger 2.65 s to 0.74 s, invert's lightness 3.7 s to 0.31 s, pixelsort
+  526 ms to 62 ms, hsl 350 ms to 42 ms. Masked jams are timed from their
+  second render on, with the mask kept. Still slowest in mono: chorus
+  1.5 s, phaser 1.3 s, wahwah 1.1 s, reverb 1.0 s, the filters 0.8 s.
+  3e is not needed for now.
 
 Not in 0.4.2: freezing ("smushing") jams into one picture waits for
 groups of jams (0.5.3), and an adjustment zone waits for 3a's numbers.

@@ -131,6 +131,10 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
   jam, Settings. Worth it once there is more to put there (several
   pictures, project commands). Mock-ups first.
+- **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
+  2026-12-01: the full render's time below the picture already says how
+  long a setlist takes; the work is making it faster). The server logs
+  each jam's time with `GLITCHRX_TIMINGS=1` in the meantime.
 
 - **Several pictures**, in this order: a library of mask cutouts to place
   on other photos as a jam; an "image" jam that blends in a second photo;
