@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::browse::{self, BrowseError};
 use crate::dialogs::Dialogs;
-use crate::docs::{Doc, Store, random_hex};
+use crate::docs::{Doc, LastSave, Store, random_hex};
 use crate::downloads::Downloads;
 use crate::dto::{self, DocDto, RecipeDto};
 use crate::jobs::{self, Job, JobGuard, Jobs};
@@ -150,6 +150,8 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/{id}/save-as", post(save_as))
         .route("/docs/{id}/save-to", post(save_to))
         .route("/docs/{id}/suggest", post(suggest_name))
+        .route("/docs/{id}/last-save", get(last_save))
+        .route("/docs/{id}/save-over", post(save_over))
         .route("/exports/{id}", get(export_progress))
         .route("/exports/{id}/cancel", post(export_cancel))
         .route("/downloads", post(stash_download))
@@ -1021,6 +1023,20 @@ impl ExportRequest {
 }
 
 impl ExportRequest {
+    /// This save, written to `path` (shown in `folder`), for Save over.
+    fn saved_to(&self, path: PathBuf, folder: String) -> LastSave {
+        LastSave {
+            path,
+            folder,
+            format: self.format,
+            quality: self.quality,
+            lossless: self.lossless,
+            speed: self.speed,
+            project: self.project,
+            with_recipe: self.with_recipe && !self.project,
+        }
+    }
+
     fn settings(&self) -> ApiResult<codec::EncodeSettings> {
         if self.quality.is_some_and(|q| !(1..=100).contains(&q)) {
             return Err(ApiError::bad("quality must be 1 to 100"));
@@ -1313,7 +1329,7 @@ async fn save(
             // Over the project itself (D-63); the GUI asked first.
             write_project(&source, &source, &bytes, true)
                 .map_err(|e| ApiError::new(StatusCode::CONFLICT, e.to_string()))?;
-            doc.remember_export(&source);
+            doc.remember_save(req.saved_to(source.clone(), folder_in_root(&root, &source)));
             return Ok(Json(Saved {
                 saved: vec![shown(&source)],
             })
@@ -1340,11 +1356,133 @@ async fn save(
             Err(Refused::Taken(c)) => return Ok(taken_answer(&c, &shown)),
             Err(Refused::Failed(e)) => return Err(e),
         };
-        doc.remember_export(&paths[0]);
+        doc.remember_save(req.saved_to(paths[0].clone(), folder_in_root(&root, &paths[0])));
         Ok(Json(Saved {
             saved: paths.iter().map(|p| shown(p)).collect(),
         })
         .into_response())
+    })
+    .await
+}
+
+/// The folder holding `file`, as the GUI shows a place under the root:
+/// the root's own name, then the path inside it.
+fn folder_in_root(root: &std::path::Path, file: &std::path::Path) -> String {
+    let name = root
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| root.display().to_string());
+    let rel = file
+        .parent()
+        .map(|d| browse::relative(root, d))
+        .unwrap_or_default();
+    if rel.is_empty() {
+        name
+    } else {
+        format!("{name}/{rel}")
+    }
+}
+
+#[derive(Serialize)]
+struct LastSaveDto {
+    /// The file's name, as on disk.
+    file: String,
+    /// Its folder, as shown.
+    folder: String,
+    format: Format,
+    project: bool,
+}
+
+/// Where this photo was last saved on the server, for Save over (D-96);
+/// null when it has not been, or only downloaded.
+async fn last_save(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<Option<LastSaveDto>>> {
+    let doc = find(&st, &id)?;
+    Ok(Json(doc.last_save().map(|l| {
+        LastSaveDto {
+            file: l
+                .path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            folder: l.folder,
+            format: l.format,
+            project: l.project,
+        }
+    })))
+}
+
+#[derive(Deserialize)]
+struct SaveOverRequest {
+    recipe: RecipeDto,
+    #[serde(default)]
+    job: Option<String>,
+}
+
+/// Save over the file this photo was last saved to (D-96): the same path,
+/// format and settings, with the setlist beside it if it had one, and
+/// without asking (the button names the file). The jams are the page's
+/// current ones. Never the original: the write refuses the input file, as
+/// every save does.
+async fn save_over(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+    Json(body): Json<SaveOverRequest>,
+) -> ApiResult<Json<Saved>> {
+    let doc = find(&st, &id)?;
+    let Some(last) = doc.last_save() else {
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "nothing has been saved from this photo yet; save it first",
+        ));
+    };
+    let req = ExportRequest {
+        recipe: body.recipe,
+        format: last.format,
+        quality: last.quality,
+        lossless: last.lossless,
+        speed: last.speed,
+        with_recipe: last.with_recipe,
+        project: last.project,
+        replace: false,
+        taken: Some(Taken::Replace),
+        check: false,
+        file_name: None,
+        link: false,
+        job: body.job,
+    };
+    let recipe = req.recipe.to_recipe()?;
+    let settings = req.settings()?;
+    let job = req.track(&st)?;
+    let source = doc.source.clone().unwrap_or_default();
+    blocking(move || {
+        let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
+        let setlist = last.with_recipe.then(|| recipe.to_toml());
+        let paths = write_save(
+            &source,
+            Dest::Replace(last.path.clone()),
+            &bytes,
+            setlist.as_deref().map(str::as_bytes),
+            last.project,
+        )
+        .map_err(|r| match r {
+            Refused::Failed(e) => e,
+            Refused::Taken(c) => ApiError::new(
+                StatusCode::CONFLICT,
+                format!("{} can't be replaced", c.file.display()),
+            ),
+        })?;
+        let saved = paths
+            .iter()
+            .map(|p| {
+                let name = p.file_name().unwrap_or_default().to_string_lossy();
+                format!("{}/{name}", last.folder)
+            })
+            .collect();
+        doc.remember_save(last);
+        Ok(Json(Saved { saved }))
     })
     .await
 }
@@ -1475,7 +1613,11 @@ async fn save_as(
             write_output(&source, &out, &bytes, true)
         };
         written.map_err(|e| ApiError::new(StatusCode::CONFLICT, e.to_string()))?;
-        doc.remember_export(&out);
+        let folder = out
+            .parent()
+            .map(|d| d.display().to_string())
+            .unwrap_or_default();
+        doc.remember_save(req.saved_to(out.clone(), folder));
         let mut saved = vec![out.display().to_string()];
         let mut skipped = Vec::new();
         if req.with_recipe && !req.project {
@@ -1864,7 +2006,8 @@ async fn save_to(
             Err(Refused::Taken(c)) => return Ok(taken_answer(&c, &shown)),
             Err(Refused::Failed(e)) => return Err(e),
         };
-        doc.remember_export(&paths[0]);
+        let folder = paths[0].parent().map(&shown).unwrap_or_default();
+        doc.remember_save(export.saved_to(paths[0].clone(), folder));
         Ok(Json(Saved {
             saved: paths.iter().map(|p| shown(p)).collect(),
         })

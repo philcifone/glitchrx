@@ -2303,3 +2303,121 @@ async fn the_question_names_the_file_replace_writes() {
     assert_eq!(s, StatusCode::CONFLICT);
     assert_eq!(json_of(&b)["file"], "lonely.setlist.toml");
 }
+
+/// Save over (D-96): after a save on the server, Export can save over that
+/// file with the page's current jams, in the format and settings it was
+/// saved with (whatever the sheet shows now), setlist and all, without
+/// asking. A download is not a place to save over, and before any save
+/// there is nothing to save over.
+#[tokio::test]
+async fn save_over_writes_the_last_saved_file_the_same_way() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    fs::create_dir_all(home.join("out")).unwrap();
+    fs::write(home.join("photo.jpg"), fixture("baseline-444.jpg")).unwrap();
+    let app = app_with_settings(&home, Some(home.canonicalize().unwrap()));
+    let (_, _, b) = send(
+        &app,
+        post_json("/api/docs/open", json!({"path": "photo.jpg"})),
+    )
+    .await;
+    let id = json_of(&b)["id"].as_str().unwrap().to_string();
+    let last = || {
+        let app = app.clone();
+        let id = id.clone();
+        async move {
+            let (s, _, b) = send(
+                &app,
+                Request::get(format!("/api/docs/{id}/last-save"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await;
+            assert_eq!(s, StatusCode::OK);
+            json_of(&b)
+        }
+    };
+    let over = |recipe: Value| {
+        post_json(
+            &format!("/api/docs/{id}/save-over"),
+            json!({"recipe": recipe}),
+        )
+    };
+
+    // Nothing yet; a download does not count.
+    assert_eq!(last().await, Value::Null);
+    let (s, _, _) = send(&app, over(sample_recipe())).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    let (s, _, _) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/export"),
+            json!({"recipe": sample_recipe(), "format": "png", "file_name": "down"}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(last().await, Value::Null);
+
+    // Save As: JPEG at quality 40, with its setlist.
+    let (s, _, b) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/save-to"),
+            json!({"recipe": sample_recipe(), "format": "jpeg", "quality": 40,
+                   "with_recipe": true, "folder": "out", "name": "mine"}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(
+        last().await,
+        json!({"file": "mine.jpg", "folder": "~/out", "format": "jpeg", "project": false})
+    );
+    let first = fs::read(home.join("out/mine.jpg")).unwrap();
+
+    // Save over with changed jams: the same file, still a JPEG at the same
+    // quality (the same jams give the same bytes as the first save).
+    let mut changed = sample_recipe();
+    changed["steps"][0]["params"]["decay"] = json!("0.3");
+    let (s, _, b) = send(&app, over(changed)).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(
+        json_of(&b)["saved"],
+        json!(["~/out/mine.jpg", "~/out/mine.setlist.toml"])
+    );
+    let now = fs::read(home.join("out/mine.jpg")).unwrap();
+    assert!(now.starts_with(&[0xFF, 0xD8]));
+    assert_ne!(now, first);
+    assert!(
+        fs::read_to_string(home.join("out/mine.setlist.toml"))
+            .unwrap()
+            .contains("0.3")
+    );
+    let (s, _, _) = send(&app, over(sample_recipe())).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(
+        fs::read(home.join("out/mine.jpg")).unwrap(),
+        first,
+        "same jams, same settings"
+    );
+    let files = fs::read_dir(home.join("out")).unwrap().count();
+    assert_eq!(files, 2, "nothing new beside it");
+
+    // Next to the original, as a project: the place moves with it.
+    let (s, _, _) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/save"),
+            json!({"recipe": sample_recipe(), "format": "png", "project": true, "file_name": "work"}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    let l = last().await;
+    assert_eq!(l["file"], "work.glrx");
+    assert_eq!(l["project"], true);
+    let (s, _, b) = send(&app, over(sample_recipe())).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert!(glitchrx_core::io::is_project_file(&home.join("work.glrx")));
+}

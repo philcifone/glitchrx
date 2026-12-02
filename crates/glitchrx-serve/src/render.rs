@@ -48,7 +48,7 @@ pub fn mask_png(w: usize, h: usize, coverage: &[f32], tint: [u8; 3]) -> Result<V
 }
 
 /// Export formats offered by the GUI.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Format {
     /// Uncompressed TIFF, for Photoshop (the default).

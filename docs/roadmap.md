@@ -52,9 +52,9 @@ released as 0.4.2 however large it gets (Phil: "nerd number").
    Keep both, Cancel), instead of making `-1`, `-2`, ... every time. The
    ending stays `-glitch` (Phil, 2026-11-30). The original is never
    written.
-2. **Save and Export As in the Export window** (Phil, 2026-12-01): save
-   over the last export, or under a new name, as editors do. Options round
-   first. Replaces the name tab's menu, now under Later.
+2. **Save and Export As in the Export window** (Phil, 2026-12-01), built
+   the same day as option A (D-96): a Save over card on top, everything
+   else as Export As. Replaces the name tab's menu, now under Later.
 3. **Rendering speed.** Measure every jam first. Then keep the renders of
    the last few work sizes (today switching 4K, 1K and back to Full throws
    them all away), use more than one of the machine's cores where the

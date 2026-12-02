@@ -13,6 +13,7 @@ import type {
   RecipeDto,
   SavedRecipe,
   ServerConfig,
+  LastSave,
 } from './types';
 
 /** An error from the server, with its HTTP status. */
@@ -324,6 +325,18 @@ export async function saveTo(
 export async function suggestName(docId: string, folder: string | null, format: ExportFormat, project = false): Promise<string> {
   const res = await postJson(`/api/docs/${docId}/suggest`, { ...(folder === null ? {} : { folder }), format, project });
   return (await json<{ name: string }>(res)).name;
+}
+
+/** Where this photo was last saved on the server (D-96), or null. */
+export const lastSave = async (docId: string) => json<LastSave | null>(await fetch(`/api/docs/${docId}/last-save`));
+
+/**
+ * Save over the file this photo was last saved to (D-96), in the format
+ * and settings it was saved with; returns the paths written.
+ */
+export async function saveOver(docId: string, recipe: RecipeDto, job?: string): Promise<string[]> {
+  const res = await postJson(`/api/docs/${docId}/save-over`, { recipe, job });
+  return (await json<{ saved: string[] }>(res)).saved;
 }
 
 export const getSettings = async () => json<FolderSettings>(await fetch('/api/settings'));

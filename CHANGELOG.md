@@ -17,6 +17,10 @@ earlier version always open in a later one.
   the setlist beside it), **Keep both** (the next free `-1`, `-2`, ...,
   as before) or **Cancel**. The open photo itself is never replaced, and
   the command line is unchanged.
+- **Save over.** Once a photo has been saved on the server, Export opens
+  with a Save over card naming the file and its folder: one tap writes
+  the current jams over it, in the format and settings it was saved with,
+  setlist too. Everything under it exports as something new.
 - **A page left open while glitchRx is updated on the server** stops
   before saving or downloading, and asks you to reload it. An outdated
   page could misread the new server's answers.

@@ -327,6 +327,16 @@ export interface ExportOptions {
   file_name?: string;
 }
 
+/** Where a photo was last saved on the server, for Save over (D-96). */
+export interface LastSave {
+  /** The file's name, as on disk. */
+  file: string;
+  /** Its folder, as shown. */
+  folder: string;
+  format: ExportFormat;
+  project: boolean;
+}
+
 /** The Settings sheet's folders, relative to the server's home folder. */
 export interface FolderSettings {
   library: string | null;
