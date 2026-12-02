@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 123" width="760" height="123" role="img">
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; }
+  .ink2 { fill: #52514e; }
+  .grid { stroke: #e4e3df; stroke-width: 1; }
+  .s1 { fill: #2a78d6; }
+  .s2 { fill: #eb6834; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; }
+    .ink2 { fill: #c3c2b7; }
+    .grid { stroke: #34332f; }
+    .s1 { fill: #3987e5; }
+    .s2 { fill: #d95926; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+</style>
+<rect class="surface" width="760" height="123" rx="10"/>
+<line class="grid" x1="190.0" x2="190.0" y1="12" y2="87"/>
+<text class="ink2" x="190.0" y="105" font-size="11" text-anchor="middle">0</text>
+<line class="grid" x1="316.6" x2="316.6" y1="12" y2="87"/>
+<text class="ink2" x="316.6" y="105" font-size="11" text-anchor="middle">5.00 s</text>
+<line class="grid" x1="443.2" x2="443.2" y1="12" y2="87"/>
+<text class="ink2" x="443.2" y="105" font-size="11" text-anchor="middle">10.00 s</text>
+<line class="grid" x1="569.8" x2="569.8" y1="12" y2="87"/>
+<text class="ink2" x="569.8" y="105" font-size="11" text-anchor="middle">15.00 s</text>
+<text class="ink" x="180" y="27.5" font-size="13" text-anchor="end">Before</text>
+<path class="s1" d="M190.0,18.0 h486.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-486.0 z"><title>Before, Export at 24 MP: 19.35 s</title></path>
+<text class="ink2" x="686.0" y="27.5" font-size="11">19.35 s</text>
+<text class="ink" x="180" y="50.5" font-size="13" text-anchor="end">Oscillator table, threads</text>
+<path class="s1" d="M190.0,41.0 h158.6 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-158.6 z"><title>Oscillator table, threads, Export at 24 MP: 6.42 s</title></path>
+<text class="ink2" x="358.6" y="50.5" font-size="11">6.42 s</text>
+<text class="ink" x="180" y="73.5" font-size="13" text-anchor="end">Channels, kept masks</text>
+<path class="s1" d="M190.0,64.0 h65.4 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-65.4 z"><title>Channels, kept masks, Export at 24 MP: 2.74 s</title></path>
+<text class="ink2" x="265.4" y="73.5" font-size="11">2.74 s</text>
+</svg>

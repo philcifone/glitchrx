@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 494" width="760" height="494" role="img">
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; }
+  .ink2 { fill: #52514e; }
+  .grid { stroke: #e4e3df; stroke-width: 1; }
+  .s1 { fill: #2a78d6; }
+  .s2 { fill: #eb6834; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; }
+    .ink2 { fill: #c3c2b7; }
+    .grid { stroke: #34332f; }
+    .s1 { fill: #3987e5; }
+    .s2 { fill: #d95926; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+</style>
+<rect class="surface" width="760" height="494" rx="10"/>
+<rect class="s1" x="190" y="16" width="12" height="12" rx="3"/>
+<text class="ink2" x="208" y="26" font-size="13">Before</text>
+<rect class="s2" x="266" y="16" width="12" height="12" rx="3"/>
+<text class="ink2" x="284" y="26" font-size="13">After</text>
+<line class="grid" x1="190.0" x2="190.0" y1="40" y2="442"/>
+<text class="ink2" x="190.0" y="460" font-size="11" text-anchor="middle">0</text>
+<line class="grid" x1="316.6" x2="316.6" y1="40" y2="442"/>
+<text class="ink2" x="316.6" y="460" font-size="11" text-anchor="middle">5.00 s</text>
+<line class="grid" x1="443.2" x2="443.2" y1="40" y2="442"/>
+<text class="ink2" x="443.2" y="460" font-size="11" text-anchor="middle">10.00 s</text>
+<line class="grid" x1="569.8" x2="569.8" y1="40" y2="442"/>
+<text class="ink2" x="569.8" y="460" font-size="11" text-anchor="middle">15.00 s</text>
+<text class="ink" x="180" y="62.0" font-size="13" text-anchor="end">benchmark (12 jams)</text>
+<path class="s1" d="M190.0,46.0 h486.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-486.0 z"><title>benchmark (12 jams), Before: 19.35 s</title></path>
+<text class="ink2" x="686.0" y="55.5" font-size="11">19.35 s</text>
+<path class="s2" d="M190.0,59.0 h65.4 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-65.4 z"><title>benchmark (12 jams), After: 2.74 s</title></path>
+<text class="ink2" x="265.4" y="68.5" font-size="11">2.74 s</text>
+<text class="ink" x="180" y="98.0" font-size="13" text-anchor="end">creek</text>
+<path class="s1" d="M190.0,82.0 h1.3 a1.3421188630490957,1.3421188630490957 0 0 1 1.3421188630490957,1.3421188630490957 v8.3 a1.3421188630490957,1.3421188630490957 0 0 1 -1.3421188630490957,1.3421188630490957 h-1.3 z"><title>creek, Before: 106 ms</title></path>
+<text class="ink2" x="198.7" y="91.5" font-size="11">106 ms</text>
+<path class="s2" d="M190.0,95.0 h0.3 a0.3165374677002584,0.3165374677002584 0 0 1 0.3165374677002584,0.3165374677002584 v10.4 a0.3165374677002584,0.3165374677002584 0 0 1 -0.3165374677002584,0.3165374677002584 h-0.3 z"><title>creek, After: 25 ms</title></path>
+<text class="ink2" x="196.6" y="104.5" font-size="11">25 ms</text>
+<text class="ink" x="180" y="134.0" font-size="13" text-anchor="end">img-3275</text>
+<path class="s1" d="M190.0,118.0 h51.7 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-51.7 z"><title>img-3275, Before: 2.20 s</title></path>
+<text class="ink2" x="251.7" y="127.5" font-size="11">2.20 s</text>
+<path class="s2" d="M190.0,131.0 h11.5 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-11.5 z"><title>img-3275, After: 611 ms</title></path>
+<text class="ink2" x="211.5" y="140.5" font-size="11">611 ms</text>
+<text class="ink" x="180" y="170.0" font-size="13" text-anchor="end">night-6586</text>
+<path class="s1" d="M190.0,154.0 h1.2 a1.1521963824289405,1.1521963824289405 0 0 1 1.1521963824289405,1.1521963824289405 v8.7 a1.1521963824289405,1.1521963824289405 0 0 1 -1.1521963824289405,1.1521963824289405 h-1.2 z"><title>night-6586, Before: 91 ms</title></path>
+<text class="ink2" x="198.3" y="163.5" font-size="11">91 ms</text>
+
+<text class="ink2" x="196.4" y="176.5" font-size="11">17 ms</text>
+<text class="ink" x="180" y="206.0" font-size="13" text-anchor="end">night-8910</text>
+<path class="s1" d="M190.0,190.0 h36.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-36.0 z"><title>night-8910, Before: 1.58 s</title></path>
+<text class="ink2" x="236.0" y="199.5" font-size="11">1.58 s</text>
+<path class="s2" d="M190.0,203.0 h3.3 a3.317312661498708,3.317312661498708 0 0 1 3.317312661498708,3.317312661498708 v4.4 a3.317312661498708,3.317312661498708 0 0 1 -3.317312661498708,3.317312661498708 h-3.3 z"><title>night-8910, After: 262 ms</title></path>
+<text class="ink2" x="202.6" y="212.5" font-size="11">262 ms</text>
+<text class="ink" x="180" y="242.0" font-size="13" text-anchor="end">nyc-9611</text>
+<path class="s1" d="M190.0,226.0 h358.9 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-358.9 z"><title>nyc-9611, Before: 14.33 s</title></path>
+<text class="ink2" x="558.9" y="235.5" font-size="11">14.33 s</text>
+<path class="s2" d="M190.0,239.0 h28.7 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-28.7 z"><title>nyc-9611, After: 1.29 s</title></path>
+<text class="ink2" x="228.7" y="248.5" font-size="11">1.29 s</text>
+<text class="ink" x="180" y="278.0" font-size="13" text-anchor="end">nyc-9611 (2)</text>
+<path class="s1" d="M190.0,262.0 h158.8 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-158.8 z"><title>nyc-9611 (2), Before: 6.43 s</title></path>
+<text class="ink2" x="358.8" y="271.5" font-size="11">6.43 s</text>
+<path class="s2" d="M190.0,275.0 h9.2 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-9.2 z"><title>nyc-9611 (2), After: 523 ms</title></path>
+<text class="ink2" x="209.2" y="284.5" font-size="11">523 ms</text>
+<text class="ink" x="180" y="314.0" font-size="13" text-anchor="end">penn-6384</text>
+<path class="s1" d="M190.0,298.0 h161.4 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-161.4 z"><title>penn-6384, Before: 6.53 s</title></path>
+<text class="ink2" x="361.4" y="307.5" font-size="11">6.53 s</text>
+<path class="s2" d="M190.0,311.0 h11.2 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-11.2 z"><title>penn-6384, After: 601 ms</title></path>
+<text class="ink2" x="211.2" y="320.5" font-size="11">601 ms</text>
+<text class="ink" x="180" y="350.0" font-size="13" text-anchor="end">penn-6423</text>
+<path class="s1" d="M190.0,334.0 h135.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-135.0 z"><title>penn-6423, Before: 5.49 s</title></path>
+<text class="ink2" x="335.0" y="343.5" font-size="11">5.49 s</text>
+<path class="s2" d="M190.0,347.0 h9.6 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-9.6 z"><title>penn-6423, After: 537 ms</title></path>
+<text class="ink2" x="209.6" y="356.5" font-size="11">537 ms</text>
+<text class="ink" x="180" y="386.0" font-size="13" text-anchor="end">penn-6433</text>
+<path class="s1" d="M190.0,370.0 h135.8 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-135.8 z"><title>penn-6433, Before: 5.52 s</title></path>
+<text class="ink2" x="335.8" y="379.5" font-size="11">5.52 s</text>
+<path class="s2" d="M190.0,383.0 h10.6 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-10.6 z"><title>penn-6433, After: 578 ms</title></path>
+<text class="ink2" x="210.6" y="392.5" font-size="11">578 ms</text>
+<text class="ink" x="180" y="422.0" font-size="13" text-anchor="end">pennsylvania-2022</text>
+<path class="s1" d="M190.0,406.0 h46.1 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-46.1 z"><title>pennsylvania-2022, Before: 1.98 s</title></path>
+<text class="ink2" x="246.1" y="415.5" font-size="11">1.98 s</text>
+<path class="s2" d="M190.0,419.0 h6.8 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-6.8 z"><title>pennsylvania-2022, After: 425 ms</title></path>
+<text class="ink2" x="206.8" y="428.5" font-size="11">425 ms</text>
+<text class="ink2" x="190" y="482" font-size="11">Whole setlist, export, at each setlist's own work size.</text>
+</svg>

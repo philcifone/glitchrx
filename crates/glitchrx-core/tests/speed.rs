@@ -161,7 +161,7 @@ fn speed() {
     let t0 = Instant::now();
     let sizes = Sizes::new();
     println!(
-        "\n# glitchRx speed, {} threads available, one used\n",
+        "\n# glitchRx speed, {} threads\n",
         std::thread::available_parallelism().map_or(1, |n| n.get())
     );
     println!(
