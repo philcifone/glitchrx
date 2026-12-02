@@ -8,6 +8,8 @@ been done yet.
 For running it for yourself, in a container of your own with your photo
 library mounted, see [section 8](#8-personal-use-your-own-container-from-github).
 For the docs and showcase site, see [section 9](#9-the-docs-site-its-own-container).
+For one beta tester in a container of their own, step by step on
+Proxmox, see [section 10](#10-a-beta-testers-container-step-by-step).
 
 ## 1. Where it stands today
 
@@ -594,3 +596,224 @@ Checklist:
 - [ ] Tunnel installed, public hostname pointing at `http://localhost:8080`
 - [ ] `SITE_DEST` set; `just site-deploy` run once; the site opens at its hostname
 - [ ] Container in the host's snapshots (cheap: it can be rebuilt from the repo)
+
+## 10. A beta tester's container, step by step
+
+Written 2026-12-02 for the first tester, while setting it up; what turned
+out missing or wrong gets fixed here. This is section 2's close circle for
+one person, built like section 8: their own unprivileged container, their
+own ZFS dataset under a quota, nothing of yours mounted, reached only
+through Cloudflare Tunnel with Access in front. No code changes are
+needed for it (0.4.2 or later).
+
+Known gaps, acceptable for one trusted person: no cap on a picture's pixel
+count (a crafted file can use up memory; `MemoryMax` restarts the
+service), the session cookie lacks the Secure flag (turn on Always Use
+HTTPS in Cloudflare), and uploads stop at the tunnel's 100 MB.
+
+The names below are examples: the dataset `tank/beta-glitchrx`, the
+container `beta-glitchrx` with id `ID`, and the user `glitch`, who runs the
+service inside it.
+
+### 10.1 On the host
+
+The dataset, capped. `refquota` rather than `quota`: `quota` also counts
+the host's snapshots of the dataset, so backups would eat into the
+tester's space.
+
+    sudo zfs create -o refquota=50G tank/beta-glitchrx
+    zfs get -H -o value mountpoint tank/beta-glitchrx
+
+The container. Find the Arch template and a free id:
+
+    pveam update
+    pveam available --section system | grep archlinux
+    pveam download local archlinux-base_VERSION_amd64.tar.zst
+    pvesh get /cluster/nextid
+
+Then, as root:
+
+    pct create ID local:vztmpl/archlinux-base_VERSION_amd64.tar.zst \
+      --hostname beta-glitchrx \
+      --ostype archlinux \
+      --unprivileged 1 \
+      --features nesting=1 \
+      --cores 3 \
+      --memory 4096 \
+      --swap 512 \
+      --rootfs local-zfs:20 \
+      --net0 name=eth0,bridge=vmbr0,ip=dhcp,firewall=1 \
+      --mp0 /tank/beta-glitchrx,mp=/home/glitch/media/glitch \
+      --onboot 1 \
+      --password
+
+- **`--cores 3`** matters since 0.4.2: a render uses every core it can
+  see, and without this the container sees all of the host's. Three fits
+  a color picture's three channels; two is gentler on a small host.
+  (`--cpulimit` caps time but still shows every core; use `--cores`.)
+- **`nesting=1`** lets systemd run properly in an unprivileged Arch
+  container.
+- **`local-zfs`** is the usual storage for container disks on a ZFS
+  install; `pvesm status` lists yours. The mount path is the one
+  `zfs get` printed.
+- **`firewall=1`** only turns the firewall on for this network card; the
+  rules come below.
+- **`ip=dhcp`:** give the container a fixed address (a DHCP reservation,
+  or `ip=192.168.1.X/24,gw=GATEWAY` instead), since the tunnel points at
+  it.
+
+`pct create` writes all of this into `/etc/pve/lxc/ID.conf`; nothing needs
+adding by hand (`pct config ID` shows it).
+
+The container's uid 1000 is uid 101000 on the host, so let it write the
+dataset:
+
+    sudo chown -R 101000:101000 /tank/beta-glitchrx
+
+**Firewall: no way into the LAN.** `/etc/pve/firewall/ID.fw`, with your
+own addresses (`DNS_IP` is whatever the container uses for DNS, often the
+router; the first rule only if `cloudflared` runs on the host):
+
+    [OPTIONS]
+    enable: 1
+    dhcp: 1
+    policy_in: DROP
+    policy_out: ACCEPT
+
+    [RULES]
+    IN ACCEPT -source HOST_IP -p tcp -dport 7878
+    OUT ACCEPT -dest DNS_IP -p udp -dport 53
+    OUT ACCEPT -dest DNS_IP -p tcp -dport 53
+    OUT DROP -dest 10.0.0.0/8
+    OUT DROP -dest 172.16.0.0/12
+    OUT DROP -dest 192.168.0.0/16
+
+The first matching rule wins, so DNS gets through before the LAN is
+dropped; everything else (the internet) is allowed out. A container's
+rules only apply once the firewall is on for the datacenter as well
+(Datacenter, Firewall, Options). Proxmox keeps its web interface and SSH
+open from the local network when you do, but keep a second session open
+the first time.
+
+### 10.2 In the container
+
+`pct enter ID`, then as root. On a fresh Arch template, pacman's keys
+come first:
+
+    pacman-key --init
+    pacman-key --populate archlinux
+    pacman -Syu
+    pacman -S --needed base-devel git rust nodejs npm libjpeg-turbo just openssl
+
+(If `-Syu` complains about keys, `pacman -Sy archlinux-keyring` first.)
+`cloudflared` too, if the tunnel runs in here rather than on the host.
+
+The user. Proxmox made `/home/glitch` already, for the mount inside it,
+so `useradd` warns that it exists and copies nothing into it; fix the
+owner and copy the defaults by hand. Not `chown -R`: that would walk the
+whole dataset.
+
+    useradd -m -u 1000 glitch
+    cp -a /etc/skel/. /home/glitch/
+    chown glitch:glitch /home/glitch /home/glitch/media /home/glitch/.bash*
+    ls -ln /home/glitch /home/glitch/media    # all 1000; 65534 means the host chown missed
+
+Code and build, as `glitch`. The tester runs releases, not `main`, so
+check out the latest tag:
+
+    su - glitch
+    git clone https://github.com/philcifone/glitchrx.git
+    cd glitchrx && git checkout v0.4.2
+    just build-all
+
+The token, as in section 8.4:
+
+    mkdir -p ~/.config/glitchrx
+    printf 'GLITCHRX_TOKEN=%s\n' "$(openssl rand -hex 16)" > ~/.config/glitchrx/env
+    chmod 600 ~/.config/glitchrx/env
+
+`GLITCHRX_TIMINGS=1` in the same file logs each render's jams and times
+(effect names, sizes and milliseconds; no file names), useful for seeing
+how a small container copes. Tell the tester if it is on.
+
+The service, `/etc/systemd/system/glitchrx.service` (as root):
+
+    [Unit]
+    Description=glitchRx
+    After=network-online.target
+    Wants=network-online.target
+
+    [Service]
+    User=glitch
+    EnvironmentFile=/home/glitch/.config/glitchrx/env
+    ExecStart=/home/glitch/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 7878 --root /home/glitch/media
+    Restart=on-failure
+    NoNewPrivileges=yes
+    PrivateTmp=yes
+    PrivateDevices=yes
+    ProtectSystem=full
+    MemoryMax=3G
+
+    [Install]
+    WantedBy=multi-user.target
+
+`--host 0.0.0.0` when `cloudflared` runs on the host (the firewall lets
+only the host in); `--host 127.0.0.1` when it runs in this container. No
+`--token` on the command line: it would show in `ps`.
+
+    systemctl daemon-reload && systemctl enable --now glitchrx
+    journalctl -u glitchrx -n 20
+
+### 10.3 Cloudflare
+
+1. **Tunnel:** a public hostname for the tester pointing at
+   `http://CONTAINER_IP:7878` (cloudflared on the host, as for the site in
+   section 9.3) or `http://127.0.0.1:7878` (cloudflared in the container,
+   section 4).
+2. **Access:** an application on that hostname with a policy allowing
+   only the tester's email, signing in with a one-time code (section 2).
+3. **Always Use HTTPS** on (SSL/TLS, Edge Certificates).
+
+### 10.4 Check before handing it over
+
+From a phone on mobile data, not your Wi-Fi:
+
+- The Access code arrives; then the link with the token opens the app.
+- Open a photo, export it, save it. In Settings, set the export folder
+  to `~/media/glitch`.
+
+From the host and the container:
+
+- `zfs get refquota,used tank/beta-glitchrx` shows the save.
+- Inside the container, `curl -m 5 http://ROUTER_IP` fails, and
+  `curl -sI https://github.com` works.
+
+### 10.5 What to tell the tester
+
+- The link with the token, sent privately. It works on each device once,
+  then a cookie remembers it.
+- Where to report problems: beta@glitchrx.app.
+- Uploads stop at 100 MB (the tunnel's limit); camera JPEGs are fine.
+- Photos they open but do not save live only in memory; what they save
+  goes to their own folder, which the server's admin can see.
+
+### 10.6 Updating
+
+On each release, as `glitch`:
+
+    cd ~/glitchrx && git fetch --tags && git checkout vX.Y.Z && just build-all
+
+then, as root, `systemctl restart glitchrx`, and ask the tester to reload
+the page. If a release misbehaves, check out the previous tag the same
+way.
+
+Checklist:
+
+- [ ] Dataset with `refquota`; container created with `--cores` and a fixed address
+- [ ] Dataset writable from the container (host `chown`); home folder owned by `glitch`
+- [ ] Firewall: LAN dropped, DNS allowed, datacenter firewall on
+- [ ] Packages, clone at the latest tag, `just build-all`
+- [ ] Token file; service enabled; no `--token` in the unit
+- [ ] Tunnel hostname, Access policy with the tester's email, Always Use HTTPS
+- [ ] Tried from a phone off the network; LAN unreachable from the container
+- [ ] Tester told the link, where to report, the limits
