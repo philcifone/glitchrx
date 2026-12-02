@@ -700,13 +700,13 @@ Everything here as root, in the container.
    router's DHCP, or a static address on the host
    (`pct set ID -net0 name=eth0,bridge=vmbr0,ip=192.168.1.X/24,gw=GATEWAY,firewall=1`).
 
-8. **pacman's settings.** An Arch template in an unprivileged container
-   can trip on two of pacman's safety checks; edit `/etc/pacman.conf`
-   under `[options]` if pacman stops with either:
-   - "restricting filesystem access failed" (pacman's download sandbox,
-     which the container's kernel does not allow): add `DisableSandbox`;
-   - "could not determine cachedir mount point": comment out
-     `CheckSpace`.
+8. **pacman's sandbox off.** pacman downloads and checks packages inside
+   a sandbox, which an unprivileged container's kernel does not allow, so
+   it fails before installing anything. In `/etc/pacman.conf`, under
+   `[options]`, uncomment both lines:
+
+       DisableSandboxFilesystem
+       DisableSandboxSyscalls
 
 9. **Keys first, then everything.** The template's keyring is older than
    the packages, so `pacman -Syu` on its own fails on signatures. Set up
