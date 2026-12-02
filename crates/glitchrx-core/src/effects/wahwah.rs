@@ -132,7 +132,7 @@ impl Filter for Wah {
 impl Effect for Wahwah {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         let period = w.samples(w.units.to_raster(w.units.full_bytes(self.period)));
-        w.filter(|| Wah {
+        w.filter(|_| Wah {
             lfo: Lfo::new(period, self.start),
             b: [0.0; 3],
             a: [0.0; 2],

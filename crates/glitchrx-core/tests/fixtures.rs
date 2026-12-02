@@ -809,7 +809,7 @@ fn threads_give_the_same_bytes_as_one_core() {
         cases.push(("pixelsort".into(), params.into()));
     }
     for (effect, params) in cases {
-        for channels in [1, 3] {
+        for channels in [1, 2, 3] {
             let mut r = recipe(&effect, &params, 0xC0FFEE, Encoding::U8);
             r.channels = channels;
             let mut alone = base.clone();

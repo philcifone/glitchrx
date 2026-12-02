@@ -423,7 +423,7 @@ struct Pass {
 impl Effect for Pass {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         let stages = butterworth(self.high, self.order, cycles(w, self.size));
-        w.filter(|| Chain {
+        w.filter(|_| Chain {
             stages: stages.clone(),
             gain: 1.0,
         })
@@ -439,7 +439,7 @@ struct Band {
 impl Effect for Band {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         let stage = band(self.notch, cycles(w, self.size), self.q);
-        w.filter(|| Chain {
+        w.filter(|_| Chain {
             stages: vec![stage],
             gain: 1.0,
         })
@@ -465,7 +465,7 @@ impl Effect for BassTreble {
             stages.push(shelf(true, cycles(w, self.high), self.treble));
         }
         let gain = db_to_gain(self.gain);
-        w.filter(|| Chain {
+        w.filter(|_| Chain {
             stages: stages.clone(),
             gain,
         })

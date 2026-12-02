@@ -3,8 +3,6 @@
 //! they make with the samples by `mix`, so at 1 they replace them as
 //! Audacity's do, and below it they lay grain or stripes over the picture.
 
-use std::cell::Cell;
-
 use super::{Effect, EffectInfo, Filter, Group, PlacementDefaults, Window};
 use crate::dsp::{Osc, Wave};
 use crate::error::Result;
@@ -165,18 +163,13 @@ impl Effect for Noise {
         // One stream per channel, derived from this window's, so a channel's
         // noise never depends on how much another one drew.
         let seed = rng.next_u64();
-        let channel = Cell::new(0u64);
-        w.filter(|| {
-            let ch = channel.get();
-            channel.set(ch + 1);
-            Hiss {
-                rng: Rng::new(derive(seed, ch)),
-                color: self.color,
-                amplitude: self.amplitude,
-                mix: self.mix,
-                b: [0.0; 7],
-                y: 0.0,
-            }
+        w.filter(|ch| Hiss {
+            rng: Rng::new(derive(seed, ch as u64)),
+            color: self.color,
+            amplitude: self.amplitude,
+            mix: self.mix,
+            b: [0.0; 7],
+            y: 0.0,
         })
     }
 }
@@ -264,7 +257,7 @@ impl Filter for Hum {
 impl Effect for Tone {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         let period = w.samples(w.units.to_raster(w.units.full_bytes(self.period)));
-        w.filter(|| Hum {
+        w.filter(|_| Hum {
             osc: Osc::new(self.wave, period, self.start),
             amplitude: self.amplitude,
             mix: self.mix,

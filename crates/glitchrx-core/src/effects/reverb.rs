@@ -137,7 +137,7 @@ impl Effect for Reverb {
         let feedback = self.room * SCALE_ROOM + OFFSET_ROOM;
         let damp = self.damping * SCALE_DAMP;
         let (wet, dry) = (self.wet * SCALE_WET, self.dry * SCALE_DRY);
-        w.filter(|| Freeverb {
+        w.filter(|_| Freeverb {
             combs: comb_lens
                 .iter()
                 .map(|&n| Comb::new(n, feedback, damp))

@@ -137,7 +137,7 @@ impl Effect for Phaser {
         // so a preview shows the same number of waves.
         let period = w.samples(w.units.to_raster(w.units.full_bytes(self.period)));
         let norm = exp(SHAPE) - 1.0;
-        w.filter(|| Phase {
+        w.filter(|_| Phase {
             lfo: Lfo::new(period, self.start),
             g: 1.0,
             old: vec![0.0; self.stages],

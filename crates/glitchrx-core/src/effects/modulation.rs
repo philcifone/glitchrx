@@ -124,7 +124,7 @@ impl Filter for Swell {
 impl Effect for Tremolo {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         let period = samples(w, self.period);
-        w.filter(|| Swell {
+        w.filter(|_| Swell {
             osc: Osc::new(self.wave, period, self.start),
             depth: self.depth,
         })
@@ -198,7 +198,7 @@ impl Filter for Carrier {
 impl Effect for Ringmod {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         let period = samples(w, self.period);
-        w.filter(|| Carrier {
+        w.filter(|_| Carrier {
             osc: Osc::new(self.wave, period, self.start),
             mix: self.mix,
         })
@@ -301,7 +301,7 @@ impl Effect for Flanger {
         // the line's memory too.
         let longest = samples(w, self.delay).min(w.frames().max(1));
         let period = samples(w, self.period);
-        w.filter(|| Flange {
+        w.filter(|_| Flange {
             line: DelayLine::new(longest),
             osc: Osc::new(Wave::Sine, period, self.start),
             reach: (longest - 1) as f64,
@@ -414,7 +414,7 @@ impl Effect for Chorus {
         let longest = samples(w, self.delay).min(w.frames().max(1));
         let period = samples(w, self.period);
         let voices = self.voices.max(1);
-        w.filter(|| Choir {
+        w.filter(|_| Choir {
             line: DelayLine::new(longest + 1),
             oscs: (0..voices)
                 .map(|k| Osc::new(Wave::Sine, period, self.start + k as f64 / voices as f64))
