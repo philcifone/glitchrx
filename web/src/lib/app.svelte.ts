@@ -45,6 +45,7 @@ import type {
   EffectInfo,
   ExportOptions,
   FolderSettings,
+  LastSave,
   Mask,
   MaskMode,
   MaskOp,
@@ -2277,6 +2278,20 @@ export class App {
     await this.exporting(checked[0], async (job, live) => {
       const done = await this.askingIfTaken(checked[0], (o) => api.saveOnServer(doc.id, this.saved(), o, withRecipe, job));
       if (done && live()) this.exported(`Saved ${done[1].join(', ')}`);
+    });
+  }
+
+  /**
+   * Save over the file this photo was last saved to (D-96), with the
+   * current jams, in the format and settings it was saved with. No
+   * question: the button names the file.
+   */
+  async saveOver(last: LastSave): Promise<void> {
+    const doc = this.doc;
+    if (!doc || !(await this.current())) return;
+    await this.exporting({ format: last.format, project: last.project }, async (job, live) => {
+      const saved = await api.saveOver(doc.id, this.saved(), job);
+      if (live()) this.exported(`Saved ${saved.join(', ')}`);
     });
   }
 

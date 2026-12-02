@@ -79,6 +79,27 @@ pub struct Doc {
     /// so Export suggests it again (D-93). Kept for the session only: lost
     /// when the photo is closed or the server restarts.
     export_name: Mutex<Option<String>>,
+    /// The last save to a file on the server, so Export can save over it
+    /// (D-96). Session only, as `export_name`.
+    last_save: Mutex<Option<LastSave>>,
+}
+
+/// Where and how a photo was last saved on the server (D-96): Save over
+/// writes the same file the same way.
+#[derive(Clone, Debug)]
+pub struct LastSave {
+    /// The file written (the picture or project).
+    pub path: PathBuf,
+    /// Its folder as the GUI shows it (`~/Pictures/glitch`, root-relative,
+    /// or a full path in the desktop app).
+    pub folder: String,
+    pub format: crate::render::Format,
+    pub quality: Option<u8>,
+    pub lossless: bool,
+    pub speed: Option<u8>,
+    pub project: bool,
+    /// The setlist was saved beside it.
+    pub with_recipe: bool,
 }
 
 /// The raster a recipe's steps run on: the image itself, or a shrunk copy.
@@ -144,6 +165,21 @@ impl Doc {
         }
     }
 
+    /// The last save to a file on the server (D-96), if any.
+    pub fn last_save(&self) -> Option<LastSave> {
+        self.last_save
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Remember a save to a file on the server: its name for the next
+    /// suggestion, and where and how, for Save over.
+    pub fn remember_save(&self, save: LastSave) {
+        self.remember_export(&save.path);
+        *self.last_save.lock().unwrap_or_else(|e| e.into_inner()) = Some(save);
+    }
+
     /// Decode `bytes` (JPEG, PNG or TIFF) and wrap it as a document.
     pub fn new(id: String, name: String, source: Option<PathBuf>, bytes: &[u8]) -> Result<Doc> {
         let image = codec::decode(bytes)?;
@@ -160,6 +196,7 @@ impl Doc {
             full: Mutex::new(FullCache::default()),
             canvas: Mutex::new(((None, None), None)),
             export_name: Mutex::new(None),
+            last_save: Mutex::new(None),
             image: Arc::new(image),
         })
     }

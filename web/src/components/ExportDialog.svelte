@@ -12,6 +12,10 @@
   // Download, Save next to original and Save As. It suggests the name the
   // photo was last exported under, or NAME-glitch the first time (D-93),
   // until it is typed over; a taken name is asked about (TakenDialog).
+  //
+  // Once the photo has been saved on the server, Save over sits on top
+  // (D-96, Phil's option A): the same file, format and settings, with the
+  // current jams, at one tap. Everything under it is exporting as.
   import Check from '@lucide/svelte/icons/check';
   import Download from '@lucide/svelte/icons/download';
   import Save from '@lucide/svelte/icons/save';
@@ -20,7 +24,7 @@
   import * as api from '../lib/api';
   import { WEBP_MAX_SIDE, cleanPrefs, isLossy, optionsOf, type ExportPrefs } from '../lib/exportprefs';
   import { storageGet, storageSet } from '../lib/storage';
-  import type { ExportFormat } from '../lib/types';
+  import type { ExportFormat, LastSave } from '../lib/types';
   import RecipePicker from './RecipePicker.svelte';
   import FolderPicker from './FolderPicker.svelte';
 
@@ -38,6 +42,8 @@
   let name = $state('');
   /** Typed over: suggestions stop replacing it until the sheet opens again. */
   let typed = false;
+  /** Where the photo was last saved on the server, for Save over (D-96). */
+  let last = $state<LastSave | null>(null);
 
   function load(): ExportPrefs {
     try {
@@ -59,12 +65,29 @@
   export async function show(): Promise<void> {
     dialog.showModal();
     typed = false;
+    void findLast();
     if (saveAsHere) {
       await app.loadSettings();
       folder ??= app.folderSettings?.export ?? app.folderSettings?.library ?? '';
     }
     void suggest();
   }
+
+  /** Ask the server where the open photo was last saved (none on failure). */
+  async function findLast() {
+    last = null;
+    const id = app.doc?.id;
+    if (!id) return;
+    try {
+      const l = await api.lastSave(id);
+      if (app.doc?.id === id) last = l;
+    } catch {
+      // No Save over then; everything else still works.
+    }
+  }
+
+  /** The format's name as the format buttons say it. */
+  const formatLabel = (f: ExportFormat) => FORMATS.find((x) => x.id === f)?.label ?? f;
 
   /**
    * The server's suggestion (D-93): the name last exported under, else the
@@ -175,6 +198,17 @@
   </div>
 
   <div class="body">
+    {#if last}
+      <button class="group over" onclick={() => run(() => app.saveOver(last!))} disabled={!doc}>
+        <Save size={22} strokeWidth={1.75} />
+        <span class="what">
+          <span class="verb">Save over</span>
+          <span class="file">{last.file}</span>
+          <span class="dim small">{last.folder}{last.project ? '' : `, ${formatLabel(last.format)} as before`}</span>
+        </span>
+      </button>
+      <h3 class="section-label">Or export as</h3>
+    {/if}
     {#if !app.desktop}
       <label class="group row name">
         <span class="lbl">Name</span>
@@ -383,6 +417,46 @@
 
   .kind {
     align-self: stretch;
+  }
+
+  /* Save over (D-96): one card that is one button, the file it writes in
+     full. Shown once the photo has been saved on the server. */
+  .group.over {
+    /* A button, so not shrunk by the scrolling column, and laid out as
+       the cards are rather than centered as buttons are. */
+    flex: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    align-items: center;
+    gap: 14px;
+    margin-top: 6px;
+    padding: 14px;
+    border: none;
+    color: var(--accent);
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .over .what {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    color: var(--fg);
+  }
+
+  .over .verb {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .over .file {
+    overflow-wrap: anywhere;
+  }
+
+  .over:active {
+    opacity: 0.7;
   }
 
   /* The name: one row on its own card, above everything it applies to. */
