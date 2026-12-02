@@ -9,8 +9,9 @@
   // opened from a project can be saved back over it.
   //
   // One name, at the top, for every way of saving (Phil, 2026-11-24):
-  // Download, Save next to original and Save As. The suggestion follows the
-  // folder and format until the name is typed over.
+  // Download, Save next to original and Save As. It suggests the name the
+  // photo was last exported under, or NAME-glitch the first time (D-93),
+  // until it is typed over; a taken name is asked about (TakenDialog).
   import Check from '@lucide/svelte/icons/check';
   import Download from '@lucide/svelte/icons/download';
   import Save from '@lucide/svelte/icons/save';
@@ -66,8 +67,9 @@
   }
 
   /**
-   * The next free -glitch name in the Save As folder, or without one, the
-   * name a download would get. A picture of a project takes its name.
+   * The server's suggestion (D-93): the name last exported under, else the
+   * -glitch name (a picture of a project takes its name), never the open
+   * photo's own file in the Save As folder or next to it.
    */
   async function suggest() {
     const doc = app.doc;
@@ -294,7 +296,7 @@
       {#if app.desktop}
         <p class="dim small">Suggests the next free -glitch name next to the original. The original is never written.</p>
       {:else if doc?.path}
-        <p class="dim small">Saved with the name above; next to the {doc.project ? 'project' : 'original'}, -1, -2, ... is added if it is taken. Nothing is overwritten.</p>
+        <p class="dim small">Saved with the name above, next to the {doc.project ? 'project' : 'original'}. If the name is taken, you choose: replace it or keep both. The original is never written.</p>
       {/if}
     </section>
     {/if}
@@ -318,7 +320,7 @@
             <Save size={18} strokeWidth={2} /> Save
           </button>
         </div>
-        <p class="dim small">With the name above, on the server, in its home folder. An existing file is never replaced: choose another name. The default folder is the export folder in Settings.</p>
+        <p class="dim small">With the name above, on the server, in its home folder. If the name is taken, you choose: replace it or keep both. The default folder is the export folder in Settings.</p>
       </section>
     {/if}
 

@@ -314,6 +314,11 @@ export interface ExportOptions {
    */
   replace?: boolean;
   /**
+   * Save next to original and Save As: what to do when the name is taken,
+   * once asked (D-93). Left out, a taken name is a TakenError.
+   */
+  taken?: 'replace' | 'keep_both';
+  /**
    * Download and Save next to original: the name typed in the Export sheet,
    * without the extension. Left out, the server picks the automatic name.
    */

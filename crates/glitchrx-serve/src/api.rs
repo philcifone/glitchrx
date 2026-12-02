@@ -952,6 +952,16 @@ struct ExportRequest {
     /// there under that name. The GUI asks first either way.
     #[serde(default)]
     replace: bool,
+    /// Save next to original and Save As into a folder: what to do when
+    /// the name is taken (D-93). Without it, a taken name answers 409 so
+    /// the GUI can ask (see [`taken_answer`]).
+    #[serde(default)]
+    taken: Option<Taken>,
+    /// Save next to original and Save As into a folder: only check the
+    /// name (204 when it is free, else the 409 that asks), rendering
+    /// nothing. The GUI asks before the export starts, not halfway.
+    #[serde(default)]
+    check: bool,
     /// Download and Save next to original: the name typed in the Export
     /// sheet, without folders (the extension is added). None keeps the
     /// automatic name.
@@ -965,6 +975,16 @@ struct ExportRequest {
     /// (D-85); none for callers that only wait.
     #[serde(default)]
     job: Option<String>,
+}
+
+/// The answer to "photo-glitch.tif already exists" (D-93).
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Taken {
+    /// Write over it, and over the setlist beside it.
+    Replace,
+    /// Save under the next free `-1`, `-2`, ... name instead.
+    KeepBoth,
 }
 
 impl ExportRequest {
@@ -1130,6 +1150,7 @@ async fn export(
     let job = req.track(&st)?;
     blocking(move || {
         let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
+        doc.remember_export(std::path::Path::new(&name));
         if req.link {
             let link = link_to(&st, name, req.mime().to_string(), bytes);
             return Ok(Json(link).into_response());
@@ -1245,7 +1266,7 @@ async fn save(
     State(st): State<Shared>,
     Path(id): Path<String>,
     Json(req): Json<ExportRequest>,
-) -> ApiResult<Json<Saved>> {
+) -> ApiResult<Response> {
     let root = root(&st)?;
     let doc = find(&st, &id)?;
     let Some(source) = doc.source.clone() else {
@@ -1260,46 +1281,65 @@ async fn save(
             "only a project can be saved over the one it was opened from",
         ));
     }
-    // Checked before the long render.
-    let typed = req
-        .file_name
-        .as_deref()
-        .map(|n| file_name(n, req.ext()))
-        .transpose()?;
+    let with_recipe = req.with_recipe && !req.project;
+    // A name typed in the sheet is checked now, before the long render:
+    // taken, it is a question for the GUI unless the answer came with it
+    // (D-93). Without one, a picture from a project is named after the
+    // project, and anything else takes the next free -glitch name.
+    let dest = match req.file_name.as_deref() {
+        Some(n) if !req.replace => {
+            let dir = source.parent().unwrap_or(std::path::Path::new("."));
+            let out = dir.join(file_name(n, req.ext())?);
+            match destination(&source, out, &req, with_recipe) {
+                Ok(d) => Some(d),
+                Err(c) => return Ok(taken_answer(&c, &|p| browse::relative(&root, p))),
+            }
+        }
+        _ => None,
+    };
+    if req.check {
+        return Ok(StatusCode::NO_CONTENT.into_response());
+    }
     let job = req.track(&st)?;
     blocking(move || {
         let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
-        let conflict = |e: WriteError| ApiError::new(StatusCode::CONFLICT, e.to_string());
+        let shown = |p: &std::path::Path| browse::relative(&root, p);
         if req.replace {
             // Over the project itself (D-63); the GUI asked first.
-            write_project(&source, &source, &bytes, true).map_err(conflict)?;
+            write_project(&source, &source, &bytes, true)
+                .map_err(|e| ApiError::new(StatusCode::CONFLICT, e.to_string()))?;
+            doc.remember_export(&source);
             return Ok(Json(Saved {
-                saved: vec![browse::relative(&root, &source)],
-            }));
+                saved: vec![shown(&source)],
+            })
+            .into_response());
         }
-        // A name typed in the sheet, with -1, -2, ... if taken; else a
-        // picture from a project is named after the project, and anything
-        // else takes the next free -glitch name.
-        let with_recipe = req.with_recipe && !req.project;
-        let out = if let Some(typed) = typed {
-            let dir = source.parent().unwrap_or(std::path::Path::new("."));
-            free_name(dir, &typed, with_recipe)
-        } else if doc.project.is_some() && !req.project {
-            project_output(&source, req.ext())
-        } else {
-            auto_output(&source, req.ext()).map_err(|e| ApiError::internal(e.to_string()))?
+        let dest = match dest {
+            Some(d) => d,
+            None if doc.project.is_some() && !req.project => {
+                Dest::New(project_output(&source, req.ext()))
+            }
+            None => Dest::New(
+                auto_output(&source, req.ext()).map_err(|e| ApiError::internal(e.to_string()))?,
+            ),
         };
-        let write = |path: &std::path::Path, data: &[u8]| {
-            write_output(&source, path, data, false).map_err(conflict)
+        let setlist = with_recipe.then(|| recipe.to_toml());
+        let paths = match write_save(
+            &source,
+            dest,
+            &bytes,
+            setlist.as_deref().map(str::as_bytes),
+            req.project,
+        ) {
+            Ok(p) => p,
+            Err(Refused::Taken(c)) => return Ok(taken_answer(&c, &shown)),
+            Err(Refused::Failed(e)) => return Err(e),
         };
-        write(&out, &bytes)?;
-        let mut saved = vec![browse::relative(&root, &out)];
-        if with_recipe {
-            let rpath = out.with_extension("setlist.toml");
-            write(&rpath, recipe.to_toml().as_bytes())?;
-            saved.push(browse::relative(&root, &rpath));
-        }
-        Ok(Json(Saved { saved }))
+        doc.remember_export(&paths[0]);
+        Ok(Json(Saved {
+            saved: paths.iter().map(|p| shown(p)).collect(),
+        })
+        .into_response())
     })
     .await
 }
@@ -1398,12 +1438,22 @@ async fn save_as(
                 } else {
                     auto_output(src, ext).ok()
                 };
-                let suggested = next
-                    .and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                // The name it was last exported under first (D-93).
+                let suggested = doc
+                    .export_name()
+                    .map(|n| format!("{n}.{ext}"))
+                    .or_else(|| {
+                        next.and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                    })
                     .unwrap_or_else(|| download_name(&doc, req.project, ext));
                 (src.parent().map(|p| p.to_path_buf()), suggested)
             }
-            None => (pictures_dir(), download_name(&doc, req.project, ext)),
+            None => (
+                pictures_dir(),
+                doc.export_name()
+                    .map(|n| format!("{n}.{ext}"))
+                    .unwrap_or_else(|| download_name(&doc, req.project, ext)),
+            ),
         };
         let Some(out) = dialogs.save_as(dir.as_deref(), &name) else {
             return Ok(cancelled());
@@ -1420,6 +1470,7 @@ async fn save_as(
             write_output(&source, &out, &bytes, true)
         };
         written.map_err(|e| ApiError::new(StatusCode::CONFLICT, e.to_string()))?;
+        doc.remember_export(&out);
         let mut saved = vec![out.display().to_string()];
         let mut skipped = Vec::new();
         if req.with_recipe && !req.project {
@@ -1604,6 +1655,135 @@ fn file_name(name: &str, ext: &str) -> ApiResult<String> {
     })
 }
 
+/// A save's name, taken: the file in the way (the picture, or the setlist
+/// beside it), and whether Replace may be offered for it.
+struct Clash {
+    file: PathBuf,
+    replaceable: bool,
+}
+
+/// Whether saving to `out` (with its setlist beside it, `with_recipe`)
+/// would meet an existing file (D-93). Replace is never offered over the
+/// open photo's own file (inputs are never written; a project is the one
+/// exception, D-63), over a folder or anything else that is not a plain
+/// file, or as a project over a file that is not one.
+fn clash(
+    source: &std::path::Path,
+    out: &std::path::Path,
+    with_recipe: bool,
+    project: bool,
+) -> Option<Clash> {
+    use glitchrx_core::io::{is_project_file, same_file};
+    let exists = |p: &std::path::Path| std::fs::symlink_metadata(p).is_ok();
+    let setlist = out.with_extension("setlist.toml");
+    let file = if exists(out) {
+        out.to_path_buf()
+    } else if with_recipe && exists(&setlist) {
+        setlist.clone()
+    } else {
+        return None;
+    };
+    // A plain file (a symlink to one counts), or nothing there at all.
+    let plain = |p: &std::path::Path| std::fs::metadata(p).map_or(!exists(p), |m| m.is_file());
+    let own = same_file(source, out) && !(project && is_project_file(source));
+    let wrong_kind = project && exists(out) && !is_project_file(out);
+    let replaceable = !own && !wrong_kind && plain(out) && (!with_recipe || plain(&setlist));
+    Some(Clash { file, replaceable })
+}
+
+/// The 409 that asks what to do about a taken name (D-93): `X-Taken`
+/// marks it as a question rather than a failure, `X-Replaceable` says
+/// Replace may be offered, and the body names the file.
+fn taken_answer(clash: &Clash, shown: &dyn Fn(&std::path::Path) -> String) -> Response {
+    let name = clash
+        .file
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let body = serde_json::json!({
+        "error": format!("{} already exists", shown(&clash.file)),
+        "file": name,
+        "replaceable": clash.replaceable,
+    });
+    let mut res = (StatusCode::CONFLICT, Json(body)).into_response();
+    let h = res.headers_mut();
+    h.insert("x-taken", HeaderValue::from_static("1"));
+    if clash.replaceable {
+        h.insert("x-replaceable", HeaderValue::from_static("1"));
+    }
+    res
+}
+
+/// Where a save goes once its name has been checked (D-93).
+enum Dest {
+    /// Free when checked: written without replacing anything.
+    New(PathBuf),
+    /// Taken, and the user chose Replace.
+    Replace(PathBuf),
+    /// Taken, and the user chose Keep both: the next free `-N` name,
+    /// found when writing.
+    KeepBoth(PathBuf),
+}
+
+/// Decide where a save to `out` goes, or the clash to ask about.
+fn destination(
+    source: &std::path::Path,
+    out: PathBuf,
+    req: &ExportRequest,
+    with_recipe: bool,
+) -> Result<Dest, Clash> {
+    match (clash(source, &out, with_recipe, req.project), req.taken) {
+        (None, _) => Ok(Dest::New(out)),
+        (Some(_), Some(Taken::KeepBoth)) => Ok(Dest::KeepBoth(out)),
+        (Some(c), Some(Taken::Replace)) if c.replaceable => Ok(Dest::Replace(out)),
+        (Some(c), _) => Err(c),
+    }
+}
+
+/// Why a save was not written: a name taken since it was checked (asked
+/// about again), or a failure.
+enum Refused {
+    Taken(Clash),
+    Failed(ApiError),
+}
+
+/// Write a save: the picture or project, and the setlist beside it when
+/// one is given. Returns the paths written. A file that appeared since the
+/// name was checked is asked about again, never replaced.
+fn write_save(
+    source: &std::path::Path,
+    dest: Dest,
+    bytes: &[u8],
+    setlist: Option<&[u8]>,
+    project: bool,
+) -> Result<Vec<PathBuf>, Refused> {
+    let (out, force) = match dest {
+        Dest::New(p) => (p, false),
+        Dest::Replace(p) => (p, true),
+        Dest::KeepBoth(p) => {
+            let dir = p.parent().unwrap_or(std::path::Path::new("."));
+            let name = p.file_name().unwrap_or_default().to_string_lossy();
+            (free_name(dir, &name, setlist.is_some()), false)
+        }
+    };
+    let failed = |e: WriteError| match (&e, clash(source, &out, setlist.is_some(), project)) {
+        (WriteError::Exists(_), Some(c)) => Refused::Taken(c),
+        _ => Refused::Failed(ApiError::new(StatusCode::CONFLICT, e.to_string())),
+    };
+    if project {
+        write_project(source, &out, bytes, force).map_err(failed)?;
+    } else {
+        write_output(source, &out, bytes, force).map_err(failed)?;
+    }
+    let mut paths = vec![out.clone()];
+    if let Some(toml) = setlist {
+        let rpath = out.with_extension("setlist.toml");
+        write_output(source, &rpath, toml, force).map_err(failed)?;
+        paths.push(rpath);
+    }
+    Ok(paths)
+}
+
 /// `name` in `dir`, or `stem-1.ext`, `stem-2.ext`, ... if it is taken. With
 /// a recipe beside it, its `.setlist.toml` must be free too.
 fn free_name(dir: &std::path::Path, name: &str, with_recipe: bool) -> PathBuf {
@@ -1625,70 +1805,60 @@ fn free_name(dir: &std::path::Path, name: &str, with_recipe: bool) -> PathBuf {
 }
 
 /// Save As into a folder under home, with a name chosen in the browser.
-/// Never overwrites (409, so the dialog can ask for another name) and
-/// never writes the original, with one exception: a project may update an
-/// existing project of that name, once asked (`replace`; Phil, 2026-11-25).
-/// Its 409 says so with `X-Replaceable: 1`, so the GUI knows to offer it.
+/// A taken name is asked about (D-93): the 409 offers Replace and Keep
+/// both, or Keep both alone where Replace is never allowed (see
+/// [`clash`]). The original is never written.
 async fn save_to(
     State(st): State<Shared>,
     Path(id): Path<String>,
     Json(req): Json<SaveToRequest>,
 ) -> ApiResult<Response> {
     let store = settings(&st)?;
+    let home = store.home().to_path_buf();
     let doc = find(&st, &id)?;
     let folder = store
         .folder(&req.folder)
         .map_err(|_| ApiError::bad(format!("{}: not a folder in your home folder", req.folder)))?;
-    let ext = req.export.ext();
-    let out = folder.join(file_name(&req.name, ext)?);
-    let recipe = req.export.recipe.to_recipe()?;
-    let encode = req.export.settings()?;
-    let with_recipe = req.export.with_recipe && !req.export.project;
-    let export = req.export;
+    let mut export = req.export;
+    let out = folder.join(file_name(&req.name, export.ext())?);
+    let recipe = export.recipe.to_recipe()?;
+    let encode = export.settings()?;
+    let with_recipe = export.with_recipe && !export.project;
+    // Before D-93, `replace` was this request's word for Replace (for a
+    // project only); it still means that.
+    if export.replace {
+        export.taken = Some(Taken::Replace);
+    }
     let source = doc.source.clone().unwrap_or_default();
-    let shown = |p: &std::path::Path| format!("~/{}", store.relative(p));
-    let (out_shown, rpath) = (shown(&out), out.with_extension("setlist.toml"));
-    let recipe_shown = shown(&rpath);
-    // Refuse before the long render when the name is taken, unless it is a
-    // project being updated (a project only: never a photo, nor another
-    // kind of file that happens to end in .glrx).
-    let taken = std::fs::symlink_metadata(&out).is_ok();
-    let replaceable = taken && export.project && glitchrx_core::io::is_project_file(&out);
-    let update = replaceable && export.replace;
-    if taken && !update {
-        let mut res = ApiError::new(
-            StatusCode::CONFLICT,
-            if replaceable {
-                format!("{out_shown} already exists")
-            } else {
-                format!("{out_shown} already exists; choose another name")
-            },
-        )
-        .into_response();
-        if replaceable {
-            res.headers_mut()
-                .insert("x-replaceable", HeaderValue::from_static("1"));
-        }
-        return Ok(res);
+    let shown = move |p: &std::path::Path| format!("~/{}", browse::relative(&home, p));
+    // Checked before the long render.
+    let dest = match destination(&source, out, &export, with_recipe) {
+        Ok(d) => d,
+        Err(c) => return Ok(taken_answer(&c, &shown)),
+    };
+    if export.check {
+        return Ok(StatusCode::NO_CONTENT.into_response());
     }
     let job = export.track(&st)?;
     blocking(move || {
         let bytes = output_bytes(&doc, &recipe, &export, &encode, job.as_deref())?;
-        let conflict = |e: WriteError| ApiError::new(StatusCode::CONFLICT, e.to_string());
-        let write = |path: &std::path::Path, data: &[u8]| {
-            write_output(&source, path, data, false).map_err(conflict)
+        let setlist = with_recipe.then(|| recipe.to_toml());
+        let paths = match write_save(
+            &source,
+            dest,
+            &bytes,
+            setlist.as_deref().map(str::as_bytes),
+            export.project,
+        ) {
+            Ok(p) => p,
+            Err(Refused::Taken(c)) => return Ok(taken_answer(&c, &shown)),
+            Err(Refused::Failed(e)) => return Err(e),
         };
-        if update {
-            write_project(&source, &out, &bytes, true).map_err(conflict)?;
-        } else {
-            write(&out, &bytes)?;
-        }
-        let mut saved = vec![out_shown];
-        if with_recipe {
-            write(&rpath, recipe.to_toml().as_bytes())?;
-            saved.push(recipe_shown);
-        }
-        Ok(Json(Saved { saved }).into_response())
+        doc.remember_export(&paths[0]);
+        Ok(Json(Saved {
+            saved: paths.iter().map(|p| shown(p)).collect(),
+        })
+        .into_response())
     })
     .await
 }
@@ -1706,13 +1876,14 @@ struct SuggestRequest {
 
 #[derive(Serialize)]
 struct Suggested {
-    /// The next free `-glitch` name in the folder, without the extension.
+    /// The name to suggest, without the extension (see [`suggest_name`]).
     name: String,
 }
 
-/// The name Save As suggests: the photo's next free `-glitch` name in the
-/// chosen folder, as the CLI would pick it there; for a picture made from
-/// a project, the project's own name (with `-1`, ... if taken).
+/// The name Export suggests (D-93): the one the photo was last exported
+/// under, or with none yet the download's (`NAME-glitch`, or a project's
+/// own name for a picture made from it). Never the open photo's own file:
+/// where that is the name in the folder, the next free `-N` instead.
 async fn suggest_name(
     State(st): State<Shared>,
     Path(id): Path<String>,
@@ -1724,29 +1895,38 @@ async fn suggest_name(
     } else {
         codec::Format::from(req.format).extension()
     };
-    let stem = |p: &std::path::Path| {
-        p.file_stem()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default()
+    let name = doc
+        .export_name()
+        .map(|n| format!("{n}.{ext}"))
+        .unwrap_or_else(|| download_name(&doc, req.project, ext));
+    // The folder it would be saved in: the one asked about, or next to
+    // the original.
+    let dir = match &req.folder {
+        Some(f) => Some(
+            settings(&st)?
+                .folder(f)
+                .map_err(|_| ApiError::bad(format!("{f}: not a folder in your home folder")))?,
+        ),
+        None => doc
+            .source
+            .as_deref()
+            .and_then(|s| s.parent())
+            .map(|d| d.to_path_buf()),
     };
-    let Some(folder) = &req.folder else {
-        let name = download_name(&doc, req.project, ext);
-        return Ok(Json(Suggested {
-            name: stem(std::path::Path::new(&name)),
-        }));
+    let name = match (&dir, &doc.source) {
+        (Some(dir), Some(src)) if glitchrx_core::io::same_file(src, &dir.join(&name)) => {
+            free_name(dir, &name, false)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or(name)
+        }
+        _ => name,
     };
-    let store = settings(&st)?;
-    let folder = store
-        .folder(folder)
-        .map_err(|_| ApiError::bad(format!("{folder}: not a folder in your home folder")))?;
-    // A picture from a project takes the project's name (D-63); otherwise
-    // the photo's next free -glitch name.
-    let out = match &doc.project {
-        Some(p) if !req.project => project_output(&folder.join(p), ext),
-        _ => auto_output(&folder.join(&doc.name), ext)
-            .map_err(|e| ApiError::internal(e.to_string()))?,
-    };
-    Ok(Json(Suggested { name: stem(&out) }))
+    let stem = std::path::Path::new(&name)
+        .file_stem()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    Ok(Json(Suggested { name: stem }))
 }
 
 // ---------------------------------------------------------------------------
