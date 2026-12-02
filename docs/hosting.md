@@ -174,7 +174,20 @@ a 16-thread desktop:
 Memory grows with the photo: roughly 8 to 9 bytes per pixel while open
 (the original, the working canvas, cached jams and renders), so a
 24-megapixel photo takes about 200 MB and a 50-megapixel one about 450 MB.
-Renders use one core each.
+Since 0.4.2 a photo also keeps the renders of its last three work sizes,
+and the server keeps drawn masks (up to 384 MB in all), so allow up to
+twice that for a photo being worked on with masks. (Estimates from the
+cache sizes; to be measured.)
+
+Since 0.4.2 a render uses every core the container has for most of its
+work (adjustments, pixel sort, masks, pull, RGB and stereo channels); a
+mono audio effect still runs on one. Several people share the cores
+rather than each taking them all. More cores help most with masks, pixel
+work and RGB setlists; a faster core helps everything. The speed report,
+`docs/speed/report.md`, has the numbers from an 8-core desktop and what
+to expect from smaller machines. Rough guide for a 24 MP photo and a
+long setlist: 3 cores make a full-size render a few seconds; 1 core makes
+it several times that, though previews stay usable.
 
 Suggested sizes:
 

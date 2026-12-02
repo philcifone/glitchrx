@@ -131,6 +131,25 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
   jam, Settings. Worth it once there is more to put there (several
   pictures, project commands). Mock-ups first.
+- **Speed on small machines** (after 0.4.2's speed work; measuring only,
+  nothing changes). Run the speed benchmark limited to 1, 2, 3, 4 and 8
+  threads on the desktop (`RAYON_NUM_THREADS`, plus `taskset` to pin the
+  cores), for a curve of time against cores; check that glitchRx sees a
+  container's CPU limit (a cgroup quota as well as a core list) and sizes
+  its thread pool to it; run the same benchmark and the gallery's setlists
+  on the real 3-core server container; measure memory with kept masks and
+  three work sizes at 24 MP. Then write the hardware guidance in
+  `docs/hosting.md` and the speed report from measurements instead of
+  estimates.
+- **The serial-effect slowdown** from 0.4.2's threading (speed +22%, echo
+  +14%, others +5 to 13%; `docs/speed/report.md` section 6): read the
+  generated code for those loops and steer the compiler's inlining.
+- **Quick previews while dragging on long setlists.** Editing an early jam
+  re-runs every jam after it: thirty chorus jams after a flanger take about
+  2 s a preview even on a fast desktop. Options to discuss: a smaller
+  preview while a slider moves and the full one when it stops, showing the
+  jam's own result before the jams after it catch up, or nothing (the
+  exact render is the point). A design question first.
 - **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
   2026-12-01: the full render's time below the picture already says how
   long a setlist takes; the work is making it faster). The server logs

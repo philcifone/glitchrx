@@ -208,6 +208,13 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Branch misprediction.** The processor guesses which way an `if` goes before it knows; on noisy data it guesses wrong often, and each wrong guess costs about 15 cycles. Why a rounding with fewer instructions but two `if`s was no faster.
 - **LRU (least recently used).** A cache that throws out what was used longest ago when it is full. The kept masks and the earlier framings work this way.
 - **Framing.** The work size and crop together: what decides the canvas the jams run on. glitchRx keeps the renders of the last three framings.
+- **Bisection (bisecting).** Finding which commit caused a change by testing commits between a good one and a bad one, halving the range each time. `git bisect` automates it; here it pinned a slowdown on the first threading commit.
+- **Inlining.** The compiler copying a small function's body into its caller, saving the call. It decides per build; adding code elsewhere can change its choice and so the speed of an untouched loop.
+- **Codegen units.** The pieces a crate is split into so it compiles in parallel; a function is only inlined within its piece. Release builds use 16 by default.
+- **Regression.** Something that got worse after a change: here, a few serial effects 5 to 22% slower.
+- **Scaling (with cores).** How much faster work gets with more cores. Work split by pixels scales almost in proportion; a serial stream does not scale at all. A curve of time against cores shows both.
+- **Worktree.** A second checkout of the same repository in another folder (`git worktree add`), so an old commit can be built beside the current one.
+
 - **Timing log.** `GLITCHRX_TIMINGS=1` makes the server print one line per render: its size, how many jams came from the cache, and each jam's time.
 
 ## Tools and stack

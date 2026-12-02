@@ -12,6 +12,9 @@ anything that pushes tens of millions of numbers through a chain of filters.
 **The result, in one line:** a 12-jam setlist on a 24 megapixel photo took
 19.4 seconds to render and now takes 2.7, and the live preview of it went
 from 1.36 s to 0.20 s. Every output is byte for byte what it was before.
+Measured on a desktop with an 8-core AMD Ryzen 7 7700X (16 threads); a
+machine with fewer cores gains less, see
+[section 8](#8-what-to-expect-on-other-machines).
 
 ![The 12-jam setlist at each stage](charts/progress.svg)
 
@@ -30,22 +33,23 @@ from 1.36 s to 0.20 s. Every output is byte for byte what it was before.
 5. [How we know nothing else changed](#5-how-we-know-nothing-else-changed)
 6. [What did not work, and one regression](#6-what-did-not-work-and-one-regression)
 7. [Results](#7-results)
-8. [What is left](#8-what-is-left)
-9. [Lessons for anyone building an image editor](#9-lessons-for-anyone-building-an-image-editor)
-10. [Reproducing these numbers](#10-reproducing-these-numbers)
+8. [What to expect on other machines](#8-what-to-expect-on-other-machines)
+9. [What is left](#9-what-is-left)
+10. [Lessons for anyone building an image editor](#10-lessons-for-anyone-building-an-image-editor)
+11. [Reproducing these numbers](#11-reproducing-these-numbers)
 
 ## 1. The rule that shaped everything
 
 glitchRx is **deterministic**: the same photo, setlist and seed give the same
 bytes on every machine, every time. A setlist saved today must replay
-exactly next year, on a phone or a server. That rules out most of the usual
+exactly next year, on a laptop or a server. That rules out most of the usual
 speed tricks:
 
 - **No fast-math.** Floating-point addition is not associative: `(a + b) + c`
   can differ from `a + (b + c)` in the last bit, and one bit in a feedback
   loop grows into a visible difference over millions of samples. So no
   reordering sums, no fused multiply-add the compiler picks for itself, no
-  approximate square roots.
+  approximate reciprocals or reciprocal square roots.
 - **No platform math libraries** in the sample loops. `sin` and `exp` differ
   between systems; glitchRx has its own, built from `+ - * /` only, which
   IEEE 754 specifies exactly.
@@ -73,9 +77,10 @@ by default because it takes minutes:
 
 **A made-up picture, not a photo.** The input is generated: a gradient, hard
 edges and a little noise, the same on every run and on every machine, with
-nothing to download, so results compare between machines and versions. Effects that depend on content (pixel sort's
-brightness thresholds, masks that select by brightness) still get smooth
-areas, edges and texture to work on.
+nothing to download, so results compare between machines and versions.
+Effects that depend on content (pixel sort's brightness thresholds, masks
+that select by brightness) still get smooth areas, edges and texture to
+work on.
 
 **Median of three.** Each timing is the middle of three runs, so one slow
 run (another program waking up) does not skew it the way an average would.
@@ -246,7 +251,7 @@ a profile showed the compiler had changed how it inlines the sample-writing
 function into those loops. Adding code elsewhere in a crate can shift these
 decisions. Two quick fixes were tried and neither restored it: keeping that
 function out of line, and compiling the crate as one unit. It is open (see
-section 8). In every setlist measured, the gains elsewhere outweigh it many
+section 9). In every setlist measured, the gains elsewhere outweigh it many
 times over.
 
 ## 7. Results
@@ -327,7 +332,44 @@ After, the masks are timed from their second render, with the mask kept.
 | echo, before | 331 ms | 910 ms | 449 ms | 412 ms |
 | echo, after | 379 ms | 429 ms | 396 ms | 393 ms |
 
-## 8. What is left
+## 8. What to expect on other machines
+
+Every number above comes from one fast desktop: 8 cores at up to 5.4 GHz.
+glitchRx often runs elsewhere, in a small container on a home server or a
+cloud machine with 2 to 4 cores, usually at lower clock speeds. Not yet
+measured there, but the shape of the result can be reasoned out:
+
+- **Work split by pixels or rows** (adjustments, pixel sort, masks, invert's
+  lightness mode, pull) scales with cores. Three cores do it roughly 2.5 to 3
+  times slower than this machine's eight.
+- **Work split by channel** uses at most three cores (RGB) or two (stereo),
+  so a 3-core container keeps nearly all of that gain.
+- **Mono serial effects** use one core anywhere. They run at the speed of
+  one core, so a slower clock (a server core at 3 GHz against this one's
+  5.4) shows directly.
+- **The oscillator table and the kept masks** help on any machine, one core
+  or many.
+
+A rough estimate for the 12-jam setlist on a 3-core container with slower
+cores: 4 to 6 seconds for a 24 MP export, where the code before this work
+would have taken 25 to 35 seconds on the same container. Most of the gain
+there comes from the table and the color channels, not from many cores.
+
+Several people on one server share its cores: the thread pool is one per
+process, so two renders at once each get about half, rather than both
+fighting over every core.
+
+What a long setlist feels like while editing depends less on cores than on
+where the edit is. Changing the last jam re-runs only the last jam; changing
+the first re-runs every jam after it. Thirty chorus jams after a flanger,
+with the flanger's slider moving, re-run thirty choruses for each preview:
+about two seconds even on this machine.
+
+*To be measured* (planned for the next round): the benchmark limited to 1,
+2, 3, 4 and 8 threads here, for a curve of time against cores; and the same
+run on a real small container, to see the effect of slower cores.
+
+## 9. What is left
 
 - **Mono serial effects.** Phaser, wahwah, reverb, the filters, echo and
   delay are now most of the time in a long mono setlist (0.4 to 1.3 s each at
@@ -343,7 +385,7 @@ After, the masks are timed from their second render, with the mask kept.
 - **Effects that resample on their own** (speed) could run their channels
   side by side as the shared filter now does.
 
-## 9. Lessons for anyone building an image editor
+## 10. Lessons for anyone building an image editor
 
 1. **Measure before changing anything, and keep the numbers.** The saved
    baseline made every later claim checkable, including the one nobody was
@@ -367,7 +409,7 @@ After, the masks are timed from their second render, with the mask kept.
    decision somewhere else. Re-run the whole benchmark, not only the part
    you changed.
 
-## 10. Reproducing these numbers
+## 11. Reproducing these numbers
 
 ```sh
 # Every table in the runs (about three minutes; add the gallery's setlists
