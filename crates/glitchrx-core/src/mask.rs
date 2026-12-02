@@ -45,6 +45,8 @@ use crate::dsp;
 use crate::error::{Error, Result};
 use crate::fill::{self, Pt};
 use crate::recipe::Cancel;
+use std::collections::VecDeque;
+use std::sync::{Arc, Mutex};
 
 /// How a component combines with the mask so far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -466,6 +468,58 @@ impl Mask {
         }
     }
 
+    /// True if a component reads the picture (a brightness range), so the
+    /// mask can differ between two renders of the same size.
+    fn reads_picture(&self) -> bool {
+        self.ops
+            .iter()
+            .any(|op| !op.off && matches!(op.shape, Shape::Brightness { .. }))
+    }
+
+    /// [`Mask::render`], kept for the next render that asks for the same
+    /// mask at the same size (0.4.2 phase 3d): every masked jam after the
+    /// one being changed draws the same mask again on every render, and a
+    /// brush takes far longer to draw than most jams take to run. A mask
+    /// that reads the picture is drawn every time.
+    pub fn render_kept(
+        &self,
+        w: usize,
+        h: usize,
+        input: &[u8],
+        cancel: Cancel<'_>,
+    ) -> Result<Arc<Vec<f32>>> {
+        if self.reads_picture() {
+            return self.render(w, h, input, cancel).map(Arc::new);
+        }
+        let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(i) = kept
+            .iter()
+            .position(|k| (k.w, k.h) == (w, h) && k.mask == *self)
+        {
+            // The most recently used first; the oldest go when space runs out.
+            let k = kept.remove(i).expect("found");
+            let m = k.m.clone();
+            kept.push_front(k);
+            return Ok(m);
+        }
+        // Not held while drawing: another render may want another mask.
+        drop(kept);
+        let m = Arc::new(self.render(w, h, input, cancel)?);
+        let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
+        kept.push_front(Kept {
+            mask: self.clone(),
+            w,
+            h,
+            m: m.clone(),
+        });
+        let mut total = 0;
+        kept.retain(|k| {
+            total += k.m.len() * 4;
+            total <= KEPT_BYTES || Arc::ptr_eq(&k.m, &m)
+        });
+        Ok(m)
+    }
+
     /// The mask for a `w` x `h` raster whose bytes (R, G, B per pixel) are
     /// `input`, the picture as it arrives at the step. One value per pixel,
     /// 0..1, in raster order.
@@ -506,6 +560,21 @@ impl Mask {
         Ok(m)
     }
 }
+
+/// A drawn mask kept by [`Mask::render_kept`].
+struct Kept {
+    mask: Mask,
+    w: usize,
+    h: usize,
+    m: Arc<Vec<f32>>,
+}
+
+/// Drawn masks, the most recently used first.
+static KEPT: Mutex<VecDeque<Kept>> = Mutex::new(VecDeque::new());
+
+/// Memory for drawn masks: four at 24 MP (4 bytes a pixel), or many at a
+/// preview's size.
+const KEPT_BYTES: usize = 384 << 20;
 
 /// Draw one shape's coverage (0..1 per pixel) into `c`, which starts at 0.
 fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: &[u8]) {
@@ -1207,6 +1276,31 @@ mod tests {
         // And back out: an unturned rectangle leaves its angle out.
         let text = toml::to_string(&rect([0.5, 0.5], [0.2, 0.1], 0.0).ops[0]).unwrap();
         assert!(!text.contains("angle"), "{text}");
+    }
+
+    /// A kept mask is the mask drawn afresh, and one that reads the
+    /// picture follows the picture rather than coming back from before.
+    #[test]
+    fn kept_masks_match_and_brightness_is_never_stale() {
+        let strokes = vec![dab(false, 0.3, 0.4, 0.2), dab(true, 0.35, 0.4, 0.05)];
+        let mask = masked(vec![MaskOp::new(Shape::Brush { strokes }, Mode::Add)]);
+        let input = grey(37, 23, 0);
+        let fresh = mask.render(37, 23, &input, NEVER).unwrap();
+        for _ in 0..2 {
+            assert_eq!(*mask.render_kept(37, 23, &input, NEVER).unwrap(), fresh);
+        }
+        let bright = masked(vec![MaskOp::new(
+            Shape::Brightness {
+                low: 0.5,
+                high: 1.0,
+                soft: 0.0,
+            },
+            Mode::Add,
+        )]);
+        let dark = bright.render_kept(3, 1, &grey(3, 1, 30), NEVER).unwrap();
+        let light = bright.render_kept(3, 1, &grey(3, 1, 230), NEVER).unwrap();
+        assert_eq!((*dark).clone(), vec![0.0; 3]);
+        assert_eq!((*light).clone(), vec![1.0; 3]);
     }
 
     #[test]
