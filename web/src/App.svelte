@@ -14,6 +14,7 @@
   import ExportDialog from './components/ExportDialog.svelte';
   import PresetsDialog from './components/PresetsDialog.svelte';
   import NewPhotoDialog from './components/NewPhotoDialog.svelte';
+  import TakenDialog from './components/TakenDialog.svelte';
   import SaveViewer from './components/SaveViewer.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import { stepSize } from './lib/pull';
@@ -282,6 +283,7 @@
 <SaveViewer />
 <PresetsDialog bind:this={presetsDialog} />
 <NewPhotoDialog />
+<TakenDialog />
 <SettingsDialog bind:this={settingsDialog} />
 
 <style>

@@ -47,13 +47,14 @@ Spec: `SPEC.md` section 10, "0.4.2". From [Phil's notes of
 2026-11-28](#phils-notes-2026-11-28). Three phases, each merged on its own;
 released as 0.4.2 however large it gets (Phil: "nerd number").
 
-1. **Saving and names** (D-93). Saving the same work again suggests the
-   same name and asks before replacing it (Replace, Keep both, Cancel),
-   instead of making `-1`, `-2`, ... every time. The ending stays
-   `-glitch` (Phil, 2026-11-30). The original is never written.
-2. **The name tab's menu.** (The tab itself came in 0.4.1.) A tap opens
-   a menu in the add tab's style: New photo, Setlists, Export As, Save,
-   Add jam, Settings. Mock-ups first.
+1. **Saving and names** (D-93), built 2026-12-01. Saving the same work
+   again suggests the same name and asks before replacing it (Replace,
+   Keep both, Cancel), instead of making `-1`, `-2`, ... every time. The
+   ending stays `-glitch` (Phil, 2026-11-30). The original is never
+   written.
+2. **Save and Export As in the Export window** (Phil, 2026-12-01): save
+   over the last export, or under a new name, as editors do. Options round
+   first. Replaces the name tab's menu, now under Later.
 3. **Rendering speed.** Measure every jam first. Then keep the renders of
    the last few work sizes (today switching 4K, 1K and back to Full throws
    them all away), use more than one of the machine's cores where the
@@ -67,8 +68,9 @@ released as 0.4.2 however large it gets (Phil: "nerd number").
      a way to lock finished work, so it comes with groups of jams (0.5.3).
 
 Already merged for it: the top bar 44 px tall with 48 px tabs, in the app
-and on the site, as across Phil's sites (Phil, 2026-12-01; it rides along
-rather than taking a version of its own).
+and on the site, as across Phil's sites, and on the site the bar's links
+underlined for the part in view (Phil, 2026-12-01; both ride along rather
+than taking a version of their own).
 
 ## 0.5.0: the FFT, and the first effects that need it
 
@@ -123,6 +125,12 @@ shared-mime-info, `file`, PRONOM). Phil wants to be walked through each
 step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and-registration).
 
 ## Later, in no set order
+
+- **The name tab's menu** (from 0.4.2, Phil, 2026-12-01: "I don't think we
+  have the options really to utilize it well"). A tap on "glitchRx" opens
+  a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
+  jam, Settings. Worth it once there is more to put there (several
+  pictures, project commands). Mock-ups first.
 
 - **Several pictures**, in this order: a library of mask cutouts to place
   on other photos as a jam; an "image" jam that blends in a second photo;

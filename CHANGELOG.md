@@ -10,10 +10,24 @@ earlier version always open in a later one.
 
 ### Changed
 
+- **Saving again keeps the name.** Export suggests the name you last saved
+  or downloaded this photo under, instead of a new `-1`, `-2`, ... every
+  time; the first time, it is still `photo-glitch`. When the name is
+  taken, it asks before anything is written: **Replace** (the file and
+  the setlist beside it), **Keep both** (the next free `-1`, `-2`, ...,
+  as before) or **Cancel**. The open photo itself is never replaced, and
+  the command line is unchanged.
+- **A page left open while glitchRx is updated on the server** stops
+  before saving or downloading, and asks you to reload it. An outdated
+  page could misread the new server's answers.
+
 - **A shorter top bar,** in the app and on the site: 44 px, with the
   name tab and the green tab reaching 4 px below it (it was 52 px in the
   app and 56 px on the site). The tabs look less tall, and the bar now
   matches philcifone.com and photo.philcifone.com.
+- **The website's bar shows where you are:** Gallery and Docs are
+  underlined in green while you are on that part of the page (Docs on
+  every docs page), and Host it in its own text color.
 
 ## [0.4.1] - 2026-11-30
 

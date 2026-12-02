@@ -100,6 +100,8 @@ export interface ServerConfig {
   /** The Settings sheet can choose library and export folders. */
   settings: boolean;
   version: string;
+  /** The page build the server serves now (empty without one). */
+  build?: string;
   browse: boolean;
   root_name: string | null;
   max_preview_side: number;
@@ -313,6 +315,11 @@ export interface ExportOptions {
    * Save As: update the project already there under that name.
    */
   replace?: boolean;
+  /**
+   * Save next to original and Save As: what to do when the name is taken,
+   * once asked (D-93). Left out, a taken name is a TakenError.
+   */
+  taken?: 'replace' | 'keep_both';
   /**
    * Download and Save next to original: the name typed in the Export sheet,
    * without the extension. Left out, the server picks the automatic name.

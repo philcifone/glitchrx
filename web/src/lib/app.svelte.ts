@@ -6,7 +6,7 @@
 // place that schedules a re-render and records history.
 
 import * as api from './api';
-import { ApiError, ReplaceableError, TooHeavyError } from './api';
+import { ApiError, TakenError, TooHeavyError } from './api';
 import { History } from './history';
 import { LatestOnly } from './latest';
 import { ResultCache } from './results';
@@ -355,6 +355,13 @@ export class App {
   newPhoto = $state<NewPhotoChoice>(loadNewPhoto());
   /** Steps carried onto a photo just opened, waiting for keep or start fresh (0: not asking). */
   askNewPhoto = $state(0);
+  /**
+   * A save's name is taken (D-93): the question TakenDialog shows, and
+   * where its answer goes (null is Cancel).
+   */
+  askTaken = $state<{ file: string; replaceable: boolean; project: boolean; answer: (a: 'replace' | 'keep_both' | null) => void } | null>(
+    null,
+  );
   /** Brush and gradient settings for painting masks. */
   tool = $state<ToolState>(loadTool());
   /** Blob URL of the mask overlay for the step being painted. */
@@ -2163,7 +2170,7 @@ export class App {
 
   async download(opts: ExportOptions): Promise<void> {
     const doc = this.doc;
-    if (!doc) return;
+    if (!doc || !(await this.current())) return;
     await this.exporting(opts, async (job, live) => {
       const link = await api.exportLink(doc.id, this.saved(), opts, job);
       if (!live()) return;
@@ -2186,7 +2193,7 @@ export class App {
   /** Desktop app: the system's Save dialog, then a full-resolution render. */
   async saveAs(opts: ExportOptions, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
-    if (!doc) return;
+    if (!doc || !(await this.current())) return;
     await this.exporting(opts, async (job, live) => {
       const r = await api.saveAs(doc.id, this.saved(), opts, withRecipe, job);
       if (r && live()) {
@@ -2197,35 +2204,97 @@ export class App {
     });
   }
 
-  async saveOnServer(opts: ExportOptions, withRecipe: boolean): Promise<void> {
-    const doc = this.doc;
-    if (!doc) return;
-    await this.exporting(opts, async (job, live) => {
-      const saved = await api.saveOnServer(doc.id, this.saved(), opts, withRecipe, job);
-      if (live()) this.exported(`Saved ${saved.join(', ')}`);
+  /**
+   * Whether this page is the one the server serves now. A page left open
+   * across a server update runs its old code against the new server and
+   * can misread its answers: on 2026-12-01 an old page asked about a taken
+   * .jpg as if it were a .glrx. So before anything is saved or downloaded,
+   * a page that is out of date stops and asks for a reload instead.
+   */
+  private async current(): Promise<boolean> {
+    if (__GLITCHRX_BUILD__ === 'dev') return true;
+    let build: string | undefined;
+    try {
+      build = (await api.getConfig()).build;
+    } catch {
+      // The server cannot answer: the export itself will say so.
+      return true;
+    }
+    if (!build || build === __GLITCHRX_BUILD__) return true;
+    this.fail(new Error('glitchRx was updated on the server since this page opened. Reload the page, then save again. Nothing was saved.'));
+    return false;
+  }
+
+  /** Ask what to do about a taken name (D-93); null is Cancel. */
+  private whenTaken(e: TakenError, project: boolean): Promise<'replace' | 'keep_both' | null> {
+    return new Promise((resolve) => {
+      this.askTaken = {
+        file: e.file,
+        replaceable: e.replaceable,
+        project,
+        answer: (a) => {
+          this.askTaken = null;
+          resolve(a);
+        },
+      };
     });
   }
 
   /**
-   * Save As into a folder under the server's home folder. Never overwrites,
-   * except a project of the same name, which it offers to update (Phil,
-   * 2026-11-25: a project is a working file; only photos need guarding).
+   * Run a save, and while its name is taken, ask and run it again with the
+   * answer (D-93). Returns the options it went through with, and what it
+   * gave back; null when cancelled.
    */
+  private async askingIfTaken<T>(opts: ExportOptions, run: (o: ExportOptions) => Promise<T>): Promise<[ExportOptions, T] | null> {
+    for (;;) {
+      try {
+        return [opts, await run(opts)];
+      } catch (e) {
+        if (!(e instanceof TakenError)) throw e;
+        const answer = await this.whenTaken(e, !!opts.project);
+        if (!answer) return null;
+        opts = { ...opts, taken: answer };
+      }
+    }
+  }
+
+  /**
+   * Save next to the original. The name is checked first, so a taken one
+   * is asked about before the export starts; asked again only if the file
+   * appears while it renders.
+   */
+  async saveOnServer(opts: ExportOptions, withRecipe: boolean): Promise<void> {
+    const doc = this.doc;
+    if (!doc || !(await this.current())) return;
+    let checked: [ExportOptions, string[]] | null;
+    try {
+      checked = await this.askingIfTaken(opts, (o) => api.saveOnServer(doc.id, this.saved(), o, withRecipe, undefined, true));
+    } catch (e) {
+      this.fail(e);
+      return;
+    }
+    if (!checked) return;
+    await this.exporting(checked[0], async (job, live) => {
+      const done = await this.askingIfTaken(checked[0], (o) => api.saveOnServer(doc.id, this.saved(), o, withRecipe, job));
+      if (done && live()) this.exported(`Saved ${done[1].join(', ')}`);
+    });
+  }
+
+  /** Save As into a folder under the server's home folder, checked first as above. */
   async saveTo(opts: ExportOptions, folder: string, name: string, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
-    if (!doc) return;
-    await this.exporting(opts, async (job, live) => {
-      let saved: string[];
-      try {
-        saved = await api.saveTo(doc.id, this.saved(), opts, folder, name, withRecipe, job);
-      } catch (e) {
-        if (!(e instanceof ReplaceableError)) throw e;
-        const file = /\.glrx$/i.test(name) ? name : `${name}.glrx`;
-        if (!confirm(`Update ${file}?\n\nIt is replaced with these jams. The photo inside it stays as it is.`)) return;
-        if (!live()) return;
-        saved = await api.saveTo(doc.id, this.saved(), { ...opts, replace: true }, folder, name, withRecipe, job);
-      }
-      if (live()) this.exported(`Saved ${saved.join(', ')}`);
+    if (!doc || !(await this.current())) return;
+    let checked: [ExportOptions, string[]] | null;
+    try {
+      checked = await this.askingIfTaken(opts, (o) => api.saveTo(doc.id, this.saved(), o, folder, name, withRecipe, undefined, true));
+    } catch (e) {
+      this.fail(e);
+      return;
+    }
+    if (!checked) return;
+    await this.exporting(checked[0], async (job, live) => {
+      const done = await this.askingIfTaken(checked[0], (o) => api.saveTo(doc.id, this.saved(), o, folder, name, withRecipe, job));
+      if (done && live()) this.exported(`Saved ${done[1].join(', ')}`);
     });
   }
 

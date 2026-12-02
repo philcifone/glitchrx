@@ -1413,9 +1413,10 @@ async fn save_as_updates_a_project_once_asked() {
     // Taken: asked about, not written.
     let mut changed = sample_recipe();
     changed["steps"][0]["params"]["decay"] = json!("0.3");
-    let (s, h, _) = send(&app, save("edit", true, false, changed.clone())).await;
+    let (s, _, b) = send(&app, save("edit", true, false, changed.clone())).await;
     assert_eq!(s, StatusCode::CONFLICT);
-    assert_eq!(h["x-replaceable"], "1");
+    assert_eq!(json_of(&b)["replaceable"], true);
+    assert_eq!(json_of(&b)["file"], "edit.glrx");
     assert_eq!(fs::read(home.join("out/edit.glrx")).unwrap(), first);
 
     // Asked: updated, and it opens with the new steps.
@@ -1426,17 +1427,20 @@ async fn save_as_updates_a_project_once_asked() {
     let p = glitchrx_core::project::Project::from_bytes(&now).unwrap();
     assert_eq!(p.recipe.steps[0].params["decay"], "0.3");
 
-    // A picture never replaces; nor does a project replace a file that is
-    // not one, whatever its name.
+    // A picture is replaced too, once asked (D-93); a project never
+    // replaces a file that is not one, whatever its name.
     let (s, _, _) = send(&app, save("pic", false, false, sample_recipe())).await;
     assert_eq!(s, StatusCode::OK);
-    let (s, h, _) = send(&app, save("pic", false, true, sample_recipe())).await;
+    let (s, _, b) = send(&app, save("pic", false, false, sample_recipe())).await;
     assert_eq!(s, StatusCode::CONFLICT);
-    assert!(h.get("x-replaceable").is_none());
+    assert_eq!(json_of(&b)["replaceable"], true);
+    assert_eq!(json_of(&b)["file"], "pic.png");
+    let (s, _, _) = send(&app, save("pic", false, true, sample_recipe())).await;
+    assert_eq!(s, StatusCode::OK);
     fs::write(home.join("out/fake.glrx"), b"not a project").unwrap();
-    let (s, h, _) = send(&app, save("fake", true, true, sample_recipe())).await;
+    let (s, _, b) = send(&app, save("fake", true, true, sample_recipe())).await;
     assert_eq!(s, StatusCode::CONFLICT);
-    assert!(h.get("x-replaceable").is_none());
+    assert_eq!(json_of(&b)["replaceable"], false);
     assert_eq!(
         fs::read(home.join("out/fake.glrx")).unwrap(),
         b"not a project"
@@ -1815,7 +1819,8 @@ async fn pull_strokes_travel_through_json_and_toml() {
 
 /// A picture made from a project is named after the project (as an editor
 /// exports poster.psd to poster.jpg), wherever it goes; a new project from
-/// it still takes the next -glitch name.
+/// it takes the photo's -glitch name. A taken name is still suggested: the
+/// save asks about it (D-93).
 #[tokio::test]
 async fn pictures_from_a_project_take_its_name() {
     let tmp = tempfile::tempdir().unwrap();
@@ -1848,12 +1853,12 @@ async fn pictures_from_a_project_take_its_name() {
     fs::write(home.join("jpeg/IMG_1-glitch-2.jpg"), b"x").unwrap();
     assert_eq!(
         suggest(json!({"folder": "jpeg", "format": "jpeg"})).await,
-        "IMG_1-glitch-2-1"
+        "IMG_1-glitch-2"
     );
     assert_eq!(
         suggest(json!({"folder": "jpeg", "format": "jpeg", "project": true})).await,
-        "IMG_1-glitch-3",
-        "a new project: the photo's next -glitch number (any extension counts)"
+        "IMG_1-glitch",
+        "a new project: the photo's -glitch name"
     );
     // Download: the project's name too.
     let (s, h, _) = send(
@@ -1996,19 +2001,305 @@ async fn save_next_to_original_takes_a_typed_name() {
     let id = json_of(&b)["id"].as_str().unwrap().to_string();
     let save = json!({"recipe": sample_recipe(), "format": "png",
         "with_recipe": true, "file_name": "mine"});
-    let mut saved = vec![];
-    for _ in 0..2 {
-        let (s, _, b) = send(
-            &app,
-            post_json(&format!("/api/docs/{id}/save"), save.clone()),
-        )
-        .await;
-        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
-        saved.push(json_of(&b)["saved"][0].as_str().unwrap().to_string());
-    }
-    assert_eq!(saved, ["trip/mine.png", "trip/mine-2.png"]);
+    let (s, _, b) = send(
+        &app,
+        post_json(&format!("/api/docs/{id}/save"), save.clone()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(json_of(&b)["saved"][0], "trip/mine.png");
+    // Again: asked about (D-93), and Keep both takes the next free name.
+    let (s, h, _) = send(
+        &app,
+        post_json(&format!("/api/docs/{id}/save"), save.clone()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    assert_eq!(h["x-taken"], "1");
+    let mut keep = save.clone();
+    keep["taken"] = json!("keep_both");
+    let (s, _, b) = send(&app, post_json(&format!("/api/docs/{id}/save"), keep)).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(json_of(&b)["saved"][0], "trip/mine-2.png");
     assert_eq!(
         fs::read_to_string(root.join("trip/mine-1.setlist.toml")).unwrap(),
         "x"
     );
+}
+
+/// D-93: saving again suggests the same name and asks; Replace writes over
+/// the export and its setlist, Keep both takes `-1`, a check renders
+/// nothing, and the open photo's own file is never offered or replaced,
+/// even through a symlink or a hard link.
+#[tokio::test]
+async fn saving_again_keeps_the_name_and_asks() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().join("pics");
+    fs::create_dir_all(&root).unwrap();
+    let original = fixture("baseline-444.jpg");
+    fs::write(root.join("photo.jpg"), &original).unwrap();
+    let app = app(Some(root.canonicalize().unwrap()), None);
+    let open = |path: &'static str| {
+        let app = app.clone();
+        async move {
+            let (_, _, b) = send(&app, post_json("/api/docs/open", json!({"path": path}))).await;
+            json_of(&b)["id"].as_str().unwrap().to_string()
+        }
+    };
+    let id = open("photo.jpg").await;
+    let suggest = || {
+        let app = app.clone();
+        let id = id.clone();
+        async move {
+            let (_, _, b) = send(
+                &app,
+                post_json(&format!("/api/docs/{id}/suggest"), json!({"format": "png"})),
+            )
+            .await;
+            json_of(&b)["name"].as_str().unwrap().to_string()
+        }
+    };
+    let save = |name: &str, taken: Option<&str>, recipe: Value| {
+        let mut v =
+            json!({"recipe": recipe, "format": "png", "with_recipe": true, "file_name": name});
+        if let Some(t) = taken {
+            v["taken"] = json!(t);
+        }
+        post_json(&format!("/api/docs/{id}/save"), v)
+    };
+
+    // First: NAME-glitch, written, then remembered.
+    assert_eq!(suggest().await, "photo-glitch");
+    let (s, _, b) = send(&app, save("mine", None, sample_recipe())).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(suggest().await, "mine");
+    let first = fs::read(root.join("mine.png")).unwrap();
+
+    // Again, changed: asked, nothing written; a check renders nothing.
+    let mut changed = sample_recipe();
+    changed["steps"][0]["params"]["decay"] = json!("0.3");
+    let (s, _, b) = send(&app, save("mine", None, changed.clone())).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    assert_eq!(json_of(&b)["replaceable"], true);
+    assert_eq!(json_of(&b)["file"], "mine.png");
+    assert_eq!(fs::read(root.join("mine.png")).unwrap(), first);
+    let mut check =
+        json!({"recipe": changed, "format": "png", "file_name": "fresh", "check": true});
+    let (s, _, _) = send(
+        &app,
+        post_json(&format!("/api/docs/{id}/save"), check.clone()),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    assert!(!root.join("fresh.png").exists());
+    check["file_name"] = json!("mine");
+    let (s, _, _) = send(&app, post_json(&format!("/api/docs/{id}/save"), check)).await;
+    assert_eq!(s, StatusCode::CONFLICT);
+
+    // Replace: the picture and its setlist, both new.
+    let (s, _, _) = send(&app, save("mine", Some("replace"), changed.clone())).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_ne!(fs::read(root.join("mine.png")).unwrap(), first);
+    assert!(
+        fs::read_to_string(root.join("mine.setlist.toml"))
+            .unwrap()
+            .contains("0.3")
+    );
+
+    // Keep both: -1, remembered.
+    let (s, _, b) = send(&app, save("mine", Some("keep_both"), changed.clone())).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(json_of(&b)["saved"][0], "mine-1.png");
+    assert_eq!(suggest().await, "mine-1");
+
+    // The open photo's own file: asked about, but never replaceable,
+    // directly or through links; Keep both still works.
+    let png = codec::encode(&codec::decode(&original).unwrap().raster, Format::Png, None).unwrap();
+    fs::write(root.join("own.png"), &png).unwrap();
+    let own = open("own.png").await;
+    // Its own name is not suggested for it (nor would it be offered).
+    let (_, _, b) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{own}/suggest"),
+            json!({"format": "png"}),
+        ),
+    )
+    .await;
+    assert_eq!(json_of(&b)["name"], "own-glitch");
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(root.join("own.png"), root.join("link.png")).unwrap();
+    fs::hard_link(root.join("own.png"), root.join("hard.png")).unwrap();
+    let mut names = vec!["own", "hard"];
+    if cfg!(unix) {
+        names.push("link");
+    }
+    for name in names {
+        let body = |taken: &str| {
+            post_json(
+                &format!("/api/docs/{own}/save"),
+                json!({"recipe": sample_recipe(), "format": "png", "file_name": name, "taken": taken}),
+            )
+        };
+        let (s, _, b) = send(&app, body("replace")).await;
+        assert_eq!(s, StatusCode::CONFLICT, "{name}");
+        assert_eq!(json_of(&b)["replaceable"], false, "{name}");
+        let (s, _, b) = send(&app, body("keep_both")).await;
+        assert_eq!(s, StatusCode::OK, "{name}");
+        assert_eq!(json_of(&b)["saved"][0], format!("{name}-1.png"));
+    }
+    assert_eq!(fs::read(root.join("own.png")).unwrap(), png);
+    // A photo that is itself an export: its own name would be the
+    // suggestion, so the next free one is.
+    fs::write(root.join("x-glitch.png"), &png).unwrap();
+    let x = open("x-glitch.png").await;
+    let (_, _, b) = send(
+        &app,
+        post_json(&format!("/api/docs/{x}/suggest"), json!({"format": "png"})),
+    )
+    .await;
+    assert_eq!(json_of(&b)["name"], "x-glitch-1");
+    assert_eq!(fs::read(root.join("photo.jpg")).unwrap(), original);
+}
+
+/// The remembered name belongs to its photo: switching photos and back
+/// keeps each one's.
+#[tokio::test]
+async fn each_photo_remembers_its_own_export_name() {
+    let app = app(None, None);
+    let a = upload(&app, "a.jpg", fixture("baseline-444.jpg")).await;
+    let b = upload(&app, "b.jpg", fixture("baseline-444.jpg")).await;
+    let (a, b) = (a["id"].as_str().unwrap(), b["id"].as_str().unwrap());
+    for (id, name) in [(a, "first"), (b, "second")] {
+        let (s, _, _) = send(
+            &app,
+            post_json(
+                &format!("/api/docs/{id}/export"),
+                json!({"recipe": sample_recipe(), "format": "png", "file_name": name}),
+            ),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK);
+    }
+    for (id, name) in [(a, "first"), (b, "second")] {
+        let (_, _, body) = send(
+            &app,
+            post_json(
+                &format!("/api/docs/{id}/suggest"),
+                json!({"format": "jpeg"}),
+            ),
+        )
+        .await;
+        assert_eq!(json_of(&body)["name"], name);
+    }
+}
+
+/// What the question names is exactly what Replace writes over (Phil,
+/// 2026-12-01: a page asked about `IMG-glitch.glrx` while the file at risk
+/// was `IMG-glitch.jpg`). For every picture format and a project, through
+/// Save As and Save next to original: the 409 names the file, with the
+/// extension that is on disk; Replace then writes that very file, in the
+/// format asked for, and nothing else. A name spelled `.jpeg` stays
+/// `.jpeg`. A clash on the setlist alone names the setlist. And the answer
+/// never carries the old `X-Replaceable` header, which pages from before
+/// D-93 read as "a project of this name".
+#[tokio::test]
+async fn the_question_names_the_file_replace_writes() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().join("home");
+    fs::create_dir_all(home.join("out")).unwrap();
+    fs::write(home.join("photo.jpg"), fixture("baseline-444.jpg")).unwrap();
+    let app = app_with_settings(&home, Some(home.canonicalize().unwrap()));
+    let (_, _, b) = send(
+        &app,
+        post_json("/api/docs/open", json!({"path": "photo.jpg"})),
+    )
+    .await;
+    let id = json_of(&b)["id"].as_str().unwrap().to_string();
+
+    // (format, project, typed name, file on disk, its first bytes)
+    let cases: [(&str, bool, &str, &str, &[u8]); 6] = [
+        ("jpeg", false, "a-glitch", "a-glitch.jpg", &[0xFF, 0xD8]),
+        ("jpeg", false, "spelled.jpeg", "spelled.jpeg", &[0xFF, 0xD8]),
+        ("png", false, "b-glitch", "b-glitch.png", b"\x89PNG"),
+        ("tiff", false, "c-glitch", "c-glitch.tif", b"II*\0"),
+        ("webp", false, "d-glitch", "d-glitch.webp", b"RIFF"),
+        ("png", true, "e-glitch", "e-glitch.glrx", b"PK"),
+    ];
+    // Save As into a folder, and Save next to original (the home folder).
+    for (route, dir) in [("save-to", home.join("out")), ("save", home.clone())] {
+        for (format, project, typed, file, magic) in cases {
+            let body = |taken: Option<&str>| {
+                // Replace sends changed jams, so its file differs.
+                let mut recipe = sample_recipe();
+                if taken.is_some() {
+                    recipe["steps"][0]["params"]["decay"] = json!("0.3");
+                }
+                let mut v = json!({"recipe": recipe, "format": format, "project": project,
+                    "with_recipe": true});
+                if route == "save-to" {
+                    v["folder"] = json!("out");
+                    v["name"] = json!(typed);
+                } else {
+                    v["file_name"] = json!(typed);
+                }
+                if let Some(t) = taken {
+                    v["taken"] = json!(t);
+                }
+                post_json(&format!("/api/docs/{id}/{route}"), v)
+            };
+            let what = format!("{route} {format} project={project} {typed}");
+            let (s, _, b) = send(&app, body(None)).await;
+            assert_eq!(s, StatusCode::OK, "{what}: {}", String::from_utf8_lossy(&b));
+            let written = dir.join(file);
+            assert!(written.is_file(), "{what}: {file} written");
+            let first = fs::read(&written).unwrap();
+            assert!(first.starts_with(magic), "{what}: {file} is {format}");
+
+            // Again: the question names that file, by its name on disk.
+            let (s, h, b) = send(&app, body(None)).await;
+            assert_eq!(s, StatusCode::CONFLICT, "{what}");
+            assert_eq!(h["x-taken"], "1", "{what}");
+            assert!(h.get("x-replaceable").is_none(), "{what}: no old header");
+            let asked = json_of(&b);
+            assert_eq!(asked["file"], file, "{what}: the name asked about");
+            assert_eq!(asked["replaceable"], true, "{what}");
+            assert!(asked["error"].as_str().unwrap().contains(file), "{what}");
+
+            // Replace: that file, and only it, changes; same format.
+            let before: Vec<_> = fs::read_dir(&dir)
+                .unwrap()
+                .map(|e| e.unwrap().file_name())
+                .collect();
+            let (s, _, b) = send(&app, body(Some("replace"))).await;
+            assert_eq!(s, StatusCode::OK, "{what}: {}", String::from_utf8_lossy(&b));
+            let saved = json_of(&b)["saved"][0].as_str().unwrap().to_string();
+            assert!(
+                saved.ends_with(&format!("/{file}")) || saved == file,
+                "{what}: wrote {saved}"
+            );
+            let now = fs::read(&written).unwrap();
+            assert_ne!(now, first, "{what}: rewritten");
+            assert!(now.starts_with(magic), "{what}: still {format}");
+            let after: Vec<_> = fs::read_dir(&dir)
+                .unwrap()
+                .map(|e| e.unwrap().file_name())
+                .collect();
+            assert_eq!(before.len(), after.len(), "{what}: no new files");
+        }
+    }
+
+    // Only the setlist is in the way: the question names the setlist.
+    fs::write(home.join("out/lonely.setlist.toml"), "x").unwrap();
+    let (s, _, b) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/save-to"),
+            json!({"recipe": sample_recipe(), "format": "png", "with_recipe": true,
+                   "folder": "out", "name": "lonely"}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::CONFLICT);
+    assert_eq!(json_of(&b)["file"], "lonely.setlist.toml");
 }

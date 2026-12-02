@@ -75,6 +75,10 @@ pub struct Doc {
     /// the canvas is then the image itself, not a copy). Both caches above
     /// hold renders of this canvas, so they are cleared when it changes.
     canvas: Mutex<(Framing, Option<Arc<Raster>>)>,
+    /// The name (without extension) this photo was last exported under,
+    /// so Export suggests it again (D-93). Kept for the session only: lost
+    /// when the photo is closed or the server restarts.
+    export_name: Mutex<Option<String>>,
 }
 
 /// The raster a recipe's steps run on: the image itself, or a shrunk copy.
@@ -123,6 +127,23 @@ struct Base {
 }
 
 impl Doc {
+    /// The name this photo was last exported under (D-93), if any.
+    pub fn export_name(&self) -> Option<String> {
+        self.export_name
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
+    /// Remember the file just written or downloaded (a path or a name)
+    /// as this photo's export name: its stem, without the extension.
+    pub fn remember_export(&self, file: &std::path::Path) {
+        if let Some(stem) = file.file_stem() {
+            *self.export_name.lock().unwrap_or_else(|e| e.into_inner()) =
+                Some(stem.to_string_lossy().into_owned());
+        }
+    }
+
     /// Decode `bytes` (JPEG, PNG or TIFF) and wrap it as a document.
     pub fn new(id: String, name: String, source: Option<PathBuf>, bytes: &[u8]) -> Result<Doc> {
         let image = codec::decode(bytes)?;
@@ -138,6 +159,7 @@ impl Doc {
             cache: Mutex::new(RenderCache::default()),
             full: Mutex::new(FullCache::default()),
             canvas: Mutex::new(((None, None), None)),
+            export_name: Mutex::new(None),
             image: Arc::new(image),
         })
     }

@@ -28,8 +28,32 @@ export class ApiError extends Error {
 /** A preview that ran over the server's time budget (SPEC 9.2). */
 export class TooHeavyError extends ApiError {}
 
-/** Save As found a project of that name, which it may update if asked. */
-export class ReplaceableError extends ApiError {}
+/**
+ * A save found its name taken (D-93): ask Replace, Keep both or Cancel,
+ * then save again with the answer. `replaceable` is false where Replace
+ * is never allowed (the open photo's own file, a folder of that name).
+ */
+export class TakenError extends ApiError {
+  constructor(
+    message: string,
+    public file: string,
+    public replaceable: boolean,
+  ) {
+    super(409, message);
+  }
+}
+
+/** Throw a TakenError for a save's "already exists" answer. */
+async function failTaken(res: Response): Promise<void> {
+  if (res.status !== 409 || !res.headers.get('x-taken')) return;
+  let body: { error?: string; file?: string; replaceable?: boolean } = {};
+  try {
+    body = await res.json();
+  } catch {
+    // Keep the defaults below.
+  }
+  throw new TakenError(body.error ?? 'already exists', body.file ?? '', !!body.replaceable);
+}
 
 async function fail(res: Response): Promise<never> {
   let msg = `${res.status} ${res.statusText}`;
@@ -246,27 +270,35 @@ export function mimeOf(opts: ExportOptions): string {
   return `image/${opts.format}`;
 }
 
-/** Save next to the original on the server; returns the paths written. */
+/**
+ * Save next to the original on the server; returns the paths written. A
+ * taken name throws TakenError. With `check`, only the name is checked:
+ * nothing is rendered or written, and the answer is empty.
+ */
 export async function saveOnServer(
   docId: string,
   recipe: RecipeDto,
   opts: ExportOptions,
   withRecipe: boolean,
   job?: string,
+  check = false,
 ): Promise<string[]> {
   const res = await postJson(`/api/docs/${docId}/save`, {
     recipe,
     ...opts,
     with_recipe: withRecipe,
     job,
+    check,
   });
+  await failTaken(res);
+  if (check && res.ok) return [];
   return (await json<{ saved: string[] }>(res)).saved;
 }
 
 /**
- * Save As into a folder under the server's home folder; refuses to
- * overwrite (409). A project of the same name throws ReplaceableError,
- * and is updated when saved again with `replace`.
+ * Save As into a folder under the server's home folder; returns the paths
+ * written. A taken name throws TakenError (D-93). With `check`, only the
+ * name is checked, as for saveOnServer.
  */
 export async function saveTo(
   docId: string,
@@ -276,23 +308,18 @@ export async function saveTo(
   name: string,
   withRecipe: boolean,
   job?: string,
+  check = false,
 ): Promise<string[]> {
-  const res = await postJson(`/api/docs/${docId}/save-to`, { recipe, ...opts, folder, name, with_recipe: withRecipe, job });
-  if (res.status === 409 && res.headers.get('x-replaceable')) {
-    let msg = 'already exists';
-    try {
-      msg = (await res.json()).error ?? msg;
-    } catch {
-      // keep the default
-    }
-    throw new ReplaceableError(409, msg);
-  }
+  const res = await postJson(`/api/docs/${docId}/save-to`, { recipe, ...opts, folder, name, with_recipe: withRecipe, job, check });
+  await failTaken(res);
+  if (check && res.ok) return [];
   return (await json<{ saved: string[] }>(res)).saved;
 }
 
 /**
- * The name to suggest (no extension): the next free -glitch name for this
- * photo in a folder, or with no folder, the name a download gets.
+ * The name to suggest (no extension, D-93): the one this photo was last
+ * exported under, or with none yet its -glitch name; never the open
+ * photo's own file in that folder (or next to it, with no folder).
  */
 export async function suggestName(docId: string, folder: string | null, format: ExportFormat, project = false): Promise<string> {
   const res = await postJson(`/api/docs/${docId}/suggest`, { ...(folder === null ? {} : { folder }), format, project });
