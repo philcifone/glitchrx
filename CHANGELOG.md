@@ -17,6 +17,9 @@ earlier version always open in a later one.
   the setlist beside it), **Keep both** (the next free `-1`, `-2`, ...,
   as before) or **Cancel**. The open photo itself is never replaced, and
   the command line is unchanged.
+- **A page left open while glitchRx is updated on the server** stops
+  before saving or downloading, and asks you to reload it. An outdated
+  page could misread the new server's answers.
 
 - **A shorter top bar,** in the app and on the site: 44 px, with the
   name tab and the green tab reaching 4 px below it (it was 52 px in the
