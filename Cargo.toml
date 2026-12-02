@@ -33,6 +33,8 @@ avif-serialize = "0.8"
 zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2"] }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 crc32fast = "1"
+# Threads (0.4.2 phase 3c). Already built in for ravif; the same version.
+rayon = "1.12"
 tempfile = "3"
 same-file = "1"
 clap = { version = "4", features = ["derive"] }

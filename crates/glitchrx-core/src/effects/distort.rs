@@ -1,6 +1,6 @@
 //! `distort`: waveshaping, after Audacity's Distortion.
 
-use super::{Effect, EffectInfo, Filter, Group, PlacementDefaults, Window};
+use super::{Effect, EffectInfo, Group, PlacementDefaults, Window};
 use crate::dsp::db_to_gain;
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
@@ -100,27 +100,12 @@ impl Curve {
     }
 }
 
-struct Shape {
-    curve: Curve,
-    drive: f64,
-    mix: f64,
-}
-
-impl Filter for Shape {
-    fn process(&mut self, x: &mut [f64]) {
-        for v in x {
-            let y = self.curve.apply(*v * self.drive);
-            *v = y * self.mix + *v * (1.0 - self.mix);
-        }
-    }
-}
-
 impl Effect for Distort {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
-        w.filter(|| Shape {
-            curve: self.curve,
-            drive: self.drive,
-            mix: self.mix,
+        let (curve, drive, mix) = (self.curve, self.drive, self.mix);
+        w.map(|v| {
+            let y = curve.apply(v * drive);
+            y * mix + v * (1.0 - mix)
         })
     }
 }

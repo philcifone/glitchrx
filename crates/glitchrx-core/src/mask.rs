@@ -38,6 +38,7 @@
 //! is basic f64 operations (and `sqrt`, which IEEE also specifies exactly),
 //! so masks are as deterministic as the effects (SPEC D-25).
 
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::dsp;
@@ -538,7 +539,7 @@ fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: 
         Shape::Path { points } => fill::fill(c, w, h, &[path_outline(points, w, h)]),
         Shape::Brightness { low, high, soft } => {
             let (low, high, soft) = (*low, *high, *soft);
-            for (i, v) in c.iter_mut().enumerate() {
+            c.par_iter_mut().enumerate().for_each(|(i, v)| {
                 let p = &input[i * 3..i * 3 + 3];
                 let l =
                     (0.2126 * p[0] as f64 + 0.7152 * p[1] as f64 + 0.0722 * p[2] as f64) / 255.0;
@@ -551,7 +552,7 @@ fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: 
                 } else {
                     0.0
                 } as f32;
-            }
+            });
         }
     }
 }
@@ -636,7 +637,7 @@ fn combine(m: f64, v: f64, mode: Mode) -> f64 {
 /// the same as scaling the coverage; for intersect it lets an opacity below
 /// 1 limit only partly, instead of darkening everything.
 fn blend(m: &mut [f32], c: &[f32], mode: Mode, opacity: f64) {
-    for (mv, &cv) in m.iter_mut().zip(c) {
+    m.par_iter_mut().zip(c).for_each(|(mv, &cv)| {
         let (a, v) = (*mv as f64, cv as f64);
         let full = combine(a, v, mode);
         // At full opacity, exactly the combination (no rounding detour).
@@ -646,7 +647,7 @@ fn blend(m: &mut [f32], c: &[f32], mode: Mode, opacity: f64) {
             a + (full - a) * opacity
         };
         *mv = out as f32;
-    }
+    });
 }
 
 /// Width of the soft edge of a round shape of radius `r` (pixels). Even the
@@ -671,11 +672,11 @@ fn ends(from: &[f64; 2], to: &[f64; 2], w: usize, h: usize) -> ((f64, f64), (f64
 }
 
 /// Set every pixel to `f(x, y)` (pixel centres).
-fn each_pixel(c: &mut [f32], w: usize, f: impl Fn(f64, f64) -> f64) {
-    for (i, v) in c.iter_mut().enumerate() {
+fn each_pixel(c: &mut [f32], w: usize, f: impl Fn(f64, f64) -> f64 + Sync) {
+    c.par_iter_mut().enumerate().for_each(|(i, v)| {
         let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
         *v = f(x, y) as f32;
-    }
+    });
 }
 
 /// A rectangle of pixels, `x0..x1` by `y0..y1`.
@@ -737,16 +738,30 @@ fn stroke_coverage(pts: &[(f64, f64)], radius: f64, hardness: f64, rect: Rect) -
         pts.windows(2).map(|s| (s[0], s[1])).collect()
     };
     let clip = |v: f64, lo: usize, hi: usize| (v.floor().max(0.0) as usize).clamp(lo, hi);
-    for (a, b) in segments {
-        let sx0 = clip(a.0.min(b.0) - radius, rect.x0, rect.x1);
-        let sy0 = clip(a.1.min(b.1) - radius, rect.y0, rect.y1);
-        let sx1 = clip(a.0.max(b.0) + radius + 1.0, rect.x0, rect.x1);
-        let sy1 = clip(a.1.max(b.1) + radius + 1.0, rect.y0, rect.y1);
-        let (dx, dy) = (b.0 - a.0, b.1 - a.1);
-        let len2 = dx * dx + dy * dy;
-        for y in sy0..sy1 {
-            let py = y as f64 + 0.5;
-            for x in sx0..sx1 {
+    // Each segment with the box of pixels it can reach.
+    let boxes: Vec<_> = segments
+        .into_iter()
+        .map(|(a, b)| {
+            let sx0 = clip(a.0.min(b.0) - radius, rect.x0, rect.x1);
+            let sy0 = clip(a.1.min(b.1) - radius, rect.y0, rect.y1);
+            let sx1 = clip(a.0.max(b.0) + radius + 1.0, rect.x0, rect.x1);
+            let sy1 = clip(a.1.max(b.1) + radius + 1.0, rect.y0, rect.y1);
+            (a, b, sx0..sx1, sy0..sy1)
+        })
+        .collect();
+    // Row by row, over the cores (0.4.2 phase 3c). A pixel keeps the
+    // largest value any segment gives it, and the largest of the same
+    // values is the same in any order, so the rows are independent.
+    cov.par_chunks_mut(bw).enumerate().for_each(|(ry, row)| {
+        let y = rect.y0 + ry;
+        let py = y as f64 + 0.5;
+        for (a, b, xs, ys) in &boxes {
+            if !ys.contains(&y) {
+                continue;
+            }
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let len2 = dx * dx + dy * dy;
+            for x in xs.clone() {
                 let px = x as f64 + 0.5;
                 // Distance from the pixel centre to the segment.
                 let t = if len2 > 0.0 {
@@ -757,13 +772,13 @@ fn stroke_coverage(pts: &[(f64, f64)], radius: f64, hardness: f64, rect: Rect) -
                 let (ex, ey) = (px - (a.0 + t * dx), py - (a.1 + t * dy));
                 let d = (ex * ex + ey * ey).sqrt();
                 let v = soft_edge(radius, d, edge) as f32;
-                let c = &mut cov[(y - rect.y0) * bw + (x - rect.x0)];
+                let c = &mut row[x - rect.x0];
                 if v > *c {
                     *c = v;
                 }
             }
         }
-    }
+    });
     cov
 }
 
@@ -777,59 +792,82 @@ fn brush(c: &mut [f32], w: usize, h: usize, long: f64, strokes: &[Stroke]) {
         };
         let one = stroke_coverage(&pts, radius, s.hardness, r);
         let how = if s.erase { Mode::Subtract } else { Mode::Add };
-        for y in r.y0..r.y1 {
-            for x in r.x0..r.x1 {
-                let v = one[(y - r.y0) * r.width() + (x - r.x0)] as f64;
-                let i = y * w + x;
-                c[i] = combine(c[i] as f64, v, how) as f32;
-            }
-        }
+        c[r.y0 * w..r.y1 * w]
+            .par_chunks_mut(w)
+            .zip(one.par_chunks(r.width()))
+            .for_each(|(row, ones)| {
+                for (cv, &v) in row[r.x0..r.x1].iter_mut().zip(ones) {
+                    *cv = combine(*cv as f64, v as f64, how) as f32;
+                }
+            });
     }
 }
 
 /// Box blur of radius `k` along each row, edges extended.
 fn blur_rows(m: &mut [f32], w: usize, h: usize, k: usize) {
-    let mut line = vec![0f32; w];
     let n = (2 * k + 1) as f64;
-    for y in 0..h {
-        let row = &mut m[y * w..(y + 1) * w];
-        line.copy_from_slice(row);
-        let at = |i: isize| line[i.clamp(0, w as isize - 1) as usize] as f64;
-        // Running sum of the window centred on x.
-        let mut s: f64 = (-(k as isize)..=k as isize).map(at).sum();
-        for (x, out) in row.iter_mut().enumerate() {
-            *out = (s / n) as f32;
-            let x = x as isize;
-            s += at(x + k as isize + 1) - at(x - k as isize);
-        }
-    }
+    // Each row alone, over the cores, each with its own copy of the row.
+    m[..w * h].par_chunks_mut(w).for_each_init(
+        || vec![0f32; w],
+        |line, row| {
+            line.copy_from_slice(row);
+            let at = |i: isize| line[i.clamp(0, w as isize - 1) as usize] as f64;
+            // Running sum of the window centred on x.
+            let mut s: f64 = (-(k as isize)..=k as isize).map(at).sum();
+            for (x, out) in row.iter_mut().enumerate() {
+                *out = (s / n) as f32;
+                let x = x as isize;
+                s += at(x + k as isize + 1) - at(x - k as isize);
+            }
+        },
+    );
 }
 
 /// Box blur of radius `k` down each column, edges extended. Works a row at
 /// a time with one running sum per column, so memory is read in order.
+/// Strips of columns go to different cores (0.4.2 phase 3c): each column's
+/// sum is added up in the same order as on one core.
 fn blur_columns(m: &mut [f32], w: usize, h: usize, k: usize) {
+    const STRIP: usize = 256;
     let src = m.to_vec();
     let n = (2 * k + 1) as f64;
-    let row = |y: isize| {
-        let y = y.clamp(0, h as isize - 1) as usize;
-        &src[y * w..(y + 1) * w]
-    };
-    let mut s = vec![0f64; w];
-    for y in -(k as isize)..=k as isize {
-        for (acc, &v) in s.iter_mut().zip(row(y)) {
-            *acc += v as f64;
-        }
-    }
-    for y in 0..h {
-        for (out, acc) in m[y * w..(y + 1) * w].iter_mut().zip(&s) {
-            *out = (acc / n) as f32;
-        }
-        let (add, sub) = (
-            row(y as isize + k as isize + 1),
-            row(y as isize - k as isize),
-        );
-        for ((acc, &a), &b) in s.iter_mut().zip(add).zip(sub) {
-            *acc += a as f64 - b as f64;
+    let strips: Vec<(usize, Vec<f32>)> = (0..w)
+        .step_by(STRIP)
+        .collect::<Vec<_>>()
+        .into_par_iter()
+        .map(|x0| {
+            let x1 = (x0 + STRIP).min(w);
+            let sw = x1 - x0;
+            let row = |y: isize| {
+                let y = y.clamp(0, h as isize - 1) as usize;
+                &src[y * w + x0..y * w + x1]
+            };
+            let mut out = vec![0f32; sw * h];
+            let mut s = vec![0f64; sw];
+            for y in -(k as isize)..=k as isize {
+                for (acc, &v) in s.iter_mut().zip(row(y)) {
+                    *acc += v as f64;
+                }
+            }
+            for y in 0..h {
+                for (o, acc) in out[y * sw..(y + 1) * sw].iter_mut().zip(&s) {
+                    *o = (acc / n) as f32;
+                }
+                let (add, sub) = (
+                    row(y as isize + k as isize + 1),
+                    row(y as isize - k as isize),
+                );
+                for ((acc, &a), &b) in s.iter_mut().zip(add).zip(sub) {
+                    *acc += a as f64 - b as f64;
+                }
+            }
+            (x0, out)
+        })
+        .collect();
+    for (x0, out) in strips {
+        let sw = out.len() / h.max(1);
+        for y in 0..h {
+            m[y * w + x0..y * w + x0 + sw].copy_from_slice(&out[y * sw..(y + 1) * sw]);
         }
     }
 }
@@ -837,25 +875,27 @@ fn blur_columns(m: &mut [f32], w: usize, h: usize, k: usize) {
 /// Blend a step's result over its input: `after = before + (after -
 /// before) * coverage * opacity`, per pixel, rounded to the nearest byte.
 /// Without a mask, coverage is 1 everywhere.
+///
+/// Pixel by pixel, so over the cores (0.4.2 phase 3c).
 pub fn composite(before: &[u8], after: &mut [u8], mask: Option<&[f32]>, opacity: f64) {
-    for (i, (b, a)) in before
-        .chunks_exact(3)
-        .zip(after.chunks_exact_mut(3))
+    before
+        .par_chunks_exact(3)
+        .zip(after.par_chunks_exact_mut(3))
         .enumerate()
-    {
-        let m = mask.map_or(1.0, |c| c[i] as f64) * opacity;
-        if m >= 1.0 {
-            continue;
-        }
-        if m <= 0.0 {
-            a.copy_from_slice(b);
-            continue;
-        }
-        for (av, &bv) in a.iter_mut().zip(b) {
-            let v = bv as f64 + (*av as f64 - bv as f64) * m;
-            *av = (v + 0.5).floor() as u8;
-        }
-    }
+        .for_each(|(i, (b, a))| {
+            let m = mask.map_or(1.0, |c| c[i] as f64) * opacity;
+            if m >= 1.0 {
+                return;
+            }
+            if m <= 0.0 {
+                a.copy_from_slice(b);
+                return;
+            }
+            for (av, &bv) in a.iter_mut().zip(b) {
+                let v = bv as f64 + (*av as f64 - bv as f64) * m;
+                *av = (v + 0.5).floor() as u8;
+            }
+        });
 }
 
 #[cfg(test)]

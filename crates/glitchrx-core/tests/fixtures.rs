@@ -763,3 +763,87 @@ fn pull_previews_resemble_the_export() {
         );
     }
 }
+
+/// Threads change nothing (0.4.2 phase 3c): every effect, and every invert
+/// mode, gives the same bytes on one core as on all of them. The picture
+/// is big enough for many blocks, so the work is really shared out.
+#[test]
+fn threads_give_the_same_bytes_as_one_core() {
+    let (w, h) = (1000, 700);
+    let mut seed = 0x1234_5678_9ABC_DEF1u64;
+    let bytes: Vec<u8> = (0..w * h * 3)
+        .map(|i| {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            ((i / 3 % w) as u64 / 4 + seed % 40) as u8
+        })
+        .collect();
+    let base = Raster::new(w, h, bytes);
+    let one = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .build()
+        .unwrap();
+    let mut cases: Vec<(String, String)> = REGISTRY
+        .iter()
+        .filter(|e| !e.strokes)
+        .map(|e| (e.id.to_string(), String::new()))
+        .collect();
+    for mode in [
+        "negative",
+        "linear",
+        "value",
+        "hue",
+        "saturation",
+        "lightness",
+        "solarize",
+    ] {
+        cases.push(("invert".into(), format!("mode={mode}")));
+    }
+    // Pixelsort's rows, and windows that start and end mid-row.
+    for params in [
+        "direction=horizontal",
+        "hits=5,len=7%",
+        "direction=horizontal,hits=5,len=7%",
+    ] {
+        cases.push(("pixelsort".into(), params.into()));
+    }
+    for (effect, params) in cases {
+        for channels in [1, 3] {
+            let mut r = recipe(&effect, &params, 0xC0FFEE, Encoding::U8);
+            r.channels = channels;
+            let mut alone = base.clone();
+            one.install(|| r.apply(&mut alone)).unwrap();
+            let mut shared = base.clone();
+            r.apply(&mut shared).unwrap();
+            assert!(
+                alone.bytes == shared.bytes,
+                "{effect} {params} ({channels} channels)"
+            );
+        }
+    } // Masks (every kind of component, feathered) and opacity.
+    for (name, mask) in [("busy", busy_mask()), ("shapes", shapes_mask())] {
+        for opacity in [1.0, 0.6] {
+            let mut r = recipe("echo", "", 0xC0FFEE, Encoding::U8);
+            r.steps[0].mask = Some(mask.clone());
+            r.steps[0]
+                .params
+                .insert("opacity".into(), opacity.to_string());
+            let mut alone = base.clone();
+            one.install(|| r.apply(&mut alone)).unwrap();
+            let mut shared = base.clone();
+            r.apply(&mut shared).unwrap();
+            assert!(alone.bytes == shared.bytes, "{name} mask at {opacity}");
+            let m = r.steps[0].mask.as_ref().unwrap();
+            let one_core = one
+                .install(|| m.render(w, h, &base.bytes, glitchrx_core::recipe::NEVER))
+                .unwrap();
+            assert_eq!(
+                one_core,
+                m.render(w, h, &base.bytes, glitchrx_core::recipe::NEVER)
+                    .unwrap(),
+                "{name}"
+            );
+        }
+    }
+}

@@ -88,7 +88,7 @@ pub struct Window<'a> {
     pub channels: usize,
     /// Converts sizes for this raster (full resolution or a preview).
     pub units: &'a Units,
-    pub cancel: &'a dyn Fn() -> bool,
+    pub cancel: crate::recipe::Cancel<'a>,
 }
 
 impl Window<'_> {
@@ -105,6 +105,29 @@ impl Window<'_> {
     /// A byte distance as a whole number of samples per channel (at least 1).
     pub fn samples(&self, bytes: usize) -> usize {
         (bytes / self.frame()).max(1)
+    }
+
+    /// Change every sample on its own by `f`, for effects with no memory
+    /// from one sample to the next (gain, waveshaping, negating, crushing).
+    /// Nothing ties one sample to another, so blocks of them go to
+    /// different cores (0.4.2 phase 3c), even in mono, and each sample is
+    /// decoded, changed and written exactly as [`Window::filter`] does.
+    pub fn map(&mut self, f: impl Fn(f64) -> f64 + Sync) -> Result<()> {
+        use rayon::prelude::*;
+        let (enc, width) = (self.encoding, self.encoding.width());
+        let cancel = self.cancel;
+        // Whole frames per block, so no sample is split between blocks.
+        self.bytes
+            .par_chunks_mut(BLOCK * self.frame())
+            .try_for_each(|block| {
+                if cancel() {
+                    return Err(Error::Cancelled);
+                }
+                for s in block.chunks_exact_mut(width) {
+                    enc.write(f(enc.read(s)), s);
+                }
+                Ok(())
+            })
     }
 
     /// Run every channel through a fresh filter from `make`: decode a block
