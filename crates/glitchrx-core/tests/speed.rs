@@ -20,6 +20,9 @@
 //!    relative DIR is from the repository's top), jam by jam, at its own
 //!    work size. `GLITCHRX_SPEED_ONLY_SETLISTS=1` skips 1 to 4.
 //!
+//! `GLITCHRX_SPEED_EFFECTS=chorus,flanger` times only those effects, in
+//! table 1 alone: quick enough to run under a profiler (`perf record`).
+//!
 //! Times are the median of three runs, or one run where a single run takes
 //! over two seconds. The machine's other work shows in them: close what
 //! you can, and compare runs on the same machine.
@@ -172,6 +175,10 @@ fn speed() {
     );
 
     let only_setlists = std::env::var_os("GLITCHRX_SPEED_ONLY_SETLISTS").is_some();
+    if let Ok(list) = std::env::var("GLITCHRX_SPEED_EFFECTS") {
+        effects_table(&sizes, |id| list.split(',').any(|e| e.trim() == id));
+        return;
+    }
     if !only_setlists {
         tables(&sizes);
     }
@@ -202,6 +209,12 @@ fn speed() {
 
 /// Sections 1 to 4.
 fn tables(sizes: &Sizes) {
+    effects_table(sizes, |_| true);
+    rest(sizes);
+}
+
+/// Section 1, for the effects `wanted` picks.
+fn effects_table(sizes: &Sizes, wanted: impl Fn(&str) -> bool) {
     // 1. Every effect at its defaults: the whole picture, mono u8 (the
     //    app's defaults), and RGB for the sample effects too, since RGB
     //    mode runs three streams instead of one.
@@ -210,7 +223,7 @@ fn tables(sizes: &Sizes) {
     println!("|---|---|---:|---:|---:|---:|");
     let mut rows = Vec::new();
     for info in REGISTRY {
-        if info.strokes {
+        if info.strokes || !wanted(info.id) {
             continue; // pull: its own speed test, in pull.rs
         }
         let step = Step::new(info.id, "", 7).expect("defaults");
@@ -236,7 +249,10 @@ fn tables(sizes: &Sizes) {
             rgb.map_or("same".into(), ms)
         );
     }
+}
 
+/// Sections 2 to 4.
+fn rest(sizes: &Sizes) {
     // 2. What a mask and opacity add, on one cheap and one dear jam.
     println!("\n## 2. Masks and opacity (Full)\n");
     println!("| Jam | Plain | Opacity 50% | Gradient mask | Brush mask |");
