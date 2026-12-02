@@ -1,6 +1,6 @@
 //! `bitcrush`: keep only the top bits of each sample.
 
-use super::{Effect, EffectInfo, Filter, Group, PlacementDefaults, Window};
+use super::{Effect, EffectInfo, Group, PlacementDefaults, Window};
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
 use crate::rng::Rng;
@@ -45,23 +45,11 @@ struct Bitcrush {
 }
 
 /// Round each sample down to a multiple of `1 / steps`.
-struct Crush {
-    steps: f64,
-}
-
-impl Filter for Crush {
-    fn process(&mut self, x: &mut [f64]) {
-        for v in x {
-            *v = (*v * self.steps).floor() / self.steps;
-        }
-    }
-}
-
 impl Effect for Bitcrush {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         // Samples span -1..1, so b bits give 2^(b-1) steps per unit.
         let steps = (1u32 << (self.bits - 1)) as f64;
-        w.filter(|| Crush { steps })
+        w.map(|v| (v * steps).floor() / steps)
     }
 }
 

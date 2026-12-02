@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 566" width="760" height="566" role="img">
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; }
+  .ink2 { fill: #52514e; }
+  .grid { stroke: #e4e3df; stroke-width: 1; }
+  .s1 { fill: #2a78d6; }
+  .s2 { fill: #eb6834; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; }
+    .ink2 { fill: #c3c2b7; }
+    .grid { stroke: #34332f; }
+    .s1 { fill: #3987e5; }
+    .s2 { fill: #d95926; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+</style>
+<rect class="surface" width="760" height="566" rx="10"/>
+<rect class="s1" x="190" y="16" width="12" height="12" rx="3"/>
+<text class="ink2" x="208" y="26" font-size="13">Before</text>
+<rect class="s2" x="266" y="16" width="12" height="12" rx="3"/>
+<text class="ink2" x="284" y="26" font-size="13">After</text>
+<line class="grid" x1="190.0" x2="190.0" y1="40" y2="514"/>
+<text class="ink2" x="190.0" y="532" font-size="11" text-anchor="middle">0</text>
+<line class="grid" x1="308.4" x2="308.4" y1="40" y2="514"/>
+<text class="ink2" x="308.4" y="532" font-size="11" text-anchor="middle">2.00 s</text>
+<line class="grid" x1="426.7" x2="426.7" y1="40" y2="514"/>
+<text class="ink2" x="426.7" y="532" font-size="11" text-anchor="middle">4.00 s</text>
+<line class="grid" x1="545.1" x2="545.1" y1="40" y2="514"/>
+<text class="ink2" x="545.1" y="532" font-size="11" text-anchor="middle">6.00 s</text>
+<line class="grid" x1="663.4" x2="663.4" y1="40" y2="514"/>
+<text class="ink2" x="663.4" y="532" font-size="11" text-anchor="middle">8.00 s</text>
+<text class="ink" x="180" y="62.0" font-size="13" text-anchor="end">chorus</text>
+<path class="s1" d="M190.0,46.0 h486.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-486.0 z"><title>chorus, Before: 8.28 s</title></path>
+<text class="ink2" x="686.0" y="55.5" font-size="11">8.28 s</text>
+<path class="s2" d="M190.0,59.0 h28.4 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-28.4 z"><title>chorus, After: 548 ms</title></path>
+<text class="ink2" x="228.4" y="68.5" font-size="11">548 ms</text>
+<text class="ink" x="180" y="98.0" font-size="13" text-anchor="end">flanger</text>
+<path class="s1" d="M190.0,82.0 h153.4 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-153.4 z"><title>flanger, Before: 2.66 s</title></path>
+<text class="ink2" x="353.4" y="91.5" font-size="11">2.66 s</text>
+<path class="s2" d="M190.0,95.0 h12.8 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-12.8 z"><title>flanger, After: 284 ms</title></path>
+<text class="ink2" x="212.8" y="104.5" font-size="11">284 ms</text>
+<text class="ink" x="180" y="134.0" font-size="13" text-anchor="end">tone</text>
+<path class="s1" d="M190.0,118.0 h99.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-99.0 z"><title>tone, Before: 1.74 s</title></path>
+<text class="ink2" x="299.0" y="127.5" font-size="11">1.74 s</text>
+<path class="s2" d="M190.0,131.0 h6.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-6.0 z"><title>tone, After: 169 ms</title></path>
+<text class="ink2" x="206.0" y="140.5" font-size="11">169 ms</text>
+<text class="ink" x="180" y="170.0" font-size="13" text-anchor="end">ringmod</text>
+<path class="s1" d="M190.0,154.0 h97.2 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-97.2 z"><title>ringmod, Before: 1.71 s</title></path>
+<text class="ink2" x="297.2" y="163.5" font-size="11">1.71 s</text>
+<path class="s2" d="M190.0,167.0 h5.6 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-5.6 z"><title>ringmod, After: 162 ms</title></path>
+<text class="ink2" x="205.6" y="176.5" font-size="11">162 ms</text>
+<text class="ink" x="180" y="206.0" font-size="13" text-anchor="end">tremolo</text>
+<path class="s1" d="M190.0,190.0 h97.2 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-97.2 z"><title>tremolo, Before: 1.71 s</title></path>
+<text class="ink2" x="297.2" y="199.5" font-size="11">1.71 s</text>
+<path class="s2" d="M190.0,203.0 h5.6 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-5.6 z"><title>tremolo, After: 162 ms</title></path>
+<text class="ink2" x="205.6" y="212.5" font-size="11">162 ms</text>
+<text class="ink" x="180" y="242.0" font-size="13" text-anchor="end">phaser</text>
+<path class="s1" d="M190.0,226.0 h72.3 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-72.3 z"><title>phaser, Before: 1.29 s</title></path>
+<text class="ink2" x="272.3" y="235.5" font-size="11">1.29 s</text>
+<path class="s2" d="M190.0,239.0 h24.9 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-24.9 z"><title>phaser, After: 489 ms</title></path>
+<text class="ink2" x="224.9" y="248.5" font-size="11">489 ms</text>
+<text class="ink" x="180" y="278.0" font-size="13" text-anchor="end">wahwah</text>
+<path class="s1" d="M190.0,262.0 h59.9 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-59.9 z"><title>wahwah, Before: 1.08 s</title></path>
+<text class="ink2" x="259.9" y="271.5" font-size="11">1.08 s</text>
+<path class="s2" d="M190.0,275.0 h20.3 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-20.3 z"><title>wahwah, After: 411 ms</title></path>
+<text class="ink2" x="220.3" y="284.5" font-size="11">411 ms</text>
+<text class="ink" x="180" y="314.0" font-size="13" text-anchor="end">reverb</text>
+<path class="s1" d="M190.0,298.0 h54.2 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-54.2 z"><title>reverb, Before: 983 ms</title></path>
+<text class="ink2" x="254.2" y="307.5" font-size="11">983 ms</text>
+<path class="s2" d="M190.0,311.0 h18.4 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-18.4 z"><title>reverb, After: 379 ms</title></path>
+<text class="ink2" x="218.4" y="320.5" font-size="11">379 ms</text>
+<text class="ink" x="180" y="350.0" font-size="13" text-anchor="end">basstreble</text>
+<path class="s1" d="M190.0,334.0 h40.5 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-40.5 z"><title>basstreble, Before: 752 ms</title></path>
+<text class="ink2" x="240.5" y="343.5" font-size="11">752 ms</text>
+<path class="s2" d="M190.0,347.0 h14.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-14.0 z"><title>basstreble, After: 304 ms</title></path>
+<text class="ink2" x="214.0" y="356.5" font-size="11">304 ms</text>
+<text class="ink" x="180" y="386.0" font-size="13" text-anchor="end">lowpass</text>
+<path class="s1" d="M190.0,370.0 h40.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-40.0 z"><title>lowpass, Before: 744 ms</title></path>
+<text class="ink2" x="240.0" y="379.5" font-size="11">744 ms</text>
+<path class="s2" d="M190.0,383.0 h13.7 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-13.7 z"><title>lowpass, After: 299 ms</title></path>
+<text class="ink2" x="213.7" y="392.5" font-size="11">299 ms</text>
+<text class="ink" x="180" y="422.0" font-size="13" text-anchor="end">highpass</text>
+<path class="s1" d="M190.0,406.0 h40.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-40.0 z"><title>highpass, Before: 743 ms</title></path>
+<text class="ink2" x="240.0" y="415.5" font-size="11">743 ms</text>
+<path class="s2" d="M190.0,419.0 h13.7 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-13.7 z"><title>highpass, After: 299 ms</title></path>
+<text class="ink2" x="213.7" y="428.5" font-size="11">299 ms</text>
+<text class="ink" x="180" y="458.0" font-size="13" text-anchor="end">delay</text>
+<path class="s1" d="M190.0,442.0 h32.8 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-32.8 z"><title>delay, Before: 621 ms</title></path>
+<text class="ink2" x="232.8" y="451.5" font-size="11">621 ms</text>
+<path class="s2" d="M190.0,455.0 h11.3 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-11.3 z"><title>delay, After: 259 ms</title></path>
+<text class="ink2" x="211.3" y="464.5" font-size="11">259 ms</text>
+<text class="ink" x="180" y="494.0" font-size="13" text-anchor="end">speed</text>
+<path class="s1" d="M190.0,478.0 h28.6 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-28.6 z"><title>speed, Before: 551 ms</title></path>
+<text class="ink2" x="228.6" y="487.5" font-size="11">551 ms</text>
+<path class="s2" d="M190.0,491.0 h35.6 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-35.6 z"><title>speed, After: 670 ms</title></path>
+<text class="ink2" x="235.6" y="500.5" font-size="11">670 ms</text>
+<text class="ink2" x="190" y="554" font-size="11">RGB (channels = 3), defaults, 6000 x 4000.</text>
+</svg>

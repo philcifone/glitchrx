@@ -30,18 +30,23 @@ pub(crate) fn channels(p: &Params) -> [bool; 3] {
     }
 }
 
-/// Pixels between checks of the cancel flag.
+/// Pixels in a block: the work one core takes at a time, and how often
+/// the cancel flag is checked.
 const BLOCK: usize = 1 << 16;
 
-/// Run `f` on every pixel of the window.
-pub(crate) fn per_pixel(w: &mut Window<'_>, mut f: impl FnMut(&mut [u8])) -> Result<()> {
-    for block in w.bytes.chunks_mut(BLOCK * 3) {
-        if (w.cancel)() {
+/// Run `f` on every pixel of the window, blocks of pixels shared out over
+/// the cores (0.4.2 phase 3c). Each pixel is worked out from itself alone,
+/// so the bytes are the same whichever core does it, and in any order.
+pub(crate) fn per_pixel(w: &mut Window<'_>, f: impl Fn(&mut [u8]) + Sync) -> Result<()> {
+    use rayon::prelude::*;
+    let cancel = w.cancel;
+    w.bytes.par_chunks_mut(BLOCK * 3).try_for_each(|block| {
+        if cancel() {
             return Err(Error::Cancelled);
         }
-        block.chunks_exact_mut(3).for_each(&mut f);
-    }
-    Ok(())
+        block.chunks_exact_mut(3).for_each(&f);
+        Ok(())
+    })
 }
 
 /// Map the selected channels of every pixel through `table`.

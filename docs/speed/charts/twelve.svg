@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 530" width="760" height="530" role="img">
+<style>
+  .surface { fill: #fcfcfb; }
+  .ink { fill: #0b0b0b; }
+  .ink2 { fill: #52514e; }
+  .grid { stroke: #e4e3df; stroke-width: 1; }
+  .s1 { fill: #2a78d6; }
+  .s2 { fill: #eb6834; }
+  @media (prefers-color-scheme: dark) {
+    .surface { fill: #1a1a19; }
+    .ink { fill: #f0efec; }
+    .ink2 { fill: #c3c2b7; }
+    .grid { stroke: #34332f; }
+    .s1 { fill: #3987e5; }
+    .s2 { fill: #d95926; }
+  }
+  text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+</style>
+<rect class="surface" width="760" height="530" rx="10"/>
+<rect class="s1" x="190" y="16" width="12" height="12" rx="3"/>
+<text class="ink2" x="208" y="26" font-size="13">Before</text>
+<rect class="s2" x="266" y="16" width="12" height="12" rx="3"/>
+<text class="ink2" x="284" y="26" font-size="13">After</text>
+<line class="grid" x1="190.0" x2="190.0" y1="40" y2="478"/>
+<text class="ink2" x="190.0" y="496" font-size="11" text-anchor="middle">0</text>
+<line class="grid" x1="310.7" x2="310.7" y1="40" y2="478"/>
+<text class="ink2" x="310.7" y="496" font-size="11" text-anchor="middle">2.00 s</text>
+<line class="grid" x1="431.4" x2="431.4" y1="40" y2="478"/>
+<text class="ink2" x="431.4" y="496" font-size="11" text-anchor="middle">4.00 s</text>
+<line class="grid" x1="552.1" x2="552.1" y1="40" y2="478"/>
+<text class="ink2" x="552.1" y="496" font-size="11" text-anchor="middle">6.00 s</text>
+<line class="grid" x1="672.8" x2="672.8" y1="40" y2="478"/>
+<text class="ink2" x="672.8" y="496" font-size="11" text-anchor="middle">8.00 s</text>
+<text class="ink" x="180" y="62.0" font-size="13" text-anchor="end">1. invert</text>
+<path class="s1" d="M190.0,46.0 h218.7 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-218.7 z"><title>1. invert, Before: 3.69 s</title></path>
+<text class="ink2" x="418.7" y="55.5" font-size="11">3.69 s</text>
+<path class="s2" d="M190.0,59.0 h14.8 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-14.8 z"><title>1. invert, After: 312 ms</title></path>
+<text class="ink2" x="214.8" y="68.5" font-size="11">312 ms</text>
+<text class="ink" x="180" y="98.0" font-size="13" text-anchor="end">2. levels</text>
+<path class="s1" d="M190.0,82.0 h0.5 a0.5431034482758621,0.5431034482758621 0 0 1 0.5431034482758621,0.5431034482758621 v9.9 a0.5431034482758621,0.5431034482758621 0 0 1 -0.5431034482758621,0.5431034482758621 h-0.5 z"><title>2. levels, Before: 18 ms</title></path>
+<text class="ink2" x="197.1" y="91.5" font-size="11">18 ms</text>
+
+<text class="ink2" x="196.2" y="104.5" font-size="11">2.8 ms</text>
+<text class="ink" x="180" y="134.0" font-size="13" text-anchor="end">3. curves</text>
+<path class="s1" d="M190.0,118.0 h0.5 a0.5431034482758621,0.5431034482758621 0 0 1 0.5431034482758621,0.5431034482758621 v9.9 a0.5431034482758621,0.5431034482758621 0 0 1 -0.5431034482758621,0.5431034482758621 h-0.5 z"><title>3. curves, Before: 18 ms</title></path>
+<text class="ink2" x="197.1" y="127.5" font-size="11">18 ms</text>
+
+<text class="ink2" x="196.2" y="140.5" font-size="11">2.8 ms</text>
+<text class="ink" x="180" y="170.0" font-size="13" text-anchor="end">4. pixelsort</text>
+<path class="s1" d="M190.0,154.0 h12.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-12.0 z"><title>4. pixelsort, Before: 265 ms</title></path>
+<text class="ink2" x="212.0" y="163.5" font-size="11">265 ms</text>
+<path class="s2" d="M190.0,167.0 h1.1 a1.0560344827586208,1.0560344827586208 0 0 1 1.0560344827586208,1.0560344827586208 v8.9 a1.0560344827586208,1.0560344827586208 0 0 1 -1.0560344827586208,1.0560344827586208 h-1.1 z"><title>4. pixelsort, After: 35 ms</title></path>
+<text class="ink2" x="198.1" y="176.5" font-size="11">35 ms</text>
+<text class="ink" x="180" y="206.0" font-size="13" text-anchor="end">5. flanger</text>
+<path class="s1" d="M190.0,190.0 h156.5 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-156.5 z"><title>5. flanger, Before: 2.66 s</title></path>
+<text class="ink2" x="356.5" y="199.5" font-size="11">2.66 s</text>
+<path class="s2" d="M190.0,203.0 h13.5 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-13.5 z"><title>5. flanger, After: 290 ms</title></path>
+<text class="ink2" x="213.5" y="212.5" font-size="11">290 ms</text>
+<text class="ink" x="180" y="242.0" font-size="13" text-anchor="end">6. echo</text>
+<path class="s1" d="M190.0,226.0 h16.1 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-16.1 z"><title>6. echo, Before: 333 ms</title></path>
+<text class="ink2" x="216.1" y="235.5" font-size="11">333 ms</text>
+<path class="s2" d="M190.0,239.0 h5.7 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-5.7 z"><title>6. echo, After: 160 ms</title></path>
+<text class="ink2" x="205.7" y="248.5" font-size="11">160 ms</text>
+<text class="ink" x="180" y="278.0" font-size="13" text-anchor="end">7. reverb (50%)</text>
+<path class="s1" d="M190.0,262.0 h72.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-72.0 z"><title>7. reverb (50%), Before: 1.26 s</title></path>
+<text class="ink2" x="272.0" y="271.5" font-size="11">1.26 s</text>
+<path class="s2" d="M190.0,275.0 h23.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-23.0 z"><title>7. reverb (50%), After: 448 ms</title></path>
+<text class="ink2" x="223.0" y="284.5" font-size="11">448 ms</text>
+<text class="ink" x="180" y="314.0" font-size="13" text-anchor="end">8. phaser</text>
+<path class="s1" d="M190.0,298.0 h74.4 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-74.4 z"><title>8. phaser, Before: 1.30 s</title></path>
+<text class="ink2" x="274.4" y="307.5" font-size="11">1.30 s</text>
+<path class="s2" d="M190.0,311.0 h25.7 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-25.7 z"><title>8. phaser, After: 492 ms</title></path>
+<text class="ink2" x="225.7" y="320.5" font-size="11">492 ms</text>
+<text class="ink" x="180" y="350.0" font-size="13" text-anchor="end">9. distort</text>
+<path class="s1" d="M190.0,334.0 h21.1 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-21.1 z"><title>9. distort, Before: 416 ms</title></path>
+<text class="ink2" x="221.1" y="343.5" font-size="11">416 ms</text>
+<path class="s2" d="M190.0,347.0 h1.8 a1.7500000000000002,1.7500000000000002 0 0 1 1.7500000000000002,1.7500000000000002 v7.5 a1.7500000000000002,1.7500000000000002 0 0 1 -1.7500000000000002,1.7500000000000002 h-1.8 z"><title>9. distort, After: 58 ms</title></path>
+<text class="ink2" x="199.5" y="356.5" font-size="11">58 ms</text>
+<text class="ink" x="180" y="386.0" font-size="13" text-anchor="end">10. hsl</text>
+<path class="s1" d="M190.0,370.0 h16.5 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-16.5 z"><title>10. hsl, Before: 339 ms</title></path>
+<text class="ink2" x="216.5" y="379.5" font-size="11">339 ms</text>
+<path class="s2" d="M190.0,383.0 h1.1 a1.1465517241379313,1.1465517241379313 0 0 1 1.1465517241379313,1.1465517241379313 v8.7 a1.1465517241379313,1.1465517241379313 0 0 1 -1.1465517241379313,1.1465517241379313 h-1.1 z"><title>10. hsl, After: 38 ms</title></path>
+<text class="ink2" x="198.3" y="392.5" font-size="11">38 ms</text>
+<text class="ink" x="180" y="422.0" font-size="13" text-anchor="end">11. lowpass (masked)</text>
+<path class="s1" d="M190.0,406.0 h52.3 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-52.3 z"><title>11. lowpass (masked), Before: 933 ms</title></path>
+<text class="ink2" x="252.3" y="415.5" font-size="11">933 ms</text>
+<path class="s2" d="M190.0,419.0 h16.8 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-16.8 z"><title>11. lowpass (masked), After: 344 ms</title></path>
+<text class="ink2" x="216.8" y="428.5" font-size="11">344 ms</text>
+<text class="ink" x="180" y="458.0" font-size="13" text-anchor="end">12. chorus</text>
+<path class="s1" d="M190.0,442.0 h486.0 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-486.0 z"><title>12. chorus, Before: 8.12 s</title></path>
+<text class="ink2" x="686.0" y="451.5" font-size="11">8.12 s</text>
+<path class="s2" d="M190.0,455.0 h29.6 a4,4 0 0 1 4,4 v3.0 a4,4 0 0 1 -4,4 h-29.6 z"><title>12. chorus, After: 557 ms</title></path>
+<text class="ink2" x="229.6" y="464.5" font-size="11">557 ms</text>
+<text class="ink2" x="190" y="518" font-size="11">Export, 6000 x 4000, RGB. The masked jam is timed from its second render.</text>
+</svg>

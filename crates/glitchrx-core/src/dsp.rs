@@ -298,31 +298,63 @@ impl Wave {
 /// An oscillator with its period in samples, evaluated at every sample
 /// (unlike [`Lfo`], which steps): tones and ring modulation run at periods
 /// of a few samples, where steps would show.
+///
+/// The wave repeats every `period` samples, so the first period's values
+/// are kept in a table and read back after that (0.4.2 phase 3d). Each is
+/// the very same computation as before, so the bytes do not change; only
+/// the sine series (nine divisions) is no longer run for every sample.
 pub struct Osc {
     wave: Wave,
     period: f64,
     start: f64,
-    n: u64,
+    /// Where in the period the current sample falls: the count modulo
+    /// the period, kept by wrapping instead of dividing.
+    at: usize,
+    /// The first period's values, filled as they are first reached; empty
+    /// for a period too long to be worth keeping.
+    table: Vec<f64>,
+    keep: bool,
 }
+
+/// The longest period kept in a table: 2^20 values, 8 MB. Longer waves
+/// (sweeps over many rows) are computed each time, as before.
+const OSC_TABLE_MAX: usize = 1 << 20;
 
 impl Osc {
     /// `period` in samples (at least 1); `start` in turns.
     pub fn new(wave: Wave, period: usize, start: f64) -> Osc {
+        let period = period.max(1);
         Osc {
             wave,
-            period: period.max(1) as f64,
+            period: period as f64,
             start,
-            n: 0,
+            at: 0,
+            table: Vec::new(),
+            keep: period <= OSC_TABLE_MAX,
         }
     }
 
     /// The value at the current sample, -1 ..= 1, then advance one.
     #[inline]
     pub fn tick(&mut self) -> f64 {
-        // Phase from the count each time, as in Lfo, so it never drifts.
-        let t = self.start + (self.n % self.period as u64) as f64 / self.period;
-        self.n += 1;
-        self.wave.at(t)
+        // Phase from the position in the period each time, so it never
+        // drifts.
+        let v = match self.table.get(self.at) {
+            Some(&v) => v,
+            None => {
+                let v = self.wave.at(self.start + self.at as f64 / self.period);
+                if self.keep {
+                    // Reached in order, so this is the table's next value.
+                    self.table.push(v);
+                }
+                v
+            }
+        };
+        self.at += 1;
+        if self.at as f64 == self.period {
+            self.at = 0;
+        }
+        v
     }
 }
 
@@ -352,8 +384,12 @@ impl DelayLine {
         let k = d.floor();
         let frac = d - k;
         let k = k as usize;
-        let a = self.buf[(self.pos + len - k) % len];
-        let b = self.buf[(self.pos + len - k - 1) % len];
+        // `pos + len - k - 1` is at least `pos + 1` and below `2 len`, so
+        // one subtraction wraps it: the same index as `% len`, without a
+        // division per read.
+        let wrap = |i: usize| if i >= len { i - len } else { i };
+        let a = self.buf[wrap(self.pos + len - k)];
+        let b = self.buf[wrap(self.pos + len - k - 1)];
         a + (b - a) * frac
     }
 
@@ -370,6 +406,46 @@ impl DelayLine {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The table gives the very bits the oscillator computed before it had
+    /// one (the phase from the count, every sample), for every wave, over
+    /// several periods, including one too long to keep.
+    #[test]
+    fn the_oscillator_table_changes_no_bits() {
+        for wave in Wave::NAMES.map(Wave::from_name) {
+            for period in [1, 2, 3, 7, 100, 6001, OSC_TABLE_MAX + 3] {
+                for start in [0.0, 0.3, 0.75] {
+                    let mut osc = Osc::new(wave, period, start);
+                    let ticks = (3 * period + 5).min(40_000);
+                    for n in 0..ticks as u64 {
+                        let p = period as f64;
+                        let want = wave.at(start + (n % period as u64) as f64 / p);
+                        assert_eq!(osc.tick().to_bits(), want.to_bits(), "{n} of {period}");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The delay line's wrapped index equals the one `%` gave.
+    #[test]
+    fn the_delay_line_reads_as_before() {
+        for max in [1, 2, 5, 64] {
+            let mut line = DelayLine::new(max);
+            for i in 0..300 {
+                line.push(i as f64);
+                let len = line.buf.len();
+                for d in [0.5, 1.0, 1.25, 2.7, max as f64, max as f64 + 9.0] {
+                    let dc = d.clamp(1.0, (len - 2) as f64);
+                    let k = dc.floor() as usize;
+                    let a = line.buf[(line.pos + len - k) % len];
+                    let b = line.buf[(line.pos + len - k - 1) % len];
+                    let want = a + (b - a) * (dc - dc.floor());
+                    assert_eq!(line.read(d).to_bits(), want.to_bits());
+                }
+            }
+        }
+    }
 
     #[test]
     fn ln_and_pow_match_the_platform_closely() {

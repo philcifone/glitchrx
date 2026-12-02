@@ -385,10 +385,15 @@ impl Prepared {
         let before = bytes.to_vec();
         self.run(bytes, units, cancel)?;
         let coverage = match &self.mask {
-            Some(m) => Some(m.render(units.width, units.height, &before, cancel)?),
+            Some(m) => Some(m.render_kept(units.width, units.height, &before, cancel)?),
             None => None,
         };
-        mask::composite(&before, bytes, coverage.as_deref(), self.opacity);
+        mask::composite(
+            &before,
+            bytes,
+            coverage.as_deref().map(|m| m.as_slice()),
+            self.opacity,
+        );
         Ok(())
     }
 

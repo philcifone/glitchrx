@@ -11,6 +11,7 @@ use super::{Effect, EffectInfo, Group, PlacementDefaults, Window};
 use crate::error::{Error, Result};
 use crate::params::{Bound, Kind, ParamSpec, Params};
 use crate::rng::Rng;
+use rayon::prelude::*;
 
 pub static INFO: EffectInfo = EffectInfo {
     id: "pixelsort",
@@ -161,23 +162,17 @@ impl PixelSort {
         }
     }
 
-    /// Sort one line of pixels, given as pixel indices into `bytes` in
-    /// order along the line. `cap` is the longest run.
-    fn sort_line(
-        &self,
-        bytes: &mut [u8],
-        line: &[usize],
-        cap: usize,
-        buf: &mut Vec<(f64, [u8; 3])>,
-    ) {
+    /// Sort one line of pixels, in order along the line, in place. `cap`
+    /// is the longest run.
+    fn sort_line(&self, line: &mut [[u8; 3]], cap: usize, buf: &mut Vec<(f64, [u8; 3])>) {
         // Which pixels are in the band, decided before anything moves.
         // (Sorting only permutes pixels inside one run, all in the band, so
         // the answer would not change anyway; this just keeps the borrows
         // simple.)
         let in_band: Vec<bool> = line
             .iter()
-            .map(|&i| {
-                let l = luma(&bytes[i * 3..i * 3 + 3]);
+            .map(|p| {
+                let l = luma(p);
                 self.low <= l && l <= self.high
             })
             .collect();
@@ -195,22 +190,19 @@ impl PixelSort {
             let mut a = s;
             while a < e {
                 let b = (a + cap.max(1)).min(e);
-                self.sort_run(bytes, &line[a..b], buf);
+                self.sort_run(&mut line[a..b], buf);
                 a = b;
             }
             s = e;
         }
     }
 
-    fn sort_run(&self, bytes: &mut [u8], run: &[usize], buf: &mut Vec<(f64, [u8; 3])>) {
+    fn sort_run(&self, run: &mut [[u8; 3]], buf: &mut Vec<(f64, [u8; 3])>) {
         if run.len() < 2 {
             return;
         }
         buf.clear();
-        for &i in run {
-            let p = [bytes[i * 3], bytes[i * 3 + 1], bytes[i * 3 + 2]];
-            buf.push((self.key_of(&p), p));
-        }
+        buf.extend(run.iter().map(|p| (self.key_of(p), *p)));
         // A stable sort, so equal keys keep their order: same result on
         // every platform and every run.
         if self.descending {
@@ -218,13 +210,21 @@ impl PixelSort {
         } else {
             buf.sort_by(|x, y| x.0.total_cmp(&y.0));
         }
-        for (&i, (_, p)) in run.iter().zip(buf.iter()) {
-            bytes[i * 3..i * 3 + 3].copy_from_slice(p);
+        for (out, (_, p)) in run.iter_mut().zip(buf.iter()) {
+            *out = *p;
         }
     }
 }
 
+/// The pixels of a run of bytes, as RGB triples.
+fn pixels(bytes: &[u8]) -> Vec<[u8; 3]> {
+    bytes.chunks_exact(3).map(|p| [p[0], p[1], p[2]]).collect()
+}
+
 impl Effect for PixelSort {
+    // Every line (column, or row) is sorted alone, from its own pixels, so
+    // the lines go to different cores (0.4.2 phase 3c) and come out the
+    // same as on one.
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         let width = w.units.width.max(1);
         // The window as pixel indices into the raster: p0..p1. Windows of
@@ -234,41 +234,78 @@ impl Effect for PixelSort {
         if p1 <= p0 {
             return Ok(());
         }
-        let mut line = Vec::new();
-        let mut buf = Vec::new();
         // Each line is a run of raster pixels; `cap` follows its length.
-        let cap = |len: usize| self.max.of_window(len * 3, w.units) / 3;
-
-        let lines = if self.vertical {
-            width
-        } else {
-            (p1 - 1) / width - p0 / width + 1
-        };
-        for n in 0..lines {
-            if n % 256 == 0 && (w.cancel)() {
-                return Err(Error::Cancelled);
-            }
-            line.clear();
-            if self.vertical {
-                // Column `x`: the rows whose pixel in that column lies in
-                // the window. The window is contiguous in raster order, so
-                // those rows are contiguous too.
-                let x = n;
-                let first = if p0 > x { (p0 - x).div_ceil(width) } else { 0 };
-                if p1 - 1 < x {
-                    continue;
-                }
-                let last = (p1 - 1 - x) / width;
-                line.extend((first..=last).map(|y| y * width + x - p0));
+        let units = w.units;
+        let cap = |len: usize| self.max.of_window(len * 3, units) / 3;
+        let cancel = w.cancel;
+        let check = |n: usize| {
+            if n.is_multiple_of(256) && cancel() {
+                Err(Error::Cancelled)
             } else {
-                // Row `y`, clipped to the window.
-                let y = p0 / width + n;
-                let a = (y * width).max(p0);
-                let b = ((y + 1) * width).min(p1);
-                line.extend((a..b).map(|i| i - p0));
+                Ok(())
             }
-            let c = cap(line.len());
-            self.sort_line(w.bytes, &line, c, &mut buf);
+        };
+
+        if self.vertical {
+            // Column `x`: the rows whose pixel in that column lies in the
+            // window. The window is contiguous in raster order, so those
+            // rows are contiguous too. Each column is gathered and sorted
+            // on its own; its first row comes with it.
+            let src: &[u8] = w.bytes;
+            let columns = (0..width)
+                .into_par_iter()
+                .map(|x| {
+                    check(x)?;
+                    if p1 - 1 < x {
+                        return Ok((0, Vec::new()));
+                    }
+                    let first = if p0 > x { (p0 - x).div_ceil(width) } else { 0 };
+                    let last = (p1 - 1 - x) / width;
+                    let mut line: Vec<[u8; 3]> = (first..=last)
+                        .map(|y| {
+                            let i = (y * width + x - p0) * 3;
+                            [src[i], src[i + 1], src[i + 2]]
+                        })
+                        .collect();
+                    let c = cap(line.len());
+                    self.sort_line(&mut line, c, &mut Vec::new());
+                    Ok((first, line))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            // Written back pixel by pixel, each from its column.
+            w.bytes
+                .par_chunks_exact_mut(3)
+                .enumerate()
+                .for_each(|(j, out)| {
+                    let i = p0 + j;
+                    let (first, line) = &columns[i % width];
+                    out.copy_from_slice(&line[i / width - first]);
+                });
+        } else {
+            // Rows, clipped to the window: contiguous, so the window splits
+            // into one slice per row.
+            let mut rows = Vec::new();
+            let mut rest: &mut [u8] = w.bytes;
+            let mut at = p0;
+            while at < p1 {
+                let end = ((at / width + 1) * width).min(p1);
+                let (row, tail) = rest.split_at_mut((end - at) * 3);
+                rows.push(row);
+                rest = tail;
+                at = end;
+            }
+            rows.into_par_iter()
+                .enumerate()
+                .try_for_each_init(Vec::new, |buf, (n, row)| {
+                    check(n)?;
+                    let mut line = pixels(row);
+                    let c = cap(line.len());
+                    self.sort_line(&mut line, c, buf);
+                    for (out, p) in row.chunks_exact_mut(3).zip(&line) {
+                        out.copy_from_slice(p);
+                    }
+                    Ok(())
+                })?;
         }
         Ok(())
     }

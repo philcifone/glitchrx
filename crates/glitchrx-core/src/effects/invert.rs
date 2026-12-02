@@ -13,7 +13,7 @@
 
 use super::adjust::{apply_table, channels, per_pixel, to_byte};
 use super::hsl::{from_hsl, to_hsl};
-use super::{ChoiceNote, Effect, EffectInfo, Filter, Group, PlacementDefaults, Upgrade, Window};
+use super::{ChoiceNote, Effect, EffectInfo, Group, PlacementDefaults, Upgrade, Window};
 use crate::dsp;
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
@@ -162,17 +162,9 @@ fn build(p: &Params) -> Result<Box<dyn Effect>> {
 /// `mode=samples`: Audacity's Invert.
 struct Invert;
 
-struct Negate;
-
-impl Filter for Negate {
-    fn process(&mut self, x: &mut [f64]) {
-        x.iter_mut().for_each(|v| *v = -*v);
-    }
-}
-
 impl Effect for Invert {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
-        w.filter(|| Negate)
+        w.map(|v| -v)
     }
 }
 

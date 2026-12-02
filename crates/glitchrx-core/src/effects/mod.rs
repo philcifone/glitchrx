@@ -88,7 +88,7 @@ pub struct Window<'a> {
     pub channels: usize,
     /// Converts sizes for this raster (full resolution or a preview).
     pub units: &'a Units,
-    pub cancel: &'a dyn Fn() -> bool,
+    pub cancel: crate::recipe::Cancel<'a>,
 }
 
 impl Window<'_> {
@@ -107,33 +107,106 @@ impl Window<'_> {
         (bytes / self.frame()).max(1)
     }
 
-    /// Run every channel through a fresh filter from `make`: decode a block
+    /// Change every sample on its own by `f`, for effects with no memory
+    /// from one sample to the next (gain, waveshaping, negating, crushing).
+    /// Nothing ties one sample to another, so blocks of them go to
+    /// different cores (0.4.2 phase 3c), even in mono, and each sample is
+    /// decoded, changed and written exactly as [`Window::filter`] does.
+    pub fn map(&mut self, f: impl Fn(f64) -> f64 + Sync) -> Result<()> {
+        use rayon::prelude::*;
+        let (enc, width) = (self.encoding, self.encoding.width());
+        let cancel = self.cancel;
+        // Whole frames per block, so no sample is split between blocks.
+        self.bytes
+            .par_chunks_mut(BLOCK * self.frame())
+            .try_for_each(|block| {
+                if cancel() {
+                    return Err(Error::Cancelled);
+                }
+                for s in block.chunks_exact_mut(width) {
+                    enc.write(f(enc.read(s)), s);
+                }
+                Ok(())
+            })
+    }
+
+    /// Run every channel through a fresh filter from `make`, which is given
+    /// the channel's number (0 for mono): decode a block
     /// of samples, process it, clip and write it back.
-    pub fn filter<F: Filter>(&mut self, make: impl Fn() -> F) -> Result<()> {
+    ///
+    /// Channels never share anything (a fresh filter each, reading only its
+    /// own samples), so in stereo and RGB they run on separate cores (0.4.2
+    /// phase 3c): each writes its samples into a buffer of its own, and the
+    /// buffers are woven back into the frames afterwards. In mono there is
+    /// one stream, each sample depending on the last, and it runs as before.
+    pub fn filter<F: Filter>(&mut self, make: impl Fn(usize) -> F + Sync) -> Result<()> {
+        use rayon::prelude::*;
         let (enc, width, frame) = (self.encoding, self.encoding.width(), self.frame());
         let frames = self.frames();
-        let mut x = Vec::with_capacity(BLOCK.min(frames));
-        for ch in 0..self.channels {
-            let mut f = make();
+        let cancel = self.cancel;
+        if self.channels == 1 {
+            // In place, block by block: each block is read before it is
+            // written.
+            let mut f = make(0);
+            let mut x = Vec::with_capacity(BLOCK.min(frames));
             let mut start = 0;
             while start < frames {
-                if (self.cancel)() {
+                if cancel() {
+                    return Err(Error::Cancelled);
+                }
+                let end = (start + BLOCK).min(frames);
+                x.clear();
+                for i in start..end {
+                    x.push(enc.read(&self.bytes[i * width..(i + 1) * width]));
+                }
+                f.process(&mut x);
+                for (i, &v) in (start..end).zip(&x) {
+                    enc.write(v, &mut self.bytes[i * width..(i + 1) * width]);
+                }
+                start = end;
+            }
+            return Ok(());
+        }
+        // Each channel from the shared bytes into a buffer of its own, the
+        // same blocks, reads and writes as in mono.
+        let one = |src: &[u8], ch: usize| -> Result<Vec<u8>> {
+            let mut f = make(ch);
+            let mut out = vec![0u8; frames * width];
+            let mut x = Vec::with_capacity(BLOCK.min(frames));
+            let mut start = 0;
+            while start < frames {
+                if cancel() {
                     return Err(Error::Cancelled);
                 }
                 let end = (start + BLOCK).min(frames);
                 x.clear();
                 for i in start..end {
                     let at = i * frame + ch * width;
-                    x.push(enc.read(&self.bytes[at..at + width]));
+                    x.push(enc.read(&src[at..at + width]));
                 }
                 f.process(&mut x);
                 for (i, &v) in (start..end).zip(&x) {
-                    let at = i * frame + ch * width;
-                    enc.write(v, &mut self.bytes[at..at + width]);
+                    enc.write(v, &mut out[i * width..(i + 1) * width]);
                 }
                 start = end;
             }
-        }
+            Ok(out)
+        };
+        let src: &[u8] = self.bytes;
+        let outs = (0..self.channels)
+            .into_par_iter()
+            .map(|ch| one(src, ch))
+            .collect::<Result<Vec<_>>>()?;
+        // Weave the channels back into the frames.
+        self.bytes
+            .par_chunks_exact_mut(frame)
+            .enumerate()
+            .for_each(|(i, f)| {
+                for (ch, out) in outs.iter().enumerate() {
+                    f[ch * width..(ch + 1) * width]
+                        .copy_from_slice(&out[i * width..(i + 1) * width]);
+                }
+            });
         Ok(())
     }
 }

@@ -109,7 +109,7 @@ impl Effect for Delay {
             g *= self.decay;
             gains.push(g);
         }
-        w.filter(|| Taps {
+        w.filter(|_| Taps {
             hist: vec![0.0; taps * d],
             pos: 0,
             d,

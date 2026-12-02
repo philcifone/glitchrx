@@ -81,7 +81,7 @@ impl Effect for Echo {
         // as the window behaves the same (it never wraps) and caps memory.
         let len = d.min(w.frames().max(1));
         let decay = self.decay;
-        w.filter(|| Feedback {
+        w.filter(|_| Feedback {
             ring: Ring::new(len),
             decay,
         })

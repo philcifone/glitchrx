@@ -10,3 +10,6 @@
 
 # Tauri regenerates these on every build of the desktop app.
 crates/glitchrx-desktop/gen/
+
+# Python bytecode (docs/speed/charts.py)
+__pycache__/

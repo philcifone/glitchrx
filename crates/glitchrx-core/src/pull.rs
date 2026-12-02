@@ -56,6 +56,7 @@
 //! Determinism (D-25): basic f64 operations only (and `sqrt`, which IEEE
 //! specifies exactly), no randomness, so no seed matters.
 
+use rayon::prelude::*;
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
@@ -554,6 +555,10 @@ struct Map {
     d: Vec<f64>,
 }
 
+/// Map points a brush step must cover before its rows are shared out over
+/// the cores: below this, handing them around costs more than it saves.
+const STEP_SHARED: usize = 4096;
+
 /// Round half up to a whole number, with a floor of 1.
 fn round_up_half(v: f64) -> usize {
     ((v + 0.5).floor() as usize).max(1)
@@ -648,25 +653,35 @@ impl Map {
             |c: f64, n: usize| ((c + radius - 0.5).floor() + 1.0).clamp(0.0, n as f64) as usize;
         let (i0, i1) = (lo(b.0, self.w), hi(b.0, self.w));
         let (j0, j1) = (lo(b.1, self.h), hi(b.1, self.h));
-        let mut updates = Vec::new();
-        for j in j0..j1 {
+        // One row's new offsets, from the map as it stood.
+        let map: &Map = self;
+        let row = |j: usize| {
             let py = j as f64 + 0.5;
             let ey = py - b.1;
-            for i in i0..i1 {
+            (i0..i1).filter_map(move |i| {
                 let px = i as f64 + 0.5;
                 let ex = px - b.0;
                 let t2 = (ex * ex + ey * ey) / r2;
                 if t2 >= 1.0 {
-                    continue;
+                    return None;
                 }
                 let fall = 1.0 - t2;
                 let wgt = strength * fall * fall;
                 let (sx, sy) = (wgt * mx, wgt * my);
                 // What was at `p - w m` comes to `p`.
-                let (ox, oy) = self.at(px - sx, py - sy);
-                updates.push(((j * self.w + i) * 2, ox - sx, oy - sy));
-            }
-        }
+                let (ox, oy) = map.at(px - sx, py - sy);
+                Some(((j * map.w + i) * 2, ox - sx, oy - sy))
+            })
+        };
+        // Nothing is written until every offset is worked out, so the rows
+        // can be shared out over the cores (0.4.2 phase 3c) and give the
+        // same numbers. A small brush is quicker on one core than handing
+        // its few rows around.
+        let updates: Vec<(usize, f64, f64)> = if (i1 - i0) * (j1 - j0) >= STEP_SHARED {
+            (j0..j1).into_par_iter().flat_map_iter(row).collect()
+        } else {
+            (j0..j1).flat_map(row).collect()
+        };
         for (k, x, y) in updates {
             self.d[k] = x;
             self.d[k + 1] = y;
@@ -689,38 +704,42 @@ impl Map {
         let (lx, ly) = (rw as f64 / self.w as f64, rh as f64 / self.h as f64);
         let (maxx, maxy) = ((rw - 1) as f64, (rh - 1) as f64);
         let px = |x: usize, y: usize| (y * rw + x) * 3;
-        for y in 0..rh {
-            if cancel() {
-                return Err(Error::Cancelled);
-            }
-            let my = (y as f64 + 0.5) * ky;
-            for x in 0..rw {
-                let mx = (x as f64 + 0.5) * kx;
-                let (dx, dy) = self.at(mx, my);
-                // The source, in raster pixels (centres at whole numbers).
-                let sx = ((mx + dx) * lx - 0.5).clamp(0.0, maxx);
-                let sy = ((my + dy) * ly - 0.5).clamp(0.0, maxy);
-                let o = px(x, y);
-                if smooth {
-                    let (x0, y0) = (sx.floor(), sy.floor());
-                    let (tx, ty) = (sx - x0, sy - y0);
-                    let (x0, y0) = (x0 as usize, y0 as usize);
-                    let (x1, y1) = ((x0 + 1).min(rw - 1), (y0 + 1).min(rh - 1));
-                    let (a, b, c, d) = (px(x0, y0), px(x1, y0), px(x0, y1), px(x1, y1));
-                    for ch in 0..3 {
-                        let v = |k: usize| input[k + ch] as f64;
-                        let top = v(a) + (v(b) - v(a)) * tx;
-                        let bottom = v(c) + (v(d) - v(c)) * tx;
-                        let m = top + (bottom - top) * ty;
-                        out[o + ch] = (m + 0.5).floor().clamp(0.0, 255.0) as u8;
-                    }
-                } else {
-                    let i = px((sx + 0.5).floor() as usize, (sy + 0.5).floor() as usize);
-                    out[o..o + 3].copy_from_slice(&input[i..i + 3]);
+        // Every pixel reads only `input`, so the rows go to different cores
+        // (0.4.2 phase 3c).
+        out.par_chunks_mut(rw * 3)
+            .enumerate()
+            .try_for_each(|(y, row)| {
+                if cancel() {
+                    return Err(Error::Cancelled);
                 }
-            }
-        }
-        Ok(())
+                let my = (y as f64 + 0.5) * ky;
+                for x in 0..rw {
+                    let mx = (x as f64 + 0.5) * kx;
+                    let (dx, dy) = self.at(mx, my);
+                    // The source, in raster pixels (centres at whole numbers).
+                    let sx = ((mx + dx) * lx - 0.5).clamp(0.0, maxx);
+                    let sy = ((my + dy) * ly - 0.5).clamp(0.0, maxy);
+                    let o = x * 3;
+                    if smooth {
+                        let (x0, y0) = (sx.floor(), sy.floor());
+                        let (tx, ty) = (sx - x0, sy - y0);
+                        let (x0, y0) = (x0 as usize, y0 as usize);
+                        let (x1, y1) = ((x0 + 1).min(rw - 1), (y0 + 1).min(rh - 1));
+                        let (a, b, c, d) = (px(x0, y0), px(x1, y0), px(x0, y1), px(x1, y1));
+                        for ch in 0..3 {
+                            let v = |k: usize| input[k + ch] as f64;
+                            let top = v(a) + (v(b) - v(a)) * tx;
+                            let bottom = v(c) + (v(d) - v(c)) * tx;
+                            let m = top + (bottom - top) * ty;
+                            row[o + ch] = (m + 0.5).floor().clamp(0.0, 255.0) as u8;
+                        }
+                    } else {
+                        let i = px((sx + 0.5).floor() as usize, (sy + 0.5).floor() as usize);
+                        row[o..o + 3].copy_from_slice(&input[i..i + 3]);
+                    }
+                }
+                Ok(())
+            })
     }
 }
 
@@ -755,6 +774,38 @@ mod tests {
             size,
             strength,
             points: vec![from.0, from.1, to.0, to.1],
+        }
+    }
+
+    /// Threads change nothing (0.4.2 phase 3c): brushes big enough that
+    /// each step's rows are shared out, and the picture drawn through the
+    /// map row by row, give the same bytes on one core as on all, pixels
+    /// and smooth. The kept maps are forgotten first, so each run builds
+    /// its own.
+    #[test]
+    fn threads_give_the_same_pull_as_one_core() {
+        let (w, h) = (301, 199);
+        let strokes = vec![
+            drag((0.2, 0.3), (0.6, 0.5), 0.5, 1.0),
+            drag((0.7, 0.2), (0.3, 0.8), 0.3, 0.6),
+            drag((0.5, 0.5), (0.52, 0.49), 0.05, 1.0),
+        ];
+        let one = rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .build()
+            .unwrap();
+        for smooth in [false, true] {
+            let p = pull(strokes.clone(), smooth);
+            let units = Units::full(w, h);
+            let run = || {
+                CHECKPOINTS.forget();
+                let mut b = coords(w, h);
+                p.apply(&mut b, &units, NEVER).unwrap();
+                b
+            };
+            let alone = one.install(run);
+            assert!(alone != coords(w, h), "the pull moved something");
+            assert!(alone == run(), "smooth: {smooth}");
         }
     }
 

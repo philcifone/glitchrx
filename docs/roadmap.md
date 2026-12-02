@@ -131,6 +131,44 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
   jam, Settings. Worth it once there is more to put there (several
   pictures, project commands). Mock-ups first.
+- **Speed on small machines** (after 0.4.2's speed work; measuring only,
+  nothing changes). Run the speed benchmark limited to 1, 2, 3, 4 and 8
+  threads on the desktop (`RAYON_NUM_THREADS`, plus `taskset` to pin the
+  cores), for a curve of time against cores; check that glitchRx sees a
+  container's CPU limit (a cgroup quota as well as a core list) and sizes
+  its thread pool to it; run the same benchmark and the gallery's setlists
+  on the real 3-core server container; measure memory with kept masks and
+  three work sizes at 24 MP. Then write the hardware guidance in
+  `docs/hosting.md` and the speed report from measurements instead of
+  estimates.
+- **The serial-effect slowdown** from 0.4.2's threading (speed +22%, echo
+  +14%, others +5 to 13%; `docs/speed/report.md` section 6): read the
+  generated code for those loops and steer the compiler's inlining.
+- **Quick previews while dragging on long setlists.** Editing an early jam
+  re-runs every jam after it: thirty chorus jams after a flanger take about
+  2 s a preview even on a fast desktop. Options:
+  - *A smaller preview while a slider moves,* the full one when it stops.
+    Effort: small to medium, about a day. The page sends a smaller box
+    while a slider is held; the server keeps a second preview cache at
+    that size (today a new size drops the cached jams, so the jams before
+    the edited one would re-run at each switch).
+  - *The edited jam's own result first,* the jams after it catching up.
+    Effort: small to medium, about a day. The page asks for the setlist
+    cut at the edited jam (already cached up to there, so fast), then the
+    whole; the mask view already asks for such cut setlists. Needs a
+    separate request counter so the two do not cancel each other, and a
+    sign on the picture that the later jams are still coming.
+  - *Leave it as is* (the exact render is the point).
+
+  Phil (2026-12-02): "I would need to see and interact with both of these
+  to decide if it's worth changing or leaving as is." So: both as
+  prototypes behind a switch in Settings (they share the slider-held
+  detection, about two days together), tried on a long setlist, then
+  decided.
+- **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
+  2026-12-01: the full render's time below the picture already says how
+  long a setlist takes; the work is making it faster). The server logs
+  each jam's time with `GLITCHRX_TIMINGS=1` in the meantime.
 
 - **Several pictures**, in this order: a library of mask cutouts to place
   on other photos as a jam; an "image" jam that blends in a second photo;
@@ -477,11 +515,6 @@ details before the first one goes.
   works).
 - Per-effect strength sliders (D-38 explains why opacity covers most of
   this today).
-- Pull: build the displacement map on several cores. Resizing a brush whose
-  strokes go back a long way rebuilds everything after its first stroke
-  (about 0.4 s a frame for 40 strokes on a 12 MP photo). Each small step of
-  a stroke reads the map as it was and writes afterwards, so its rows can
-  be shared out between threads without changing a byte.
 
 ### RAW import
 

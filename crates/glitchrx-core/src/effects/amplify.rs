@@ -1,6 +1,6 @@
 //! `amplify`: Audacity's Amplify, a gain in decibels with clipping.
 
-use super::{Effect, EffectInfo, Filter, Group, PlacementDefaults, Upgrade, Window};
+use super::{Effect, EffectInfo, Group, PlacementDefaults, Upgrade, Window};
 use crate::dsp::db_to_gain;
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
@@ -53,17 +53,9 @@ struct Amplify {
     gain: f64,
 }
 
-struct Gain(f64);
-
-impl Filter for Gain {
-    fn process(&mut self, x: &mut [f64]) {
-        x.iter_mut().for_each(|v| *v *= self.0);
-    }
-}
-
 impl Effect for Amplify {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
-        w.filter(|| Gain(self.gain))
+        w.map(|v| v * self.gain)
     }
 }
 

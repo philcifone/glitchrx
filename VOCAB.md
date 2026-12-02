@@ -203,6 +203,18 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Lookup table.** Values computed once and then read instead of recomputed. Exact when the table holds the very same computation, so the bytes cannot change: the plan for the oscillators, whose wave repeats every period.
 - **Newton's method.** Finding a root (here a cube root) by repeated refinement: each step roughly doubles the correct digits. Invert's lightness mode runs 12 steps, three times a pixel.
 - **Embarrassingly parallel.** Work that splits into independent pieces with nothing shared, like the rows of an adjustment or a mask: easy to spread over cores. Its opposite here is a **serial dependency**: a mono audio effect's samples each depend on the one before, so one stream stays on one core.
+- **Thread pool / rayon.** A set of worker threads, one per core, kept running and handed pieces of work. rayon is Rust's standard library for it: `par_chunks_mut` splits a buffer into pieces for the pool. (Phil's "multithreading".)
+- **Data parallelism.** Doing the same work on many pieces of data at once, one piece per core: the pixels of an adjustment, the rows of a mask. Opposite: **task parallelism**, different jobs at once.
+- **Branch misprediction.** The processor guesses which way an `if` goes before it knows; on noisy data it guesses wrong often, and each wrong guess costs about 15 cycles. Why a rounding with fewer instructions but two `if`s was no faster.
+- **LRU (least recently used).** A cache that throws out what was used longest ago when it is full. The kept masks and the earlier framings work this way.
+- **Framing.** The work size and crop together: what decides the canvas the jams run on. glitchRx keeps the renders of the last three framings.
+- **Bisection (bisecting).** Finding which commit caused a change by testing commits between a good one and a bad one, halving the range each time. `git bisect` automates it; here it pinned a slowdown on the first threading commit.
+- **Inlining.** The compiler copying a small function's body into its caller, saving the call. It decides per build; adding code elsewhere can change its choice and so the speed of an untouched loop.
+- **Codegen units.** The pieces a crate is split into so it compiles in parallel; a function is only inlined within its piece. Release builds use 16 by default.
+- **Regression.** Something that got worse after a change: here, a few serial effects 5 to 22% slower.
+- **Scaling (with cores).** How much faster work gets with more cores. Work split by pixels scales almost in proportion; a serial stream does not scale at all. A curve of time against cores shows both.
+- **Worktree.** A second checkout of the same repository in another folder (`git worktree add`), so an old commit can be built beside the current one.
+
 - **Timing log.** `GLITCHRX_TIMINGS=1` makes the server print one line per render: its size, how many jams came from the cache, and each jam's time.
 
 ## Tools and stack

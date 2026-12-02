@@ -76,6 +76,10 @@ pub struct Doc {
     /// the canvas is then the image itself, not a copy). Both caches above
     /// hold renders of this canvas, so they are cleared when it changes.
     canvas: Mutex<(Framing, Option<Arc<Raster>>)>,
+    /// The framings used before the current one, the latest first, with
+    /// their canvases and renders (0.4.2 phase 3b), so switching back to a
+    /// work size shows its render at once instead of starting over.
+    earlier: Mutex<VecDeque<Earlier>>,
     /// The name (without extension) this photo was last exported under,
     /// so Export suggests it again (D-93). Kept for the session only: lost
     /// when the photo is closed or the server restarts.
@@ -141,6 +145,19 @@ struct FullCache {
     done: Option<(Vec<StepKey>, Arc<Raster>)>,
 }
 
+/// A framing set aside by [`Doc::canvas`]: its canvas, its preview cache
+/// and its last finished full render.
+struct Earlier {
+    framing: Framing,
+    canvas: Option<Arc<Raster>>,
+    cache: RenderCache,
+    done: Option<(Vec<StepKey>, Arc<Raster>)>,
+}
+
+/// How many framings besides the current one keep their renders. With the
+/// current one that makes three: Full, 4K and 1K, say.
+const EARLIER_KEPT: usize = 2;
+
 /// The preview-sized original plus per-step snapshots.
 struct Base {
     raster: Raster,
@@ -196,6 +213,7 @@ impl Doc {
             cache: Mutex::new(RenderCache::default()),
             full: Mutex::new(FullCache::default()),
             canvas: Mutex::new(((None, None), None)),
+            earlier: Mutex::new(VecDeque::new()),
             export_name: Mutex::new(None),
             last_save: Mutex::new(None),
             image: Arc::new(image),
@@ -248,23 +266,56 @@ impl Doc {
         self.full.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// Free the full-resolution rasters (another photo is being worked on).
+    /// Free the full-resolution rasters (another photo is being worked on),
+    /// the earlier framings' too.
     fn drop_full(&self) {
         *self.lock_full() = FullCache::default();
+        for e in self.lock_earlier().iter_mut() {
+            e.done = None;
+        }
+    }
+
+    fn lock_earlier(&self) -> MutexGuard<'_, VecDeque<Earlier>> {
+        self.earlier.lock().unwrap_or_else(|p| p.into_inner())
     }
 
     /// The raster `recipe`'s steps run on: the image, cropped and shrunk
-    /// to its work size. A new framing drops every cached render.
+    /// to its work size. A new framing sets the current one's renders
+    /// aside, and takes back its own if it was used lately (0.4.2 phase
+    /// 3b); otherwise it starts with none.
     pub fn canvas(&self, recipe: &Recipe) -> Canvas<'_> {
         let mut c = self.canvas.lock().unwrap_or_else(|p| p.into_inner());
-        if c.0 != recipe.framing() {
-            let (w, h) = (self.image.raster.width, self.image.raster.height);
-            let whole =
-                recipe.crop_rect(w, h) == (0, 0, w, h) && recipe.canvas_size(w, h) == (w, h);
-            let made = (!whole).then(|| Arc::new(recipe.canvas(&self.image.raster)));
-            *c = (recipe.framing(), made);
-            *self.lock() = RenderCache::default();
-            self.drop_full();
+        let framing = recipe.framing();
+        if c.0 != framing {
+            let mut earlier = self.lock_earlier();
+            // Set the current framing aside. The picture before the step
+            // being edited is not kept: only the finished render is shown.
+            let done = std::mem::take(&mut *self.lock_full()).done;
+            earlier.push_front(Earlier {
+                framing: c.0,
+                canvas: c.1.take(),
+                cache: std::mem::take(&mut *self.lock()),
+                done,
+            });
+            let back = earlier
+                .iter()
+                .position(|e| e.framing == framing)
+                .and_then(|i| earlier.remove(i));
+            earlier.truncate(EARLIER_KEPT);
+            match back {
+                Some(e) => {
+                    *c = (framing, e.canvas);
+                    *self.lock() = e.cache;
+                    self.lock_full().done = e.done;
+                }
+                None => {
+                    let (w, h) = (self.image.raster.width, self.image.raster.height);
+                    let whole = recipe.crop_rect(w, h) == (0, 0, w, h)
+                        && recipe.canvas_size(w, h) == (w, h);
+                    let made = (!whole).then(|| Arc::new(recipe.canvas(&self.image.raster)));
+                    *c = (framing, made);
+                }
+            }
         }
         match &c.1 {
             Some(r) => Canvas::Work(r.clone()),
@@ -822,6 +873,40 @@ mod tests {
 
     /// An export's progress: every jam reported as it finishes, and jams
     /// the cache holds counted as done from the start (D-85).
+    /// Switching work size and back finds the render made before (0.4.2
+    /// phase 3b), up to three framings; a fourth pushes the oldest out.
+    /// Each kept render still equals a fresh run.
+    #[test]
+    fn switching_work_size_back_keeps_its_render() {
+        let d = doc("baseline-420.jpg");
+        let at = |size: Option<u32>| {
+            let mut r = recipe(&[("echo", "", 1), ("invert", "", 2)], Encoding::U8);
+            r.work_size = size;
+            r
+        };
+        let full = d.render_full(&at(None), NEVER).unwrap();
+        let small = d.render_full(&at(Some(64)), NEVER).unwrap();
+        assert!(!Arc::ptr_eq(&full, &small));
+        // Back to Full, and to 64: the same renders, not new ones.
+        assert!(Arc::ptr_eq(
+            &full,
+            &d.render_full(&at(None), NEVER).unwrap()
+        ));
+        assert!(Arc::ptr_eq(
+            &small,
+            &d.render_full(&at(Some(64)), NEVER).unwrap()
+        ));
+        let mut want = d.canvas(&at(Some(64))).clone();
+        at(Some(64)).apply(&mut want).unwrap();
+        assert_eq!(*small, want);
+        // Two more framings: Full, the oldest, is no longer kept.
+        d.render_full(&at(Some(48)), NEVER).unwrap();
+        d.render_full(&at(Some(32)), NEVER).unwrap();
+        let again = d.render_full(&at(None), NEVER).unwrap();
+        assert!(!Arc::ptr_eq(&full, &again));
+        assert_eq!(*again, *full);
+    }
+
     #[test]
     fn full_render_reports_each_jam() {
         let d = doc("baseline-420.jpg");

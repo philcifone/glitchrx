@@ -1534,6 +1534,7 @@ dependencies = [
  "rand_chacha",
  "rand_core",
  "ravif",
+ "rayon",
  "rgb",
  "same-file",
  "serde",
