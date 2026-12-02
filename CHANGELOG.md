@@ -8,6 +8,14 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- **Timing what takes long.** Start the server with `GLITCHRX_TIMINGS=1`
+  and it logs a line for each render with every jam's time, so a slow
+  setlist shows which jam is slow. For developers, a speed benchmark:
+  `cargo test --release -p glitchrx-core --test speed -- --ignored
+  --nocapture`.
+
 ### Changed
 
 - **Saving again keeps the name.** Export suggests the name you last saved

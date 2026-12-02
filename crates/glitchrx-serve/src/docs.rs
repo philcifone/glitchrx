@@ -25,6 +25,7 @@ use std::collections::VecDeque;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::Instant;
 
 use glitchrx_core::codec::{self, Image};
 use glitchrx_core::recipe::{Cancel, Crop};
@@ -336,12 +337,16 @@ impl Doc {
         };
         let units = Self::units(&canvas, size.0, size.1);
         let max_cached = (STEP_CACHE_BYTES / bytes.len().max(1)).max(1);
+        let mut timings = Timings::new("preview", size, keep);
         for (key, p) in keys.into_iter().zip(&prepared).skip(keep) {
+            let t = Instant::now();
             p.apply(&mut bytes, &units, cancel)?;
+            timings.jam(p, t);
             if base.steps.len() < max_cached {
                 base.steps.push((key, bytes.clone()));
             }
         }
+        timings.log();
         Ok(Raster::new(size.0, size.1, bytes))
     }
 
@@ -503,6 +508,7 @@ impl Doc {
         let (w, h) = (canvas.width, canvas.height);
         let units = Self::units(&canvas, w, h);
         progress(start, prepared.len());
+        let mut timings = Timings::new("full", (w, h), start);
         for (i, p) in prepared.iter().enumerate().skip(start) {
             if i == edit && i > start {
                 // Keep the picture as it arrives at the step being edited,
@@ -510,12 +516,75 @@ impl Doc {
                 // it survives a cancel.
                 self.lock_full().before = Some((keys[..i].to_vec(), Arc::new(bytes.clone())));
             }
+            let t = Instant::now();
             p.apply(&mut bytes, &units, cancel)?;
+            timings.jam(p, t);
             progress(i + 1, prepared.len());
         }
+        timings.log();
         let raster = Arc::new(Raster::new(w, h, bytes));
         self.lock_full().done = Some((keys, raster.clone()));
         Ok(raster)
+    }
+}
+
+/// How long each jam took, written to the server's log (stderr, so the
+/// journal under systemd) when `GLITCHRX_TIMINGS` is set (0.4.2 phase 3a):
+///
+/// ```text
+/// glitchrx: preview 1600x1067: 3 cached; echo 412 ms, flanger 1204 ms; 1616 ms
+/// ```
+///
+/// Off, it does nothing but read a flag.
+struct Timings {
+    on: bool,
+    what: &'static str,
+    size: (usize, usize),
+    cached: usize,
+    jams: Vec<(&'static str, f64)>,
+}
+
+impl Timings {
+    fn new(what: &'static str, size: (usize, usize), cached: usize) -> Timings {
+        static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+        let on = *ON.get_or_init(|| {
+            std::env::var_os("GLITCHRX_TIMINGS").is_some_and(|v| !v.is_empty() && v != "0")
+        });
+        Timings {
+            on,
+            what,
+            size,
+            cached,
+            jams: Vec::new(),
+        }
+    }
+
+    /// A jam just finished, started at `t`.
+    fn jam(&mut self, p: &glitchrx_core::recipe::Prepared, t: Instant) {
+        if self.on {
+            self.jams
+                .push((p.info.id, t.elapsed().as_secs_f64() * 1000.0));
+        }
+    }
+
+    fn log(&self) {
+        if !self.on || self.jams.is_empty() {
+            return;
+        }
+        let each: Vec<String> = self
+            .jams
+            .iter()
+            .map(|(id, ms)| format!("{id} {ms:.0} ms"))
+            .collect();
+        let total: f64 = self.jams.iter().map(|(_, ms)| ms).sum();
+        eprintln!(
+            "glitchrx: {} {}x{}: {} cached; {}; {total:.0} ms",
+            self.what,
+            self.size.0,
+            self.size.1,
+            self.cached,
+            each.join(", ")
+        );
     }
 }
 
