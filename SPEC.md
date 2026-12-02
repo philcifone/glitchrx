@@ -772,7 +772,12 @@ changing a byte of any output (golden hashes unchanged, no effect
   picked its streams by the order its filters were made). The test
   `threads_give_the_same_bytes_as_one_core` covers every effect, invert
   mode, pixelsort's directions and partial windows, and both test masks,
-  in mono, stereo and RGB. Pull's displacement map is not done yet.
+  in mono, stereo and RGB. Pull too: a brush step's rows (when it covers
+  4096 map points or more) and the picture drawn through the map, row by
+  row; `threads_give_the_same_pull_as_one_core` checks it. On pull's own
+  speed test (12 MP): an export through the map 250 ms to 30 ms, a frame
+  of drawing over 50 strokes 17 ms to 3.5 ms, resizing a brush of 40
+  strokes 392 ms to 147 ms a frame.
 - **3d The slowest effects.** Whatever 3a finds at the top (the modulation
   effects are the first suspects): faster code with the same bytes, or a
   proposal to Phil where a faster version would change the look.

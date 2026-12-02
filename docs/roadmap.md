@@ -481,11 +481,6 @@ details before the first one goes.
   works).
 - Per-effect strength sliders (D-38 explains why opacity covers most of
   this today).
-- Pull: build the displacement map on several cores. Resizing a brush whose
-  strokes go back a long way rebuilds everything after its first stroke
-  (about 0.4 s a frame for 40 strokes on a 12 MP photo). Each small step of
-  a stroke reads the map as it was and writes afterwards, so its rows can
-  be shared out between threads without changing a byte.
 
 ### RAW import
 

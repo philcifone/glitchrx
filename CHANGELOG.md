@@ -20,7 +20,7 @@ earlier version always open in a later one.
 
 - **Faster renders, the same pictures.** glitchRx now uses every core of
   the machine where the result cannot change: adjustments, pixel sort,
-  masks, invert, amplify, distort and bitcrush, and in Stereo and RGB the
+  pull (drawing and dragging pins feel several times quicker), masks, invert, amplify, distort and bitcrush, and in Stereo and RGB the
   channels side by side. Chorus, flanger, tremolo, ring modulation and
   tone are three to six times faster on their own. Masks are drawn once
   and reused, and switching work size (Full, 4K and back) keeps the
