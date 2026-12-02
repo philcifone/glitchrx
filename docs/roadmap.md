@@ -146,10 +146,25 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   generated code for those loops and steer the compiler's inlining.
 - **Quick previews while dragging on long setlists.** Editing an early jam
   re-runs every jam after it: thirty chorus jams after a flanger take about
-  2 s a preview even on a fast desktop. Options to discuss: a smaller
-  preview while a slider moves and the full one when it stops, showing the
-  jam's own result before the jams after it catch up, or nothing (the
-  exact render is the point). A design question first.
+  2 s a preview even on a fast desktop. Options:
+  - *A smaller preview while a slider moves,* the full one when it stops.
+    Effort: small to medium, about a day. The page sends a smaller box
+    while a slider is held; the server keeps a second preview cache at
+    that size (today a new size drops the cached jams, so the jams before
+    the edited one would re-run at each switch).
+  - *The edited jam's own result first,* the jams after it catching up.
+    Effort: small to medium, about a day. The page asks for the setlist
+    cut at the edited jam (already cached up to there, so fast), then the
+    whole; the mask view already asks for such cut setlists. Needs a
+    separate request counter so the two do not cancel each other, and a
+    sign on the picture that the later jams are still coming.
+  - *Leave it as is* (the exact render is the point).
+
+  Phil (2026-12-02): "I would need to see and interact with both of these
+  to decide if it's worth changing or leaving as is." So: both as
+  prototypes behind a switch in Settings (they share the slider-held
+  detection, about two days together), tried on a long setlist, then
+  decided.
 - **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
   2026-12-01: the full render's time below the picture already says how
   long a setlist takes; the work is making it faster). The server logs
