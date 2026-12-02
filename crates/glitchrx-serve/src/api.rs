@@ -539,12 +539,17 @@ struct ConfigDto {
     presets: bool,
     /// The Settings sheet can choose library and export folders.
     settings: bool,
+    /// The embedded page's build id (empty without one): a page that finds
+    /// it changed since it loaded is out of date and asks for a reload
+    /// before saving anything.
+    build: &'static str,
 }
 
 async fn config(State(st): State<Shared>) -> Json<ConfigDto> {
     let root = st.current_root();
     Json(ConfigDto {
         version: env!("CARGO_PKG_VERSION"),
+        build: crate::assets::BUILD,
         browse: root.is_some(),
         root_name: root.as_ref().map(|r| {
             r.file_name().map_or_else(
@@ -1692,8 +1697,16 @@ fn clash(
 }
 
 /// The 409 that asks what to do about a taken name (D-93): `X-Taken`
-/// marks it as a question rather than a failure, `X-Replaceable` says
-/// Replace may be offered, and the body names the file.
+/// marks it as a question rather than a failure, and the body names the
+/// file in the way (`file`, exactly the file Replace would write over) and
+/// whether Replace may be offered (`replaceable`). The page shows that
+/// name as it is; it never builds one itself.
+///
+/// No `X-Replaceable` header: before D-93 it meant "a project of this
+/// name, update it?", and a page loaded from an older build, still open in
+/// a browser, read it that way for a taken picture and asked about a
+/// `.glrx` that was really a `.jpg` (Phil, 2026-12-01). Without it, such a
+/// page only shows "already exists".
 fn taken_answer(clash: &Clash, shown: &dyn Fn(&std::path::Path) -> String) -> Response {
     let name = clash
         .file
@@ -1706,11 +1719,8 @@ fn taken_answer(clash: &Clash, shown: &dyn Fn(&std::path::Path) -> String) -> Re
         "replaceable": clash.replaceable,
     });
     let mut res = (StatusCode::CONFLICT, Json(body)).into_response();
-    let h = res.headers_mut();
-    h.insert("x-taken", HeaderValue::from_static("1"));
-    if clash.replaceable {
-        h.insert("x-replaceable", HeaderValue::from_static("1"));
-    }
+    res.headers_mut()
+        .insert("x-taken", HeaderValue::from_static("1"));
     res
 }
 

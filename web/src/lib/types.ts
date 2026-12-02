@@ -100,6 +100,8 @@ export interface ServerConfig {
   /** The Settings sheet can choose library and export folders. */
   settings: boolean;
   version: string;
+  /** The page build the server serves now (empty without one). */
+  build?: string;
   browse: boolean;
   root_name: string | null;
   max_preview_side: number;

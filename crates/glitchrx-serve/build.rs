@@ -54,6 +54,13 @@ fn main() {
         "/// False when the placeholder page is embedded.\npub const BUILT: bool = {};\n",
         !files.is_empty()
     ));
+    // The page's build id (web/vite.config.ts writes it): the page knows
+    // its own, and compares it with this one to notice it is out of date.
+    let build = fs::read_to_string(dist.join("build-id.txt")).unwrap_or_default();
+    code.push_str(&format!(
+        "/// The embedded page's build id; empty without one.\npub const BUILD: &str = {:?};\n",
+        build.trim()
+    ));
     fs::write(out, code).unwrap();
 }
 

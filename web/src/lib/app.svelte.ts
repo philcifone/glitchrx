@@ -2170,7 +2170,7 @@ export class App {
 
   async download(opts: ExportOptions): Promise<void> {
     const doc = this.doc;
-    if (!doc) return;
+    if (!doc || !(await this.current())) return;
     await this.exporting(opts, async (job, live) => {
       const link = await api.exportLink(doc.id, this.saved(), opts, job);
       if (!live()) return;
@@ -2193,7 +2193,7 @@ export class App {
   /** Desktop app: the system's Save dialog, then a full-resolution render. */
   async saveAs(opts: ExportOptions, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
-    if (!doc) return;
+    if (!doc || !(await this.current())) return;
     await this.exporting(opts, async (job, live) => {
       const r = await api.saveAs(doc.id, this.saved(), opts, withRecipe, job);
       if (r && live()) {
@@ -2202,6 +2202,27 @@ export class App {
         if (r.skipped.length) this.flash(r.skipped.join('; '));
       }
     });
+  }
+
+  /**
+   * Whether this page is the one the server serves now. A page left open
+   * across a server update runs its old code against the new server and
+   * can misread its answers: on 2026-12-01 an old page asked about a taken
+   * .jpg as if it were a .glrx. So before anything is saved or downloaded,
+   * a page that is out of date stops and asks for a reload instead.
+   */
+  private async current(): Promise<boolean> {
+    if (__GLITCHRX_BUILD__ === 'dev') return true;
+    let build: string | undefined;
+    try {
+      build = (await api.getConfig()).build;
+    } catch {
+      // The server cannot answer: the export itself will say so.
+      return true;
+    }
+    if (!build || build === __GLITCHRX_BUILD__) return true;
+    this.fail(new Error('glitchRx was updated on the server since this page opened. Reload the page, then save again. Nothing was saved.'));
+    return false;
   }
 
   /** Ask what to do about a taken name (D-93); null is Cancel. */
@@ -2244,7 +2265,7 @@ export class App {
    */
   async saveOnServer(opts: ExportOptions, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
-    if (!doc) return;
+    if (!doc || !(await this.current())) return;
     let checked: [ExportOptions, string[]] | null;
     try {
       checked = await this.askingIfTaken(opts, (o) => api.saveOnServer(doc.id, this.saved(), o, withRecipe, undefined, true));
@@ -2262,7 +2283,7 @@ export class App {
   /** Save As into a folder under the server's home folder, checked first as above. */
   async saveTo(opts: ExportOptions, folder: string, name: string, withRecipe: boolean): Promise<void> {
     const doc = this.doc;
-    if (!doc) return;
+    if (!doc || !(await this.current())) return;
     let checked: [ExportOptions, string[]] | null;
     try {
       checked = await this.askingIfTaken(opts, (o) => api.saveTo(doc.id, this.saved(), o, folder, name, withRecipe, undefined, true));
