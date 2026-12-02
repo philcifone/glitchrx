@@ -8,6 +8,8 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-02
+
 ### Added
 
 - **Timing what takes long.** Start the server with `GLITCHRX_TIMINGS=1`
@@ -20,7 +22,8 @@ earlier version always open in a later one.
 
 - **Faster renders, the same pictures.** glitchRx now uses every core of
   the machine where the result cannot change: adjustments, pixel sort,
-  pull (drawing and dragging pins feel several times quicker), masks, invert, amplify, distort and bitcrush, and in Stereo and RGB the
+  pull (drawing and dragging pins feel several times quicker), masks,
+  invert, amplify, distort and bitcrush, and in Stereo and RGB the
   channels side by side. Chorus, flanger, tremolo, ring modulation and
   tone are three to six times faster on their own. Masks are drawn once
   and reused, and switching work size (Full, 4K and back) keeps the
@@ -40,7 +43,6 @@ earlier version always open in a later one.
 - **A page left open while glitchRx is updated on the server** stops
   before saving or downloading, and asks you to reload it. An outdated
   page could misread the new server's answers.
-
 - **A shorter top bar,** in the app and on the site: 44 px, with the
   name tab and the green tab reaching 4 px below it (it was 52 px in the
   app and 56 px on the site). The tabs look less tall, and the bar now
@@ -246,7 +248,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/philcifone/glitchrx/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/philcifone/glitchrx/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/philcifone/glitchrx/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/philcifone/glitchrx/compare/v0.2.1...v0.3.0

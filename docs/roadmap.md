@@ -6,71 +6,17 @@ section saying what goes in it; the next one or two are specified in
 version ships it leaves this file: what changed is in `CHANGELOG.md`, and
 why in the decision log. Ideas without a version wait under
 [Later](#later-in-no-set-order), and the longer write-ups behind several
-items are under [Reference](#reference). Updated 2026-11-30.
+items are under [Reference](#reference). Updated 2026-12-02.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.4.0 (2026-11-28; jams and setlists, the add tab and
-effect rail, six more effects). Phases 1 to 8 of the spec are built. It
+Released: 0.1.0 to 0.4.2 (2026-12-02; saving keeps the name, Save over,
+renders several times faster on a machine with several cores; the speed
+work is written up in `docs/speed/report.md`). Phases 1 to 8 of the spec are built. It
 runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 2026-11-29 the repository is public on GitHub, the site is live at
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
-
-## 0.4.1: small fixes
-
-Spec: `SPEC.md` section 10, "0.4.1".
-
-- **The levels midtone field is too narrow** (Phil, 2026-11-29). On a
-  desktop, 0.99 shows as "0.9(". Seen in the README screenshot of View
-  from the Alley's levels jam.
-- **The app's fonts:** Outfit for all text but headings (Young Serif
-  stays), Courier Prime for monospace, as the site has (Phil, 2026-11-29).
-- **`cargo audit` in the gate,** to flag dependencies with published
-  security advisories. Its first run found 9 (in `zip` and `cookie`),
-  fixed by upgrading.
-- **The top bar as on the site** (moved here from 0.4.2, Phil,
-  2026-11-30): "glitchRx" in the dark name tab, Export in its green mirror
-  image at the right, a frosted card-colored bar between, the tools
-  centered and Settings beside Export (D-94).
-- **Blur in every browser:** the app's frosted bars and dialogs were
-  blurred only in Safari (the CSS minifier kept one of two hand-written
-  copies, as on the site).
-- **Site bar to match:** "Get it" becomes "Host it", in a green tab at
-  the bar's right like the app's Export tab (the hero button and the
-  section's anchor follow, `#host`); the bar takes the card color; the
-  tabs narrow under 360 px, as in the app.
-
-## 0.4.2: the name tab, saving and speed
-
-Spec: `SPEC.md` section 10, "0.4.2". From [Phil's notes of
-2026-11-28](#phils-notes-2026-11-28). Three phases, each merged on its own;
-released as 0.4.2 however large it gets (Phil: "nerd number").
-
-1. **Saving and names** (D-93), built 2026-12-01. Saving the same work
-   again suggests the same name and asks before replacing it (Replace,
-   Keep both, Cancel), instead of making `-1`, `-2`, ... every time. The
-   ending stays `-glitch` (Phil, 2026-11-30). The original is never
-   written.
-2. **Save and Export As in the Export window** (Phil, 2026-12-01), built
-   the same day as option A (D-96): a Save over card on top, everything
-   else as Export As. Replaces the name tab's menu, now under Later.
-3. **Rendering speed.** Measure every jam first. Then keep the renders of
-   the last few work sizes (today switching 4K, 1K and back to Full throws
-   them all away), use more than one of the machine's cores where the
-   bytes cannot change, speed up the slowest effects, and only then
-   discuss sacrifices for heavy stacks. Notes for Phil, in short:
-   - Jams before the one you change are already cached, so adjustments
-     kept at the end are already cheap to tweak; a zone that keeps them
-     there waits for the measurements.
-   - Freezing ("smushing") jams into one picture gains little over the
-     cache within a session; it pays off after reopening a project and as
-     a way to lock finished work, so it comes with groups of jams (0.5.3).
-
-Already merged for it: the top bar 44 px tall with 48 px tabs, in the app
-and on the site, as across Phil's sites, and on the site the bar's links
-underlined for the part in view (Phil, 2026-12-01; both ride along rather
-than taking a version of their own).
 
 ## 0.5.0: the FFT, and the first effects that need it
 

@@ -594,7 +594,7 @@ Phil's answers (2026-11-24): hard `pixels` sampling by default; only the pull to
 
 Effort: a little larger than Phase 7; the GUI mode is most of it, and it reuses the mask painter's gestures. 8d is small and independent, so it can go first.
 
-### 0.4.1: small fixes (planned with Phil, 2026-11-30)
+### 0.4.1: small fixes (planned with Phil, 2026-11-30; released 2026-11-30)
 
 Three independent parts, each its own commit; a patch release, so no
 format changes.
@@ -654,7 +654,7 @@ format changes.
 
 Effort: small; a day at most, most of it the font check on a phone.
 
-### 0.4.2: the name tab, saving and speed (planned with Phil, 2026-11-30)
+### 0.4.2: the name tab, saving and speed (planned with Phil, 2026-11-30; released 2026-12-02)
 
 From Phil's notes of 2026-11-28 (`docs/roadmap.md`). Three phases, each
 merged on its own once Phil has tried it; the release is 0.4.2 however
@@ -814,6 +814,12 @@ groups of jams (0.5.3), and an adjustment zone waits for 3a's numbers.
 Effort: large for a patch release. Phase 1 is small to medium; phase 2
 medium, most of it the options round; phase 3 medium to large, depending
 on 3a.
+
+### 0.5.0: the FFT (not yet specified)
+
+Next, per `docs/roadmap.md`: one shared, deterministic FFT, then Filter
+Curve EQ, Change Pitch and Paulstretch. To be specified with Phil before
+work starts.
 
 ### Parked
 
