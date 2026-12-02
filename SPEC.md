@@ -702,6 +702,46 @@ changing a byte of any output (golden hashes unchanged, no effect
   speed -- --ignored`, like pull's) over a procedural 24 MP picture and a
   12-jam setlist that includes the modulation effects, at Full and 4K;
   a flame graph of the slowest jams. Record the baseline here before 3b.
+
+  *Built (2026-12-01):* the benchmark is `crates/glitchrx-core/tests/speed.rs`
+  (`cargo test --release -p glitchrx-core --test speed -- --ignored
+  --nocapture`; `GLITCHRX_SPEED_SETLISTS=site/src/generated/gallery` adds
+  the gallery's setlists), and `GLITCHRX_TIMINGS=1` makes the server log
+  one line per render with each jam's time. The timing beside each jam
+  card waits for Phil's call on how it looks. No flame graph yet: `perf`
+  is not installed, and reading the code found the hot loops (below).
+
+  *Baseline* (Ryzen 7 7700X, one core; 6000x4000, so 24 M samples in
+  mono; 4K is 3840x2560; preview 1600x1067):
+
+  | Jam at its defaults | Full | 4K | Preview |
+  |---|---:|---:|---:|
+  | chorus | 8.14 s | 3.35 s | 603 ms |
+  | flanger | 2.65 s | 1.09 s | 189 ms |
+  | tone, ringmod, tremolo | 1.7 s each | 0.7 s | 120 ms |
+  | phaser | 1.30 s | 529 ms | 92 ms |
+  | wahwah | 1.08 s | 441 ms | 77 ms |
+  | reverb | 975 ms | 394 ms | 69 ms |
+  | lowpass, highpass, basstreble | 0.75 s each | 0.3 s | 53 ms |
+  | pixelsort | 526 ms | 209 ms | 34 ms |
+  | echo | 329 ms | 135 ms | 23 ms |
+  | levels, curves | 18 ms | 7 ms | 1.3 ms |
+  | invert, `mode=lightness` | 3.7 s | | 262 ms |
+
+  The 12-jam setlist in the benchmark: 19.4 s at Full, 1.36 s for a
+  preview. The gallery's heaviest (nyc-9611, 11 jams at Full): 14.3 s,
+  1.0 s for a preview. A brush mask adds about 1.8 s to a jam at Full
+  (levels: 18 ms plain, 1.87 s masked); opacity and a gradient mask add
+  0.1 to 0.6 s. Decoding a 24 MP JPEG takes 90 ms; encoding PNG 97 ms,
+  JPEG 77 ms, WebP 1.65 s (lossless 6.5 s), AVIF 6.5 s.
+
+  What it shows: the modulation effects spend their time in the
+  oscillator, a full `dsp::sin_turns` (nine divisions) per voice per
+  sample, where the wave repeats every `period` samples and could be
+  computed once per period, bit for bit the same (3d). Invert's lightness
+  mode spends it in three 12-step Newton cube roots per pixel. Brush masks
+  are the next largest cost, and split by rows (3c). Mono audio, most of
+  the time in a typical setlist, gains nothing from threads.
 - **3b Keep renders across work sizes.** Today a new framing (work size
   or crop) drops every cached render (`Doc::canvas` in
   `crates/glitchrx-serve/src/docs.rs`). Keep the canvas and both caches

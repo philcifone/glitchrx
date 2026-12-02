@@ -193,6 +193,18 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Picker group.** Where an effect appears in the palette (Audio, Modulation, Data, Filters, Pixel, Adjust). Usually the core's group, which also decides whether an effect reads samples or whole pixels; a few appear elsewhere for display only (D-89).
 - **Q8.** A fixed-point number scaled by 256, used by the archived engine to keep math integer-only.
 
+## Speed (0.4.2 phase 3)
+
+- **Benchmark.** A program that times the same work on the same input every run, so results compare across versions and machines. glitchRx's is `crates/glitchrx-core/tests/speed.rs`, an ignored test (it takes minutes, so the gate skips it).
+- **Baseline.** The numbers measured before any change, recorded so later results can be compared with them (SPEC section 10).
+- **Median of three.** The middle of three timed runs: one slow run (another program waking up) does not skew it the way an average would.
+- **Profiler / flame graph.** A profiler samples where a running program is, thousands of times a second; a flame graph draws the result as stacked bars, each function as wide as its share of the time. `perf` is Linux's profiler.
+- **Hot loop.** The innermost loop where the time goes: in glitchRx, the per-sample or per-pixel code. A small saving there is multiplied by 24 million.
+- **Lookup table.** Values computed once and then read instead of recomputed. Exact when the table holds the very same computation, so the bytes cannot change: the plan for the oscillators, whose wave repeats every period.
+- **Newton's method.** Finding a root (here a cube root) by repeated refinement: each step roughly doubles the correct digits. Invert's lightness mode runs 12 steps, three times a pixel.
+- **Embarrassingly parallel.** Work that splits into independent pieces with nothing shared, like the rows of an adjustment or a mask: easy to spread over cores. Its opposite here is a **serial dependency**: a mono audio effect's samples each depend on the one before, so one stream stays on one core.
+- **Timing log.** `GLITCHRX_TIMINGS=1` makes the server print one line per render: its size, how many jams came from the cache, and each jam's time.
+
 ## Tools and stack
 
 - **axum.** The Rust web server library behind `glitchrx serve` (Phase 2).
