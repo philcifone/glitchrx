@@ -3,9 +3,12 @@
   // screen's right edge, shaped like the iPhone's Camera Control overlay
   // (Phil, 2026-11-27). Tucked away, a sliver of it shows with a small
   // chevron beside it; pulled out (or tapped), it is a green tab with a
-  // plus. The plus opens two glass columns sliding out leftwards: the
-  // effect groups, then the picked group's effects. Picking one adds the
-  // jam. A desktop keeps the palette in its panel.
+  // plus. The plus opens a glass column sliding out leftwards: the effect
+  // groups. Picking one sends its effects out leftwards from that button
+  // in a glass row (Phil, 2026-12-03, a trial: before, a second column;
+  // the row keeps the column short whatever a group holds), scrolling
+  // sideways when they do not fit. Picking an effect adds the jam. A
+  // desktop keeps the palette in its panel.
   //
   // It lives in StepStack, which knows how to add a jam, but its markup is
   // moved to <body> (a portal): the jam panel clips what it holds and is a
@@ -165,9 +168,25 @@
     if (tuck && hasJams && !(held && document.activeElement === tab)) later(() => show(false, true), 120);
   }
 
+  /** The group buttons, to find where the picked one sits. */
+  const groupButtons: Record<string, HTMLButtonElement> = {};
+  /** The middle of the picked group's button, from the top of the screen. */
+  let rowY = $state(0);
+
+  /** Lines the row up with the picked group's button. */
+  function placeRow() {
+    const b = picked ? groupButtons[picked] : undefined;
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    rowY = r.top + r.height / 2;
+  }
+
   function pickGroup(id: string) {
     picked = picked === id ? null : id;
-    if (picked) listed = picked;
+    if (picked) {
+      listed = picked;
+      placeRow();
+    }
   }
 
   function pickEffect(id: string) {
@@ -276,8 +295,12 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="scrim" onclick={() => setOpen(false)}></div>
 
-    <nav class="col effects" aria-label="{listedGroup?.label ?? ''} effects" inert={!edgeTab.open || picked === null}>
-      <div class="section-label title" aria-hidden="true">Effect</div>
+    <nav
+      class="row effects"
+      style:--row-y="{rowY}px"
+      aria-label="{listedGroup?.label ?? ''} effects"
+      inert={!edgeTab.open || picked === null}
+    >
       {#if listedGroup}
         {#key listed}
           {#each listedGroup.effects as e (e.id)}
@@ -291,11 +314,17 @@
       {/if}
     </nav>
 
-    <nav class="col groups" aria-label="Effect groups" inert={!edgeTab.open}>
+    <nav class="col groups" aria-label="Effect groups" inert={!edgeTab.open} onscroll={placeRow}>
       <div class="section-label title" aria-hidden="true">Type</div>
       {#each groups as g (g.id)}
         {@const Icon = groupIconFor(g.id)}
-        <button class="it" class:on={picked === g.id} aria-pressed={picked === g.id} onclick={() => pickGroup(g.id)}>
+        <button
+          class="it"
+          bind:this={groupButtons[g.id]}
+          class:on={picked === g.id}
+          aria-pressed={picked === g.id}
+          onclick={() => pickGroup(g.id)}
+        >
           <Icon size={22} strokeWidth={1.75} />
           <span>{g.label}</span>
         </button>
@@ -584,11 +613,39 @@
     transition: transform 0.38s var(--ease-out);
   }
 
-  /* The effects: out from behind the groups, leftwards. */
-  .effects {
+  /* The effects: a row out from behind the picked group's button,
+     leftwards, centered on it (kept clear of the top bar and the tab's
+     foot). The first effect sits next to the button (row-reverse), so
+     the row reads outwards from where the thumb is, and a long one
+     scrolls sideways from there. */
+  .row {
+    position: absolute;
+    top: clamp(96px, var(--row-y), calc(100% - var(--foot) - 40px));
     right: calc(var(--tab-w) + 8px + var(--col-w) + 8px);
+    max-width: calc(100% - var(--tab-w) - var(--col-w) - 28px);
+    padding: 6px;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--card) 86%, transparent);
+    backdrop-filter: saturate(180%) blur(22px);
+    box-shadow:
+      0 2px 6px rgb(0 0 0 / 0.12),
+      0 12px 32px rgb(0 0 0 / 0.2);
+    display: flex;
+    flex-direction: row-reverse;
+    gap: 2px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+  }
+
+  .row .it {
+    width: 60px;
+  }
+
+  .effects {
     z-index: 1;
-    transform: translateX(calc(var(--col-w) + 8px));
+    transform: translate(calc(var(--col-w) + 8px), -50%);
     opacity: 0;
     transition:
       transform 0.22s var(--ease-in),
@@ -596,7 +653,7 @@
   }
 
   .open.picked .effects {
-    transform: none;
+    transform: translate(0, -50%);
     opacity: 1;
     pointer-events: auto;
     transition:
