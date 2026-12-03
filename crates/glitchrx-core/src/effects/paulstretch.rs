@@ -2,10 +2,9 @@
 //! extreme time stretch, fitted into the window as `speed` is: the start
 //! of the window is stretched across all of it.
 //!
-//! Each frame of `size` samples, less its average, is windowed and
-//! transformed; its magnitudes are kept and its phases replaced by random
-//! ones; then it is
-//! transformed back, its average added again, windowed and laid down. Frames are laid half a
+//! Each frame of `size` samples is windowed and transformed; its
+//! magnitudes are kept and its phases replaced by random ones; then it is
+//! transformed back, windowed again and laid down. Frames are laid half a
 //! frame apart but read only `1 / stretch` as far apart, so the input
 //! moves slowly under the output. Random phases turn whatever was there
 //! into a smooth wash with the same balance of broad and fine detail:
@@ -17,6 +16,14 @@
 //! number of cores, as in [`crate::fft::spectral`]. With `step=pixel` (the
 //! default) the bytes of a pixel share their phases, so colors hold
 //! together instead of breaking into grain.
+//!
+//! **Ripple.** Windowed, a flat color becomes a slow wave (the window's
+//! own shape), and a random phase on that wave ripples flat areas into
+//! soft bands. Audio is centered on silence, so in Audacity this only
+//! shows on a sound with a DC offset; a picture's colors are offsets
+//! everywhere, so here it is a big part of the look. `ripple=on` (the
+//! default) is Audacity's behavior; `ripple=off` keeps each frame's average
+//! out of the randomizing and puts it back after, so flat areas stay flat.
 
 use super::{Effect, EffectInfo, Group, PlacementDefaults, Window};
 use crate::error::{Error, Result};
@@ -38,7 +45,8 @@ pub static INFO: EffectInfo = EffectInfo {
               of two in samples): larger frames keep broader shapes and stripe more along the \
               rows, smaller ones blur into finer grain. A new seed gives new phases. With \
               `step=pixel` (the default) the bytes of a pixel share their phases, so colors \
-              hold; `step=sample` breaks them into colored grain.",
+              hold; `step=sample` breaks them into colored grain. `ripple=on` (the default, \
+              as Audacity does it) ripples flat areas into soft bands; `off` keeps them flat.",
     params: &[
         ParamSpec {
             name: "stretch",
@@ -61,6 +69,12 @@ pub static INFO: EffectInfo = EffectInfo {
             default: "pixel",
             help: "share phases across a pixel (colors hold) or not (colored grain)",
         },
+        ParamSpec {
+            name: "ripple",
+            kind: Kind::Choice(&["on", "off"]),
+            default: "on",
+            help: "ripple flat areas into soft bands (as Audacity) or keep them flat",
+        },
     ],
     placement: PlacementDefaults {
         region: "0%:100%",
@@ -68,7 +82,10 @@ pub static INFO: EffectInfo = EffectInfo {
         len: "10%",
     },
     random_within: true,
-    exact_preview: false,
+    // The ripple's bands come from random phases on whole frames, which a
+    // smaller raster lays at other places: the live preview is close in
+    // color, and settles to the exact render when the user pauses.
+    exact_preview: true,
     strokes: false,
     notes: &[],
     example: "glitchrx --paulstretch stretch=20,size=1024px photo.jpg",
@@ -77,6 +94,7 @@ pub static INFO: EffectInfo = EffectInfo {
             stretch: p.float("stretch"),
             size: p.size("size"),
             pixels: p.choice("step") == "pixel",
+            ripple: p.choice("ripple") == "on",
         }))
     },
 };
@@ -85,6 +103,7 @@ struct Paulstretch {
     stretch: f64,
     size: Bound,
     pixels: bool,
+    ripple: bool,
 }
 
 /// Output samples (per stream) per block, one core's work.
@@ -132,7 +151,7 @@ impl Effect for Paulstretch {
         let angles: Vec<Complex> = (0..ANGLES)
             .map(|i| Complex::turns(i as f64 / ANGLES as f64))
             .collect();
-        let stretch = self.stretch;
+        let (stretch, ripple) = (self.stretch, self.ripple);
         // Frame k is laid at k * hs - hs and read at k * hs / stretch - hs.
         let read_at = |k: usize| (k as f64 * hs as f64 / stretch).round() as isize - hs as isize;
         let cancel = w.cancel;
@@ -198,11 +217,14 @@ impl Effect for Paulstretch {
                         let lo = lay.max(t0 as isize);
                         let hi = (lay + n as isize).min(t1 as isize);
                         for (inp, acc) in s.input.iter().zip(s.acc.iter_mut()) {
-                            // The frame's average stays out of it: windowed,
-                            // a flat color becomes a slow wave, and a random
-                            // phase on that wave would ripple flat areas.
+                            // Without ripple the frame's average stays out of
+                            // the randomizing (see the module's notes).
                             let frame = &inp[from..from + n];
-                            let mean = frame.iter().sum::<f64>() / n as f64;
+                            let mean = if ripple {
+                                0.0
+                            } else {
+                                frame.iter().sum::<f64>() / n as f64
+                            };
                             for ((v, &x), &wv) in s.x.iter_mut().zip(frame).zip(&window) {
                                 *v = (x - mean) * wv;
                             }
@@ -241,7 +263,7 @@ mod tests {
     /// its first eighth and noise after comes out nearly flat throughout.
     #[test]
     fn reads_only_the_start() {
-        let e = make(&INFO, "stretch=8,size=64px");
+        let e = make(&INFO, "stretch=8,size=64px,ripple=off");
         let px = 16_384;
         let mut b: Vec<u8> = (0..px)
             .flat_map(|i| {
@@ -284,6 +306,22 @@ mod tests {
             .sum();
         assert!(b.chunks(3).all(|p| p[0] == p[1] && p[1] == p[2]));
         assert!(after < before, "{after} vs {before}");
+    }
+
+    /// With ripple on (Audacity's way) a flat color ripples; off, it stays.
+    #[test]
+    fn ripple_bands_flat_areas_unless_off() {
+        let flat = vec![200u8; 3 * 8192];
+        let spread = |list: &str| {
+            let mut b = flat.clone();
+            run(make(&INFO, list).as_ref(), &mut b, 512, Encoding::U8);
+            b.iter()
+                .map(|&v| (v as i32 - 200).unsigned_abs())
+                .max()
+                .unwrap()
+        };
+        assert!(spread("size=128px") > 20);
+        assert!(spread("size=128px,ripple=off") <= 1);
     }
 
     #[test]

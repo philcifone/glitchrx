@@ -936,9 +936,13 @@ frame's index (ChaCha8, D-25), so frames stay independent and parallel.
 *Built 2026-12-02 (branch `fft`).* `paulstretch` in
 `effects/paulstretch.rs`, its own frame driver (frames read
 `1 / stretch` as far apart as they are laid), built on the same plans,
-window and block scheme as `fft::spectral`. Each frame's average is kept
-out of the phase randomizing (a windowed flat color is a slow wave, and
-a random phase on it rippled flat areas); bins 0 and n/2 keep theirs.
+window and block scheme as `fft::spectral`. A windowed flat color is a
+slow wave, and a random phase on it ripples flat areas into soft bands:
+Audacity's behavior (audio shows it only with a DC offset), kept as
+`ripple=on`, the default (Phil, 2026-12-02: "sounds kinda cool"); `off`
+keeps each frame's average out of the randomizing. With the ripple on
+the bands land elsewhere on a smaller raster, so `exact_preview`. Bins 0
+and n/2 keep their phases.
 Phases from a 4096-angle table, drawn from the seed and the frame's
 index (ChaCha8), shared by the bytes of a pixel with `step=pixel`
 (default). `size` in px, rounded to a power of two in samples (64 to
