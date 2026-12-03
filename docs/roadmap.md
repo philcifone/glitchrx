@@ -118,6 +118,16 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   prototypes behind a switch in Settings (they share the slider-held
   detection, about two days together), tried on a long setlist, then
   decided.
+- **When the preview looks better than the export** (Phil, 2026-12-02,
+  a curiosity to track down). With Bass and Treble in Mono, the live
+  preview's colors differ a lot from the exact render, and are sometimes
+  the nicer ones. Likely cause: a preview is a smaller picture, so the
+  filter's sizes shrink with it, but in Mono R, G and B alternate every
+  sample at any size, so the shelf reaches that color alternation
+  differently (why these filters are marked `exact_preview`). To find
+  out: confirm the cause, then see whether that look can be had on
+  purpose at full size (a setting, or an effect that works on a smaller
+  copy).
 - **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
   2026-12-01: the full render's time below the picture already says how
   long a setlist takes; the work is making it faster). The server logs
