@@ -968,6 +968,26 @@ preview's error against the export fell from 78.7 to 5.5 levels (the
 effect's own strength is 54); a test keeps it under 6 at 1/4 and 1/2
 scale, Mono and Stereo.
 
+**Picker groups** (Phil, 2026-12-03: "mostly Audacity categories +
+photo"). The web picker splits the server's `filter` group along
+Audacity's own menu: **EQ** (`basstreble`, `eq`; icon a drawn curve),
+**Filters** (the four pass filters; icon unchanged), **Tempo**
+(`speed`, moved from Audio as Audacity files Change Speed under Pitch
+and Tempo, then `tempo`, `pitch`, `slide`, `paulstretch`; icon a
+metronome) and **Spectral** (`denoise`, `loudest`, `freqshift`,
+`freeze`, `crossrow`; icon a ghost); `pluck` and `drag` join Audio
+beside echo and delay. Adjust is shown as **Photo**. Display only
+(`palette.ts`'s `SHELF`): the server's groups, recipes and how each
+effect reads the picture are unchanged.
+
+**Wave drawings** (Phil, 2026-12-03). The oscillators' `wave` choice
+(Tone, Tremolo, Ring Modulation; sine, triangle, saw, inverse-saw,
+square) was a dropdown, its words too long for tabs; the tabs now show
+a small drawing of each wave (`web/src/lib/waves.ts`, Lucide's stroke),
+the name as its label for screen readers and on hover. A core test,
+`every_choice_fits_the_tabs`, lists any choice that would fall back to a
+dropdown; Invert's eight modes are the one on purpose.
+
 **6. Folded in from 0.5.1** (Phil, 2026-12-02: "go ham with the rest of
 the Audacity effects in 0.5.0"). *Built the same day.* Names, defaults
 and icons provisional, for Phil.
@@ -1052,8 +1072,8 @@ rest (Phil, 2026-12-03).
   differently; the same split into alternation and shapes would fix it.
   Icon a radio tower.
 - **`loudest`, Keep the Loudest.** Each frame keeps its `keep` strongest
-  bins (Int 1 to 128, default 12; 256 at first, but past about 128 it
-  barely changes the picture, Phil, 2026-12-03; scaled by frame on a preview) by power,
+  bins (Int 1 to 256, default 12; briefly 128, put back so Phil can see
+  the far end on a better test picture, 2026-12-03; scaled by frame on a preview) by power,
   ties to the lower bin, found with `select_nth_unstable_by` under that
   total order; the average (bin 0 and its share of bin 1) always kept.
   `frame` 256 to 4096 (1024). `exact_preview`. Speed: 403 ms, 403 ms RGB,
@@ -1072,7 +1092,8 @@ rest"):
 
 - **`freeze`, Spectral Freeze.** The frame centered at `at` (0 to 100%
   of the window, default 50) is captured per channel; every frame's bins
-  take its magnitudes (blended by `mix`, default 100%), keeping their own
+  take its magnitudes (blended by `texture`, default 100%; named `mix` at
+  first, renamed as it is not a fade between pictures, Phil, 2026-12-03), keeping their own
   phases (`phases=own`, default) or random ones (`random`). Bins with no
   phase to keep (under 1e-9 of the frame's level) take random ones, else
   the captured texture lines up into a pulse each frame. Random phases
@@ -1090,12 +1111,11 @@ rest"):
   four times as far with: preview error 32 against a strength of 13; as
   a Size, 2.9. `frame` 256 to 4096 (1024). Speed 617 ms, 627 RGB, 4K 260,
   preview 42 (two transforms a frame). Icon rows slotting in.
-- **`phasecrush`, Phase Crush.** Each bin's phase rounded to `steps`
-  angles (Int 2 to 12, default 6; 32 at first, but past about 10 it
-  barely changes the picture, Phil, 2026-12-03), its magnitude kept; the nearest angle
-  by the largest dot product, first on a tie (no arctangent, D-25).
-  `frame` 256 to 4096 (512). Speed 453 ms, 454 RGB, 4K 188, preview 31.
-  Icon a cut gem.
+- **`phasecrush`, Phase Crush: built and dropped** (Phil, 2026-12-03:
+  "I want these original ones to be outstanding ... this one isn't").
+  Each bin's phase rounded to `steps` angles by the largest dot product;
+  on the test photo it moved the picture 21 levels at 2 steps, 6 at its
+  default of 6, 1 at 32. The idea stays in the roadmap's list, marked so.
 - **`pluck`, Plucked String.** Karplus-Strong as a filter:
   `y[t] = (1 - ring) x[t] + ring (a y[t-L] + (1 - a) y[t-L-g])`, `L` =
   `size` (default 10px) in whole groups, `g` a pixel's worth of samples

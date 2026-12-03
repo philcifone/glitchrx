@@ -8,8 +8,9 @@
 //! which carry where things are: the picture's shapes stay in place,
 //! re-textured in the captured spot's grain. With `phases=random` they are
 //! thrown away too, and the spot's texture washes over everything, as
-//! Paulstretch's frames do. `mix` blends from each frame's own magnitudes
-//! to the captured ones.
+//! Paulstretch's frames do. `texture` blends from each frame's own
+//! magnitudes to the captured ones: one picture with more or less of the
+//! captured grain, not a fade between two pictures (that is opacity).
 //!
 //! The average (bin 0, and its Hann share of bin 1; see `freqshift`) is
 //! each frame's own, so the picture keeps its light and shade. Where a
@@ -42,8 +43,8 @@ pub static INFO: EffectInfo = EffectInfo {
     details: "The frame at `at` (percent into the window) is captured, and every frame is rebuilt \
               with its texture: how much of each size of detail it holds. With `phases=own` \
               (the default) shapes stay in place, re-textured in the captured grain; with \
-              `random` the texture washes over them. `mix` blends from the picture's own \
-              texture to the captured one. Light and shade are kept. `frame` is the FFT's frame \
+              `random` the texture washes over them. `texture` sets how much of the captured \
+              grain each spot takes, against its own. Light and shade are kept. `frame` is the FFT's frame \
               length in samples: longer captures broader texture.",
     params: &[
         ParamSpec {
@@ -56,13 +57,13 @@ pub static INFO: EffectInfo = EffectInfo {
             help: "where the texture is captured, in percent of the window",
         },
         ParamSpec {
-            name: "mix",
+            name: "texture",
             kind: Kind::Float {
                 min: 0.0,
                 max: 100.0,
             },
             default: "100",
-            help: "percent of the captured texture, against the picture's own",
+            help: "percent of the captured grain each spot takes, against its own",
         },
         ParamSpec {
             name: "phases",
@@ -91,7 +92,7 @@ pub static INFO: EffectInfo = EffectInfo {
     build: |p| {
         Ok(Box::new(Freeze {
             at: p.float("at") / 100.0,
-            mix: p.float("mix") / 100.0,
+            texture: p.float("texture") / 100.0,
             random: p.choice("phases") == "random",
             frame: p.choice("frame").parse().unwrap_or(2048),
         }))
@@ -101,7 +102,8 @@ pub static INFO: EffectInfo = EffectInfo {
 struct Freeze {
     /// Where the frame is captured, 0 to 1 of the window.
     at: f64,
-    mix: f64,
+    /// How much of the captured magnitudes, 0 to 1.
+    texture: f64,
     random: bool,
     /// Frame length at full resolution.
     frame: usize,
@@ -138,7 +140,7 @@ impl Effect for Freeze {
         let angles: Vec<Complex> = (0..ANGLES)
             .map(|i| Complex::turns(i as f64 / ANGLES as f64))
             .collect();
-        let (mix, random) = (self.mix, self.random);
+        let (texture, random) = (self.texture, self.random);
         let apply = |ch: usize, k: usize, x: &mut [Complex]| {
             let mut r = Rng::new(derive(PHASE_SEED, k as u64));
             let leak = x[0].scale(-0.5);
@@ -153,7 +155,7 @@ impl Effect for Freeze {
                 } else {
                     b.scale(1.0 / own)
                 };
-                *b = unit.scale(own + (f - own) * mix);
+                *b = unit.scale(own + (f - own) * texture);
             }
             x[1] = x[1].add(leak);
         };
@@ -168,10 +170,10 @@ mod tests {
     use crate::samples::Encoding;
 
     #[test]
-    fn no_mix_changes_nothing() {
+    fn no_texture_changes_nothing() {
         let orig = noise(20_000, 4);
         let mut b = orig.clone();
-        run(make(&INFO, "mix=0").as_ref(), &mut b, 100, Encoding::U8);
+        run(make(&INFO, "texture=0").as_ref(), &mut b, 100, Encoding::U8);
         assert_eq!(b, orig);
     }
 
@@ -221,7 +223,7 @@ mod tests {
     fn every_setting_runs_and_is_repeatable() {
         for list in [
             "at=0,phases=random,frame=512",
-            "at=100,mix=40,frame=8192",
+            "at=100,texture=40,frame=8192",
             "at=33",
         ] {
             let a = {

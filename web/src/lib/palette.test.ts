@@ -27,11 +27,12 @@ describe('groupEffects', () => {
   it('splits the groups, in picker order', () => {
     const ids = ['shuffle', 'pixelsort', 'echo', 'stutter', 'reverb', 'shift', 'delay', 'amplify', 'bitcrush', 'backwards', 'speed', 'phaser'];
     const groups = groupEffects(ids.map(fx));
-    expect(groups.map((g) => g.label)).toEqual(['Audio', 'Modulation', 'Data', 'Pixel']);
-    expect(groups[0].effects.map((e) => e.id)).toEqual(['echo', 'delay', 'reverb', 'amplify', 'speed']);
+    expect(groups.map((g) => g.label)).toEqual(['Audio', 'Modulation', 'Data', 'Tempo', 'Pixel']);
+    expect(groups[0].effects.map((e) => e.id)).toEqual(['echo', 'delay', 'reverb', 'amplify']);
     expect(groups[1].effects.map((e) => e.id)).toEqual(['phaser']);
     expect(groups[2].effects.map((e) => e.id)).toEqual(['bitcrush', 'backwards', 'shift', 'shuffle']);
-    expect(groups[3].effects.map((e) => e.id)).toEqual(['pixelsort', 'stutter']);
+    expect(groups[3].effects.map((e) => e.id)).toEqual(['speed']);
+    expect(groups[4].effects.map((e) => e.id)).toEqual(['pixelsort', 'stutter']);
   });
 
   it('shows stutter with the pixel effects and invert with the adjustments, for display only', () => {
@@ -40,6 +41,19 @@ describe('groupEffects', () => {
     // They still read samples.
     expect(usesSamples(fx('stutter'))).toBe(true);
     expect(stepUsesSamples(fx('invert'), {})).toBe(true);
+  });
+
+  it('splits the filters along the Audacity menu, the Photo group last', () => {
+    const ids = ['invert', 'eq', 'lowpass', 'pitch', 'freeze', 'basstreble', 'denoise', 'pluck'];
+    const groups = groupEffects(ids.map((id) => ({ ...fx(id), group: id === 'invert' ? 'data' : 'filter' })));
+    expect(groups.map((g) => [g.label, g.effects.map((e) => e.id)])).toEqual([
+      ['Audio', ['pluck']],
+      ['EQ', ['basstreble', 'eq']],
+      ['Filters', ['lowpass']],
+      ['Tempo', ['pitch']],
+      ['Spectral', ['denoise', 'freeze']],
+      ['Photo', ['invert']],
+    ]);
   });
 
   it('puts unknown effects last in their group and drops empty groups', () => {

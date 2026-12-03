@@ -928,7 +928,7 @@ glitchrx --drag depth=3rows,smooth=20px photo.jpg
 
 Capture one spot's texture and spread it across the window.
 
-The frame at `at` (percent into the window) is captured, and every frame is rebuilt with its texture: how much of each size of detail it holds. With `phases=own` (the default) shapes stay in place, re-textured in the captured grain; with `random` the texture washes over them. `mix` blends from the picture's own texture to the captured one. Light and shade are kept. `frame` is the FFT's frame length in samples: longer captures broader texture.
+The frame at `at` (percent into the window) is captured, and every frame is rebuilt with its texture: how much of each size of detail it holds. With `phases=own` (the default) shapes stay in place, re-textured in the captured grain; with `random` the texture washes over them. `texture` sets how much of the captured grain each spot takes, against its own. Light and shade are kept. `frame` is the FFT's frame length in samples: longer captures broader texture.
 
 Follows Audacity's none (an original, after the freeze pedal). Version: 1.
 
@@ -939,7 +939,7 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `at` | `50` | where the texture is captured, in percent of the window |
-| `mix` | `100` | percent of the captured texture, against the picture's own |
+| `texture` | `100` | percent of the captured grain each spot takes, against its own |
 | `phases` | `own` | keep each spot's shapes (own) or wash them out (random) |
 | `frame` | `2048` | FFT frame length in samples: longer captures broader texture |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
@@ -977,32 +977,6 @@ Example:
 
 ```
 glitchrx --crossrow up=40rows,take=magnitudes photo.jpg
-```
-
-## phasecrush
-
-Round where each wave's peaks fall to a few positions: faceted, crystalline edges.
-
-Bitcrush for phases. Each frame's frequencies keep their strength but their phase, where their peaks fall, is rounded to one of `steps` angles, so detail snaps to a coarse grid: edges facet, gradients break into ridges. Fewer steps is harsher; 2 lets each wave point only one way or the opposite. `frame` is the FFT's frame length in samples: longer frames give longer facets.
-
-Follows Audacity's none (an original, bitcrush for phases). Version: 1.
-
-Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
-
-The seed only picks where hits land, so it has no effect with `hits=0`.
-
-| Parameter | Default | Meaning |
-| --- | --- | --- |
-| `steps` | `6` | how many angles each phase is rounded to; fewer is harsher |
-| `frame` | `512` | FFT frame length in samples: longer facets |
-| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
-| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
-| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
-
-Example:
-
-```
-glitchrx --phasecrush steps=2,frame=1024 photo.jpg
 ```
 
 ## pluck

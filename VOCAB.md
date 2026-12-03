@@ -230,13 +230,15 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Box average (moving average).** The plain average of a fixed stretch around each point, slid along one step at a time by adding the value coming in and taking off the one going out.
 - **Spectral freeze.** Holding one moment's spectrum (its magnitudes) and playing it on: in audio a sustained chord from a single instant; in glitchRx one spot's texture spread over the window.
 - **Cross-synthesis.** Making one sound from two: the magnitudes (tone color) of one with the phases (timing) of the other. A **vocoder** is the best-known kind. glitchRx's `crossrow` crosses the picture with itself, rows apart.
-- **Phase quantization.** Rounding phases to a few angles, as bit crushing rounds levels: glitchRx's `phasecrush`.
+- **Phase quantization.** Rounding phases to a few angles, as bit crushing rounds levels. Tried as `phasecrush` and dropped (too quiet).
 - **Karplus-Strong.** The 1983 plucked-string algorithm: a delay line as long as the string, fed back through a gentle average, so a burst rings and mellows like a plucked string. glitchRx's `pluck`.
 - **Comb filter and resonance.** A delay fed back into itself reinforces everything that repeats at the delay's length, like teeth of a comb in the spectrum; the system **resonates** at that length. Tuned to one row, a picture resonates down its rows.
 - **Feedback and decay.** Feedback sends output back into the input; how much survives each trip round is the decay (glitchRx's `ring`).
 - **Range (minimum and maximum).** The values a setting allows, which set its slider's ends. Phil's "truncate the slider" is lowering the maximum (narrowing the range).
 - **Dry/wet (mix).** In audio, how much of the effected ("wet") signal plays against the original ("dry"). In glitchRx a step's **opacity** does this for every effect; a few Audacity effects keep their own `mix`, which blends samples before they are written (it differs from opacity in 16- and 24-bit encodings and where results clip).
 - **Segmented control (tabs) vs dropdown (select menu).** The row of buttons the GUI shows for a short list of choices, and the pop-up menu it falls back to for a long one.
+- **Picker groups vs effect groups.** The groups in the add menu (Audio, Modulation, Data, EQ, Filters, Tempo, Spectral, Pixel, Photo) are display only; each effect also has a group on the server (audio, data, filter, pixel, adjust) that decides how it reads the picture. Photo is the server's "adjust".
+- **Display-only change.** A change to how something is shown, with no effect on results, recipes or saved projects.
 
 ## Speed (0.4.2 phase 3)
 

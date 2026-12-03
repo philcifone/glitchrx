@@ -36,10 +36,12 @@ Effects beyond Audacity's list (Phil, 2026-12-02). Built on the
 **merge in this order: `spec-0.5.0`, then `fft`, then
 `original-effects`**. Three first for Phil to judge (Phil, 2026-12-03),
 then the rest on his go-ahead the same day: Frequency Shift, Keep the
-Loudest, Brightness Drag, Spectral Freeze, Row Cross-Synthesis, Phase
-Crush and Plucked String (which, at `size=1rows`, is the idea list's
-row resonance). Still for Phil: names, defaults, icons, and whether
-they get a palette group of their own. Spec: `SPEC.md` section 10,
+Loudest, Brightness Drag, Spectral Freeze, Row Cross-Synthesis and
+Plucked String (which, at `size=1rows`, is the idea list's row
+resonance). Phase Crush was built and dropped (Phil, 2026-12-03: not
+outstanding). The picker now groups them by what they do (EQ, Filters,
+Tempo, Spectral, Audio; `SPEC.md`). Still for Phil: names, defaults and
+icons. Merging is Phil's call, and he is still weighing it. Spec: `SPEC.md` section 10,
 "0.5.1".
 
 ## 0.5.2: ready for beta testers
@@ -144,8 +146,9 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   untouched; RGB needs nothing (no alternation). Effort: about a day.
 - **Original effects** (Phil, 2026-12-02: "I think you could create
   something really unique"). All eight ideas built for 0.5.1 (see that
-  section); Row resonance became Plucked String at `size=1rows`. More
-  ideas can join here.
+  section) but Phase Crush (phases rounded to a few angles), built and
+  dropped as too quiet to stand out; Row resonance became Plucked String
+  at `size=1rows`. More ideas can join here.
 - **Sweet spots on the sliders** (Phil, 2026-12-03, a spark of an idea,
   no action yet). Zones painted on each effect's sliders by taste: Gruvbox
   green for the sweet spot, yellow for the danger zone, red for absolute

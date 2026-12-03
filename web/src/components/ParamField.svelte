@@ -1,8 +1,9 @@
 <script lang="ts">
   // Editor for one effect parameter, chosen by its kind:
   //   int / float  slider (log scale for wide ranges) + exact number
-  //   choice       a segmented control when the options fit on one line,
-  //                a dropdown otherwise (Phil wants to see the options)
+  //   choice       a segmented control when the options fit on one line
+  //                (as drawings for wave shapes), a dropdown otherwise
+  //                (Phil wants to see the options)
   //   set          a row of toggles (color dots for color ranges)
   //   size         text (rows, px, % or bytes) + log slider for rows, px and %
   //   region       one two-handle slider while both ends are percents, + text;
@@ -17,6 +18,7 @@
   import RangeInput from './RangeInput.svelte';
   import CurveField from './CurveField.svelte';
   import SetField from './SetField.svelte';
+  import { DRAWINGS, drawn } from '../lib/waves';
 
   let { uid, spec, value }: { uid: string; spec: ParamInfo; value: string | undefined } = $props();
 
@@ -85,11 +87,14 @@
 
   /**
    * Choices as a segmented control when they fit a phone's card: a few
-   * short words. Longer lists keep the dropdown.
+   * short words, or up to five drawings. Longer lists keep the dropdown.
+   * The numbers are mirrored by the core's `every_choice_fits_the_tabs`
+   * test (effects/mod.rs); change both together.
    */
+  const pictures = $derived(drawn(spec.choices ?? []));
   const segmented = $derived.by(() => {
     const c = spec.choices ?? [];
-    return spec.kind === 'choice' && c.length <= 5 && c.join('').length <= 28;
+    return spec.kind === 'choice' && c.length <= 5 && (pictures || c.join('').length <= 28);
   });
 
   /** Whether the field shows a slider (which resets with a double tap). */
@@ -177,7 +182,18 @@
   {:else if spec.kind === 'choice' && segmented}
     <div class="segmented choice" role="radiogroup" aria-label={spec.name}>
       {#each spec.choices ?? [] as c (c)}
-        <button role="radio" aria-checked={text === c} class:on={text === c} onclick={() => set(c === spec.default ? null : c)}>{c}</button>
+        <button
+          role="radio"
+          aria-checked={text === c}
+          aria-label={pictures ? c : undefined}
+          title={pictures ? c : undefined}
+          class:on={text === c}
+          onclick={() => set(c === spec.default ? null : c)}
+        >
+          {#if pictures}
+            <svg class="wave" viewBox="0 0 24 24" aria-hidden="true"><path d={DRAWINGS[c]} /></svg>
+          {:else}{c}{/if}
+        </button>
       {/each}
     </div>
   {:else if spec.kind === 'choice'}
@@ -248,6 +264,19 @@
 </div>
 
 <style>
+  /* A wave drawing in a tab: Lucide's stroke, the text's color. */
+  .wave {
+    display: block;
+    width: 26px;
+    height: 22px;
+    margin: 0 auto;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.75;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
   .field {
     display: flex;
     flex-direction: column;

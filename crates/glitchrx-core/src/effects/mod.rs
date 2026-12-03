@@ -51,7 +51,6 @@ mod levels;
 mod loudest;
 mod modulation;
 mod paulstretch;
-mod phasecrush;
 mod phaser;
 mod pitch;
 mod pixelsort;
@@ -416,7 +415,6 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &drag::INFO,
     &freeze::INFO,
     &crossrow::INFO,
-    &phasecrush::INFO,
     &pluck::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
@@ -672,9 +670,11 @@ mod tests {
     fn every_choice_fits_the_tabs() {
         const MOST: usize = 5; // options
         const LETTERS: usize = 28; // all options' letters together
-        // Dropdowns on purpose: Invert's eight modes; the oscillators'
-        // five waves ("inverse-saw" is long) until Phil picks (2026-12-03).
-        const DROPDOWNS: &[&str] = &["invert.mode", "tone.wave", "tremolo.wave", "ringmod.wave"];
+        // Choices the tabs draw instead of spelling (`web/src/lib/waves.ts`),
+        // so their letters do not count: the oscillators' waves.
+        const DRAWN: &[&str] = &crate::dsp::Wave::NAMES;
+        // A dropdown on purpose: Invert's eight modes.
+        const DROPDOWNS: &[&str] = &["invert.mode"];
         let mut misfits = Vec::new();
         for e in REGISTRY {
             for p in e.params {
@@ -683,7 +683,8 @@ mod tests {
                 }
                 if let Kind::Choice(options) = p.kind {
                     let letters: usize = options.iter().map(|o| o.len()).sum();
-                    if options.len() > MOST || letters > LETTERS {
+                    let pictures = options.iter().all(|o| DRAWN.contains(o));
+                    if options.len() > MOST || (letters > LETTERS && !pictures) {
                         misfits.push(format!(
                             "{}.{} ({} options, {letters} letters)",
                             e.id,

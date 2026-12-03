@@ -35,9 +35,9 @@ import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
 import RadioTower from '@lucide/svelte/icons/radio-tower';
 import Barcode from '@lucide/svelte/icons/barcode';
 import Magnet from '@lucide/svelte/icons/magnet';
+import Ghost from '@lucide/svelte/icons/ghost';
 import Snowflake from '@lucide/svelte/icons/snowflake';
 import BetweenHorizontalStart from '@lucide/svelte/icons/between-horizontal-start';
-import Gem from '@lucide/svelte/icons/gem';
 import Guitar from '@lucide/svelte/icons/guitar';
 import Activity from '@lucide/svelte/icons/activity';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
@@ -112,10 +112,9 @@ const ICONS: Record<string, IconComponent> = {
   loudest: Barcode,
   drag: Magnet,
   // A snowflake for the freeze, rows slotting in for the cross-synthesis,
-  // a cut gem for the faceted phases, a guitar for the plucked string.
+  // a guitar for the plucked string.
   freeze: Snowflake,
   crossrow: BetweenHorizontalStart,
-  phasecrush: Gem,
   pluck: Guitar,
   // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
   // radio's carrier for ring modulation, wind for the flanger's whoosh,
@@ -134,12 +133,17 @@ export const iconFor = (effect: string): IconComponent => ICONS[effect] ?? Spark
 // Each effect group's icon, for the add tab's first column (D-86), picked
 // by Phil from three candidates each (2026-11-27): sound for audio, ones
 // and zeros for data, two overlapping circles for filters (what passes
-// where they meet), a grid for pixels, and the contrast disc for adjust.
+// where they meet), a grid for pixels, and the contrast disc for adjust
+// (the Photo group). 0.5.0's groups (Phil, 2026-12-03): a drawn curve for
+// EQ, a metronome for Tempo, a ghost for Spectral.
 const GROUP_ICONS: Record<string, IconComponent> = {
   audio: AudioLines,
   modulation: ChartBellCurve,
   data: Binary,
+  eq: ChartSpline,
   filter: Blend,
+  tempo: Metronome,
+  spectral: Ghost,
   pixel: Grid3x3,
   adjust: Aperture,
 };
