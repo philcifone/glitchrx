@@ -36,7 +36,7 @@ pub static INFO: EffectInfo = EffectInfo {
     params: &[
         ParamSpec {
             name: "steps",
-            kind: Kind::Int { min: 2, max: 32 },
+            kind: Kind::Int { min: 2, max: 12 },
             default: "6",
             help: "how many angles each phase is rounded to; fewer is harsher",
         },
@@ -128,13 +128,13 @@ mod tests {
                 .map(|(&x, &y)| (x as i32 - y as i32).unsigned_abs() as u64)
                 .sum::<u64>()
         };
-        let (two, six, thirty) = (change(2), change(6), change(32));
-        assert!(two > six && six > thirty, "{two} {six} {thirty}");
+        let (two, six, twelve) = (change(2), change(6), change(12));
+        assert!(two > six && six > twelve, "{two} {six} {twelve}");
     }
 
     #[test]
     fn every_setting_runs_and_is_repeatable() {
-        for list in ["steps=2,frame=256", "steps=32,frame=4096", "steps=3"] {
+        for list in ["steps=2,frame=256", "steps=12,frame=4096", "steps=3"] {
             let a = {
                 let mut b = noise(30_000, 3);
                 run(make(&INFO, list).as_ref(), &mut b, 7, Encoding::S16Le);

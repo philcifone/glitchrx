@@ -35,7 +35,7 @@ pub static INFO: EffectInfo = EffectInfo {
     params: &[
         ParamSpec {
             name: "keep",
-            kind: Kind::Int { min: 1, max: 256 },
+            kind: Kind::Int { min: 1, max: 128 },
             default: "12",
             help: "how many frequencies each frame keeps",
         },
@@ -111,7 +111,7 @@ mod tests {
         let orig = noise(20_000, 4);
         let mut b = orig.clone();
         run(
-            make(&INFO, "keep=256,frame=256").as_ref(),
+            make(&INFO, "keep=128,frame=256").as_ref(),
             &mut b,
             100,
             Encoding::U8,

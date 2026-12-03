@@ -15,8 +15,9 @@
 //! themselves), one sample with `step=sample`. The `1 - ring` keeps flat
 //! areas at their level (the gain for an unchanging signal is 1). `tone`
 //! sets `a`: 0 is bright (no averaging, the ring stays sharp), 1 is dark
-//! (half and half, the classic string). `mix` blends the string into the
-//! picture.
+//! (half and half, the classic string). To blend the string with the
+//! picture, the step's opacity does it (a `mix` was tried and dropped as
+//! the same thing, Phil, 2026-12-03).
 //!
 //! With `size` of exactly one row (`1rows`) the string is tuned to the
 //! picture: a mark rings straight down the rows below it, a resonance no
@@ -39,7 +40,7 @@ pub static INFO: EffectInfo = EffectInfo {
               than the last. `ring` near 1 rings long and turns the picture into the string's \
               streaks; lower is a short echo. `tone` 0 keeps the repeats sharp, 1 mellows them \
               fast. With `size=1rows` the string is tuned to the picture's rows and marks ring \
-              straight down. `mix` blends the string into the picture. With `step=pixel` (the \
+              straight down. With `step=pixel` (the \
               default) each color rings with itself, so colors hold; `step=sample` lets the \
               ring drift across R, G and B.",
     params: &[
@@ -65,15 +66,6 @@ pub static INFO: EffectInfo = EffectInfo {
             help: "how fast the ring mellows: 0 stays sharp, 1 softens fastest",
         },
         ParamSpec {
-            name: "mix",
-            kind: Kind::Float {
-                min: 0.0,
-                max: 100.0,
-            },
-            default: "100",
-            help: "percent of the string, against the picture",
-        },
-        ParamSpec {
             name: "step",
             kind: Kind::Choice(&["pixel", "sample"]),
             default: "pixel",
@@ -95,7 +87,6 @@ pub static INFO: EffectInfo = EffectInfo {
             size: p.size("size"),
             ring: p.float("ring"),
             tone: p.float("tone"),
-            mix: p.float("mix") / 100.0,
             pixels: p.choice("step") == "pixel",
         }))
     },
@@ -105,7 +96,6 @@ struct Pluck {
     size: Bound,
     ring: f64,
     tone: f64,
-    mix: f64,
     pixels: bool,
 }
 
@@ -125,7 +115,6 @@ struct String_ {
     ring: f64,
     /// The share of `y[t - L]` in the average; the rest is `y[t - L - g]`.
     a: f64,
-    mix: f64,
 }
 
 impl Filter for String_ {
@@ -143,14 +132,14 @@ impl Filter for String_ {
             let y = (1.0 - self.ring) * *v + self.ring * (self.a * back + (1.0 - self.a) * further);
             self.buf[self.at] = y;
             self.at = (self.at + 1) % cap;
-            *v += (y - *v) * self.mix;
+            *v = y;
         }
     }
 }
 
 impl Effect for Pluck {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
-        if self.mix == 0.0 || self.ring == 0.0 {
+        if self.ring == 0.0 {
             return Ok(());
         }
         // Samples per channel to a pixel's worth: a group of whole pixels
@@ -164,7 +153,7 @@ impl Effect for Pluck {
         let bytes = w.units.to_raster(w.units.full_bytes(self.size));
         // The string, whole groups, at least two.
         let delay = ((bytes / frame + near / 2) / near).max(2) * near;
-        let (ring, a, mix) = (self.ring, 1.0 - 0.5 * self.tone, self.mix);
+        let (ring, a) = (self.ring, 1.0 - 0.5 * self.tone);
         w.filter(|_| String_ {
             buf: vec![0.0; delay + near + 1],
             primed: false,
@@ -173,7 +162,6 @@ impl Effect for Pluck {
             near,
             ring,
             a,
-            mix,
         })
     }
 }
@@ -185,10 +173,10 @@ mod tests {
     use crate::samples::Encoding;
 
     #[test]
-    fn no_mix_changes_nothing() {
+    fn no_ring_changes_nothing() {
         let orig = noise(20_000, 4);
         let mut b = orig.clone();
-        run(make(&INFO, "mix=0").as_ref(), &mut b, 100, Encoding::U8);
+        run(make(&INFO, "ring=0").as_ref(), &mut b, 100, Encoding::U8);
         assert_eq!(b, orig);
     }
 
@@ -221,7 +209,7 @@ mod tests {
         for list in [
             "size=1rows,ring=0.99,tone=0",
             "size=1,step=sample",
-            "mix=30,tone=1",
+            "ring=0.3,tone=1",
         ] {
             let a = {
                 let mut b = noise(30_000, 3);

@@ -25,7 +25,7 @@ use crate::fft::{Complex, hann, mirror, plan};
 use crate::params::{Kind, ParamSpec};
 use crate::rng::{Rng, derive};
 
-const FRAMES: &[&str] = &["256", "512", "1024", "2048", "4096", "8192"];
+const FRAMES: &[&str] = &["512", "1024", "2048", "4096", "8192"];
 
 /// Random phases come from this many evenly spaced angles (as Paulstretch).
 const ANGLES: usize = 4096;
@@ -220,7 +220,7 @@ mod tests {
     #[test]
     fn every_setting_runs_and_is_repeatable() {
         for list in [
-            "at=0,phases=random,frame=256",
+            "at=0,phases=random,frame=512",
             "at=100,mix=40,frame=8192",
             "at=33",
         ] {

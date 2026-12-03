@@ -1052,7 +1052,8 @@ rest (Phil, 2026-12-03).
   differently; the same split into alternation and shapes would fix it.
   Icon a radio tower.
 - **`loudest`, Keep the Loudest.** Each frame keeps its `keep` strongest
-  bins (Int 1 to 256, default 12; scaled by frame on a preview) by power,
+  bins (Int 1 to 128, default 12; 256 at first, but past about 128 it
+  barely changes the picture, Phil, 2026-12-03; scaled by frame on a preview) by power,
   ties to the lower bin, found with `select_nth_unstable_by` under that
   total order; the average (bin 0 and its share of bin 1) always kept.
   `frame` 256 to 4096 (1024). `exact_preview`. Speed: 403 ms, 403 ms RGB,
@@ -1077,7 +1078,8 @@ rest"):
   the captured texture lines up into a pulse each frame. Random phases
   from a 4096-angle table, seeded by a fixed constant and the frame
   index, not the recipe seed, so `random_within` stays false. The average
-  is each frame's own. `frame` 256 to 8192 (2048). Speed 415 ms mono,
+  is each frame's own. `frame` 512 to 8192 (2048; 256 dropped so the list
+  fits the tabs, 2026-12-03). Speed 415 ms mono,
   407 RGB, 4K 167, preview 27. Icon a snowflake.
 - **`crossrow`, Row Cross-Synthesis.** Each frame's magnitudes with the
   phases of the frame `up` back in the stream (Size, default `12rows`;
@@ -1089,7 +1091,8 @@ rest"):
   a Size, 2.9. `frame` 256 to 4096 (1024). Speed 617 ms, 627 RGB, 4K 260,
   preview 42 (two transforms a frame). Icon rows slotting in.
 - **`phasecrush`, Phase Crush.** Each bin's phase rounded to `steps`
-  angles (Int 2 to 32, default 6), its magnitude kept; the nearest angle
+  angles (Int 2 to 12, default 6; 32 at first, but past about 10 it
+  barely changes the picture, Phil, 2026-12-03), its magnitude kept; the nearest angle
   by the largest dot product, first on a tie (no arctangent, D-25).
   `frame` 256 to 4096 (512). Speed 453 ms, 454 RGB, 4K 188, preview 31.
   Icon a cut gem.
@@ -1097,7 +1100,8 @@ rest"):
   `y[t] = (1 - ring) x[t] + ring (a y[t-L] + (1 - a) y[t-L-g])`, `L` =
   `size` (default 10px) in whole groups, `g` a pixel's worth of samples
   (`step=pixel`) or 1, `a = 1 - tone / 2`; `ring` 0 to 0.99 (0.85),
-  `tone` 0 to 1 (0.5), `mix` (100%). The string starts filled with the
+  `tone` 0 to 1 (0.5). A `mix` was dropped (Phil, 2026-12-03): the
+  step's opacity does the same. The string starts filled with the
   window's first sample, so the start does not fade in from grey. Serial
   per channel (`Window::filter`): 501 ms mono, 198 RGB, 4K 204, preview
   35. At `size=1rows` it is the idea list's row resonance. Icon a guitar.

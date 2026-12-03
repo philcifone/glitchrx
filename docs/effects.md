@@ -1009,7 +1009,7 @@ glitchrx --phasecrush steps=2,frame=1024 photo.jpg
 
 Each edge plucks a string that rings after it in fading, softening repeats.
 
-A Karplus-Strong string, `size` long, plucked by the picture as it passes: every edge rings on in repeats `size` apart, each fainter (`ring`) and softer (`tone`) than the last. `ring` near 1 rings long and turns the picture into the string's streaks; lower is a short echo. `tone` 0 keeps the repeats sharp, 1 mellows them fast. With `size=1rows` the string is tuned to the picture's rows and marks ring straight down. `mix` blends the string into the picture. With `step=pixel` (the default) each color rings with itself, so colors hold; `step=sample` lets the ring drift across R, G and B.
+A Karplus-Strong string, `size` long, plucked by the picture as it passes: every edge rings on in repeats `size` apart, each fainter (`ring`) and softer (`tone`) than the last. `ring` near 1 rings long and turns the picture into the string's streaks; lower is a short echo. `tone` 0 keeps the repeats sharp, 1 mellows them fast. With `size=1rows` the string is tuned to the picture's rows and marks ring straight down. With `step=pixel` (the default) each color rings with itself, so colors hold; `step=sample` lets the ring drift across R, G and B.
 
 Follows Audacity's none (an original, the Karplus-Strong string). Version: 1.
 
@@ -1020,7 +1020,6 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 | `size` | `10px` | the string's length: how far apart the repeats are (rows, px, % or bytes) |
 | `ring` | `0.85` | how much survives each trip round the string; higher rings longer |
 | `tone` | `0.5` | how fast the ring mellows: 0 stays sharp, 1 softens fastest |
-| `mix` | `100` | percent of the string, against the picture |
 | `step` | `pixel` | each color rings with itself (colors hold) or the ring drifts across them |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |

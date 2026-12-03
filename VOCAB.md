@@ -234,6 +234,9 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Karplus-Strong.** The 1983 plucked-string algorithm: a delay line as long as the string, fed back through a gentle average, so a burst rings and mellows like a plucked string. glitchRx's `pluck`.
 - **Comb filter and resonance.** A delay fed back into itself reinforces everything that repeats at the delay's length, like teeth of a comb in the spectrum; the system **resonates** at that length. Tuned to one row, a picture resonates down its rows.
 - **Feedback and decay.** Feedback sends output back into the input; how much survives each trip round is the decay (glitchRx's `ring`).
+- **Range (minimum and maximum).** The values a setting allows, which set its slider's ends. Phil's "truncate the slider" is lowering the maximum (narrowing the range).
+- **Dry/wet (mix).** In audio, how much of the effected ("wet") signal plays against the original ("dry"). In glitchRx a step's **opacity** does this for every effect; a few Audacity effects keep their own `mix`, which blends samples before they are written (it differs from opacity in 16- and 24-bit encodings and where results clip).
+- **Segmented control (tabs) vs dropdown (select menu).** The row of buttons the GUI shows for a short list of choices, and the pop-up menu it falls back to for a long one.
 
 ## Speed (0.4.2 phase 3)
 
