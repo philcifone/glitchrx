@@ -889,6 +889,22 @@ read through the same monotone cubic as the tone curves. Window size: a
 setting (1024 to 16384, default 4096). The axis labels and the dB range
 are for the options round when it is tried.
 
+*Built 2026-12-02 (branch `fft`).* `eq` in `effects/eq.rs`. The axis is
+a size in pixels, as the filters' cutoff is: 4096 px at the left to half
+a pixel at the right, log scale; up is 3/16 dB per step from 128 (no
+change), so -24 to about +23.8 dB. A size in pixels means the same
+detail in Mono, Stereo or RGB and at any work size: on a preview, frames
+shrink to the nearest power of two and each bin is read at the size it
+stands for in the export (`exact_preview`, as the filters, for Mono's
+channel interleave). The default boosts detail about 4 px across by
+15 dB (an effect must change the picture at its defaults; flat is
+`0:128/255:128`). `frame`: 1024 to 16384, default 4096. A new parameter
+kind, `eq-curve` (the curve's text, drawn with a flat middle line, ends
+fixed at the edges, no histogram, Size in px and Gain in dB under it).
+Icon provisional (a chart spline). Speed at defaults, 24 MP: 0.40 s mono
+or RGB, 4K 165 ms, preview 26 ms (Bass and Treble, serial: 1.27 s
+mono).
+
 **3. Change Pitch** (`pitch`). Semitones (-24 to +24) inside the window,
 the length kept. Audacity's default is a time-domain shifter (SoundTouch,
 WSOLA): it cuts the signal into overlapping pieces and resamples them,

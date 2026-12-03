@@ -37,6 +37,7 @@ mod curves;
 mod delay;
 mod distort;
 mod echo;
+mod eq;
 mod filters;
 mod generate;
 mod hsl;
@@ -392,6 +393,7 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &filters::BANDPASS,
     &filters::NOTCH,
     &filters::BASSTREBLE,
+    &eq::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
     &levels::INFO,

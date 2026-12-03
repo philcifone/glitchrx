@@ -684,6 +684,32 @@ Example:
 glitchrx --basstreble bass=12,treble=-6 photo.jpg
 ```
 
+## eq
+
+Boost or cut detail by its size, along a curve you draw.
+
+`points` lists `SIZE:GAIN` pairs from 0 to 255, joined by `/`. Across, size: 0 is broad shapes about 4096 px across, 255 is detail half a pixel wide, on a log scale. Up, gain: 128 changes nothing, 255 boosts by about 24 dB, 0 cuts by 24 dB. The default raises detail about 4 px across by 15 dB, bringing out texture; `0:128/255:128` is flat, `0:128/180:128/255:0` softens the finest detail, `0:60/120:128/255:200` drops broad shading and sharpens. Unlike the filters nothing smears sideways. `frame` is the FFT's frame length in samples: longer frames separate sizes more finely but blur where in the row a change lands.
+
+Follows Audacity's Filter Curve EQ. Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `points` | `0:128/150:128/196:208/240:128/255:128` | SIZE:GAIN pairs, 0 to 255, sizes rising, joined by /; 128 is no change |
+| `frame` | `4096` | FFT frame length in samples: longer is finer in size, softer in place |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --eq points=0:128/170:128/255:20 photo.jpg
+```
+
 ## pixelsort
 
 Sort runs of pixels by brightness, hue or saturation: streaks that melt down or across the picture.

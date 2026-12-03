@@ -1,10 +1,43 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_POINTS, curveFn, formatCurve, parseCurve, withPoint, withoutPoints } from './curve';
+import {
+  MAX_POINTS,
+  curveFn,
+  eqDb,
+  eqSize,
+  formatCurve,
+  formatDb,
+  formatSize,
+  parseCurve,
+  withPoint,
+  withoutPoints,
+} from './curve';
+
+describe('eq curves', () => {
+  it('runs from broad to fine across, and 128 is no change', () => {
+    expect(eqSize(0)).toBe(4096);
+    expect(eqSize(255)).toBeCloseTo(0.5, 10);
+    expect(eqDb(128)).toBe(0);
+    expect(eqDb(0)).toBe(-24);
+    expect(formatSize(eqSize(196))).toBe('4.0');
+    expect(formatDb(eqDb(208))).toBe('+15.0');
+    expect(formatDb(0)).toBe('0.0');
+  });
+});
 
 describe('curves', () => {
   it('reads and writes the core text form', () => {
-    expect(parseCurve('0:0/64:52/192:204/255:255')).toEqual([[0, 0], [64, 52], [192, 204], [255, 255]]);
-    expect(formatCurve([[0, 10], [255, 200.4]])).toBe('0:10/255:200');
+    expect(parseCurve('0:0/64:52/192:204/255:255')).toEqual([
+      [0, 0],
+      [64, 52],
+      [192, 204],
+      [255, 255],
+    ]);
+    expect(
+      formatCurve([
+        [0, 10],
+        [255, 200.4],
+      ]),
+    ).toBe('0:10/255:200');
     for (const bad of ['0:0', '0:0/0:5', '10:0/5:5', '0:0/256:1', '0:0,255:255', '']) {
       expect(parseCurve(bad)).toBeNull();
     }

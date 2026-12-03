@@ -13,3 +13,6 @@ crates/glitchrx-desktop/gen/
 
 # Python bytecode (docs/speed/charts.py)
 __pycache__/
+
+# Editor swap files
+*.kate-swp
