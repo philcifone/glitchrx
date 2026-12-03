@@ -202,9 +202,12 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Radix-2 and butterflies.** The common FFT: it needs a power-of-two size (1024, 2048, 4096...), and its basic step, combining two values into two, is drawn as a butterfly.
 - **Twiddle factors.** The fixed sine and cosine values an FFT multiplies by. Computed once per size with glitchRx's own sine and kept (the FFT's **plan**).
 - **Spectrum, bins, magnitude and phase.** The FFT's output is the spectrum: one **bin** per frequency band. Each bin holds a **magnitude** (how much of that frequency) and a **phase** (where its wave starts). EQ changes magnitudes; Paulstretch randomizes phases.
+- **Bit reversal.** The in-place FFT first shuffles its input so that index 6 (binary 110) swaps with index 3 (011): each index's bits read backwards. The butterflies then work on neighbors, pairs, quads and so on up to the whole (**decimation in time**).
+- **Radix-4.** An FFT whose basic step combines four values instead of two: fewer multiplies, more code. Not used; changing the FFT now would change every spectral effect's bytes.
 - **Real FFT.** Samples are plain numbers (real), not pairs (complex), so half the spectrum mirrors the other half; a real FFT skips the mirror and runs about twice as fast.
 - **STFT (short-time Fourier transform).** Cutting a long signal into short overlapping **frames** and transforming each, so an effect can change over the length of a picture. The **window size** is the frame length; the **hop** is how far the next frame starts.
 - **Window function (Hann window).** A smooth bump each frame is multiplied by, so its ends fade to zero and the cuts between frames do not click (or, in a picture, show seams).
+- **Mirroring (edge handling).** Frames reach past a window's ends; there the samples are read mirrored back into the window (... 2 1 0 | 0 1 2 ...), so the effect sees no sudden silence and the edges show no dark seam.
 - **Overlap-add.** Putting the frames back: each transformed frame is added into the output where it came from, overlapping its neighbors.
 - **Equalizer (EQ).** A filter that raises or lowers chosen frequencies. A **graphic EQ** or **filter curve** lets you draw the gain against frequency; **dB** (decibels) measure the gain on a log scale: +6 dB is about twice as strong, -6 dB about half.
 - **Pitch shifting vs time stretching.** Pitch shifting moves every frequency up or down while keeping the length; time stretching changes the length while keeping the pitch. Either can be built from the other plus resampling.

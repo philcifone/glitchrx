@@ -855,6 +855,23 @@ covers each new effect; golden hashes as for every effect. A micro
 benchmark (one 24 MP channel through the STFT and back) is recorded in
 section 10's speed notes, so the effects' numbers can be read against it.
 
+*Built 2026-12-02 (branch `fft`).* `fft.rs`: `Plan`, `RealPlan`, shared
+plans, the Hann window and `spectral`, with `Window::spectral` for the
+effects. Each block decodes its input once (mirrored at the window's
+edges) and the twiddles are laid out stage by stage; a profile then put
+about half the time in the butterflies. The STFT alone, changing
+nothing, on the 24 MP picture with 16 threads (`tests/speed.rs`,
+`fft_speed`): 1024/256 0.36 s, 4096/1024 0.40 s, 16384/4096 0.51 s,
+4096/2048 0.22 s, the same mono or RGB (frames, not channels, are what
+run in parallel). A preview (1.7 MP) is about 30 ms. A radix-4 FFT might
+save another tenth; not done, and it would have to come before the
+first effect ships, since changing the FFT changes the effects' bytes.
+Tests: against a plain DFT, the round trip, a pure tone in one bin,
+mirroring, a frame function that changes nothing giving back every byte
+(four encodings, one to three channels, windows shorter than a frame,
+several blocks, both hops), frame numbering, and 1, 4 and 16 threads
+giving the same bytes.
+
 **2. Filter Curve EQ** (`eq`). A drawn gain curve over frequency, the
 general form of bass, treble and the pass filters. In a picture,
 frequency is the size of detail along the rows: the left of the curve is

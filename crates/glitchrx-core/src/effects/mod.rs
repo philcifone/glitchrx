@@ -209,6 +209,22 @@ impl Window<'_> {
             });
         Ok(())
     }
+
+    /// Run every channel through a short-time Fourier transform (0.5.0):
+    /// frames of `n` samples, `hop` apart, each changed in the frequency
+    /// domain by `f` and overlap-added back. See [`crate::fft::spectral`].
+    /// Frames are independent, so this uses every core even in mono.
+    pub fn spectral(&mut self, n: usize, hop: usize, f: &dyn crate::fft::Frame) -> Result<()> {
+        crate::fft::spectral(
+            self.bytes,
+            self.encoding,
+            self.channels,
+            n,
+            hop,
+            self.cancel,
+            f,
+        )
+    }
 }
 
 /// Default placement for an effect (the shared `region`, `hits`, `len`).
