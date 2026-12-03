@@ -1078,10 +1078,16 @@ rest (Phil, 2026-12-03).
   `delta * k / 4` turns (hop n/4) so frames join. The average stays: bin
   0 and its Hann share of bin 1 (minus half of bin 0), else flat areas
   stripe. `exact_preview`. Speed 24 MP: 376 ms mono, 364 ms RGB, 4K 156,
-  preview 24. Its live preview is far off in Mono (error 39 against a
-  strength of 42), as Bass and Treble's was: the shift in cycles per
-  sample grows on a smaller raster and moves the R, G, B alternation
-  differently; the same split into alternation and shapes would fix it.
+  preview 24. Its live preview is far off (error 39 against a strength
+  of 42). Not the alternation, it turned out (2026-12-03): the matched
+  preview, each bin moved to where the export's shift lands it, changed
+  nothing (38.9), and in RGB, with no alternation, the error is 20
+  against 23 too. There the top rows match (0.5) and the error grows
+  where the picture has fine detail: shifted up, detail lands where a
+  quarter-size picture has no room for it (past its finest frequency),
+  so the preview drops what the export keeps. Possibly only a smaller
+  preview frame or a gentler shift there would help; it settles to the
+  exact render on pause.
   Icon a radio tower.
 - **`loudest`, Keep the Loudest.** Each frame keeps its `keep` strongest
   bins (Int 1 to 256, default 12; briefly 128, put back so Phil can see
