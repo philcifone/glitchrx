@@ -8,6 +8,35 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- **Seven new filters**, after Audacity's, at the end of the Filters
+  group:
+  - **Filter Curve EQ**: draw a gain against the size of detail, on the
+    same editor as Curves, to bring out texture, soften the finest
+    detail or drop broad shading.
+  - **Change Pitch**: detail squeezes and repeats (or widens) in pieces,
+    with seams where they join, and the window keeps its length.
+  - **Paulstretch**: the start of the window stretched into soft washes.
+    Its defaults are subtle on purpose; push the stretch and the size.
+    Ripple on bands flat areas, as Audacity does.
+  - **Change Tempo**: run through the window faster or slower with
+    detail kept its size, so pieces skip or repeat.
+  - **Sliding Stretch**: tempo and pitch that glide from the window's
+    start to its end.
+  - **Noise Reduction**: turns down whatever is not louder than the
+    picture's own grain, leaving edges in soft smears, or with Residue,
+    keeps only the grain.
+- Under them, glitchRx has its own fast Fourier transform, written so
+  every machine gives the same picture byte for byte.
+
+### Changed
+
+- **Bass and Treble's preview matches the export.** In Mono and Stereo,
+  a strong treble boost could show quite different colors while you
+  dragged than the export (and the settled render) gave. The live preview
+  now gets the export's colors.
+
 ## [0.4.2] - 2026-12-02
 
 ### Added
