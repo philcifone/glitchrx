@@ -913,6 +913,19 @@ other method is a phase vocoder (STFT): smoother, phasey smears. Build the
 time-domain one first (Audacity's look, cheaper); add the phase vocoder as
 a method setting only if Phil finds it different enough to keep.
 
+*Built 2026-12-02 (branch `fft`).* `pitch` in `effects/pitch.rs`,
+time-domain as planned: WSOLA (pieces `size` long, half overlapping,
+each placed within a quarter piece of its nominal spot where its first
+half best matches what would have followed the last piece; a coarse then
+a fine search), then read back at `2^(semitones/12)` times the speed by
+linear interpolation. `step=pixel` (default) moves whole pixels, as
+`speed` does: every byte of a pixel its own stream, all cut at the same
+places. The chain of pieces is serial, so the output is cut into fixed
+blocks of 32768 groups, each starting its own chain at its nominal
+place: parallel, and the same bytes on any number of cores. Defaults
+`semitones=7`, `size=64px`. Speed, 24 MP: 157 ms mono or RGB, 4K 65 ms,
+preview 12 ms (`speed`, serial: 629 ms). Icon provisional (a keyboard).
+
 **4. Paulstretch** (`paulstretch`). Extreme stretching: soft streaks and
 washes. Like `speed`, it keeps the window's length by stretching the
 start of the window to fill it. Settings: stretch (1 to 50, default 8) and

@@ -45,6 +45,7 @@ mod invert;
 mod levels;
 mod modulation;
 mod phaser;
+mod pitch;
 mod pixelsort;
 mod reverb;
 mod shift;
@@ -394,6 +395,7 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &filters::NOTCH,
     &filters::BASSTREBLE,
     &eq::INFO,
+    &pitch::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
     &levels::INFO,

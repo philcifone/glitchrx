@@ -27,6 +27,7 @@ import Palette from '@lucide/svelte/icons/palette';
 import SunMoon from '@lucide/svelte/icons/sun-moon';
 import Waves from '@lucide/svelte/icons/waves';
 import ChartSpline from '@lucide/svelte/icons/chart-spline';
+import KeyboardMusic from '@lucide/svelte/icons/keyboard-music';
 import Activity from '@lucide/svelte/icons/activity';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 import Funnel from '@lucide/svelte/icons/funnel';
@@ -83,8 +84,10 @@ const ICONS: Record<string, IconComponent> = {
   bandpass: AudioWaveform,
   notch: Funnel,
   basstreble: SlidersVertical,
-  // 0.5.0, provisional until Phil picks: a curve drawn on a chart.
+  // 0.5.0, provisional until Phil picks: a curve drawn on a chart (Phil
+  // kept it, 2026-12-02), a keyboard for pitch.
   eq: ChartSpline,
+  pitch: KeyboardMusic,
   // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
   // radio's carrier for ring modulation, wind for the flanger's whoosh,
   // voices for the chorus, a television's static for noise, a bell for tone.

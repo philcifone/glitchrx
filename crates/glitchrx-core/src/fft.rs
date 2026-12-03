@@ -463,7 +463,7 @@ pub fn spectral(
 /// Sample `t` of a signal `len` long, mirrored at both ends
 /// (`.. 2 1 0 | 0 1 2 .. len-1 | len-1 len-2 ..`), repeating every
 /// `2 * len` for windows shorter than a frame.
-fn mirror(t: isize, len: usize) -> usize {
+pub(crate) fn mirror(t: isize, len: usize) -> usize {
     let period = 2 * len as isize;
     let r = t.rem_euclid(period) as usize;
     if r < len { r } else { period as usize - 1 - r }

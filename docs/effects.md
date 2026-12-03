@@ -710,6 +710,31 @@ Example:
 glitchrx --eq points=0:128/170:128/255:20 photo.jpg
 ```
 
+## pitch
+
+Shift the pitch, keeping the length: detail squeezes and repeats in pieces, with seams.
+
+Up by `semitones` (12 is an octave, twice the frequency) squeezes detail and repeats it; down widens it. The window is cut into overlapping pieces `size` long, each laid where it best continues the last (Audacity's default, SoundTouch's WSOLA), then read back faster or slower to keep the length; the seams between pieces are part of the look, and larger pieces repeat larger stretches. With `step=pixel` (the default) whole pixels move together, so colors hold; `step=sample` lets the samples drift across R, G and B.
+
+Follows Audacity's Change Pitch. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `semitones` | `7` | up (squeezes, repeats) or down (widens); 12 is an octave |
+| `size` | `64px` | the length of each piece (rows, px, % or bytes) |
+| `step` | `pixel` | move whole pixels (colors hold) or single samples (colors drift) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --pitch semitones=12,size=40px photo.jpg
+```
+
 ## pixelsort
 
 Sort runs of pixels by brightness, hue or saturation: streaks that melt down or across the picture.
