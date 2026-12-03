@@ -60,7 +60,7 @@ const ORDER = [
   'phaser', 'wahwah', 'tremolo', 'ringmod', 'flanger', 'chorus',
   'bitcrush', 'backwards', 'shift', 'shuffle', 'noise', 'tone',
   'lowpass', 'highpass', 'bandpass', 'notch', 'basstreble', 'eq', 'pitch', 'paulstretch', 'tempo', 'slide', 'denoise',
-  'freqshift', 'loudest', 'drag',
+  'freqshift', 'loudest', 'drag', 'freeze', 'crossrow', 'phasecrush', 'pluck',
   'pixelsort', 'pull', 'stutter',
   'levels', 'curves', 'hsl', 'balance', 'invert',
 ];

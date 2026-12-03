@@ -35,6 +35,10 @@ import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
 import RadioTower from '@lucide/svelte/icons/radio-tower';
 import Barcode from '@lucide/svelte/icons/barcode';
 import Magnet from '@lucide/svelte/icons/magnet';
+import Snowflake from '@lucide/svelte/icons/snowflake';
+import BetweenHorizontalStart from '@lucide/svelte/icons/between-horizontal-start';
+import Gem from '@lucide/svelte/icons/gem';
+import Guitar from '@lucide/svelte/icons/guitar';
 import Activity from '@lucide/svelte/icons/activity';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 import Funnel from '@lucide/svelte/icons/funnel';
@@ -107,6 +111,12 @@ const ICONS: Record<string, IconComponent> = {
   freqshift: RadioTower,
   loudest: Barcode,
   drag: Magnet,
+  // A snowflake for the freeze, rows slotting in for the cross-synthesis,
+  // a cut gem for the faceted phases, a guitar for the plucked string.
+  freeze: Snowflake,
+  crossrow: BetweenHorizontalStart,
+  phasecrush: Gem,
+  pluck: Guitar,
   // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
   // radio's carrier for ring modulation, wind for the flanger's whoosh,
   // voices for the chorus, a television's static for noise, a bell for tone.

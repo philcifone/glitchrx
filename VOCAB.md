@@ -228,6 +228,12 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Spectral leakage.** A frame's window spreads each frequency into its neighbors: a flat color, windowed, lands in bins 0 and 1. Effects that move bins keep that share of bin 1 with the average.
 - **Modulated delay.** A delay whose length changes as it runs: by a steady wave in a flanger or chorus, by the signal itself in glitchRx's `drag` (**self-modulation**).
 - **Box average (moving average).** The plain average of a fixed stretch around each point, slid along one step at a time by adding the value coming in and taking off the one going out.
+- **Spectral freeze.** Holding one moment's spectrum (its magnitudes) and playing it on: in audio a sustained chord from a single instant; in glitchRx one spot's texture spread over the window.
+- **Cross-synthesis.** Making one sound from two: the magnitudes (tone color) of one with the phases (timing) of the other. A **vocoder** is the best-known kind. glitchRx's `crossrow` crosses the picture with itself, rows apart.
+- **Phase quantization.** Rounding phases to a few angles, as bit crushing rounds levels: glitchRx's `phasecrush`.
+- **Karplus-Strong.** The 1983 plucked-string algorithm: a delay line as long as the string, fed back through a gentle average, so a burst rings and mellows like a plucked string. glitchRx's `pluck`.
+- **Comb filter and resonance.** A delay fed back into itself reinforces everything that repeats at the delay's length, like teeth of a comb in the spectrum; the system **resonates** at that length. Tuned to one row, a picture resonates down its rows.
+- **Feedback and decay.** Feedback sends output back into the input; how much survives each trip round is the decay (glitchRx's `ring`).
 
 ## Speed (0.4.2 phase 3)
 

@@ -31,13 +31,16 @@ palette groups as they fill.
 
 ## 0.5.1: original effects
 
-Effects beyond Audacity's list (Phil, 2026-12-02), from the ideas under
-[Later](#later-in-no-set-order), "Original effects". Started on the
-`original-effects` branch (cut from `fft`, 0.5.0 not yet merged) with
-three examples for Phil to judge before the rest (Phil, 2026-12-03:
-"I want to see a few examples before you do all of them"): Frequency
-Shift, Keep the Loudest and Brightness Drag. Spec: `SPEC.md` section
-10, "0.5.1".
+Effects beyond Audacity's list (Phil, 2026-12-02). Built on the
+`original-effects` branch, cut from `fft` while 0.5.0 is unmerged, so
+**merge in this order: `spec-0.5.0`, then `fft`, then
+`original-effects`**. Three first for Phil to judge (Phil, 2026-12-03),
+then the rest on his go-ahead the same day: Frequency Shift, Keep the
+Loudest, Brightness Drag, Spectral Freeze, Row Cross-Synthesis, Phase
+Crush and Plucked String (which, at `size=1rows`, is the idea list's
+row resonance). Still for Phil: names, defaults, icons, and whether
+they get a palette group of their own. Spec: `SPEC.md` section 10,
+"0.5.1".
 
 ## 0.5.2: ready for beta testers
 
@@ -140,25 +143,9 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   (3 in Mono u8), f = (v + k) / g becomes (s v + k) / g. Exports are
   untouched; RGB needs nothing (no alternation). Effort: about a day.
 - **Original effects** (Phil, 2026-12-02: "I think you could create
-  something really unique"). Ideas beyond Audacity's list, for a brief
-  and an options round; most use the FFT 0.5.0 built:
-  - *Frequency shift:* every frequency moved up by the same amount (not
-    pitch, which multiplies), so detail stops lining up with itself:
-    metallic, inharmonic stripes.
-  - *Spectral freeze:* one frame's spectrum held across the window, with
-    fresh phases: a texture sampled from one spot and spread.
-  - *Keep the loudest:* each frame rebuilt from its few strongest
-    frequencies only: the picture redrawn as a handful of stripes.
-  - *Row cross-synthesis:* each row's magnitudes with the phases of the
-    row above (or a row further up): a vocoder without a second picture.
-  - *Phase crush:* phases rounded to a few angles, as bitcrush rounds
-    levels: crystalline, faceted edges.
-  - *Self-modulated delay:* an echo whose delay follows each sample's own
-    brightness: bright areas drag further, flowing organic warps.
-  - *Plucked string (Karplus-Strong):* a short delay fed back through a
-    gentle smoothing: each edge rings into a decaying, tinted streak.
-  - *Row resonance:* a comb filter tuned to exactly one row, an image's
-    own "note": vertical echoes and stacking that no sound effect has.
+  something really unique"). All eight ideas built for 0.5.1 (see that
+  section); Row resonance became Plucked String at `size=1rows`. More
+  ideas can join here.
 - **Sweet spots on the sliders** (Phil, 2026-12-03, a spark of an idea,
   no action yet). Zones painted on each effect's sliders by taste: Gruvbox
   green for the sweet spot, yellow for the danger zone, red for absolute

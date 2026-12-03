@@ -33,6 +33,7 @@ mod amplify;
 mod backwards;
 mod balance;
 mod bitcrush;
+mod crossrow;
 mod curves;
 mod delay;
 mod denoise;
@@ -41,6 +42,7 @@ mod drag;
 mod echo;
 mod eq;
 mod filters;
+mod freeze;
 mod freqshift;
 mod generate;
 mod hsl;
@@ -49,9 +51,11 @@ mod levels;
 mod loudest;
 mod modulation;
 mod paulstretch;
+mod phasecrush;
 mod phaser;
 mod pitch;
 mod pixelsort;
+mod pluck;
 mod reverb;
 mod shift;
 mod shuffle;
@@ -410,6 +414,10 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &freqshift::INFO,
     &loudest::INFO,
     &drag::INFO,
+    &freeze::INFO,
+    &crossrow::INFO,
+    &phasecrush::INFO,
+    &pluck::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
     &levels::INFO,

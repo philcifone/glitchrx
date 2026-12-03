@@ -1066,6 +1066,42 @@ rest (Phil, 2026-12-03).
   132 ms RGB, 4K 54, preview 10; preview error 1.1 against 7.0. Icon a
   magnet.
 
+The rest, on Phil's go-ahead (2026-12-03: "Keep going, finish the
+rest"):
+
+- **`freeze`, Spectral Freeze.** The frame centered at `at` (0 to 100%
+  of the window, default 50) is captured per channel; every frame's bins
+  take its magnitudes (blended by `mix`, default 100%), keeping their own
+  phases (`phases=own`, default) or random ones (`random`). Bins with no
+  phase to keep (under 1e-9 of the frame's level) take random ones, else
+  the captured texture lines up into a pulse each frame. Random phases
+  from a 4096-angle table, seeded by a fixed constant and the frame
+  index, not the recipe seed, so `random_within` stays false. The average
+  is each frame's own. `frame` 256 to 8192 (2048). Speed 415 ms mono,
+  407 RGB, 4K 167, preview 27. Icon a snowflake.
+- **`crossrow`, Row Cross-Synthesis.** Each frame's magnitudes with the
+  phases of the frame `up` back in the stream (Size, default `12rows`;
+  whole rows put it straight above), or the reverse
+  (`take=magnitudes`). The other frame is transformed afresh from a
+  copy of the window, mirrored, so frames stay independent. First built
+  with `rows` as a count of the raster's rows, which a preview reaches
+  four times as far with: preview error 32 against a strength of 13; as
+  a Size, 2.9. `frame` 256 to 4096 (1024). Speed 617 ms, 627 RGB, 4K 260,
+  preview 42 (two transforms a frame). Icon rows slotting in.
+- **`phasecrush`, Phase Crush.** Each bin's phase rounded to `steps`
+  angles (Int 2 to 32, default 6), its magnitude kept; the nearest angle
+  by the largest dot product, first on a tie (no arctangent, D-25).
+  `frame` 256 to 4096 (512). Speed 453 ms, 454 RGB, 4K 188, preview 31.
+  Icon a cut gem.
+- **`pluck`, Plucked String.** Karplus-Strong as a filter:
+  `y[t] = (1 - ring) x[t] + ring (a y[t-L] + (1 - a) y[t-L-g])`, `L` =
+  `size` (default 10px) in whole groups, `g` a pixel's worth of samples
+  (`step=pixel`) or 1, `a = 1 - tone / 2`; `ring` 0 to 0.99 (0.85),
+  `tone` 0 to 1 (0.5), `mix` (100%). The string starts filled with the
+  window's first sample, so the start does not fade in from grey. Serial
+  per channel (`Window::filter`): 501 ms mono, 198 RGB, 4K 204, preview
+  35. At `size=1rows` it is the idea list's row resonance. Icon a guitar.
+
 ## 11. Testing and quality
 
 ### 11.1 Gate
