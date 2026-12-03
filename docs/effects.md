@@ -735,6 +735,31 @@ Example:
 glitchrx --pitch semitones=12,size=40px photo.jpg
 ```
 
+## paulstretch
+
+Stretch the start of the window across all of it, into soft washes and streaks.
+
+The first `1 / stretch` of the window is stretched to fill it: each frame keeps how much of every size of detail it holds and gets random phases, which turns edges and texture into smooth washes in the window's colors. Larger `stretch` reads less of the window, slower; `size` is the frame length (rounded to a power of two in samples): larger frames keep broader shapes and stripe more along the rows, smaller ones blur into finer grain. A new seed gives new phases. With `step=pixel` (the default) the bytes of a pixel share their phases, so colors hold; `step=sample` breaks them into colored grain.
+
+Follows Audacity's Paulstretch. Version: 1.
+
+The seed picks where hits land and what happens inside each window.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `stretch` | `8` | how many times longer: the start of the window, slowed to fill it |
+| `size` | `512px` | frame length (rows, px, % or bytes): larger keeps broader shapes |
+| `step` | `pixel` | share phases across a pixel (colors hold) or not (colored grain) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --paulstretch stretch=20,size=1024px photo.jpg
+```
+
 ## pixelsort
 
 Sort runs of pixels by brightness, hue or saturation: streaks that melt down or across the picture.

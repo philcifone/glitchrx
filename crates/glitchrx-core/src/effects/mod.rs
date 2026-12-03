@@ -44,6 +44,7 @@ mod hsl;
 mod invert;
 mod levels;
 mod modulation;
+mod paulstretch;
 mod phaser;
 mod pitch;
 mod pixelsort;
@@ -396,6 +397,7 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &filters::BASSTREBLE,
     &eq::INFO,
     &pitch::INFO,
+    &paulstretch::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
     &levels::INFO,

@@ -933,6 +933,18 @@ time resolution (the window size, 1024 to 65536). Each frame keeps its
 magnitudes and gets random phases, drawn from the effect's seed and the
 frame's index (ChaCha8, D-25), so frames stay independent and parallel.
 
+*Built 2026-12-02 (branch `fft`).* `paulstretch` in
+`effects/paulstretch.rs`, its own frame driver (frames read
+`1 / stretch` as far apart as they are laid), built on the same plans,
+window and block scheme as `fft::spectral`. Each frame's average is kept
+out of the phase randomizing (a windowed flat color is a slow wave, and
+a random phase on it rippled flat areas); bins 0 and n/2 keep theirs.
+Phases from a 4096-angle table, drawn from the seed and the frame's
+index (ChaCha8), shared by the bytes of a pixel with `step=pixel`
+(default). `size` in px, rounded to a power of two in samples (64 to
+65536). Defaults `stretch=8`, `size=512px`. Speed, 24 MP: 203 ms mono,
+193 ms RGB, 4K 84 ms, preview 14 ms. Icon provisional (fog).
+
 **Benchmarks.** Each new effect gets a row in the speed test's effect
 table (`tests/speed.rs`: 6000 x 4000, mono and RGB, defaults), run once
 when the effect is built and noted here. No setlist reruns unless a
