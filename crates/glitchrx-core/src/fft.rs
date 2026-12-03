@@ -36,6 +36,9 @@ pub struct Complex {
     pub im: f64,
 }
 
+// Named methods rather than `+ - * /` on purpose (see the struct), so
+// Clippy's suggestion to implement the operator traits is declined.
+#[allow(clippy::should_implement_trait)]
 impl Complex {
     pub const ZERO: Complex = Complex { re: 0.0, im: 0.0 };
 
@@ -50,20 +53,30 @@ impl Complex {
     }
 
     #[inline]
-    fn add(self, o: Complex) -> Complex {
+    pub fn add(self, o: Complex) -> Complex {
         Complex::new(self.re + o.re, self.im + o.im)
     }
 
     #[inline]
-    fn sub(self, o: Complex) -> Complex {
+    pub fn sub(self, o: Complex) -> Complex {
         Complex::new(self.re - o.re, self.im - o.im)
     }
 
     #[inline]
-    fn mul(self, o: Complex) -> Complex {
+    pub fn mul(self, o: Complex) -> Complex {
         Complex::new(
             self.re * o.re - self.im * o.im,
             self.re * o.im + self.im * o.re,
+        )
+    }
+
+    /// `self / o`, by the conjugate: (a b*) / |b|^2.
+    #[inline]
+    pub fn div(self, o: Complex) -> Complex {
+        let d = o.re * o.re + o.im * o.im;
+        Complex::new(
+            (self.re * o.re + self.im * o.im) / d,
+            (self.im * o.re - self.re * o.im) / d,
         )
     }
 

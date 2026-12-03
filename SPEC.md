@@ -815,7 +815,7 @@ Effort: large for a patch release. Phase 1 is small to medium; phase 2
 medium, most of it the options round; phase 3 medium to large, depending
 on 3a.
 
-### 0.5.0: the FFT, and the first effects that need it (planned with Phil, 2026-12-02)
+### 0.5.0: the FFT and the rest of the Audacity effects (planned with Phil, 2026-12-02)
 
 One shared FFT, then three effects built on it, each its own commit and
 tried on the LAN server before the next. A minor release: new effects, no
@@ -951,6 +951,24 @@ shows before it is pushed: `stretch=1`, `size=1px`, `step=pixel`,
 `ripple=off` (at first `stretch=8`, `size=512px`, which opened as full
 static). Speed at those defaults, 24 MP: 245 ms mono, 225 ms RGB, 4K
 98 ms, preview 18 ms. Icon provisional (fog).
+
+**5. Bass and Treble's preview like the export** (Phil, 2026-12-02: its
+live preview was dramatically off in Mono). *Built the same day.* A
+preview shrinks the shapes but not Mono's R, G, B alternation, so the
+shrunk shelf lands elsewhere against it. On a scaled preview with an
+alternation (Mono, Stereo), `filters.rs` now filters through the FFT
+(frames of 2048, hop 512), each frequency `(v + k) / g` given the
+export filter's complex response at `(s v + k) / g`: `k` whole cycles
+per group of `g` samples (the alternation, kept), `v` the shapes
+(scaled by the preview's scale `s`). Exports and RGB are unchanged; the
+other four filters can use the same function when wanted. On the test
+photo at a quarter scale with `bass=1,treble=18` (Phil's settings) the
+preview's error against the export fell from 78.7 to 5.5 levels (the
+effect's own strength is 54); a test keeps it under 6 at 1/4 and 1/2
+scale, Mono and Stereo.
+
+**6. Folded in from 0.5.1** (Phil, 2026-12-02): Noise Reduction, Change
+Tempo and Sliding Stretch, specified as they are built (below).
 
 **Benchmarks.** Each new effect gets a row in the speed test's effect
 table (`tests/speed.rs`: 6000 x 4000, mono and RGB, defaults), run once

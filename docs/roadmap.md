@@ -18,18 +18,23 @@ runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
 
-## 0.5.0: the FFT, and the first effects that need it
+## 0.5.0: the FFT and the rest of the Audacity effects
 
 Spec: `SPEC.md` section 10, "0.5.0". One shared, deterministic FFT
 (D-25's rules), then Filter Curve EQ (reusing the curves editor), Change
-Pitch and Paulstretch, in the Filters group for now. See [More
-Audacity effects](#more-audacity-effects). Check the palette groups as
-they fill.
+Pitch and Paulstretch, in the Filters group for now; Bass and Treble's
+preview made to match the export. Then, folded in from 0.5.1 (Phil,
+2026-12-02: "go ham with the rest of the Audacity effects in 0.5.0"):
+Noise Reduction (needs a "noise profile"), Change Tempo and Sliding
+Stretch. See [More Audacity effects](#more-audacity-effects). Check the
+palette groups as they fill.
 
-## 0.5.1: the rest of the FFT effects
+## 0.5.1: original effects
 
-Noise Reduction (needs a "noise profile": a region of the picture, or all
-of it), Change Tempo and Sliding Stretch.
+Effects beyond Audacity's list, spec'd after 0.5.0 merges (Phil,
+2026-12-02), starting from the ideas under
+[Later](#later-in-no-set-order), "Original effects": a brief and an
+options round first.
 
 ## 0.5.2: ready for beta testers
 
