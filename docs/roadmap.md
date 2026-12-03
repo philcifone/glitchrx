@@ -118,14 +118,39 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   prototypes behind a switch in Settings (they share the slider-held
   detection, about two days together), tried on a long setlist, then
   decided.
-- **When the preview looks better than the export** (Phil, 2026-12-02).
-  Cause confirmed the same day on a test scene: a preview shrinks Bass
-  and Treble's sizes with the picture (3 px becomes 2 px), and in Mono a
-  treble shelf from 2 px reaches into the R, G, B alternation every 3
-  samples, which twists the colors. At full size, `high=2px` (and `low`
-  scaled the same way) gives the preview's colors almost exactly, so the
-  look is already one setting away. Phil asked for it as an effect at the
-  end of the list; whether it still needs one is his call.
+- **Previews that match the export for the filters in Mono and Stereo**
+  (Phil, 2026-12-02: Bass and Treble's live preview is dramatically off,
+  and he would like it accurate). Cause, confirmed on a test scene: a
+  preview shrinks the picture's shapes, so their frequencies scale, but
+  in Mono R, G and B alternate every 3 samples at any size; a filter
+  scaled for the shapes lands somewhere else against that alternation
+  (`high=2px` at full size gives the preview's colors). Fix: on a scaled
+  preview, run the five biquad filters (and `eq`) through the FFT, giving
+  each frequency the filter's response at the frequency it stands for at
+  full size. Split each frequency into its alternation part, which stays,
+  and its shape part, which scales: with g samples to a repeating group
+  (3 in Mono u8), f = (v + k) / g becomes (s v + k) / g. Exports are
+  untouched; RGB needs nothing (no alternation). Effort: about a day.
+- **Original effects** (Phil, 2026-12-02: "I think you could create
+  something really unique"). Ideas beyond Audacity's list, for a brief
+  and an options round; most use the FFT 0.5.0 built:
+  - *Frequency shift:* every frequency moved up by the same amount (not
+    pitch, which multiplies), so detail stops lining up with itself:
+    metallic, inharmonic stripes.
+  - *Spectral freeze:* one frame's spectrum held across the window, with
+    fresh phases: a texture sampled from one spot and spread.
+  - *Keep the loudest:* each frame rebuilt from its few strongest
+    frequencies only: the picture redrawn as a handful of stripes.
+  - *Row cross-synthesis:* each row's magnitudes with the phases of the
+    row above (or a row further up): a vocoder without a second picture.
+  - *Phase crush:* phases rounded to a few angles, as bitcrush rounds
+    levels: crystalline, faceted edges.
+  - *Self-modulated delay:* an echo whose delay follows each sample's own
+    brightness: bright areas drag further, flowing organic warps.
+  - *Plucked string (Karplus-Strong):* a short delay fed back through a
+    gentle smoothing: each edge rings into a decaying, tinted streak.
+  - *Row resonance:* a comb filter tuned to exactly one row, an image's
+    own "note": vertical echoes and stacking that no sound effect has.
 - **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
   2026-12-01: the full render's time below the picture already says how
   long a setlist takes; the work is making it faster). The server logs

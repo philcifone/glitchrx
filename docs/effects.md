@@ -739,7 +739,7 @@ glitchrx --pitch semitones=12,size=40px photo.jpg
 
 Stretch the start of the window across all of it, into soft washes and streaks.
 
-The first `1 / stretch` of the window is stretched to fill it: each frame keeps how much of every size of detail it holds and gets random phases, which turns edges and texture into smooth washes in the window's colors. Larger `stretch` reads less of the window, slower; `size` is the frame length (rounded to a power of two in samples): larger frames keep broader shapes and stripe more along the rows, smaller ones blur into finer grain. A new seed gives new phases. With `step=pixel` (the default) the bytes of a pixel share their phases, so colors hold; `step=sample` breaks them into colored grain. `ripple=on` (the default, as Audacity does it) ripples flat areas into soft bands; `off` keeps them flat.
+The first `1 / stretch` of the window is stretched to fill it: each frame keeps how much of every size of detail it holds and gets random phases, which turns edges and texture into smooth washes in the window's colors. Larger `stretch` reads less of the window, slower; `size` is the frame length (rounded to a power of two in samples, at least 8): larger frames keep broader shapes and stripe more along the rows, smaller ones blur into finer grain. A new seed gives new phases. With `step=pixel` (the default) the bytes of a pixel share their phases, so colors hold; `step=sample` breaks them into colored grain. `ripple=on` (as Audacity does it) ripples flat areas into soft bands; `off` keeps them flat. The defaults are subtle on purpose, a fine grain with nothing stretched, to push from.
 
 Follows Audacity's Paulstretch. Version: 1.
 
@@ -749,10 +749,10 @@ The seed picks where hits land and what happens inside each window.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `stretch` | `8` | how many times longer: the start of the window, slowed to fill it |
-| `size` | `512px` | frame length (rows, px, % or bytes): larger keeps broader shapes |
+| `stretch` | `1` | how many times longer: the start of the window, slowed to fill it |
+| `size` | `1px` | frame length (rows, px, % or bytes): larger keeps broader shapes |
 | `step` | `pixel` | share phases across a pixel (colors hold) or not (colored grain) |
-| `ripple` | `on` | ripple flat areas into soft bands (as Audacity) or keep them flat |
+| `ripple` | `off` | ripple flat areas into soft bands (as Audacity) or keep them flat |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
 | `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
@@ -760,7 +760,7 @@ The seed picks where hits land and what happens inside each window.
 Example:
 
 ```
-glitchrx --paulstretch stretch=20,size=1024px photo.jpg
+glitchrx --paulstretch stretch=20,size=1024px,ripple=on photo.jpg
 ```
 
 ## pixelsort

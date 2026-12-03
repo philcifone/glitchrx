@@ -945,9 +945,12 @@ the bands land elsewhere on a smaller raster, so `exact_preview`. Bins 0
 and n/2 keep their phases.
 Phases from a 4096-angle table, drawn from the seed and the frame's
 index (ChaCha8), shared by the bytes of a pixel with `step=pixel`
-(default). `size` in px, rounded to a power of two in samples (64 to
-65536). Defaults `stretch=8`, `size=512px`. Speed, 24 MP: 203 ms mono,
-193 ms RGB, 4K 84 ms, preview 14 ms. Icon provisional (fog).
+(default). `size` in px, rounded to a power of two in samples (8 to
+65536). Defaults from Phil (2026-12-02), subtle on purpose so the idea
+shows before it is pushed: `stretch=1`, `size=1px`, `step=pixel`,
+`ripple=off` (at first `stretch=8`, `size=512px`, which opened as full
+static). Speed at those defaults, 24 MP: 245 ms mono, 225 ms RGB, 4K
+98 ms, preview 18 ms. Icon provisional (fog).
 
 **Benchmarks.** Each new effect gets a row in the speed test's effect
 table (`tests/speed.rs`: 6000 x 4000, mono and RGB, defaults), run once

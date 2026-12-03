@@ -21,8 +21,8 @@
 //! own shape), and a random phase on that wave ripples flat areas into
 //! soft bands. Audio is centered on silence, so in Audacity this only
 //! shows on a sound with a DC offset; a picture's colors are offsets
-//! everywhere, so here it is a big part of the look. `ripple=on` (the
-//! default) is Audacity's behavior; `ripple=off` keeps each frame's average
+//! everywhere, so here it is a big part of the look. `ripple=on` is
+//! Audacity's behavior; `ripple=off` (the default) keeps each frame's average
 //! out of the randomizing and puts it back after, so flat areas stay flat.
 
 use super::{Effect, EffectInfo, Group, PlacementDefaults, Window};
@@ -42,11 +42,12 @@ pub static INFO: EffectInfo = EffectInfo {
               how much of every size of detail it holds and gets random phases, which turns \
               edges and texture into smooth washes in the window's colors. Larger `stretch` \
               reads less of the window, slower; `size` is the frame length (rounded to a power \
-              of two in samples): larger frames keep broader shapes and stripe more along the \
+              of two in samples, at least 8): larger frames keep broader shapes and stripe more along the \
               rows, smaller ones blur into finer grain. A new seed gives new phases. With \
               `step=pixel` (the default) the bytes of a pixel share their phases, so colors \
-              hold; `step=sample` breaks them into colored grain. `ripple=on` (the default, \
-              as Audacity does it) ripples flat areas into soft bands; `off` keeps them flat.",
+              hold; `step=sample` breaks them into colored grain. `ripple=on` (as Audacity \
+              does it) ripples flat areas into soft bands; `off` keeps them flat. The defaults \
+              are subtle on purpose, a fine grain with nothing stretched, to push from.",
     params: &[
         ParamSpec {
             name: "stretch",
@@ -54,13 +55,13 @@ pub static INFO: EffectInfo = EffectInfo {
                 min: 1.0,
                 max: 50.0,
             },
-            default: "8",
+            default: "1",
             help: "how many times longer: the start of the window, slowed to fill it",
         },
         ParamSpec {
             name: "size",
             kind: Kind::Size,
-            default: "512px",
+            default: "1px",
             help: "frame length (rows, px, % or bytes): larger keeps broader shapes",
         },
         ParamSpec {
@@ -72,7 +73,7 @@ pub static INFO: EffectInfo = EffectInfo {
         ParamSpec {
             name: "ripple",
             kind: Kind::Choice(&["on", "off"]),
-            default: "on",
+            default: "off",
             help: "ripple flat areas into soft bands (as Audacity) or keep them flat",
         },
     ],
@@ -88,7 +89,7 @@ pub static INFO: EffectInfo = EffectInfo {
     exact_preview: true,
     strokes: false,
     notes: &[],
-    example: "glitchrx --paulstretch stretch=20,size=1024px photo.jpg",
+    example: "glitchrx --paulstretch stretch=20,size=1024px,ripple=on photo.jpg",
     build: |p| {
         Ok(Box::new(Paulstretch {
             stretch: p.float("stretch"),
@@ -134,9 +135,9 @@ impl Effect for Paulstretch {
             return Ok(());
         }
         // The frame: `size` at this raster's scale, in groups, rounded to
-        // the nearest power of two, 64 to 65536.
+        // the nearest power of two, 8 to 65536.
         let want = (w.units.to_raster(w.units.full_bytes(self.size)) / group).max(1) as f64;
-        let mut n = 64;
+        let mut n = 8;
         while n < 65536 && (n * 2) as f64 <= want * std::f64::consts::SQRT_2 {
             n *= 2;
         }
@@ -320,7 +321,7 @@ mod tests {
                 .max()
                 .unwrap()
         };
-        assert!(spread("size=128px") > 20);
+        assert!(spread("size=128px,ripple=on") > 20);
         assert!(spread("size=128px,ripple=off") <= 1);
     }
 
