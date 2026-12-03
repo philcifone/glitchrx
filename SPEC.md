@@ -967,8 +967,52 @@ preview's error against the export fell from 78.7 to 5.5 levels (the
 effect's own strength is 54); a test keeps it under 6 at 1/4 and 1/2
 scale, Mono and Stereo.
 
-**6. Folded in from 0.5.1** (Phil, 2026-12-02): Noise Reduction, Change
-Tempo and Sliding Stretch, specified as they are built (below).
+**6. Folded in from 0.5.1** (Phil, 2026-12-02: "go ham with the rest of
+the Audacity effects in 0.5.0"). *Built the same day.* Names, defaults
+and icons provisional, for Phil.
+
+- **Shared WSOLA.** Change Pitch's piece-laying became
+  `pitch::stretch(w, pixels, size, wrap, course)`: a `Course` says where
+  output sample `t` reads the stretched stream and where piece `m`
+  nominally starts in the input. Pitch's bytes did not change (golden
+  hashes). Input before the window mirrors; past its end it wraps
+  (`wrap`, tempo and slide, as `speed` does) or mirrors (pitch).
+- **`tempo`** (Change Tempo): pieces read every half piece times
+  `1 + percent / 100`, the stretch read straight back, so detail keeps
+  its size; faster wraps to the window's start, slower spreads its start.
+  Params `percent` (-90 to 400, default 50), `size` (64px), `step`.
+  Icon a metronome.
+- **`slide`** (Sliding Stretch): tempo and pitch each linear from
+  `_from` at the window's start to `_to` at its end. Rates exact at 513
+  knots and linear between, so where they lead is trapezoids plus a
+  quadratic, inverted per segment (`Glide::at`, `Glide::when`). Params
+  `tempo_from`, `tempo_to` (0), `pitch_from` (0), `pitch_to` (12),
+  `size`, `step`. Steady settings match `pitch` to within 1% of bytes.
+  Icon a rising line.
+- **`denoise`** (Noise Reduction; `noise` was taken by 0.4.0's
+  generator): a spectral gate. The profile is learned from the window:
+  each bin's median power over its frames laid end to end (a quarter
+  mark was tried first and let a third of the noise through), counted
+  in histograms keyed by the power's float bits (exponent and two
+  mantissa bits, about 1 dB), integer counts so any split of the frames
+  sums alike. A bin under the floor times `sensitivity` is scaled by
+  `reduction`; a closed bin is averaged with `smoothing` neighbors each
+  side, an open one stays at 1 (averaged too, a strong wave lost half
+  its level); bin 0 always open. `output=residue` keeps `1 - gain`.
+  Frames shrink with a preview as the EQ's (`eq::scaled_frame`), and
+  `exact_preview`. Params `reduction` (0 to 48 dB, default 12),
+  `sensitivity` (0 to 24, default 6), `smoothing` (0 to 12, default 3),
+  `output`, `frame` (512 to 8192, default 2048). A steady pattern
+  across the whole window sets its own floor and is gated as noise.
+  Icon a cleaning brush. Open for Phil: the profile could instead come
+  from a region the user picks, as Audacity's does (a second region on
+  the card, a UI question).
+- **Speed**, 24 MP, 16 threads (Full mono / 4K / preview / Full RGB):
+  `tempo` 172 / 61 / 11 / 148 ms; `slide` 204 / 85 / 16 / 206 ms;
+  `denoise` 521 / 225 / 35 / 537 ms (722 ms at first: the floor pass
+  kept a 2 MB tally per rayon split, hundreds of them; capped at 64).
+- **Preview error** against the export (fixtures test, strength first):
+  `tempo` 53.6 / 11.1, `slide` 8.5 / 6.1, `denoise` exact on pause.
 
 **Benchmarks.** Each new effect gets a row in the speed test's effect
 table (`tests/speed.rs`: 6000 x 4000, mono and RGB, defaults), run once

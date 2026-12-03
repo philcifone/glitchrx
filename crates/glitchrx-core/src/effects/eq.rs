@@ -111,22 +111,29 @@ impl Eq {
     }
 }
 
+/// An FFT frame of `frame` samples at full size, shrunk with a preview
+/// to the nearest power of two (at least 64), so it covers about the same
+/// stretch of the picture.
+pub(crate) fn scaled_frame(w: &Window<'_>, frame: usize) -> usize {
+    let scale = w.units.width as f64 / w.units.full_width.max(1) as f64;
+    if scale >= 1.0 {
+        return frame;
+    }
+    let want = frame as f64 * scale;
+    let mut n = 64;
+    while (n * 2) as f64 <= want * std::f64::consts::SQRT_2 {
+        n *= 2;
+    }
+    n.min(frame)
+}
+
 impl Effect for Eq {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         // A preview is narrower than the export: the same detail spans
         // fewer samples. Frames shrink with it (to a power of two), and each
         // bin is read at the size it stands for in the export.
         let scale = w.units.width as f64 / w.units.full_width.max(1) as f64;
-        let n = if scale < 1.0 {
-            let want = self.frame as f64 * scale;
-            let mut n = 64;
-            while (n * 2) as f64 <= want * std::f64::consts::SQRT_2 {
-                n *= 2;
-            }
-            n.min(self.frame)
-        } else {
-            self.frame
-        };
+        let n = scaled_frame(w, self.frame);
         // Pixels per sample in this raster's stream: a frame of samples
         // covers `frame` bytes, three bytes to a pixel.
         let px_per_sample = w.frame() as f64 / 3.0;

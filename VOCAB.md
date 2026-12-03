@@ -214,6 +214,14 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **WSOLA (time-domain stretching).** Cutting a signal into overlapping pieces and fitting them back together at another spacing, choosing each cut where the pieces match best. Audacity's default for Change Pitch and Change Tempo (the SoundTouch library); its seams are part of the look.
 - **Phase vocoder.** Stretching or pitch-shifting in the frequency domain, with an STFT, by advancing each bin's phase at a new rate. Smoother than WSOLA, with a phasey smear.
 - **Paulstretch.** Extreme time stretching by Paul Nasca: each frame keeps its magnitudes and gets random phases, which turns any sound (or picture) into slow, smooth washes.
+- **Tempo.** How fast a recording plays through its material while the pitch stays put. In a picture: how much of the stream a window runs through, with detail kept its size (Change Tempo). Speed changes both at once.
+- **Sliding stretch.** Tempo and pitch that change gradually over a selection, from a start value to an end value (Audacity's Sliding Stretch, glitchRx's `slide`). The settings are **ramped** or **interpolated** between the ends.
+- **Noise reduction and noise profile.** Removing steady background noise (hiss, hum). Audacity first learns a **noise profile**, the level of each frequency in a stretch of noise alone; glitchRx learns it from the window itself.
+- **Noise floor.** The level the background noise sits at, below which nothing is worth keeping. glitchRx's Noise Reduction takes each frequency's median level across the window as its floor.
+- **Spectral gate.** A noise reduction that, frame by frame, turns down each frequency that is not clearly above the noise floor (the gate **closes** on it) and leaves the rest alone (the gate is **open**). **Sensitivity** is how far above the floor counts as clearly; **reduction** is how far a closed frequency is turned down.
+- **Residue.** What a noise reduction took out, kept on its own: in audio, the hiss; in a picture, the grain without the shapes.
+- **Minimum statistics.** Finding noise in a recording that has no noise-only part, by watching each frequency's quietest moments. glitchRx's floor is a cousin of it: the median rather than a low mark.
+- **Histogram (for a median).** Counting values into buckets, then walking the buckets to the middle count: a median without sorting, and the counts add up the same in any order, so cores can share the work exactly.
 
 ## Speed (0.4.2 phase 3)
 

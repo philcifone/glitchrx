@@ -29,6 +29,9 @@ import Waves from '@lucide/svelte/icons/waves';
 import ChartSpline from '@lucide/svelte/icons/chart-spline';
 import KeyboardMusic from '@lucide/svelte/icons/keyboard-music';
 import CloudFog from '@lucide/svelte/icons/cloud-fog';
+import Metronome from '@lucide/svelte/icons/metronome';
+import TrendingUp from '@lucide/svelte/icons/trending-up';
+import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
 import Activity from '@lucide/svelte/icons/activity';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 import Funnel from '@lucide/svelte/icons/funnel';
@@ -90,6 +93,11 @@ const ICONS: Record<string, IconComponent> = {
   eq: ChartSpline,
   pitch: KeyboardMusic,
   paulstretch: CloudFog,
+  // Folded in from 0.5.1, provisional: a metronome for tempo, a rising
+  // line for the sliding stretch, a cleaning brush for noise reduction.
+  tempo: Metronome,
+  slide: TrendingUp,
+  denoise: BrushCleaning,
   // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
   // radio's carrier for ring modulation, wind for the flanger's whoosh,
   // voices for the chorus, a television's static for noise, a bell for tone.

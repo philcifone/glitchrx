@@ -35,6 +35,7 @@ mod balance;
 mod bitcrush;
 mod curves;
 mod delay;
+mod denoise;
 mod distort;
 mod echo;
 mod eq;
@@ -51,8 +52,10 @@ mod pixelsort;
 mod reverb;
 mod shift;
 mod shuffle;
+mod slide;
 mod speed;
 mod stutter;
+mod tempo;
 mod wahwah;
 
 /// Samples processed per block by [`Window::filter`]; also how often a
@@ -398,6 +401,9 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &eq::INFO,
     &pitch::INFO,
     &paulstretch::INFO,
+    &tempo::INFO,
+    &slide::INFO,
+    &denoise::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
     &levels::INFO,

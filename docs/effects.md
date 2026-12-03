@@ -763,6 +763,88 @@ Example:
 glitchrx --paulstretch stretch=20,size=1024px,ripple=on photo.jpg
 ```
 
+## tempo
+
+Run through the window faster or slower, keeping detail its size: pieces skip or repeat.
+
+`percent` faster (positive) or slower (negative): 100 reads twice as much of the stream into the window, wrapping to its start for the rest; -50 spreads its first half across it. Unlike `speed`, detail keeps its size: the window is cut into overlapping pieces `size` long, each laid where it best continues the last (Audacity's default, SoundTouch's WSOLA), so stretches drop out (faster) or repeat (slower) at the seams. With `step=pixel` (the default) whole pixels move together, so colors hold; `step=sample` lets the samples drift across R, G and B.
+
+Follows Audacity's Change Tempo. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `percent` | `50` | faster (skips pieces, wraps) or slower (repeats pieces), in percent |
+| `size` | `64px` | the length of each piece (rows, px, % or bytes) |
+| `step` | `pixel` | move whole pixels (colors hold) or single samples (colors drift) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --tempo percent=-50,size=120px photo.jpg
+```
+
+## slide
+
+Tempo and pitch that glide along the window: detail squeezes or widens as it goes.
+
+Change Tempo and Change Pitch at once, each gliding from its `_from` value at the window's start to its `_to` value at its end. `tempo_*` in percent, faster (positive) or slower; `pitch_*` in semitones, up (detail squeezes and repeats) or down (widens). The default glides the pitch up an octave, so detail grows finer along the window. Pieces `size` long are laid where each best continues the last (WSOLA, as Change Pitch); faster tempos wrap to the window's start for the extra. With `step=pixel` (the default) whole pixels move together, so colors hold.
+
+Follows Audacity's Sliding Stretch. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `tempo_from` | `0` | tempo change at the window's start, in percent |
+| `tempo_to` | `0` | tempo change at the window's end, in percent |
+| `pitch_from` | `0` | pitch shift at the window's start, in semitones |
+| `pitch_to` | `12` | pitch shift at the window's end, in semitones |
+| `size` | `64px` | the length of each piece (rows, px, % or bytes) |
+| `step` | `pixel` | move whole pixels (colors hold) or single samples (colors drift) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --slide tempo_from=-50,tempo_to=100,pitch_to=-12 photo.jpg
+```
+
+## denoise
+
+Turn down whatever is not louder than the picture's own grain: smears, or the grain alone.
+
+A spectral gate. The noise profile is learned from the window itself: for each size of detail, the level it stays under in half of the window (its median). Each frame, detail not at least `sensitivity` dB above that is turned down by `reduction` dB, eased open beside what passes over `smoothing` neighbors each side. Strong reductions leave edges standing in soft smears, with the gate's warble along them. `output=residue` keeps only what was taken out: the grain, on mid-grey. `frame` is the FFT's frame length in samples: longer frames gate finer sizes apart but smear further along the row.
+
+Follows Audacity's Noise Reduction. Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `reduction` | `12` | dB to turn down what the gate closes on |
+| `sensitivity` | `6` | dB above the noise floor detail must reach to pass |
+| `smoothing` | `3` | neighboring frequencies each side the gains are averaged over |
+| `output` | `reduce` | the picture with the noise turned down, or only what was taken out |
+| `frame` | `2048` | FFT frame length in samples: longer is finer in size, softer in place |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --denoise reduction=30,sensitivity=3,output=residue photo.jpg
+```
+
 ## pixelsort
 
 Sort runs of pixels by brightness, hue or saturation: streaks that melt down or across the picture.
