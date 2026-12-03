@@ -107,114 +107,158 @@ fn gcd(a: usize, b: usize) -> usize {
 
 impl Effect for Pitch {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
-        use rayon::prelude::*;
-        let (enc, width) = (w.encoding, w.encoding.width());
-        // A group is what moves as one: a frame, or with step=pixel whole
-        // pixels too (the least common multiple of the frame and 3 bytes).
-        // Each sample slot of a group is a stream.
-        let group = if self.pixels {
-            w.frame() / gcd(w.frame(), 3) * 3
-        } else {
-            w.frame()
-        };
-        let slots = group / width;
-        let len = w.bytes.len() / group;
-        if len < 2 || self.factor == 1.0 {
+        if self.factor == 1.0 {
             return Ok(());
         }
-        // The piece: `size` at this raster's scale, in groups, even, at
-        // least 8.
-        let bytes = w.units.to_raster(w.units.full_bytes(self.size));
-        let piece = ((bytes / group).max(8) + 1) & !1;
-        let hs = piece / 2; // laid down every half piece
-        let ha = hs as f64 / self.factor; // read every half piece / factor
-        let seek = (piece / 4).max(2) as isize; // searched either side
-        // Periodic Hann: two halves overlapping by half sum to exactly 1.
-        let window = crate::fft::hann(piece);
         let r = self.factor;
-        let cancel = w.cancel;
-        let src: &[u8] = w.bytes;
-        let mut out = vec![0u8; w.bytes.len()];
-
-        struct Scratch {
-            /// The block's input, per slot, decoded once: `span` samples
-            /// from `first`.
-            input: Vec<Vec<f64>>,
-            /// The stretched stream, per slot, over what the block reads.
-            acc: Vec<Vec<f64>>,
-        }
-        out.par_chunks_mut(BLOCK * group)
-            .enumerate()
-            .try_for_each_init(
-                || Scratch {
-                    input: vec![Vec::new(); slots],
-                    acc: vec![Vec::new(); slots],
-                },
-                |s, (b, chunk)| {
-                    if cancel() {
-                        return Err(Error::Cancelled);
-                    }
-                    let t0 = b * BLOCK;
-                    let t1 = t0 + chunk.len() / group;
-                    // Output t reads the stretched stream at t * r, between
-                    // u0 and u1 (one past, for the interpolation).
-                    let u0 = (t0 as f64 * r) as isize;
-                    let u1 = ((t1 - 1) as f64 * r) as isize + 2;
-                    // Pieces laid at m * hs that reach into [u0, u1).
-                    let m0 = (u0 - piece as isize).div_euclid(hs as isize) + 1;
-                    let m1 = u1.div_euclid(hs as isize) + 1;
-                    // Input those pieces may read, with the search either side.
-                    let nominal = |m: isize| (m as f64 * ha).round() as isize;
-                    let first = nominal(m0) - seek;
-                    let span = (nominal(m1) + seek + piece as isize - first) as usize;
-                    for (slot, inp) in s.input.iter_mut().enumerate() {
-                        inp.clear();
-                        inp.extend((0..span).map(|i| {
-                            let at = mirror(first + i as isize, len) * group + slot * width;
-                            enc.read(&src[at..at + width])
-                        }));
-                    }
-                    for acc in s.acc.iter_mut() {
-                        acc.clear();
-                        acc.resize((u1 - u0) as usize, 0.0);
-                    }
-                    // Lay the pieces down, each where it best continues the last.
-                    let mut prev: Option<isize> = None;
-                    for m in m0..m1 {
-                        let at = match prev {
-                            None => nominal(m),
-                            Some(p) => best(&s.input, first, p + hs as isize, nominal(m), seek, hs),
-                        };
-                        prev = Some(at);
-                        let lay = m * hs as isize; // where it goes in the stretch
-                        let lo = lay.max(u0);
-                        let hi = (lay + piece as isize).min(u1);
-                        for (inp, acc) in s.input.iter().zip(s.acc.iter_mut()) {
-                            let from = (at - first) as usize;
-                            for u in lo..hi {
-                                let i = (u - lay) as usize;
-                                acc[(u - u0) as usize] += inp[from + i] * window[i];
-                            }
-                        }
-                    }
-                    // Read the stretch back at r times the speed.
-                    for (slot, acc) in s.acc.iter().enumerate() {
-                        for t in t0..t1 {
-                            let u = t as f64 * r;
-                            let k = u as isize;
-                            let frac = u - k as f64;
-                            let a = acc[(k - u0) as usize];
-                            let b2 = acc[(k + 1 - u0) as usize];
-                            let at = (t - t0) * group + slot * width;
-                            enc.write(a + (b2 - a) * frac, &mut chunk[at..at + width]);
-                        }
-                    }
-                    Ok(())
-                },
-            )?;
-        w.bytes.copy_from_slice(&out);
-        Ok(())
+        // Pieces are read every half piece / r and laid every half piece;
+        // output t reads the stretch at t * r.
+        stretch(w, self.pixels, self.size, false, |hs, _| {
+            let ha = hs as f64 / r;
+            Course {
+                read: Box::new(move |t| t as f64 * r),
+                nominal: Box::new(move |m| (m as f64 * ha).round() as isize),
+            }
+        })
     }
+}
+
+/// How a stretch runs, for [`stretch`]: given the half piece and the
+/// stream's length, where output sample `t` reads the stretched stream
+/// (rising), and where piece `m` (laid at `m * half`) nominally starts in
+/// the input (rising).
+pub(crate) struct Course {
+    pub read: Box<dyn Fn(usize) -> f64 + Sync>,
+    pub nominal: Box<dyn Fn(isize) -> isize + Sync>,
+}
+
+/// WSOLA, shared by `pitch`, `tempo` and `slide` (0.5.0): lay pieces of
+/// `size`, half overlapping, each where it best continues the last near
+/// where `course` says it should start, then read the stretch back where
+/// `course` says. Input past the window's end wraps to its start (`wrap`,
+/// as `speed` does) or mirrors back into it.
+pub(crate) fn stretch(
+    w: &mut Window<'_>,
+    pixels: bool,
+    size: Bound,
+    wrap: bool,
+    course: impl FnOnce(usize, usize) -> Course,
+) -> Result<()> {
+    use rayon::prelude::*;
+    let (enc, width) = (w.encoding, w.encoding.width());
+    // A group is what moves as one: a frame, or with step=pixel whole
+    // pixels too (the least common multiple of the frame and 3 bytes).
+    // Each sample slot of a group is a stream.
+    let group = if pixels {
+        w.frame() / gcd(w.frame(), 3) * 3
+    } else {
+        w.frame()
+    };
+    let slots = group / width;
+    let len = w.bytes.len() / group;
+    if len < 2 {
+        return Ok(());
+    }
+    // The piece: `size` at this raster's scale, in groups, even, at
+    // least 8.
+    let bytes = w.units.to_raster(w.units.full_bytes(size));
+    let piece = ((bytes / group).max(8) + 1) & !1;
+    let hs = piece / 2; // laid down every half piece
+    let seek = (piece / 4).max(2) as isize; // searched either side
+    let Course { read, nominal } = course(hs, len);
+    // Periodic Hann: two halves overlapping by half sum to exactly 1.
+    let window = crate::fft::hann(piece);
+    // Before the window's start input mirrors back into it; past its end
+    // it wraps to the start (`wrap`, for a stretch that reads further than
+    // the window, as `speed` does) or mirrors.
+    let edge = |t: isize| {
+        if wrap && t >= len as isize {
+            t.rem_euclid(len as isize) as usize
+        } else {
+            mirror(t, len)
+        }
+    };
+    let cancel = w.cancel;
+    let src: &[u8] = w.bytes;
+    let mut out = vec![0u8; w.bytes.len()];
+
+    struct Scratch {
+        /// The block's input, per slot, decoded once: `span` samples
+        /// from `first`.
+        input: Vec<Vec<f64>>,
+        /// The stretched stream, per slot, over what the block reads.
+        acc: Vec<Vec<f64>>,
+    }
+    out.par_chunks_mut(BLOCK * group)
+        .enumerate()
+        .try_for_each_init(
+            || Scratch {
+                input: vec![Vec::new(); slots],
+                acc: vec![Vec::new(); slots],
+            },
+            |s, (b, chunk)| {
+                if cancel() {
+                    return Err(Error::Cancelled);
+                }
+                let t0 = b * BLOCK;
+                let t1 = t0 + chunk.len() / group;
+                // Output reads the stretched stream between u0 and u1
+                // (one past, for the interpolation).
+                let u0 = read(t0) as isize;
+                let u1 = read(t1 - 1) as isize + 2;
+                // Pieces laid at m * hs that reach into [u0, u1).
+                let m0 = (u0 - piece as isize).div_euclid(hs as isize) + 1;
+                let m1 = u1.div_euclid(hs as isize) + 1;
+                // Input those pieces may read, with the search either side.
+                let first = nominal(m0) - seek;
+                let span = (nominal(m1) + seek + piece as isize - first) as usize;
+                for (slot, inp) in s.input.iter_mut().enumerate() {
+                    inp.clear();
+                    inp.extend((0..span).map(|i| {
+                        let at = edge(first + i as isize) * group + slot * width;
+                        enc.read(&src[at..at + width])
+                    }));
+                }
+                for acc in s.acc.iter_mut() {
+                    acc.clear();
+                    acc.resize((u1 - u0) as usize, 0.0);
+                }
+                // Lay the pieces down, each where it best continues the last.
+                let mut prev: Option<isize> = None;
+                for m in m0..m1 {
+                    let at = match prev {
+                        None => nominal(m),
+                        Some(p) => best(&s.input, first, p + hs as isize, nominal(m), seek, hs),
+                    };
+                    prev = Some(at);
+                    let lay = m * hs as isize; // where it goes in the stretch
+                    let lo = lay.max(u0);
+                    let hi = (lay + piece as isize).min(u1);
+                    for (inp, acc) in s.input.iter().zip(s.acc.iter_mut()) {
+                        let from = (at - first) as usize;
+                        for u in lo..hi {
+                            let i = (u - lay) as usize;
+                            acc[(u - u0) as usize] += inp[from + i] * window[i];
+                        }
+                    }
+                }
+                // Read the stretch back.
+                for (slot, acc) in s.acc.iter().enumerate() {
+                    for t in t0..t1 {
+                        let u = read(t);
+                        let k = u as isize;
+                        let frac = u - k as f64;
+                        let a = acc[(k - u0) as usize];
+                        let b2 = acc[(k + 1 - u0) as usize];
+                        let at = (t - t0) * group + slot * width;
+                        enc.write(a + (b2 - a) * frac, &mut chunk[at..at + width]);
+                    }
+                }
+                Ok(())
+            },
+        )?;
+    w.bytes.copy_from_slice(&out);
+    Ok(())
 }
 
 /// Where to read the next piece: within `seek` of `nominal`, the start
