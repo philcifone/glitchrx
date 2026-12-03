@@ -173,7 +173,7 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 ## Math and audio terms
 
 - **All-pass filter.** A filter that keeps every frequency's loudness but delays some more than others. Mixed with the dry signal, a chain of them cancels some frequencies: the phaser's notches.
-- **Biquad.** A two-pole, two-zero filter, the standard building block of equalisers; the wahwah is one, set as a resonant low-pass.
+- **Biquad.** A two-pole, two-zero filter, the standard building block of equalizers; the wahwah is one, set as a resonant low-pass.
 - **Box blur (three passes).** Averaging each value with its neighbors in a square window. Done three times in a row it closely approximates a Gaussian blur, at a cost that does not grow with the radius (a running sum). Used to feather masks.
 - **Smoothstep.** The curve 3t^2 - 2t^3: a fade from 0 to 1 that starts and ends flat, so a soft brush edge shows no ring.
 - **Comb filter.** An echo fed back into itself at a fixed delay. Several in series make a cheap reverb.
@@ -192,6 +192,25 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Generator.** An effect that makes a signal rather than changing one (Audacity's Generate menu): `noise`, `tone`.
 - **Picker group.** Where an effect appears in the palette (Audio, Modulation, Data, Filters, Pixel, Adjust). Usually the core's group, which also decides whether an effect reads samples or whole pixels; a few appear elsewhere for display only (D-89).
 - **Q8.** A fixed-point number scaled by 256, used by the archived engine to keep math integer-only.
+
+## The FFT and spectral effects (0.5.0)
+
+- **Frequency.** How fast a signal changes. In a picture read as sound, low frequencies are broad, gradual changes along a row (soft bands of color); high frequencies are fine detail and edges.
+- **Time domain vs frequency domain.** The same signal seen two ways: as samples one after another (time domain, how glitchRx stores pixels), or as how much of each frequency it holds (frequency domain). Most effects so far work in the time domain; the spectral ones work in the other.
+- **Fourier transform (DFT).** The math that turns a stretch of samples into the frequencies it is made of, and back (the inverse). Done plainly it costs N x N steps for N samples.
+- **FFT (fast Fourier transform).** A way to compute the same transform in about N x log N steps, by splitting it in halves again and again. For 4096 samples that is about 50,000 steps instead of 16 million. glitchRx writes its own so the result is identical on every machine.
+- **Radix-2 and butterflies.** The common FFT: it needs a power-of-two size (1024, 2048, 4096...), and its basic step, combining two values into two, is drawn as a butterfly.
+- **Twiddle factors.** The fixed sine and cosine values an FFT multiplies by. Computed once per size with glitchRx's own sine and kept (the FFT's **plan**).
+- **Spectrum, bins, magnitude and phase.** The FFT's output is the spectrum: one **bin** per frequency band. Each bin holds a **magnitude** (how much of that frequency) and a **phase** (where its wave starts). EQ changes magnitudes; Paulstretch randomizes phases.
+- **Real FFT.** Samples are plain numbers (real), not pairs (complex), so half the spectrum mirrors the other half; a real FFT skips the mirror and runs about twice as fast.
+- **STFT (short-time Fourier transform).** Cutting a long signal into short overlapping **frames** and transforming each, so an effect can change over the length of a picture. The **window size** is the frame length; the **hop** is how far the next frame starts.
+- **Window function (Hann window).** A smooth bump each frame is multiplied by, so its ends fade to zero and the cuts between frames do not click (or, in a picture, show seams).
+- **Overlap-add.** Putting the frames back: each transformed frame is added into the output where it came from, overlapping its neighbors.
+- **Equalizer (EQ).** A filter that raises or lowers chosen frequencies. A **graphic EQ** or **filter curve** lets you draw the gain against frequency; **dB** (decibels) measure the gain on a log scale: +6 dB is about twice as strong, -6 dB about half.
+- **Pitch shifting vs time stretching.** Pitch shifting moves every frequency up or down while keeping the length; time stretching changes the length while keeping the pitch. Either can be built from the other plus resampling.
+- **WSOLA (time-domain stretching).** Cutting a signal into overlapping pieces and fitting them back together at another spacing, choosing each cut where the pieces match best. Audacity's default for Change Pitch and Change Tempo (the SoundTouch library); its seams are part of the look.
+- **Phase vocoder.** Stretching or pitch-shifting in the frequency domain, with an STFT, by advancing each bin's phase at a new rate. Smoother than WSOLA, with a phasey smear.
+- **Paulstretch.** Extreme time stretching by Paul Nasca: each frame keeps its magnitudes and gets random phases, which turns any sound (or picture) into slow, smooth washes.
 
 ## Speed (0.4.2 phase 3)
 
