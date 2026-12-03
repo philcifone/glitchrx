@@ -201,7 +201,7 @@ fn gcd(a: usize, b: usize) -> usize {
 /// when a preview needs [`like_the_export`]: 3 in Mono (R, G, B take
 /// turns), 3 in Stereo; `None` at full size, or when each sample is a
 /// pixel (RGB channels), where shrinking the sizes is already right.
-fn alternation(w: &Window<'_>) -> Option<usize> {
+pub(crate) fn alternation(w: &Window<'_>) -> Option<usize> {
     let scaled = w.units.width != w.units.full_width;
     let frame = w.frame();
     let group = frame / gcd(frame, 3) * 3;
@@ -227,13 +227,10 @@ fn alternation(w: &Window<'_>) -> Option<usize> {
 /// to the right comes along too.
 fn like_the_export(w: &mut Window<'_>, g: usize, stages: &[Biquad], gain: f64) -> Result<()> {
     let n = 2048;
-    let g = g as f64;
     let s = w.units.width as f64 / w.units.full_width as f64;
     let response: Vec<Complex> = (0..=n / 2)
         .map(|k| {
-            let m = k as f64 / n as f64 * g;
-            let whole = m.round();
-            let full = (s * (m - whole) + whole) / g;
+            let full = at_full_size(k as f64 / n as f64, g, s);
             stages
                 .iter()
                 .fold(Complex::new(gain, 0.0), |h, b| h.mul(b.response(full)))
@@ -245,6 +242,18 @@ fn like_the_export(w: &mut Window<'_>, g: usize, stages: &[Biquad], gain: f64) -
         }
     };
     w.spectral(n, n / 4, &apply)
+}
+
+/// The frequency (cycles per sample) that `f` on a preview at scale `s`
+/// stands for at full size, when `g` samples make a repeating group (see
+/// [`like_the_export`]): `f = (v + k) / g` becomes `(s v + k) / g`, the
+/// alternation `k` kept and the shapes `v` scaled. Shared with `eq`, and
+/// with `freqshift` on its branch.
+pub(crate) fn at_full_size(f: f64, g: usize, s: f64) -> f64 {
+    let g = g as f64;
+    let m = f * g;
+    let whole = m.round();
+    (s * (m - whole) + whole) / g
 }
 
 // ---------------------------------------------------------------------------
@@ -499,6 +508,11 @@ struct Pass {
 
 impl Effect for Pass {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
+        if let Some(g) = alternation(w) {
+            // A preview, with colors taking turns: as the export hears it.
+            let stages = butterworth(self.high, self.order, full_cycles(w, self.size));
+            return like_the_export(w, g, &stages, 1.0);
+        }
         let stages = butterworth(self.high, self.order, cycles(w, self.size));
         w.filter(|_| Chain {
             stages: stages.clone(),
@@ -515,6 +529,10 @@ struct Band {
 
 impl Effect for Band {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
+        if let Some(g) = alternation(w) {
+            let stage = band(self.notch, full_cycles(w, self.size), self.q);
+            return like_the_export(w, g, &[stage], 1.0);
+        }
         let stage = band(self.notch, cycles(w, self.size), self.q);
         w.filter(|_| Chain {
             stages: vec![stage],
