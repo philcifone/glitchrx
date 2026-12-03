@@ -968,6 +968,18 @@ preview's error against the export fell from 78.7 to 5.5 levels (the
 effect's own strength is 54); a test keeps it under 6 at 1/4 and 1/2
 scale, Mono and Stereo.
 
+**5b. The matched preview for the other filters and the EQ** (Phil,
+2026-12-03). High-pass, Band-pass and Notch use Bass and Treble's
+preview path (low-pass too, as it shares the code; its preview only
+improved); `eq` reads each bin at `filters::at_full_size`, the
+alternation kept and the shapes scaled, instead of scaling the whole
+frequency. Preview error against the export at defaults, before and
+after: `highpass` 13.6 to 1.5, `bandpass` 9.4 to 1.0, `notch` 9.1 to
+1.0, `eq` 61.4 to 3.1, `lowpass` 1.3 to 0.8. The fixtures test (now
+`filter_previews_look_like_the_export`) keeps pushed settings of each
+under 6 levels at 1/4 and 1/2 scale, Mono and Stereo. Exports and RGB
+unchanged.
+
 **6. Folded in from 0.5.1** (Phil, 2026-12-02: "go ham with the rest of
 the Audacity effects in 0.5.0"). *Built the same day.* Names, defaults
 and icons provisional, for Phil.

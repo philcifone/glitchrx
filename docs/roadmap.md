@@ -123,19 +123,9 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   prototypes behind a switch in Settings (they share the slider-held
   detection, about two days together), tried on a long setlist, then
   decided.
-- **Previews that match the export for the filters in Mono and Stereo**
-  (Phil, 2026-12-02: Bass and Treble's live preview is dramatically off,
-  and he would like it accurate). Cause, confirmed on a test scene: a
-  preview shrinks the picture's shapes, so their frequencies scale, but
-  in Mono R, G and B alternate every 3 samples at any size; a filter
-  scaled for the shapes lands somewhere else against that alternation
-  (`high=2px` at full size gives the preview's colors). Fix: on a scaled
-  preview, run the five biquad filters (and `eq`) through the FFT, giving
-  each frequency the filter's response at the frequency it stands for at
-  full size. Split each frequency into its alternation part, which stays,
-  and its shape part, which scales: with g samples to a repeating group
-  (3 in Mono u8), f = (v + k) / g becomes (s v + k) / g. Exports are
-  untouched; RGB needs nothing (no alternation). Effort: about a day.
+- **Previews that match the export for the filters in Mono and Stereo**:
+  done in 0.5.0 for Bass and Treble, the four pass filters and the EQ
+  (`SPEC.md` section 10, parts 5 and 5b).
 - **Original effects** (Phil, 2026-12-02: "I think you could create
   something really unique"). Ideas beyond Audacity's list, for a brief
   and an options round; most use the FFT 0.5.0 built:

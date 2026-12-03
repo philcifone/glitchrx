@@ -137,16 +137,25 @@ impl Effect for Eq {
         // Pixels per sample in this raster's stream: a frame of samples
         // covers `frame` bytes, three bytes to a pixel.
         let px_per_sample = w.frame() as f64 / 3.0;
+        // On a scaled preview with colors taking turns (Mono, Stereo), a
+        // bin stands for the frequency the export hears there: its shapes
+        // scaled, R, G and B's alternation kept (`filters::at_full_size`).
+        // Scaling the whole frequency put the default's boost of 4 px
+        // detail on that alternation and swung the colors (0.5.0).
+        let alternation = super::filters::alternation(w);
         // A bin's gain depends only on its index: worked out once per
         // window, then every frame multiplies by the same list.
         let gains: Vec<f64> = (0..=n / 2)
             .map(|k| {
                 if k == 0 {
                     // The average: broader than any size, the curve's left end.
-                    self.gain(f64::INFINITY)
-                } else {
-                    // Bin k repeats every n / k samples here.
-                    self.gain(n as f64 / k as f64 * px_per_sample / scale)
+                    return self.gain(f64::INFINITY);
+                }
+                // Bin k repeats every n / k samples here.
+                let f = k as f64 / n as f64;
+                match alternation {
+                    Some(g) => self.gain(px_per_sample / super::filters::at_full_size(f, g, scale)),
+                    None => self.gain(n as f64 / k as f64 * px_per_sample / scale),
                 }
             })
             .collect();

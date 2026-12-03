@@ -32,10 +32,11 @@ earlier version always open in a later one.
 
 ### Changed
 
-- **Bass and Treble's preview matches the export.** In Mono and Stereo,
-  a strong treble boost could show quite different colors while you
-  dragged than the export (and the settled render) gave. The live preview
-  now gets the export's colors.
+- **The filters' previews match the export.** In Mono and Stereo, Bass
+  and Treble, the high-pass, band-pass and notch filters, and the new EQ
+  could show quite different colors while you dragged than the export
+  (and the settled render) gave, most of all with a strong treble boost.
+  The live preview now gets the export's colors.
 
 ## [0.4.2] - 2026-12-02
 

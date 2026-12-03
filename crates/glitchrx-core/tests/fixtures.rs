@@ -671,19 +671,27 @@ fn previews_resemble_the_export() {
     }
 }
 
-/// Bass and Treble's live preview in Mono looks like the export even with
-/// a strong treble shelf (0.5.0): before, a preview's shrunk sizes moved the
-/// shelf against the R, G, B alternation and swung the colors. Previews at
-/// two scales, in Mono and Stereo; printed with `--nocapture`.
+/// The filters' live previews in Mono look like the export even when
+/// pushed (0.5.0, the matched preview): before, a preview's shrunk sizes
+/// moved them against the R, G, B alternation and swung the colors.
+/// Previews at two scales, in Mono and Stereo; printed with `--nocapture`.
 #[test]
-fn bass_and_treble_previews_look_like_the_export() {
+fn filter_previews_look_like_the_export() {
     let full = decode("baseline-444.jpg").raster;
-    for (div, list, channels) in [
-        (4, "bass=1,treble=18", 1),
-        (2, "bass=1,treble=18", 1),
-        (4, "bass=-6,treble=12,high=2px", 1),
-        (4, "bass=12,treble=-12", 1),
-        (4, "bass=1,treble=18", 2),
+    for (div, id, list, channels) in [
+        (4, "basstreble", "bass=1,treble=18", 1),
+        (2, "basstreble", "bass=1,treble=18", 1),
+        (4, "basstreble", "bass=-6,treble=12,high=2px", 1),
+        (4, "basstreble", "bass=12,treble=-12", 1),
+        (4, "basstreble", "bass=1,treble=18", 2),
+        (4, "highpass", "size=3px", 1),
+        (2, "highpass", "size=6px", 2),
+        (4, "lowpass", "size=2px", 1),
+        (4, "bandpass", "size=4px", 1),
+        (4, "notch", "size=3px", 1),
+        (4, "eq", "points=0:128/170:128/200:250/230:250/255:128", 1),
+        (2, "eq", "points=0:60/120:128/255:230", 1),
+        (4, "eq", "points=0:128/190:128/215:250/255:250", 2),
     ] {
         let (pw, ph) = (full.width / div, full.height / div);
         let small = full.downscale(pw, ph);
@@ -693,7 +701,7 @@ fn bass_and_treble_previews_look_like_the_export() {
             width: small.width,
             height: small.height,
         };
-        let mut r = recipe("basstreble", list, 3, Encoding::U8);
+        let mut r = recipe(id, list, 3, Encoding::U8);
         r.channels = channels;
         let mut export = full.clone();
         r.apply(&mut export).unwrap();
@@ -703,10 +711,12 @@ fn bass_and_treble_previews_look_like_the_export() {
             .unwrap();
         let strength = mean_diff(&small, &export);
         let error = mean_diff(&preview, &export);
-        println!("1/{div} {list} x{channels}: strength {strength:6.2}  preview error {error:6.2}");
+        println!(
+            "1/{div} {id} {list} x{channels}: strength {strength:6.2}  preview error {error:6.2}"
+        );
         assert!(
             error < 6.0,
-            "1/{div} {list} x{channels}: preview error {error:.2} vs strength {strength:.2}"
+            "1/{div} {id} {list} x{channels}: preview error {error:.2} vs strength {strength:.2}"
         );
     }
 }
