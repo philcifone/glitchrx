@@ -222,6 +222,12 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Residue.** What a noise reduction took out, kept on its own: in audio, the hiss; in a picture, the grain without the shapes.
 - **Minimum statistics.** Finding noise in a recording that has no noise-only part, by watching each frequency's quietest moments. glitchRx's floor is a cousin of it: the median rather than a low mark.
 - **Histogram (for a median).** Counting values into buckets, then walking the buckets to the middle count: a median without sorting, and the counts add up the same in any order, so cores can share the work exactly.
+- **Frequency shifter (Bode shifter).** Adds the same amount to every frequency, where a pitch shifter multiplies them all by the same ratio. Harmonics, the multiples of a tone that make it sound like one note, stop being multiples: the sound turns metallic, inharmonic. glitchRx's `freqshift`.
+- **Inharmonic.** Frequencies that are not whole multiples of one base frequency: bells and metal plates, rather than strings and voices.
+- **Sideband.** The new frequencies that appear beside a tone when it is modulated; a frequency shifter keeps one side only (**single sideband**), which is why everything moves one way.
+- **Spectral leakage.** A frame's window spreads each frequency into its neighbors: a flat color, windowed, lands in bins 0 and 1. Effects that move bins keep that share of bin 1 with the average.
+- **Modulated delay.** A delay whose length changes as it runs: by a steady wave in a flanger or chorus, by the signal itself in glitchRx's `drag` (**self-modulation**).
+- **Box average (moving average).** The plain average of a fixed stretch around each point, slid along one step at a time by adding the value coming in and taking off the one going out.
 
 ## Speed (0.4.2 phase 3)
 

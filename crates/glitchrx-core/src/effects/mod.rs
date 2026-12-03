@@ -37,13 +37,16 @@ mod curves;
 mod delay;
 mod denoise;
 mod distort;
+mod drag;
 mod echo;
 mod eq;
 mod filters;
+mod freqshift;
 mod generate;
 mod hsl;
 mod invert;
 mod levels;
+mod loudest;
 mod modulation;
 mod paulstretch;
 mod phaser;
@@ -404,6 +407,9 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &tempo::INFO,
     &slide::INFO,
     &denoise::INFO,
+    &freqshift::INFO,
+    &loudest::INFO,
+    &drag::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
     &levels::INFO,

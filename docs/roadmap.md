@@ -31,10 +31,13 @@ palette groups as they fill.
 
 ## 0.5.1: original effects
 
-Effects beyond Audacity's list, spec'd after 0.5.0 merges (Phil,
-2026-12-02), starting from the ideas under
-[Later](#later-in-no-set-order), "Original effects": a brief and an
-options round first.
+Effects beyond Audacity's list (Phil, 2026-12-02), from the ideas under
+[Later](#later-in-no-set-order), "Original effects". Started on the
+`original-effects` branch (cut from `fft`, 0.5.0 not yet merged) with
+three examples for Phil to judge before the rest (Phil, 2026-12-03:
+"I want to see a few examples before you do all of them"): Frequency
+Shift, Keep the Loudest and Brightness Drag. Spec: `SPEC.md` section
+10, "0.5.1".
 
 ## 0.5.2: ready for beta testers
 
@@ -156,6 +159,15 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
     gentle smoothing: each edge rings into a decaying, tinted streak.
   - *Row resonance:* a comb filter tuned to exactly one row, an image's
     own "note": vertical echoes and stacking that no sound effect has.
+- **Sweet spots on the sliders** (Phil, 2026-12-03, a spark of an idea,
+  no action yet). Zones painted on each effect's sliders by taste: Gruvbox
+  green for the sweet spot, yellow for the danger zone, red for absolute
+  destruction, perhaps with the slider itself taking the zone's color and
+  a glowing marker on top (Phil has a glowing-button element from another
+  project to show when this comes up). Purely UI: no effect changes. The
+  zones are an artistic call; measuring how far each setting moves the
+  picture from the original (and screenshots at several settings) could
+  give a first draft for Phil to correct.
 - **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
   2026-12-01: the full render's time below the picture already says how
   long a setlist takes; the work is making it faster). The server logs

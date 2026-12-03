@@ -32,6 +32,9 @@ import CloudFog from '@lucide/svelte/icons/cloud-fog';
 import Metronome from '@lucide/svelte/icons/metronome';
 import TrendingUp from '@lucide/svelte/icons/trending-up';
 import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
+import RadioTower from '@lucide/svelte/icons/radio-tower';
+import Barcode from '@lucide/svelte/icons/barcode';
+import Magnet from '@lucide/svelte/icons/magnet';
 import Activity from '@lucide/svelte/icons/activity';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 import Funnel from '@lucide/svelte/icons/funnel';
@@ -98,6 +101,12 @@ const ICONS: Record<string, IconComponent> = {
   tempo: Metronome,
   slide: TrendingUp,
   denoise: BrushCleaning,
+  // 0.5.1's original effects, provisional: a transmitter for the
+  // frequency shifter (a radio's sideband), a barcode for the few stripes
+  // the loudest frequencies leave, a magnet for the drag toward the light.
+  freqshift: RadioTower,
+  loudest: Barcode,
+  drag: Magnet,
   // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
   // radio's carrier for ring modulation, wind for the flanger's whoosh,
   // voices for the chorus, a television's static for noise, a bell for tone.

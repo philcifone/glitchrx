@@ -845,6 +845,85 @@ Example:
 glitchrx --denoise reduction=30,sensitivity=3,output=residue photo.jpg
 ```
 
+## freqshift
+
+Add the same frequency to all detail, so it stops lining up with itself: metallic stripes.
+
+Pitch multiplies every frequency; this adds to it. Every detail moves up (or down) by one cycle per `by`, so a pattern and its finer echoes fall out of step and edges turn metallic and striped. Smaller `by` shifts further. Shifted down, the broadest shapes drop out; shifted up, the finest. The picture keeps its average. `frame` is the FFT's frame length in samples: longer frames shift more cleanly, shorter ones warble.
+
+Follows Audacity's none (an original, after the analog frequency shifter). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `by` | `12px` | shift by one cycle per this distance; smaller shifts further (rows, px, % or bytes) |
+| `direction` | `up` | toward finer detail (up) or broader (down) |
+| `frame` | `1024` | FFT frame length in samples: longer is cleaner, shorter warbles |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --freqshift by=6px,direction=down photo.jpg
+```
+
+## loudest
+
+Rebuild each stretch from only its few strongest frequencies: detail becomes stripes.
+
+Each frame (`frame` samples) keeps its `keep` strongest frequencies and drops the rest, so a stretch of picture is redrawn from a handful of waves: texture turns to stripes and edges ring. Fewer kept is starker; longer frames give longer, cleaner stripes, shorter ones a blockier patchwork. The picture keeps its average.
+
+Follows Audacity's none (an original). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `keep` | `12` | how many frequencies each frame keeps |
+| `frame` | `1024` | FFT frame length in samples: longer stripes, or a blockier patchwork |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --loudest keep=4,frame=2048 photo.jpg
+```
+
+## drag
+
+A delay that follows the picture's brightness: bright areas drag the picture behind them.
+
+Each sample reads the window from up to `depth` back, as far as its brightness says: the brightest read the full `depth`, the darkest none (`follow=dark` the reverse). The brightness is averaged over `smooth` first, so the drag flows along shapes; small `smooth` tears and frays. With `step=pixel` (the default) whole pixels move together, so colors hold; `step=sample` lets the samples drift across R, G and B.
+
+Follows Audacity's none (an original, a delay modulated by its input). Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `depth` | `24px` | the furthest back a sample reads, where it is brightest (rows, px, % or bytes) |
+| `smooth` | `4px` | the brightness is averaged over this, so the drag flows (rows, px, % or bytes) |
+| `follow` | `bright` | bright areas drag furthest, or dark ones |
+| `step` | `pixel` | move whole pixels (colors hold) or single samples (colors drift) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --drag depth=3rows,smooth=20px photo.jpg
+```
+
 ## pixelsort
 
 Sort runs of pixels by brightness, hue or saturation: streaks that melt down or across the picture.

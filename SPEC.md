@@ -1030,6 +1030,42 @@ Ideas not yet scheduled, and the longer-term plans (RAW import, the macOS build,
 
 Each phase ends in a working, tested tool, followed by a stop-and-summarize.
 
+### 0.5.1: original effects (started 2026-12-03)
+
+Effects no audio editor has, from the roadmap's "Original effects"
+list, built on 0.5.0's FFT and drivers. In the Filters group for now
+(Phil decides the grouping as it fills); names, ids, defaults and icons
+provisional. `audacity` reads "none (an original ...)", so the card
+shows no "In Audacity" line. Three first, for Phil to see before the
+rest (Phil, 2026-12-03).
+
+- **`freqshift`, Frequency Shift.** Every frequency moved by the same
+  amount, one cycle per `by` (Size, default 12px), `direction` up or
+  down, `frame` 256 to 4096 (default 1024). Each frame's bins move by a
+  whole number of bins, past the ends dropped; each frame turned by
+  `delta * k / 4` turns (hop n/4) so frames join. The average stays: bin
+  0 and its Hann share of bin 1 (minus half of bin 0), else flat areas
+  stripe. `exact_preview`. Speed 24 MP: 376 ms mono, 364 ms RGB, 4K 156,
+  preview 24. Its live preview is far off in Mono (error 39 against a
+  strength of 42), as Bass and Treble's was: the shift in cycles per
+  sample grows on a smaller raster and moves the R, G, B alternation
+  differently; the same split into alternation and shapes would fix it.
+  Icon a radio tower.
+- **`loudest`, Keep the Loudest.** Each frame keeps its `keep` strongest
+  bins (Int 1 to 256, default 12; scaled by frame on a preview) by power,
+  ties to the lower bin, found with `select_nth_unstable_by` under that
+  total order; the average (bin 0 and its share of bin 1) always kept.
+  `frame` 256 to 4096 (1024). `exact_preview`. Speed: 403 ms, 403 ms RGB,
+  4K 167, preview 29. Icon a barcode.
+- **`drag`, Brightness Drag.** A delay modulated by its input: each
+  group reads from `depth * brightness` back (Size, default 24px;
+  `follow=dark` inverts), the brightness a box average over `smooth`
+  (4px) of the mean of a group's samples, reads blended linearly,
+  mirrored before the window. Fixed blocks of 2^15 groups on every core,
+  each restarting its running sum. `step` pixel or sample. Speed: 130 ms,
+  132 ms RGB, 4K 54, preview 10; preview error 1.1 against 7.0. Icon a
+  magnet.
+
 ## 11. Testing and quality
 
 ### 11.1 Gate
