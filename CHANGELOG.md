@@ -10,7 +10,7 @@ earlier version always open in a later one.
 
 ### Added
 
-- **Seven new filters**, after Audacity's, at the end of the Filters
+- **Six new filters**, after Audacity's, at the end of the Filters
   group:
   - **Filter Curve EQ**: draw a gain against the size of detail, on the
     same editor as Curves, to bring out texture, soften the finest
