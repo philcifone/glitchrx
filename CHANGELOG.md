@@ -18,7 +18,7 @@ earlier version always open in a later one.
   - **Change Pitch**: detail squeezes and repeats (or widens) in pieces,
     with seams where they join, and the window keeps its length.
   - **Paulstretch**: the start of the window stretched into soft washes.
-    Its defaults are subtle on purpose; push the stretch and the size.
+    It opens gently; push the stretch and the size.
     Ripple on bands flat areas, as Audacity does.
   - **Change Tempo**: run through the window faster or slower with
     detail kept its size, so pieces skip or repeat.

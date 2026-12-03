@@ -945,12 +945,13 @@ the bands land elsewhere on a smaller raster, so `exact_preview`. Bins 0
 and n/2 keep their phases.
 Phases from a 4096-angle table, drawn from the seed and the frame's
 index (ChaCha8), shared by the bytes of a pixel with `step=pixel`
-(default). `size` in px, rounded to a power of two in samples (8 to
-65536). Defaults from Phil (2026-12-02), subtle on purpose so the idea
-shows before it is pushed: `stretch=1`, `size=1px`, `step=pixel`,
+(default). `size` in px, rounded to a power of two in samples (64 to
+65536). Defaults from Phil (2026-12-02), so the effect opens gently and
+is pushed from there: `stretch=1`, `size=1px`, `step=pixel`,
 `ripple=off` (at first `stretch=8`, `size=512px`, which opened as full
-static). Speed at those defaults, 24 MP: 245 ms mono, 225 ms RGB, 4K
-98 ms, preview 18 ms. Icon provisional (fog).
+static). Only the defaults changed (Phil, 2026-12-03): the smallest frame
+was briefly lowered to 8 samples and put back, as it made small sizes
+change faster and harder. Icon provisional (fog).
 
 **5. Bass and Treble's preview like the export** (Phil, 2026-12-02: its
 live preview was dramatically off in Mono). *Built the same day.* A

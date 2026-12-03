@@ -42,12 +42,11 @@ pub static INFO: EffectInfo = EffectInfo {
               how much of every size of detail it holds and gets random phases, which turns \
               edges and texture into smooth washes in the window's colors. Larger `stretch` \
               reads less of the window, slower; `size` is the frame length (rounded to a power \
-              of two in samples, at least 8): larger frames keep broader shapes and stripe more along the \
+              of two in samples): larger frames keep broader shapes and stripe more along the \
               rows, smaller ones blur into finer grain. A new seed gives new phases. With \
               `step=pixel` (the default) the bytes of a pixel share their phases, so colors \
               hold; `step=sample` breaks them into colored grain. `ripple=on` (as Audacity \
-              does it) ripples flat areas into soft bands; `off` keeps them flat. The defaults \
-              are subtle on purpose, a fine grain with nothing stretched, to push from.",
+              does it) ripples flat areas into soft bands; `off` keeps them flat.",
     params: &[
         ParamSpec {
             name: "stretch",
@@ -135,9 +134,9 @@ impl Effect for Paulstretch {
             return Ok(());
         }
         // The frame: `size` at this raster's scale, in groups, rounded to
-        // the nearest power of two, 8 to 65536.
+        // the nearest power of two, 64 to 65536.
         let want = (w.units.to_raster(w.units.full_bytes(self.size)) / group).max(1) as f64;
-        let mut n = 8;
+        let mut n = 64;
         while n < 65536 && (n * 2) as f64 <= want * std::f64::consts::SQRT_2 {
             n *= 2;
         }

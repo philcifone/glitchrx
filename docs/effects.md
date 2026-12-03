@@ -739,7 +739,7 @@ glitchrx --pitch semitones=12,size=40px photo.jpg
 
 Stretch the start of the window across all of it, into soft washes and streaks.
 
-The first `1 / stretch` of the window is stretched to fill it: each frame keeps how much of every size of detail it holds and gets random phases, which turns edges and texture into smooth washes in the window's colors. Larger `stretch` reads less of the window, slower; `size` is the frame length (rounded to a power of two in samples, at least 8): larger frames keep broader shapes and stripe more along the rows, smaller ones blur into finer grain. A new seed gives new phases. With `step=pixel` (the default) the bytes of a pixel share their phases, so colors hold; `step=sample` breaks them into colored grain. `ripple=on` (as Audacity does it) ripples flat areas into soft bands; `off` keeps them flat. The defaults are subtle on purpose, a fine grain with nothing stretched, to push from.
+The first `1 / stretch` of the window is stretched to fill it: each frame keeps how much of every size of detail it holds and gets random phases, which turns edges and texture into smooth washes in the window's colors. Larger `stretch` reads less of the window, slower; `size` is the frame length (rounded to a power of two in samples): larger frames keep broader shapes and stripe more along the rows, smaller ones blur into finer grain. A new seed gives new phases. With `step=pixel` (the default) the bytes of a pixel share their phases, so colors hold; `step=sample` breaks them into colored grain. `ripple=on` (as Audacity does it) ripples flat areas into soft bands; `off` keeps them flat.
 
 Follows Audacity's Paulstretch. Version: 1.
 
