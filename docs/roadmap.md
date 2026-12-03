@@ -34,6 +34,12 @@ of it), Change Tempo and Sliding Stretch.
 
 Could move ahead of 0.5.0, as a 0.4.3, if testers struggle to install it.
 
+The first tester (2026-12-02) is hosted by Phil from 0.4.2: their own
+container, with its own ZFS dataset under a quota and nothing of Phil's
+mounted, reached through Cloudflare Tunnel and Access (`docs/hosting.md`
+section 2). Phil's fresh install of that container is the walkthrough
+the first item below asks for: what was missing or unclear goes into it.
+
 - **One set of setup steps across the docs.** Setting up prod from the
   README, `docs/hosting.md` and the rest felt scattered, with steps missing
   from each (Phil, 2026-11-25). Review every place that tells someone how
