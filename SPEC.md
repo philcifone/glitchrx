@@ -986,9 +986,19 @@ Audacity's own menu: **EQ** (`basstreble`, `eq`; icon a drawn curve),
 **Filters** (the four pass filters; icon unchanged), **Tempo**
 (`speed`, moved from Audio as Audacity files Change Speed under Pitch
 and Tempo, then `tempo`, `pitch`, `slide`, `paulstretch`; icon a
-metronome) and **Spectral** (`denoise`, `loudest`, `freqshift`,
-`freeze`, `crossrow`; icon a ghost); `pluck` and `drag` join Audio
-beside echo and delay. Adjust is shown as **Photo**. Display only
+metronome) and **Spectral** (`denoise`, `freqshift`, `freeze`,
+`crossrow`; icon a ghost). Adjust is shown as **Photo**. Then the rest
+along the same menu (Phil, 2026-12-03: he expected Modulation and Data
+reorganized too): **Delay** (Audacity's "Delay and Reverb"; the old
+Audio group, its sound-lines icon kept: `echo`, `delay`, `reverb`,
+`pluck`, `drag`), **Distortion** (Audacity's "Volume" and the
+distortion half of "Distortion and Modulation"; provisional icon a
+spark: `amplify`, `distort`, `bitcrush`), **Modulation** unchanged, and
+**Data** keeps `backwards`, `shift`, `shuffle`, `noise` and `tone`
+(Audacity files Reverse under "Special" and the two generators under
+Generate; glitchRx's own moves have no Audacity home). Ten groups, in
+the order Delay, Distortion, Modulation, Tempo, EQ, Filters, Spectral,
+Data, Pixel, Photo. Display only
 (`palette.ts`'s `SHELF`): the server's groups, recipes and how each
 effect reads the picture are unchanged.
 
@@ -1089,13 +1099,10 @@ rest (Phil, 2026-12-03).
   preview frame or a gentler shift there would help; it settles to the
   exact render on pause.
   Icon a radio tower.
-- **`loudest`, Keep the Loudest.** Each frame keeps its `keep` strongest
-  bins (Int 1 to 256, default 12; briefly 128, put back so Phil can see
-  the far end on a better test picture, 2026-12-03; scaled by frame on a preview) by power,
-  ties to the lower bin, found with `select_nth_unstable_by` under that
-  total order; the average (bin 0 and its share of bin 1) always kept.
-  `frame` 256 to 4096 (1024). `exact_preview`. Speed: 403 ms, 403 ms RGB,
-  4K 167, preview 29. Icon a barcode.
+- **`loudest`, Keep the Loudest: built and dropped** (Phil, 2026-12-03:
+  "I don't think I like 'loudest'"). Each frame kept its `keep`
+  strongest bins by power (ties to the lower bin), the average always
+  kept.
 - **`drag`, Brightness Drag.** A delay modulated by its input: each
   group reads from `depth * brightness` back (Size, default 24px;
   `follow=dark` inverts), the brightness a box average over `smooth`

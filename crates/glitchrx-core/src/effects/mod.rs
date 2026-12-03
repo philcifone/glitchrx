@@ -48,7 +48,6 @@ mod generate;
 mod hsl;
 mod invert;
 mod levels;
-mod loudest;
 mod modulation;
 mod paulstretch;
 mod phaser;
@@ -411,7 +410,6 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &slide::INFO,
     &denoise::INFO,
     &freqshift::INFO,
-    &loudest::INFO,
     &drag::INFO,
     &freeze::INFO,
     &crossrow::INFO,

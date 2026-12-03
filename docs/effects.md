@@ -872,32 +872,6 @@ Example:
 glitchrx --freqshift by=6px,direction=down photo.jpg
 ```
 
-## loudest
-
-Rebuild each stretch from only its few strongest frequencies: detail becomes stripes.
-
-Each frame (`frame` samples) keeps its `keep` strongest frequencies and drops the rest, so a stretch of picture is redrawn from a handful of waves: texture turns to stripes and edges ring. Fewer kept is starker; longer frames give longer, cleaner stripes, shorter ones a blockier patchwork. The picture keeps its average.
-
-Follows Audacity's none (an original). Version: 1.
-
-Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
-
-The seed only picks where hits land, so it has no effect with `hits=0`.
-
-| Parameter | Default | Meaning |
-| --- | --- | --- |
-| `keep` | `12` | how many frequencies each frame keeps |
-| `frame` | `1024` | FFT frame length in samples: longer stripes, or a blockier patchwork |
-| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
-| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
-| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
-
-Example:
-
-```
-glitchrx --loudest keep=4,frame=2048 photo.jpg
-```
-
 ## drag
 
 A delay that follows the picture's brightness: bright areas drag the picture behind them.

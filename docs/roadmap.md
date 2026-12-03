@@ -35,12 +35,12 @@ Effects beyond Audacity's list (Phil, 2026-12-02). Built on the
 `original-effects` branch, cut from `fft` while 0.5.0 is unmerged, so
 **merge in this order: `spec-0.5.0`, then `fft`, then
 `original-effects`**. Three first for Phil to judge (Phil, 2026-12-03),
-then the rest on his go-ahead the same day: Frequency Shift, Keep the
-Loudest, Brightness Drag, Spectral Freeze, Row Cross-Synthesis and
+then the rest on his go-ahead the same day: Frequency Shift, Brightness
+Drag, Spectral Freeze, Row Cross-Synthesis and
 Plucked String (which, at `size=1rows`, is the idea list's row
-resonance). Phase Crush was built and dropped (Phil, 2026-12-03: not
-outstanding). The picker now groups them by what they do (EQ, Filters,
-Tempo, Spectral, Audio; `SPEC.md`). Still for Phil: names, defaults and
+resonance). Phase Crush and Keep the Loudest were built and dropped
+(Phil, 2026-12-03: not outstanding). The picker now groups every effect
+along Audacity's menu (`SPEC.md`). Still for Phil: names, defaults and
 icons. Merging is Phil's call, and he is still weighing it. Spec: `SPEC.md` section 10,
 "0.5.1".
 

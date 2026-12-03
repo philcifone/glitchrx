@@ -99,7 +99,7 @@ async fn effects_and_config() {
     assert_eq!(s, StatusCode::OK);
     assert!(h.contains_key(header::CONTENT_SECURITY_POLICY));
     let effects = json_of(&b);
-    assert_eq!(effects.as_array().unwrap().len(), 43);
+    assert_eq!(effects.as_array().unwrap().len(), 42);
     assert_eq!(effects[0]["id"], "echo");
     // The filters (D-71) come in their own picker section.
     let high = effects

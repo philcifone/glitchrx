@@ -13,15 +13,18 @@
 // hue and saturation, color balance), steps like any other. Within a
 // group, effects keep a fixed picker order, so related ones sit together.
 //
-// 0.5.0's effects split Filters up, mostly along Audacity's own menu
-// (Phil, 2026-12-03): EQ, Filters, Tempo (Audacity's "Pitch and Tempo")
-// and Spectral exist only here; on the server those effects are all
-// "filter", which reads samples as the Audio ones do.
+// Since 0.5.0 the groups follow Audacity's own menu (Phil, 2026-12-03):
+// Delay ("Delay and Reverb", the server's "audio"), Distortion ("Volume"
+// and the distortion half of "Distortion and Modulation"), Modulation,
+// Tempo ("Pitch and Tempo"), EQ and Filters ("EQ and Filters", split),
+// Spectral ("Spectral Tools" and "Noise Removal"), then glitchRx's own:
+// Data, Pixel and Photo. Distortion, EQ, Tempo and Spectral exist only
+// here; the server's groups decide how an effect reads the picture.
 
 import type { EffectGroup, EffectInfo } from './types';
 
 /** A group in the picker: the server's groups, and the picker's own. */
-export type Shelf = EffectGroup | 'modulation' | 'eq' | 'tempo' | 'spectral';
+export type Shelf = EffectGroup | 'distortion' | 'modulation' | 'eq' | 'tempo' | 'spectral';
 
 export interface Group {
   id: Shelf;
@@ -32,13 +35,14 @@ export interface Group {
 }
 
 const GROUPS: { id: Shelf; label: string; about: string }[] = [
-  { id: 'audio', label: 'Audio', about: 'Like their Audacity namesakes: repeats, ghosts, gain, distortion' },
+  { id: 'audio', label: 'Delay', about: 'Repeats and echoes: echo, delay, reverb, a plucked string, a drag' },
+  { id: 'distortion', label: 'Distortion', about: 'Gain and grit: amplify, distort, bitcrush' },
   { id: 'modulation', label: 'Modulation', about: 'Swept by a wave: phaser, wah, tremolo, ring modulation, flanger, chorus' },
-  { id: 'data', label: 'Data', about: 'The bytes as data: crushed, reversed, moved around, or made anew' },
+  { id: 'tempo', label: 'Tempo', about: 'Detail moved in time: faster, slower, higher, lower, stretched' },
   { id: 'eq', label: 'EQ', about: 'Boost or cut detail by its size: bass and treble, or a curve you draw' },
   { id: 'filter', label: 'Filters', about: 'Keep or remove detail by its size: low, high, band and notch' },
-  { id: 'tempo', label: 'Tempo', about: 'Detail moved in time: faster, slower, higher, lower, stretched' },
   { id: 'spectral', label: 'Spectral', about: 'Taken apart into frequencies and rebuilt: gated, shifted, frozen, crossed' },
+  { id: 'data', label: 'Data', about: 'The bytes as data: reversed, moved around, or made anew' },
   { id: 'pixel', label: 'Pixel', about: 'Whole pixels and whole rows, in two dimensions' },
   { id: 'adjust', label: 'Photo', about: 'Photo tools: levels, curves, hue and saturation, color balance, invert' },
 ];
@@ -57,7 +61,10 @@ const SHELF: Record<string, Shelf> = {
   chorus: 'modulation',
   stutter: 'pixel',
   invert: 'adjust',
-  // 0.5.0 and the originals (Phil, 2026-12-03).
+  // Audacity's menu (Phil, 2026-12-03).
+  amplify: 'distortion',
+  distort: 'distortion',
+  bitcrush: 'distortion',
   basstreble: 'eq',
   eq: 'eq',
   speed: 'tempo',
@@ -66,7 +73,6 @@ const SHELF: Record<string, Shelf> = {
   slide: 'tempo',
   paulstretch: 'tempo',
   denoise: 'spectral',
-  loudest: 'spectral',
   freqshift: 'spectral',
   freeze: 'spectral',
   crossrow: 'spectral',
@@ -80,13 +86,14 @@ export const shelfOf = (e: EffectInfo): Shelf => SHELF[e.id] ?? e.group ?? 'audi
 
 /** Picker order inside each group; effects not listed go last. */
 const ORDER = [
-  'echo', 'delay', 'reverb', 'pluck', 'drag', 'amplify', 'distort',
+  'echo', 'delay', 'reverb', 'pluck', 'drag',
+  'amplify', 'distort', 'bitcrush',
   'phaser', 'wahwah', 'tremolo', 'ringmod', 'flanger', 'chorus',
-  'bitcrush', 'backwards', 'shift', 'shuffle', 'noise', 'tone',
+  'backwards', 'shift', 'shuffle', 'noise', 'tone',
   'basstreble', 'eq',
   'lowpass', 'highpass', 'bandpass', 'notch',
   'speed', 'tempo', 'pitch', 'slide', 'paulstretch',
-  'denoise', 'loudest', 'freqshift', 'freeze', 'crossrow',
+  'denoise', 'freqshift', 'freeze', 'crossrow',
   'pixelsort', 'pull', 'stutter',
   'levels', 'curves', 'hsl', 'balance', 'invert',
 ];
