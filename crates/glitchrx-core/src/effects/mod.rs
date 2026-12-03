@@ -664,6 +664,39 @@ mod tests {
         ));
     }
 
+    /// Every choice fits the GUI's segmented control (tabs), so no card
+    /// falls back to a dropdown (Phil, 2026-12-03: Spectral Freeze's frame
+    /// list of six showed as one). The numbers mirror `segmented` in
+    /// `web/src/components/ParamField.svelte`; change both together.
+    #[test]
+    fn every_choice_fits_the_tabs() {
+        const MOST: usize = 5; // options
+        const LETTERS: usize = 28; // all options' letters together
+        // Dropdowns on purpose: Invert's eight modes; the oscillators'
+        // five waves ("inverse-saw" is long) until Phil picks (2026-12-03).
+        const DROPDOWNS: &[&str] = &["invert.mode", "tone.wave", "tremolo.wave", "ringmod.wave"];
+        let mut misfits = Vec::new();
+        for e in REGISTRY {
+            for p in e.params {
+                if DROPDOWNS.contains(&format!("{}.{}", e.id, p.name).as_str()) {
+                    continue;
+                }
+                if let Kind::Choice(options) = p.kind {
+                    let letters: usize = options.iter().map(|o| o.len()).sum();
+                    if options.len() > MOST || letters > LETTERS {
+                        misfits.push(format!(
+                            "{}.{} ({} options, {letters} letters)",
+                            e.id,
+                            p.name,
+                            options.len()
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(misfits.is_empty(), "dropdowns: {}", misfits.join(", "));
+    }
+
     #[test]
     fn registry_ids_are_unique_and_documented() {
         let mut ids: Vec<_> = REGISTRY.iter().map(|e| e.id).collect();
