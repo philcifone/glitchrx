@@ -22,12 +22,12 @@ beta@glitchrx.app.
 
 Spec: `SPEC.md` section 10, "0.5.0". One shared, deterministic FFT
 (D-25's rules), then Filter Curve EQ (reusing the curves editor), Change
-Pitch and Paulstretch, in the Filters group for now; Bass and Treble's
+Pitch and Paulstretch; Bass and Treble's
 preview made to match the export. Then, folded in from 0.5.1 (Phil,
 2026-12-02: "go ham with the rest of the Audacity effects in 0.5.0"):
 Noise Reduction (needs a "noise profile"), Change Tempo and Sliding
-Stretch. See [More Audacity effects](#more-audacity-effects). Check the
-palette groups as they fill.
+Stretch. See [More Audacity effects](#more-audacity-effects). The
+palette groups now follow Audacity's menu (`SPEC.md`).
 
 ## 0.5.1: original effects
 
