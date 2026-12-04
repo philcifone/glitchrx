@@ -2422,3 +2422,66 @@ async fn save_over_writes_the_last_saved_file_the_same_way() {
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
     assert!(glitchrx_core::io::is_project_file(&home.join("work.glrx")));
 }
+
+/// 16 bits (D-97): a 16-bit TIFF says so, a setlist with `depth: 16`
+/// exports TIFF and PNG at 16 bits, exactly as the CLI renders it, and
+/// JPEG at 8; without it, the export is 8-bit as before.
+#[tokio::test]
+async fn sixteen_bit_photos_export_at_sixteen_bits() {
+    let app = app(None, None);
+    let original = fixture("rgb16.tif");
+    let doc = upload(&app, "wide.tif", original.clone()).await;
+    assert_eq!(doc["depth"], 16);
+    let id = doc["id"].as_str().unwrap();
+    let mut recipe = json!({
+        "encoding": "u8",
+        "depth": 16,
+        "steps": [
+            {"effect": "levels", "seed": "1", "params": {"black": "20", "gamma": "1.3"}},
+            {"effect": "echo", "seed": "2", "params": {}}
+        ]
+    });
+    let export = |r: &Value, format: &str| {
+        post_json(
+            &format!("/api/docs/{id}/export"),
+            json!({"recipe": r, "format": format}),
+        )
+    };
+    let img = codec::decode(&original).unwrap();
+    let core = Recipe {
+        depth: glitchrx_core::raster::Depth::Sixteen,
+        steps: vec![
+            Step::new("levels", "black=20,gamma=1.3", 1).unwrap(),
+            Step::new("echo", "", 2).unwrap(),
+        ],
+        ..Recipe::default()
+    };
+    let want = core.render_image(&img).unwrap();
+    let glitchrx_core::raster::Picture::Sixteen(want) = want else {
+        panic!("a 16-bit render");
+    };
+    for format in ["tiff", "png"] {
+        let (s, _, b) = send(&app, export(&recipe, format)).await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        assert_eq!(
+            codec::decode(&b).unwrap().wide.as_ref(),
+            Some(&want),
+            "{format}"
+        );
+    }
+    let (_, _, b) = send(&app, export(&recipe, "jpeg")).await;
+    assert!(codec::decode(&b).unwrap().wide.is_none());
+    // The preview is shown at 8 bits, whatever the depth.
+    let (s, _, b) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/preview"),
+            json!({"recipe": recipe, "max_w": 100, "max_h": 100}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    recipe.as_object_mut().unwrap().remove("depth");
+    let (_, _, b) = send(&app, export(&recipe, "tiff")).await;
+    assert!(codec::decode(&b).unwrap().wide.is_none());
+}

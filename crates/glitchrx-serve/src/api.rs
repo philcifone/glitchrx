@@ -20,12 +20,13 @@ use glitchrx_core::io::{
     WriteError, auto_output, base_stem, project_output, write_output, write_project,
 };
 use glitchrx_core::project::{self, Project};
+use glitchrx_core::raster::{Picture, Sample};
 use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
 
 use crate::browse::{self, BrowseError};
 use crate::dialogs::Dialogs;
-use crate::docs::{Doc, LastSave, Store, random_hex};
+use crate::docs::{Doc, LastSave, Store, View, random_hex};
 use crate::downloads::Downloads;
 use crate::dto::{self, DocDto, RecipeDto};
 use crate::jobs::{self, Job, JobGuard, Jobs};
@@ -703,6 +704,35 @@ impl Crop {
     }
 }
 
+/// The part of a full-resolution canvas a preview shows: `frame` (a crop
+/// of the result, or all of it), or `crop` within it (a zoomed view),
+/// shrunk to fit `max_w` x `max_h` and rounded to 8 bits. At 16 bits the
+/// shrink rounds to exactly what the 8-bit one gives (`Raster::resize`).
+fn show<S: Sample>(
+    full: &Raster<S>,
+    frame: (usize, usize, usize, usize),
+    crop: Option<(usize, usize, usize, usize)>,
+    max_w: usize,
+    max_h: usize,
+) -> Raster {
+    let (fx, fy, fw, fh) = frame;
+    let out = match crop {
+        Some((x, y, w, h)) => full.crop(fx + x, fy + y, w, h).downscale(max_w, max_h),
+        None => {
+            let framed;
+            let full = if (fw, fh) == (full.width, full.height) {
+                full
+            } else {
+                framed = full.crop(fx, fy, fw, fh);
+                &framed
+            };
+            let (w, h) = full.fit(max_w, max_h);
+            full.resize(w, h)
+        }
+    };
+    S::narrow(&out).into_owned()
+}
+
 /// How long a live preview may run before it gives up (SPEC 9.2). Export
 /// has no limit; an exact preview gets longer, since it was asked for.
 pub const PREVIEW_BUDGET: Duration = Duration::from_secs(3);
@@ -721,10 +751,7 @@ async fn preview(
     // The recipe comes with an original request too: its work size decides
     // the canvas, so before and after show the same pixels.
     let framing = req.recipe.to_recipe()?;
-    let (cw, ch) = {
-        let c = doc.canvas(&framing);
-        (c.width, c.height)
-    };
+    let (cw, ch) = doc.canvas(&framing).size();
     // The picture shown: the canvas, or the part a crop of the result
     // frames (D-69). A zoomed crop is a part of that.
     let frame = framing.result_rect(cw, ch).unwrap_or((0, 0, cw, ch));
@@ -752,23 +779,10 @@ async fn preview(
     let exact = req.exact || zoom;
     let budget = st.preview_budget * if exact { 10 } else { 1 };
     // Cut the frame and the crop (if any) from a full-resolution canvas,
-    // then shrink it.
-    let shown = move |full: &Raster| {
-        let (fx, fy, fw, fh) = frame;
-        match crop {
-            Some((x, y, w, h)) => full.crop(fx + x, fy + y, w, h).downscale(max_w, max_h),
-            None => {
-                let framed;
-                let full = if (fw, fh) == (full.width, full.height) {
-                    full
-                } else {
-                    framed = full.crop(fx, fy, fw, fh);
-                    &framed
-                };
-                let (w, h) = full.fit(max_w, max_h);
-                full.resize(w, h)
-            }
-        }
+    // then shrink it, at its depth (rounded to 8 bits to be shown).
+    let shown = move |full: View<'_>| match full {
+        View::Eight(r) => show(r, frame, crop, max_w, max_h),
+        View::Sixteen(r) => show(r, frame, crop, max_w, max_h),
     };
     blocking(move || {
         let t0 = Instant::now();
@@ -776,7 +790,7 @@ async fn preview(
             (Some(r), Some(g)) => {
                 let stop = || !current(&doc, g) || t0.elapsed() > budget;
                 let result = if exact {
-                    doc.render_full(r, &stop).map(|full| shown(&full))
+                    doc.render_full(r, &stop).map(|full| shown(View::of(&full)))
                 } else {
                     doc.preview_framed(r, max_w, max_h, &stop)
                 };
@@ -802,7 +816,7 @@ async fn preview(
                     Err(e) => return Err(e.into()),
                 }
             }
-            _ => shown(&doc.canvas(&framing)),
+            _ => shown(doc.canvas(&framing).view()),
         };
         let jpeg = render::preview_jpeg(&raster, 88).map_err(ApiError::internal)?;
         let ms = t0.elapsed().as_millis();
@@ -1103,17 +1117,16 @@ fn output_bytes(
         j.encoding();
     }
     let full = (doc.image.raster.width, doc.image.raster.height);
-    let raster = recipe.finish(bent.as_ref().clone(), full);
+    // At the setlist's depth: TIFF and PNG keep 16 bits (D-97).
+    let picture = match bent.as_ref() {
+        Picture::Eight(r) => Picture::Eight(recipe.finish(r.clone(), full)),
+        Picture::Sixteen(r) => Picture::Sixteen(recipe.finish(r.clone(), full)),
+    };
     let bytes = if req.project {
-        let preview = project::preview(&raster, doc.image.icc.as_deref())?;
+        let preview = project::preview(&picture.to_8(), doc.image.icc.as_deref())?;
         Project::new(recipe.clone(), &doc.name, &doc.file, Some(preview))?.to_bytes()?
     } else {
-        codec::encode_with(
-            &raster,
-            req.format.into(),
-            doc.image.icc.as_deref(),
-            settings,
-        )?
+        picture.encode_with(req.format.into(), doc.image.icc.as_deref(), settings)?
     };
     // An encode cannot be stopped part way (AVIF's encoder has no way to):
     // one cancelled while it ran is thrown away here, unwritten.
