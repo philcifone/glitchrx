@@ -383,15 +383,18 @@ fn query_token(req: &Request) -> Option<String> {
         .map(|(_, v)| v.to_string())
 }
 
-/// Files that need no token: the web app manifest and its icons. Browsers
-/// fetch a manifest without cookies, and iOS fetches the home-screen icon
-/// on its own, so these must be public. They are static and say nothing
-/// about the photos.
 /// Where download links live: `/api/downloads/{id}/{name}`.
 const DOWNLOAD_PREFIX: &str = "/api/downloads/";
 
+/// Files that need no token: the web app manifest and its icons. Browsers
+/// fetch a manifest without cookies, and iOS fetches the home-screen icon
+/// on its own, so these must be public. Also the heading font of the
+/// sign-in page, which a browser without the token loads too (the app's
+/// own copy sits under a hashed name in `/assets`, behind the token). They
+/// are static and say nothing about the photos.
 const PUBLIC: &[&str] = &[
     "/manifest.webmanifest",
+    "/fonts/young-serif.woff2",
     "/favicon.svg",
     "/icon.svg",
     "/icon-192.png",
@@ -410,9 +413,11 @@ const SIGN_IN: &str = r#"<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark light">
-<title>glitchrx: sign in</title>
+<title>glitchRx: sign in</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/young-serif.woff2" as="font" type="font/woff2" crossorigin>
 <style>
+@font-face{font-family:'Young Serif';font-style:normal;font-weight:400;font-display:swap;src:url(/fonts/young-serif.woff2) format('woff2')}
 :root{--bg:#f4efe0;--card:#fbf7ec;--fg:#3c3836;--dim:#928374;--fill:rgb(60 56 54/.07);--accent:#79740e;--on:#fbf7ec}
 @media (prefers-color-scheme:dark){:root{--bg:#1d2021;--card:#282828;--fg:#ebdbb2;--fill:rgb(235 219 178/.08);--accent:#b8bb26;--on:#1d2021}}
 *{box-sizing:border-box}
@@ -420,7 +425,7 @@ body{margin:0;min-height:100dvh;display:grid;place-items:center;padding:24px;bac
 font:15px/1.4 -apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 main{width:min(360px,100%);background:var(--card);border-radius:14px;padding:24px 20px;text-align:center}
 img{width:64px;height:64px;border-radius:14px}
-h1{font:400 1.4rem Georgia,serif;margin:12px 0 4px}
+h1{font:400 1.4rem 'Young Serif',Georgia,serif;margin:12px 0 4px}
 p{color:var(--dim);margin:0 0 18px;font-size:.9rem}
 code{white-space:nowrap}
 input,button{font:inherit;width:100%;min-height:44px;border:none;border-radius:10px}
@@ -429,7 +434,7 @@ button{margin-top:10px;background:var(--accent);color:var(--on);font-weight:600}
 </style></head>
 <body><main>
 <img src="/apple-touch-icon.png" alt="">
-<h1>glitchrx</h1>
+<h1>glitchRx</h1>
 <p>Paste the access token: the part after <code>?token=</code> in the address <code>glitchrx serve</code> printed.</p>
 <form method="get" action="">
 <input name="token" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" placeholder="Access token" required autofocus>
