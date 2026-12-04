@@ -734,9 +734,10 @@
     opacity: 1;
     pointer-events: auto;
     transition: none;
+    /* Half a second out (Phil, 2026-12-03; was 0.36s). */
     animation:
-      slide-out 0.36s var(--ease-out),
-      fade-in 0.2s ease;
+      slide-out 0.5s var(--ease-out),
+      fade-in 0.26s ease;
   }
 
   @keyframes slide-out {
