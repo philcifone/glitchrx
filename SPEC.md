@@ -1150,6 +1150,203 @@ rest"):
 Next, per `docs/roadmap.md`. To be specified with Phil before work
 starts.
 
+### 0.6.0: 16-bit pictures (draft, 2026-12-04; waiting on Phil's calls)
+
+From `docs/roadmap.md` ("16-bit pictures", "DNG export") and photoRx's
+handoff brief (`~/coding/photoraxia/docs/briefs/glitchrx-16bit.md`).
+photoRx pins `glitchrx-core` at a tag (v0.5.0 today) and runs glitchRx's
+prepared steps one by one between its own, so what the core exposes is
+part of this design. Nothing in photoRx or `rx-develop` changes here.
+
+Size: a big feature. It changes the setlist format (a `depth`) and the
+core's public API, both hard to undo, so the choices below come before
+any code. The questions for Phil are at the end.
+
+**Brief.**
+
+- **Problem.** Every picture is cut to 8 bits per channel on the way in,
+  16-bit TIFFs and PNGs included. Chains of levels and curves band
+  (skies), and an export cannot hand 16 bits on to Lightroom or
+  Photoshop.
+- **Done looks like.** A 16-bit TIFF or PNG goes in and comes out at 16
+  bits, with the photo steps (levels, curves, hsl, balance) worked at
+  full precision, while the glitches look exactly as they do today.
+- **Must keep.** Every existing setlist renders byte for byte as now (the
+  golden hashes do not move); determinism (D-25); photoRx's calls into the
+  core compile unchanged.
+- **Out of scope.** Glitches that see the 16-bit bytes (the "new byte
+  look", later, below); 16-bit JPEG, WebP and AVIF; RAW decoding
+  (photoRx 0.7's shared crate); `.phrx` and photoRx-owned steps (the
+  0.8.0 handoff).
+
+#### The central choice: what the glitches see at 16 bits
+
+- **A. The bytes as they are.** The picture is stored as bytes, two per
+  channel, and every effect reads that stream as today. `s16le` lines up
+  with one color channel, which is a new look. But `u8`, the default,
+  alternates each channel's high and low byte, so every glitch turns
+  into heavy noise. An old setlist would look nothing like itself at 16
+  bits, depth would become an aesthetic choice, and a preview at 8 bits
+  could not stand in for an export at 16. It is the honest "Audacity on
+  a 16-bit TIFF".
+- **B. Samples are channel values.** The encodings are redefined over
+  16-bit channel values (`u8` reads a channel's top byte, and so on). The
+  glitches come out smoother, but every byte-level idea (shifts by bytes,
+  the color rotation of a phase, bitcrush, the companded encodings) needs
+  a second definition. It is a large rewrite, and everything looks
+  slightly different.
+- **C. Glitches in 8 bits, photos in 16 (recommended).** Steps of the
+  Audio, Data and Filter groups (and invert's sample modes) run exactly
+  as today, on an **8-bit view** of the picture: each channel rounded to 8
+  bits, as decoding does now. After a run of such steps, a channel they
+  left alone keeps its 16 bits, and a channel they changed takes its new
+  8-bit value (times 257). Adjust and Pixel steps, and the crop, work on
+  the 16 bits.
+
+  What follows from C:
+  - A setlist of glitches only, rendered at 16 bits and rounded to 8,
+    equals the 8-bit render exactly. This is tested across random
+    setlists. With photo steps the two differ only by rounding.
+  - So depth is about precision, not look. An old setlist looks the same
+    at either depth, and photoRx can preview at 8 and export at 16 (its
+    brief's point 4).
+  - Option A can come later, as an explicit choice, without changing
+    anything C renders.
+
+The rest of this section assumes C.
+
+#### Depth in the setlist
+
+- A new recipe field, `depth = 16`. It defaults to 8, so every existing
+  setlist is 8-bit and renders as now. It is written only when 16, which
+  raises `needed_version` to 11 only then, so 8-bit setlists still open in
+  older builds.
+- Rendering at 16 a photo that has only 8 bits **promotes** it (v x 257,
+  exact). Rendering at 8 a 16-bit photo **reduces** it, as decoding does
+  today (`from16`).
+
+Where a new setlist's depth comes from is Phil's call:
+
+1. **It follows the photo (recommended).** A new setlist on a 16-bit TIFF
+   or PNG gets 16, anything else 8. There is no new control. The status
+   bar says "16-bit", the CLI's `--depth 8|16` overrides, and an existing
+   setlist keeps its own depth.
+2. **A segmented control, 8-bit and 16-bit,** under the photo beside Work
+   size (the same control), defaulting as in 1. This lets a JPEG be
+   promoted for smoother adjustments.
+3. **Always 16 for new setlists.** The simplest rule, but double the
+   memory and slower previews for JPEGs, which gain little.
+
+#### Export
+
+TIFF and PNG are written at the render's depth (16-bit RGB; PNG stores
+its samples big-endian, as the format requires). JPEG, WebP and AVIF are
+reduced to 8 bits, with the same rounding as `from16`. Whether to offer
+an 8-bit TIFF or PNG of a 16-bit render is open; recommended: not until
+someone asks.
+
+#### The core's API (photoRx's brief, points 1, 2, 5 and 6)
+
+All of it is additive, and existing calls compile unchanged:
+
+- `Raster` becomes `Raster<S = u8>` over a sample type (`u8` or `u16`),
+  with `Raster16 = Raster<u16>`. The 8-bit form, `Raster::new` and the
+  `bytes` field stay as they are. At 16 bits, `bytes` holds native `u16`
+  samples: R, G, B interleaved, pixels left to right, rows top to bottom,
+  no padding. Conversions `to_16` (x 257) and `to_8` (rounded) go both
+  ways.
+- `Prepared::apply`, `mask::composite`, `codec::encode_with` and
+  `Recipe::canvas`, `finish` and `render` become generic over the sample
+  type. An 8-bit call compiles as before; photoRx passes a `&mut [u16]`
+  to run a step at 16 bits.
+- `Units` gains no field, because photoRx builds it as a struct literal.
+  Sizes and windows are measured in the 8-bit geometry at both depths,
+  which is also what keeps the glitches identical. `EncodeSettings` is
+  left alone for the same reason: the output depth follows the raster.
+- The samples are native `u16` rather than bytes: arithmetic in the photo
+  steps, and no byte-order question. If option A ever comes, its byte
+  stream is defined as little-endian and built explicitly, so it is the
+  same on every machine.
+- The CHANGELOG gets a "For code using glitchrx-core" list. No breaking
+  change is expected for photoRx's current calls; any type-inference edge
+  case found while building is listed there.
+
+#### Inside
+
+- **Decoders** keep 16 bits for 16-bit TIFFs and PNGs (gray becomes RGB,
+  alpha is dropped, CMYK as now). JPEG and 8-bit TIFFs and PNGs stay 8.
+- **Adjust.** The per-channel tables grow from 256 entries to 65,536,
+  each worked out from the continuous input v / 257 on the 0 to 255
+  scale. The parameters (black and white points 0 to 255, curve points)
+  mean the same at both depths, so no parameter or format changes.
+- **Pixel sort** takes its sort key (brightness) from the 8-bit view, so
+  the same pixels move at both depths; the pixels it moves keep their 16
+  bits. **Pull** moves 16-bit pixels, with its smooth sampling at full
+  precision. **Invert's color modes** work at 16.
+- **Masks** that read the picture (brightness, color range) read the
+  8-bit view, so a mask is identical at both depths. Blending (opacity,
+  mask) happens at 16 bits for photo steps. For a run of glitch steps it
+  happens in the 8-bit view, as part of the glitch.
+- **Previews.** Measure first. If 16 bits is too slow while a slider
+  moves, the live preview runs at 8 (allowed under C, since the glitches
+  are identical) and the settled preview at the setlist's depth.
+- **Memory.** A 24 MP picture is 144 MB at 16 bits, so the server's
+  caches double. `MAX_PIXELS` may need a lower value at 16 bits. Measure.
+
+#### Tests
+
+- The 8-bit golden hashes do not change: this proves old setlists still
+  look the same.
+- A 16-bit golden hash per effect.
+- A property test: random glitch-only setlists rendered at 16 and rounded
+  to 8 equal the 8-bit render.
+- 16-bit TIFFs and PNGs round-trip through the decoders and encoders
+  sample for sample.
+- Photo steps at 16 bits stay within rounding of 8.
+
+#### DNG export (in 0.6.0, or a release of its own: Phil's call)
+
+- **What it writes.** A linear DNG: the 16-bit render with the sRGB curve
+  taken off (`dsp::pow`, so it stays deterministic), photometric
+  interpretation `LinearRaw`, the DNG version tags, a color matrix for
+  sRGB (D65) and a neutral white balance.
+- **How it is checked.** In Lightroom and with Adobe's DNG validator.
+- **Sharing it.** photoRx 0.7 wants a DNG writer too, for raw sensor data
+  from a RAF, and its brief asks for one writer, shared. Recommended:
+  build it as a module whose tag plumbing is separate from what it
+  writes, and move it to a crate both apps depend on when photoRx needs
+  it. Where that crate lives is Phil's call.
+
+#### Slices
+
+Each slice is its own commits, tried on the LAN server before the next:
+
+1. **The 16-bit pipeline.** `Raster<S>`, decoders at 16, `depth` in the
+   setlist, 16-bit TIFF and PNG out, glitches through the 8-bit view,
+   and adjust, pixel effects and masks at 16. Gate: the 8-bit goldens
+   unchanged and the property test green. Most of the work.
+2. **Speed and memory** measured at 24 MP; decide on 8-bit live
+   previews; size the server's caches.
+3. **The GUI:** depth as chosen above, the status bar, Export's notes.
+4. **DNG**, if it is in 0.6.0.
+
+Effort: large, as the roadmap says, most of it in slice 1.
+
+#### Later, not 0.6.0
+
+- **The new byte look:** option A, as an explicit choice per setlist or
+  per step.
+- **An unsigned 16-bit encoding.** Audacity has none. `s16le` on 16-bit
+  pixels behaves as `s8` does on 8-bit ones: it clips at mid-brightness
+  and inverts the highlights.
+
+#### Questions for Phil
+
+1. What the glitches see at 16 bits: A, B or C. Recommended: C.
+2. Where a new setlist's depth comes from: 1, 2 or 3. Recommended: 1.
+3. An 8-bit TIFF or PNG from a 16-bit render. Recommended: not yet.
+4. DNG in 0.6.0 or on its own, and where a shared DNG writer lives.
+
 ### Parked
 
 Ideas not yet scheduled, and the longer-term plans (RAW import, the macOS build, public hosting), live in `docs/roadmap.md`.

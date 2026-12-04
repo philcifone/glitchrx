@@ -241,6 +241,17 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Picker groups vs effect groups.** The groups in the add menu (Audio, Modulation, Data, EQ, Filters, Tempo, Spectral, Pixel, Photo) are display only; each effect also has a group on the server (audio, data, filter, pixel, adjust) that decides how it reads the picture. Photo is the server's "adjust".
 - **Display-only change.** A change to how something is shown, with no effect on results, recipes or saved projects.
 
+## 16-bit pictures (0.6.0, draft)
+
+- **Bit depth.** How many bits each color channel of a pixel has: 8 (256 levels, what glitchRx uses today) or 16 (65,536 levels, what Lightroom, Photoshop and scanners often write in TIFFs). Phil's "16-bit pictures" means 16 bits per channel, 48 per pixel; "48-bit color" is the same thing counted per pixel.
+- **Banding (posterization).** Visible steps in a smooth gradient, such as a sky, when too few levels are left after several edits. More bits mean more levels to spare.
+- **Promote, reduce.** Widening an 8-bit value to 16 bits (v x 257, so 255 becomes 65,535 exactly) and narrowing a 16-bit one to 8 (rounded, v x 255 / 65,535). Also called up-converting and down-converting, or quantizing for the narrowing.
+- **8-bit view.** In the 0.6.0 draft, the picture rounded to 8 bits per channel for the glitch steps to work on, so they look exactly as they do at 8 bits.
+- **Sample type, generic.** `Raster<S>`: one raster type written once for any sample type `S` (`u8` or `u16`), rather than two copies of the code. A *default type parameter* (`S = u8`) keeps plain `Raster` meaning the 8-bit one, so code written before still compiles.
+- **Source-compatible.** A change after which code that used the library compiles unchanged, even if the library's own types changed shape. Adding a field to a struct breaks it for anyone who builds that struct as a literal (photoRx builds `Units` and `EncodeSettings` that way).
+- **Endianness (byte order).** Which byte of a 16-bit number comes first: little-endian (low byte first, as `s16le`, x86 and ARM) or big-endian (high first, as PNG stores 16-bit samples). Native means whatever the machine uses.
+- **Linear DNG.** A DNG holding finished RGB pixels rather than a sensor's mosaic, with the brightness curve taken off (*linear*: values proportional to light). Its photometric interpretation tag says `LinearRaw`. Raw editors treat it as a raw file.
+
 ## Speed (0.4.2 phase 3)
 
 - **Benchmark.** A program that times the same work on the same input every run, so results compare across versions and machines. glitchRx's is `crates/glitchrx-core/tests/speed.rs`, an ignored test (it takes minutes, so the gate skips it).

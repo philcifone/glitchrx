@@ -153,6 +153,10 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
 
 Big enough for a minor version of its own, with DNG export alongside. See
 [16-bit pictures](#16-bit-pictures) and [DNG export](#dng-export).
+Drafted 2026-12-04 in `SPEC.md` section 10, "0.6.0", with photoRx's
+handoff brief (it runs glitchRx's steps at a pinned tag); waiting on
+Phil's calls there. The recommendation: glitches keep working in 8 bits,
+exactly as now, while the photo steps, the crop and the exports get 16.
 
 ## With public mode
 
