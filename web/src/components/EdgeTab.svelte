@@ -14,7 +14,7 @@
   // moved to <body> (a portal): the jam panel clips what it holds and is a
   // stacking layer of its own, and the scrim and columns must cover the
   // whole screen.
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { Spring, prefersReducedMotion } from 'svelte/motion';
   import { MediaQuery } from 'svelte/reactivity';
   import Plus from '@lucide/svelte/icons/plus';
@@ -181,11 +181,33 @@
     rowY = r.top + r.height / 2;
   }
 
+  // Fades at the row's ends where it scrolls on (Phil, 2026-12-03): a
+  // hint that there is more, as iOS lists do. Worked out from the scroll
+  // position. The row runs right to left (row-reverse), so its scroll
+  // starts at the right: scrollLeft is 0 there and negative leftwards.
+  let strip = $state<HTMLDivElement>();
+  let moreLeft = $state(false);
+  let moreRight = $state(false);
+
+  function fades() {
+    if (!strip) return;
+    const far = strip.scrollWidth - strip.clientWidth;
+    const at = Math.abs(strip.scrollLeft);
+    moreRight = at > 1;
+    moreLeft = at < far - 1;
+  }
+
   function pickGroup(id: string) {
     picked = picked === id ? null : id;
     if (picked) {
       listed = picked;
       placeRow();
+      // The new list is laid out on the next tick; start at its first
+      // effect, by the button.
+      tick().then(() => {
+        if (strip) strip.scrollLeft = 0;
+        fades();
+      });
     }
   }
 
@@ -301,17 +323,19 @@
       aria-label="{listedGroup?.label ?? ''} effects"
       inert={!edgeTab.open || picked === null}
     >
-      {#if listedGroup}
-        {#key listed}
-          {#each listedGroup.effects as e (e.id)}
-            {@const Icon = iconFor(e.id)}
-            <button class="it" onclick={() => pickEffect(e.id)} title={e.summary} disabled={!app.config}>
-              <Icon size={22} strokeWidth={1.75} />
-              <span>{e.id}</span>
-            </button>
-          {/each}
-        {/key}
-      {/if}
+      <div class="strip" class:more-left={moreLeft} class:more-right={moreRight} bind:this={strip} onscroll={fades}>
+        {#if listedGroup}
+          {#key listed}
+            {#each listedGroup.effects as e (e.id)}
+              {@const Icon = iconFor(e.id)}
+              <button class="it" onclick={() => pickEffect(e.id)} title={e.summary} disabled={!app.config}>
+                <Icon size={22} strokeWidth={1.75} />
+                <span>{e.id}</span>
+              </button>
+            {/each}
+          {/key}
+        {/if}
+      </div>
     </nav>
 
     <nav class="col groups" aria-label="Effect groups" inert={!edgeTab.open} onscroll={placeRow}>
@@ -622,25 +646,55 @@
     position: absolute;
     top: clamp(96px, var(--row-y), calc(100% - var(--foot) - 40px));
     right: calc(var(--tab-w) + 8px + var(--col-w) + 8px);
-    max-width: calc(100% - var(--tab-w) - var(--col-w) - 28px);
-    padding: 6px;
-    border-radius: 22px;
+    /* Out to 6px from the screen's left edge. With 50px buttons, five fit
+       on a 390px-wide phone (an iPhone 13); longer rows scroll. */
+    max-width: calc(100% - var(--tab-w) - var(--col-w) - 22px);
+    padding: 4px;
+    border-radius: 20px;
     background: color-mix(in srgb, var(--card) 86%, transparent);
     backdrop-filter: saturate(180%) blur(22px);
     box-shadow:
       0 2px 6px rgb(0 0 0 / 0.12),
       0 12px 32px rgb(0 0 0 / 0.2);
+  }
+
+  /* The scrolling part, inside the glass so the glass's own edges stay
+     crisp while the buttons fade at the ends. */
+  .strip {
     display: flex;
     flex-direction: row-reverse;
-    gap: 2px;
     overflow-x: auto;
     overflow-y: hidden;
     overscroll-behavior: contain;
     scrollbar-width: none;
+    border-radius: 16px;
+    --fade-l: 0px;
+    --fade-r: 0px;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-l),
+      #000 calc(100% - var(--fade-r)),
+      transparent
+    );
+  }
+
+  .strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .strip.more-left {
+    --fade-l: 22px;
+  }
+
+  .strip.more-right {
+    --fade-r: 22px;
   }
 
   .row .it {
-    width: 60px;
+    width: 50px;
+    padding-inline: 1px;
+    font-size: 0.62rem;
   }
 
   .effects {
