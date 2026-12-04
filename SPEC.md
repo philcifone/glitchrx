@@ -182,7 +182,7 @@ Removed from the live tree (tag `archive/jpeg-bytes`): `formats/jpeg.rs`, `resta
 | PNG | must | must | 8- and 16-bit in; 16-bit is reduced to 8-bit (should: round, not truncate). Alpha is dropped. |
 | TIFF | must | must (default) | Uncompressed, LZW and Deflate in; uncompressed RGB out, for Photoshop. 16-bit in is reduced to 8-bit. |
 | WebP, AVIF | later | later | Decode to raster; AVIF behind a feature flag (dav1d). |
-| DNG / camera RAW | later | no | rawler, demosaiced to 8-bit RGB. iPhone ProRAW (JPEG XL inside) to be verified. |
+| DNG / camera RAW | 0.7.0 | no | RAF, CR2 and DNG through photoRx's shared crate (D-48; `rawler` first), developed to 16-bit RGB. iPhone ProRAW (JPEG XL inside) to be verified. |
 
 - Grayscale and CMYK inputs are converted to RGB.
 - **Orientation:** must. A portrait photo shot sideways is bent upright, so "rows" are what Phil sees.
@@ -1359,6 +1359,15 @@ Effort: large, as the roadmap says, most of it in slice 1.
 - **An unsigned 16-bit encoding.** Audacity has none. `s16le` on 16-bit
   pixels behaves as `s8` does on 8-bit ones: it clips at mid-brightness
   and inverts the highlights.
+
+### 0.7.0: RAW and DNG (waiting on photoRx 0.7.0)
+
+Phil, 2026-12-04: edit CR2, RAF and DNG files, and export DNG, in both
+apps. photoRx builds the shared crate first (its D-48, SPEC 15.9);
+glitchRx's needs are in `docs/briefs/photorx-raw.md`. This section is
+written once photoRx tags it: the crate's answers to the brief, then an
+options round for anything Phil sees, then slices. The linear DNG
+export planned above (under 0.6.0) is part of it.
 
 ### Parked
 

@@ -57,12 +57,19 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.7.0: DNG export
+## 0.7.0: RAW and DNG
 
-Right after 0.6.0, which it needs (D-97): a linear DNG of the 16-bit
-render. See [DNG export](#dng-export) and `SPEC.md` section 10, "0.6.0".
-photoRx 0.7 wants a DNG writer too; build it so it can move to a crate
-both apps share.
+Phil, 2026-12-04: "I want to be able to edit .cr2s and .rafs and .dngs
+and also export .dngs", in both apps. Under photoRx's D-48, RAW decoding
+and the DNG writer are one shared crate built in photoRx's workspace
+(photoRx 0.7.0, `rawler` first); glitchRx takes it up here, after
+photoRx tags it. What glitchRx needs from it:
+`docs/briefs/photorx-raw.md`.
+
+- **Open RAF, CR2 and DNG** as 16-bit pictures (0.6.0's pipeline, D-97).
+- **Export DNG:** a linear DNG of the 16-bit render. See
+  [DNG export](#dng-export).
+- Develop controls, if any, through an options round.
 
 ## 0.8.0: groups of jams, and freezing
 
@@ -489,7 +496,8 @@ details before the first one goes.
 
 ### RAW import
 
-Put off until well after sharing (Phil, 2026-11-23). There are dozens of
+Now planned as 0.7.0, with photoRx (Phil, 2026-12-04); the notes below
+are from when it was put off (2026-11-23). There are dozens of
 camera raw formats, and turning sensor data into a picture needs
 demosaicing, white balance, color profiles and a tone curve: a raw
 developer in its own right. Converting to DNG first does not remove that
