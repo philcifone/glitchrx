@@ -458,8 +458,10 @@
     transition: background 0.32s ease;
   }
 
+  /* Darker since the effects row (Phil, 2026-12-03): the glass bars
+     stand out from the page behind. */
   .open .scrim {
-    background: rgb(0 0 0 / 0.24);
+    background: rgb(0 0 0 / 0.42);
     pointer-events: auto;
   }
 
@@ -625,7 +627,12 @@
   }
 
   /* The groups: just left of the tab, in from past the edge, behind it. */
+  /* As much room under the last group as the title takes above the
+     first, so a row out of either end meets the column's straight side,
+     clear of its rounded corners (Phil, 2026-12-03). The groups give two
+     pixels each to keep the column no taller than before. */
   .groups {
+    padding-bottom: 24px;
     right: calc(var(--tab-w) + 8px);
     z-index: 2;
     transform: translateX(calc(100% + var(--tab-w) + 40px));
@@ -707,33 +714,37 @@
     overflow: visible;
   }
 
-  /* Out of the column: the row is uncovered from its right edge leftwards
-     (a clip) while it slides a little the same way, so it seems to come
-     out of the column rather than appear beside it. It plays on each
-     group picked (the row is rebuilt then); closing runs it back. */
+  /* Out of the column, whole (Phil, 2026-12-03: the bar slides out as
+     it is, not unrolled): it moves its full width leftwards from where
+     the column covers it. A clip that recedes as fast as the row moves
+     keeps the column's edge the boundary, so nothing shows to its right
+     on the way; the clip stands 40px off the other sides to leave the
+     shadow. Played on each group picked (the row is rebuilt then);
+     closing slides it back in. */
   .effects {
     z-index: 1;
-    transform: translate(24px, -50%);
-    clip-path: inset(0 0 0 100%);
+    transform: translate(100%, -50%);
+    clip-path: inset(-40px 100% -40px -40px);
     opacity: 0;
     transition:
-      transform 0.22s var(--ease-in),
-      clip-path 0.22s var(--ease-in),
-      opacity 0.18s ease 0.04s;
+      transform 0.24s var(--ease-in),
+      clip-path 0.24s var(--ease-in),
+      opacity 0s linear 0.24s;
   }
 
   .open.picked .effects {
     transform: translate(0, -50%);
-    clip-path: inset(0);
+    clip-path: inset(-40px 0 -40px -40px);
     opacity: 1;
     pointer-events: auto;
-    animation: slide-out 0.34s var(--ease-out);
+    transition: none;
+    animation: slide-out 0.36s var(--ease-out);
   }
 
   @keyframes slide-out {
     from {
-      transform: translate(24px, -50%);
-      clip-path: inset(0 0 0 100%);
+      transform: translate(100%, -50%);
+      clip-path: inset(-40px 100% -40px -40px);
     }
   }
 
@@ -774,6 +785,10 @@
   /* The group picked: tinted; the others fade back. */
   .it.on {
     background: var(--accent-soft);
+  }
+
+  .groups .it {
+    padding-block: 8px 6px;
   }
 
   .picked .groups .it:not(.on) {
