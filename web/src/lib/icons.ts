@@ -35,7 +35,6 @@ import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
 import RadioTower from '@lucide/svelte/icons/radio-tower';
 import Magnet from '@lucide/svelte/icons/magnet';
 import Ghost from '@lucide/svelte/icons/ghost';
-import Zap from '@lucide/svelte/icons/zap';
 import Snowflake from '@lucide/svelte/icons/snowflake';
 import BetweenHorizontalStart from '@lucide/svelte/icons/between-horizontal-start';
 import Guitar from '@lucide/svelte/icons/guitar';
@@ -134,12 +133,12 @@ export const iconFor = (effect: string): IconComponent => ICONS[effect] ?? Spark
 // and zeros for data, two overlapping circles for filters (what passes
 // where they meet), a grid for pixels, and the contrast disc for adjust
 // (the Photo group). 0.5.0's groups (Phil, 2026-12-03): a drawn curve for
-// EQ, a metronome for Tempo, a ghost for Spectral; then, provisional, the
-// sound lines carried over to Delay (Audio's, before) and a spark for
-// Distortion.
+// EQ, a metronome for Tempo, a ghost for Spectral; the sound lines carried
+// over to Delay (Audio's, before), and distort's own shell for Distortion
+// (Phil, 2026-12-04).
 const GROUP_ICONS: Record<string, IconComponent> = {
   audio: AudioLines,
-  distortion: Zap,
+  distortion: Shell,
   modulation: ChartBellCurve,
   data: Binary,
   eq: ChartSpline,
