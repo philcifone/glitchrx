@@ -20,16 +20,6 @@ runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
 
-## 0.6.0: 16-bit pictures
-
-Started 2026-12-04, ahead of the releases below (Phil: "I really want to
-do 0.6 as soon as possible"); they moved back a number each. Spec:
-`SPEC.md` section 10, "0.6.0", and D-97: glitches keep working in 8 bits,
-exactly as now, while the photo steps, the crop and TIFF and PNG exports
-get 16. Old setlists look the same. Written with photoRx's handoff brief
-(it runs glitchRx's steps at a pinned tag). See
-[16-bit pictures](#16-bit-pictures).
-
 ## 0.6.1: ready for beta testers
 
 The first tester (2026-12-02) is hosted by Phil from 0.4.2: their own
@@ -264,8 +254,8 @@ code (Phil, 2026-11-27). Built 2026-11-29:
 
 ### 16-bit pictures
 
-**Phil wants this** (2026-11-26). Scheduled as 0.6 (2026-11-30), started
-2026-12-04 (D-97).
+**Shipped in 0.6.0** (2026-12-04, D-97). Kept for the background; the
+release itself is in `CHANGELOG.md` and `SPEC.md` section 10.
 
 **What it is.** Today every picture is 8 bits per color channel (256
 levels) inside the tool. 16-bit TIFFs and PNGs already open, but they are

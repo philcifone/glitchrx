@@ -179,8 +179,8 @@ Removed from the live tree (tag `archive/jpeg-bytes`): `formats/jpeg.rs`, `resta
 | Format | In | Out | Notes |
 | --- | --- | --- | --- |
 | JPEG | must | must | libjpeg-turbo. Output quality 95, 4:4:4. |
-| PNG | must | must | 8- and 16-bit in; 16-bit is reduced to 8-bit (should: round, not truncate). Alpha is dropped. |
-| TIFF | must | must (default) | Uncompressed, LZW and Deflate in; uncompressed RGB out, for Photoshop. 16-bit in is reduced to 8-bit. |
+| PNG | must | must | 8- and 16-bit in and out (0.6.0, D-97: a 16-bit PNG keeps its 16 bits). Alpha is dropped. |
+| TIFF | must | must (default) | Uncompressed, LZW and Deflate in; uncompressed RGB out, for Photoshop. 8- and 16-bit in and out (0.6.0, D-97). |
 | WebP, AVIF | later | later | Decode to raster; AVIF behind a feature flag (dav1d). |
 | DNG / camera RAW | 0.7.0 | no | RAF, CR2 and DNG through photoRx's shared crate (D-48; `rawler` first), developed to 16-bit RGB. iPhone ProRAW (JPEG XL inside) to be verified. |
 
@@ -1146,7 +1146,7 @@ rest"):
   per channel (`Window::filter`): 501 ms mono, 198 RGB, 4K 204, preview
   35. At `size=1rows` it is the idea list's row resonance. Icon a guitar.
 
-### 0.6.0: 16-bit pictures (planned with Phil, 2026-12-04; D-97)
+### 0.6.0: 16-bit pictures (planned with Phil, 2026-12-04; D-97; released 2026-12-04)
 
 From `docs/roadmap.md` ("16-bit pictures", "DNG export") and photoRx's
 handoff brief (`~/coding/photoraxia/docs/briefs/glitchrx-16bit.md`).
