@@ -133,6 +133,60 @@ fn every_input_format_is_read() {
     }
 }
 
+/// 16 bits (D-97): a 16-bit TIFF stays 16-bit through effect flags, the
+/// saved setlist says so, `--depth 8` gives an 8-bit file, and an 8-bit
+/// JPEG stays 8 unless asked.
+#[test]
+fn sixteen_bit_photos_stay_sixteen_bits() {
+    let d = workdir();
+    let fixtures = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures");
+    fs::copy(fixtures.join("rgb16.tif"), d.path().join("wide.tif")).unwrap();
+    let wide = |name: &str| {
+        codec::decode(&fs::read(d.path().join(name)).unwrap())
+            .unwrap()
+            .wide
+            .is_some()
+    };
+    let o = run(
+        d.path(),
+        &[
+            "--levels",
+            "black=20",
+            "wide.tif",
+            "-o",
+            "a.tif",
+            "--save-setlist",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert!(wide("a.tif"));
+    let setlist = fs::read_to_string(d.path().join("a.setlist.toml")).unwrap();
+    assert!(setlist.contains("depth = 16"), "{setlist}");
+    let o = run(
+        d.path(),
+        &["--setlist", "a.setlist.toml", "wide.tif", "-o", "b.png"],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert!(wide("b.png"));
+    let o = run(
+        d.path(),
+        &["--levels", "--depth", "8", "wide.tif", "-o", "c.tif"],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert!(!wide("c.tif"));
+    let o = run(d.path(), &["--levels", "photo.jpg", "-o", "d.png"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert!(!wide("d.png"));
+    let o = run(
+        d.path(),
+        &["--levels", "--depth", "16", "photo.jpg", "-o", "e.png"],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert!(wide("e.png"));
+    let o = run(d.path(), &["--levels", "--depth", "12", "photo.jpg"]);
+    assert_eq!(code(&o), 2);
+}
+
 #[test]
 fn existing_output_is_refused_without_force() {
     let d = workdir();

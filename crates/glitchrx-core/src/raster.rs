@@ -1,20 +1,278 @@
-//! The raster: a decoded image as raw bytes, the thing every effect edits.
+//! The raster: a decoded image as raw samples, the thing every effect edits.
 //!
-//! Layout: 8-bit R, G, B for each pixel, pixels left to right, rows top to
-//! bottom, no padding. This is exactly what an uncompressed RGB TIFF stores,
-//! which is what Audacity saw when Phil imported TIFFs as raw audio.
+//! Layout: R, G, B for each pixel, pixels left to right, rows top to
+//! bottom, no padding. At 8 bits each sample is a byte, exactly what an
+//! uncompressed RGB TIFF stores, which is what Audacity saw when Phil
+//! imported TIFFs as raw audio.
+//!
+//! At 16 bits (0.6.0, D-97) each sample is a native `u16` in the same
+//! order, one per channel, so sample `i` of a 16-bit raster is the same
+//! channel of the same pixel as byte `i` of an 8-bit one. Sizes and
+//! windows are measured in that shared geometry at both depths.
 
-/// An 8-bit RGB image.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Raster {
-    pub width: usize,
-    pub height: usize,
-    /// `width * height * 3` bytes.
-    pub bytes: Vec<u8>,
+use std::fmt::Debug;
+
+use rayon::prelude::*;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+
+/// One color channel's value: `u8` (8 bits) or `u16` (16 bits).
+///
+/// Sealed in practice: the engine is written for exactly these two, and
+/// each knows how to become the other.
+pub trait Sample: Copy + Default + PartialEq + Eq + Debug + Send + Sync + 'static {
+    /// Bits per sample: 8 or 16.
+    const BITS: u32;
+    /// The brightest value: 255 or 65,535.
+    const MAX: u32;
+    fn to_u32(self) -> u32;
+    /// From `0..=MAX` (the caller keeps it in range).
+    fn from_u32(v: u32) -> Self;
+    /// This value at 8 bits, rounded as decoding a 16-bit file always has
+    /// (see [`reduce`]).
+    fn to_8(self) -> u8;
+    /// An 8-bit value at this depth: itself, or times 257 (exact: 255
+    /// becomes 65,535).
+    fn from_8(v: u8) -> Self;
+
+    /// 0..1, for the photo steps' arithmetic.
+    #[inline]
+    fn unit(self) -> f64 {
+        self.to_u32() as f64 / Self::MAX as f64
+    }
+
+    /// From 0..1, rounding half up and clamping. At 8 bits this is the
+    /// adjustments' `to_byte`, unchanged.
+    #[inline]
+    fn of_unit(v: f64) -> Self {
+        Self::from_u32((v.clamp(0.0, 1.0) * Self::MAX as f64 + 0.5) as u32)
+    }
+
+    /// The raster as 8 bits: borrowed when it already is.
+    fn narrow(r: &Raster<Self>) -> std::borrow::Cow<'_, Raster<u8>>;
+    /// The raster as 16 bits, if it is.
+    fn wide(r: &Raster<Self>) -> Option<&Raster<u16>>;
+    /// The samples as what they are, for code that works differently at
+    /// each depth.
+    fn view(s: &mut [Self]) -> Samples<'_>;
 }
 
-impl Raster {
+/// Samples of one depth or the other (see [`Sample::view`]).
+pub enum Samples<'a> {
+    Eight(&'a mut [u8]),
+    Sixteen(&'a mut [u16]),
+}
+
+impl Sample for u8 {
+    const BITS: u32 = 8;
+    const MAX: u32 = 255;
+    #[inline]
+    fn to_u32(self) -> u32 {
+        self as u32
+    }
+    #[inline]
+    fn from_u32(v: u32) -> u8 {
+        v as u8
+    }
+    #[inline]
+    fn to_8(self) -> u8 {
+        self
+    }
+    #[inline]
+    fn from_8(v: u8) -> u8 {
+        v
+    }
+    fn narrow(r: &Raster<u8>) -> std::borrow::Cow<'_, Raster<u8>> {
+        std::borrow::Cow::Borrowed(r)
+    }
+    fn wide(_: &Raster<u8>) -> Option<&Raster<u16>> {
+        None
+    }
+    fn view(s: &mut [u8]) -> Samples<'_> {
+        Samples::Eight(s)
+    }
+}
+
+impl Sample for u16 {
+    const BITS: u32 = 16;
+    const MAX: u32 = 65_535;
+    #[inline]
+    fn to_u32(self) -> u32 {
+        self as u32
+    }
+    #[inline]
+    fn from_u32(v: u32) -> u16 {
+        v as u16
+    }
+    #[inline]
+    fn to_8(self) -> u8 {
+        reduce(self)
+    }
+    #[inline]
+    fn from_8(v: u8) -> u16 {
+        v as u16 * 257
+    }
+    fn narrow(r: &Raster<u16>) -> std::borrow::Cow<'_, Raster<u8>> {
+        std::borrow::Cow::Owned(r.to_8())
+    }
+    fn wide(r: &Raster<u16>) -> Option<&Raster<u16>> {
+        Some(r)
+    }
+    fn view(s: &mut [u16]) -> Samples<'_> {
+        Samples::Sixteen(s)
+    }
+}
+
+/// 16 bits to 8, rounded (not truncated): `round(v * 255 / 65535)`. What
+/// decoding a 16-bit file has always done, so a 16-bit picture's 8-bit
+/// view is exactly what earlier versions worked on.
+#[inline]
+pub fn reduce(v: u16) -> u8 {
+    ((v as u32 * 255 + 32767) / 65535) as u8
+}
+
+/// Every sample at 8 bits ([`Sample::to_8`]), over the cores.
+pub fn to_8<S: Sample>(s: &[S]) -> Vec<u8> {
+    s.par_iter().map(|v| v.to_8()).collect()
+}
+
+/// How many bits each channel has while a setlist runs (D-97). A setlist
+/// says `depth = 16` for 16; without it, 8.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Depth {
+    #[default]
+    Eight,
+    Sixteen,
+}
+
+impl Depth {
+    pub fn bits(self) -> u32 {
+        match self {
+            Depth::Eight => 8,
+            Depth::Sixteen => 16,
+        }
+    }
+
+    pub fn from_bits(bits: u32) -> Option<Depth> {
+        match bits {
+            8 => Some(Depth::Eight),
+            16 => Some(Depth::Sixteen),
+            _ => None,
+        }
+    }
+
+    pub fn is_eight(&self) -> bool {
+        *self == Depth::Eight
+    }
+}
+
+impl Serialize for Depth {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_u32(self.bits())
+    }
+}
+
+impl<'de> Deserialize<'de> for Depth {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Depth, D::Error> {
+        let bits = u32::deserialize(d)?;
+        Depth::from_bits(bits)
+            .ok_or_else(|| serde::de::Error::custom(format!("depth must be 8 or 16, not {bits}")))
+    }
+}
+
+/// A picture of either depth, as a setlist's render gives it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Picture {
+    Eight(Raster),
+    Sixteen(Raster16),
+}
+
+impl Picture {
+    pub fn depth(&self) -> Depth {
+        match self {
+            Picture::Eight(_) => Depth::Eight,
+            Picture::Sixteen(_) => Depth::Sixteen,
+        }
+    }
+
+    pub fn size(&self) -> (usize, usize) {
+        match self {
+            Picture::Eight(r) => (r.width, r.height),
+            Picture::Sixteen(r) => (r.width, r.height),
+        }
+    }
+
+    /// At 8 bits: itself, or rounded.
+    pub fn to_8(&self) -> std::borrow::Cow<'_, Raster> {
+        match self {
+            Picture::Eight(r) => std::borrow::Cow::Borrowed(r),
+            Picture::Sixteen(r) => std::borrow::Cow::Owned(r.to_8()),
+        }
+    }
+
+    /// Encoded as `format` (see `codec::encode_with`: TIFF and PNG keep 16
+    /// bits).
+    pub fn encode_with(
+        &self,
+        format: crate::codec::Format,
+        icc: Option<&[u8]>,
+        settings: &crate::codec::EncodeSettings,
+    ) -> crate::error::Result<Vec<u8>> {
+        match self {
+            Picture::Eight(r) => crate::codec::encode_with(r, format, icc, settings),
+            Picture::Sixteen(r) => crate::codec::encode_with(r, format, icc, settings),
+        }
+    }
+}
+
+/// An RGB image, 8 bits per channel unless said otherwise.
+///
+/// `Raster` alone is the 8-bit one, as it always was; [`Raster16`] holds
+/// 16 bits. The field keeps its old name, `bytes`, so code written for
+/// 8 bits still compiles; at 16 bits it holds `u16` samples.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Raster<S = u8> {
+    pub width: usize,
+    pub height: usize,
+    /// `width * height * 3` samples.
+    pub bytes: Vec<S>,
+}
+
+/// A 16-bit RGB image (see [`Raster`]).
+pub type Raster16 = Raster<u16>;
+
+impl Raster<u8> {
+    /// An 8-bit raster. Only for 8 bits, so `Raster::new(w, h, vec![0;
+    /// n])` still knows its type, as before 0.6.0 (`HashMap::new` does the
+    /// same); [`Raster::from_samples`] takes either depth.
     pub fn new(width: usize, height: usize, bytes: Vec<u8>) -> Raster {
+        Raster::from_samples(width, height, bytes)
+    }
+
+    /// This picture at 16 bits: each value times 257, exactly.
+    pub fn to_16(&self) -> Raster16 {
+        Raster::from_samples(
+            self.width,
+            self.height,
+            self.bytes.par_iter().map(|&v| u16::from_8(v)).collect(),
+        )
+    }
+}
+
+impl Raster<u16> {
+    /// This picture at 8 bits, rounded ([`reduce`]).
+    pub fn to_8(&self) -> Raster {
+        Raster::new(self.width, self.height, to_8(&self.bytes))
+    }
+
+    /// A 16-bit raster (see [`Raster::from_samples`]).
+    pub fn new16(width: usize, height: usize, samples: Vec<u16>) -> Raster16 {
+        Raster::from_samples(width, height, samples)
+    }
+}
+
+impl<S: Sample> Raster<S> {
+    /// A raster of either depth, from `width * height * 3` samples.
+    pub fn from_samples(width: usize, height: usize, bytes: Vec<S>) -> Raster<S> {
         assert_eq!(bytes.len(), width * height * 3, "raster size mismatch");
         Raster {
             width,
@@ -23,7 +281,7 @@ impl Raster {
         }
     }
 
-    /// Bytes per row.
+    /// Samples per row (bytes, at 8 bits).
     pub fn row_bytes(&self) -> usize {
         self.width * 3
     }
@@ -33,14 +291,14 @@ impl Raster {
     /// Cameras store a sideways photo as-is and set a tag saying how to turn
     /// it. Effects work along rows, so the raster must be upright first or
     /// "rows" would run down the picture.
-    pub fn orient(self, orientation: u8) -> Raster {
+    pub fn orient(self, orientation: u8) -> Raster<S> {
         if !(2..=8).contains(&orientation) {
             return self;
         }
         let (w, h) = (self.width, self.height);
         let swap = orientation >= 5;
         let (ow, oh) = if swap { (h, w) } else { (w, h) };
-        let mut out = vec![0u8; self.bytes.len()];
+        let mut out = vec![S::default(); self.bytes.len()];
         for oy in 0..oh {
             for ox in 0..ow {
                 // Where display pixel (ox, oy) comes from in the stored image.
@@ -58,13 +316,13 @@ impl Raster {
                 out[d..d + 3].copy_from_slice(&self.bytes[s..s + 3]);
             }
         }
-        Raster::new(ow, oh, out)
+        Raster::from_samples(ow, oh, out)
     }
 
     /// A copy of the `w` x `h` rectangle whose top-left pixel is `(x, y)`.
     /// The rectangle is clipped to the raster, and is at least 1 x 1. Used
     /// for zoomed previews, which show part of a full-resolution render.
-    pub fn crop(&self, x: usize, y: usize, w: usize, h: usize) -> Raster {
+    pub fn crop(&self, x: usize, y: usize, w: usize, h: usize) -> Raster<S> {
         let x = x.min(self.width.saturating_sub(1));
         let y = y.min(self.height.saturating_sub(1));
         let w = w.clamp(1, self.width - x);
@@ -75,7 +333,7 @@ impl Raster {
             let start = r * row + x * 3;
             bytes.extend_from_slice(&self.bytes[start..start + w * 3]);
         }
-        Raster::new(w, h, bytes)
+        Raster::from_samples(w, h, bytes)
     }
 
     /// The size that fits inside `max_w` x `max_h` keeping the aspect ratio
@@ -85,7 +343,7 @@ impl Raster {
     }
 
     /// Downscale to fit `max_w` x `max_h` (see [`Raster::fit`]).
-    pub fn downscale(&self, max_w: usize, max_h: usize) -> Raster {
+    pub fn downscale(&self, max_w: usize, max_h: usize) -> Raster<S> {
         let (w, h) = self.fit(max_w, max_h);
         self.resize(w, h)
     }
@@ -98,7 +356,13 @@ impl Raster {
     /// [`Raster::downscale`]: `fit` is not idempotent (fitting 480x320 into
     /// 200x200 gives 200x133, but fitting it into 200x133 gives 199x133,
     /// since the rounding flips which side limits).
-    pub fn resize(&self, ow: usize, oh: usize) -> Raster {
+    ///
+    /// At 16 bits every value rounds to exactly what shrinking the 8-bit
+    /// picture gives (D-97): where the finer average would round to the
+    /// next level, it takes that 8-bit level instead. Otherwise a work size
+    /// would shift a few values by one level, which a glitch downstream can
+    /// turn into a visible difference.
+    pub fn resize(&self, ow: usize, oh: usize) -> Raster<S> {
         let (ow, oh) = (
             ow.clamp(1, self.width.max(1)),
             oh.clamp(1, self.height.max(1)),
@@ -106,9 +370,15 @@ impl Raster {
         if (ow, oh) == (self.width, self.height) {
             return self.clone();
         }
-        let mut out = vec![0u8; ow * oh * 3];
-        let mut acc = vec![0u32; ow * 3];
-        let mut counts = vec![0u32; ow];
+        let mut out = vec![S::default(); ow * oh * 3];
+        // 64-bit sums: a big shrink of 16-bit samples overflows 32 bits.
+        // (The same integer arithmetic either way, so 8-bit results are
+        // what they always were.)
+        let mut acc = vec![0u64; ow * 3];
+        // The same sums of the values at 8 bits (16 bits only).
+        let wide = S::BITS > 8;
+        let mut acc8 = vec![0u64; if wide { ow * 3 } else { 0 }];
+        let mut counts = vec![0u64; ow];
         // Source column range for each output column, computed once.
         let cols: Vec<(usize, usize)> = (0..ow)
             .map(|ox| {
@@ -121,33 +391,46 @@ impl Raster {
             let y0 = oy * self.height / oh;
             let y1 = ((oy + 1) * self.height / oh).max(y0 + 1);
             acc.iter_mut().for_each(|v| *v = 0);
+            acc8.iter_mut().for_each(|v| *v = 0);
             counts.iter_mut().for_each(|v| *v = 0);
             for sy in y0..y1 {
                 let row = &self.bytes[sy * self.width * 3..(sy + 1) * self.width * 3];
                 for (ox, &(a, b)) in cols.iter().enumerate() {
                     for px in row[a * 3..b * 3].chunks_exact(3) {
-                        acc[ox * 3] += px[0] as u32;
-                        acc[ox * 3 + 1] += px[1] as u32;
-                        acc[ox * 3 + 2] += px[2] as u32;
+                        acc[ox * 3] += px[0].to_u32() as u64;
+                        acc[ox * 3 + 1] += px[1].to_u32() as u64;
+                        acc[ox * 3 + 2] += px[2].to_u32() as u64;
+                        if wide {
+                            acc8[ox * 3] += px[0].to_8() as u64;
+                            acc8[ox * 3 + 1] += px[1].to_8() as u64;
+                            acc8[ox * 3 + 2] += px[2].to_8() as u64;
+                        }
                     }
-                    counts[ox] += (b - a) as u32;
+                    counts[ox] += (b - a) as u64;
                 }
             }
             let dst = &mut out[oy * ow * 3..(oy + 1) * ow * 3];
             for ox in 0..ow {
                 let n = counts[ox];
                 for c in 0..3 {
-                    dst[ox * 3 + c] = ((acc[ox * 3 + c] + n / 2) / n) as u8;
+                    let mut v = S::from_u32(((acc[ox * 3 + c] + n / 2) / n) as u32);
+                    if wide {
+                        let level = ((acc8[ox * 3 + c] + n / 2) / n) as u8;
+                        if v.to_8() != level {
+                            v = S::from_8(level);
+                        }
+                    }
+                    dst[ox * 3 + c] = v;
                 }
             }
         }
-        Raster::new(ow, oh, out)
+        Raster::from_samples(ow, oh, out)
     }
 
     /// Enlarge to exactly `ow` x `oh` (each no smaller than the raster) by
     /// repeating pixels (nearest neighbour): hard edges, no new colors.
     /// Integer arithmetic only, so it is the same everywhere.
-    pub fn enlarge(&self, ow: usize, oh: usize) -> Raster {
+    pub fn enlarge(&self, ow: usize, oh: usize) -> Raster<S> {
         let (ow, oh) = (ow.max(self.width), oh.max(self.height));
         if (ow, oh) == (self.width, self.height) {
             return self.clone();
@@ -168,7 +451,7 @@ impl Raster {
             }
             out.extend_from_slice(&row);
         }
-        Raster::new(ow, oh, out)
+        Raster::from_samples(ow, oh, out)
     }
 }
 
@@ -244,6 +527,38 @@ mod tests {
             assert_eq!((r.width, r.height), dims, "orientation {o}");
             assert_eq!(reds(&r), want, "orientation {o}");
         }
+    }
+
+    /// Promoting is exact and reducing undoes it; reducing rounds to the
+    /// nearest 8-bit value, as decoding 16-bit files always has.
+    #[test]
+    fn eight_and_sixteen_bits() {
+        let r = Raster::new(2, 1, vec![0, 1, 127, 128, 254, 255]);
+        let w = r.to_16();
+        assert_eq!(w.bytes, vec![0, 257, 32639, 32896, 65278, 65535]);
+        assert_eq!(w.to_8(), r);
+        assert_eq!(reduce(128), 0);
+        assert_eq!(reduce(129), 1);
+        assert_eq!(reduce(65535), 255);
+        // Every 16-bit value lands within half a step of its 8-bit value.
+        for v in 0..=65535u16 {
+            let back = u16::from_8(reduce(v)) as i32;
+            assert!((back - v as i32).abs() <= 129, "{v}");
+        }
+    }
+
+    /// A 16-bit picture shrinks to the 16-bit average of what an 8-bit one
+    /// would: promoted 8-bit input gives the promoted 8-bit result.
+    #[test]
+    fn sixteen_bits_resize_like_eight() {
+        let r = Raster::new(
+            4,
+            1,
+            vec![10, 20, 30, 50, 60, 70, 90, 100, 110, 130, 140, 150],
+        );
+        let small = r.resize(2, 1);
+        assert_eq!(r.to_16().resize(2, 1).to_8(), small);
+        assert_eq!(Raster::new16(1, 1, vec![1, 2, 3]).bytes, vec![1u16, 2, 3]);
     }
 
     #[test]

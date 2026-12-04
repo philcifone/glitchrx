@@ -239,6 +239,119 @@ fn fft_speed() {
     }
 }
 
+/// 16 bits (0.6.0, D-97) beside 8: photo jams on their own 16-bit forms,
+/// glitches through the 8-bit view (whose rounding and merging back is
+/// the cost), the conversions, and 16-bit TIFF and PNG out:
+///
+/// ```text
+/// cargo test --release -p glitchrx-core --test speed sixteen -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore]
+fn sixteen_speed() {
+    let full = picture(FULL.0, FULL.1);
+    // Real 16-bit detail below the 8th bit.
+    let mut wide = full.to_16();
+    for (i, v) in wide.bytes.iter_mut().enumerate() {
+        *v = (*v as i32 + (i * 7919 % 257) as i32 - 128).clamp(0, 65535) as u16;
+    }
+    let preview = shrink(&full, 1600);
+    let wide_preview = wide.resize(preview.width, preview.height);
+    let units = Units::full(FULL.0, FULL.1);
+    let pu = Units {
+        full_width: FULL.0,
+        full_height: FULL.1,
+        width: preview.width,
+        height: preview.height,
+    };
+    println!(
+        "\n# 8 and 16 bits, 6000 x 4000 and a 1600 px preview, {} threads\n",
+        std::thread::available_parallelism().map_or(1, |n| n.get())
+    );
+    println!("| Jam | Full, 8 | Full, 16 | Preview, 8 | Preview, 16 |\n|---|---|---|---|---|");
+    for (e, params) in [
+        ("levels", "black=12,white=240"),
+        ("curves", "points=0:0/64:52/192:204/255:255"),
+        ("hsl", "saturation=30"),
+        ("balance", "red=12,blue=-12"),
+        ("invert", "mode=negative"),
+        ("invert", "mode=lightness"),
+        ("pixelsort", ""),
+        ("echo", ""),
+        ("bitcrush", ""),
+        ("reverb", ""),
+        ("eq", ""),
+    ] {
+        let step = Step::new(e, params, 7).unwrap();
+        let prepared = step.prepare(Encoding::U8, 1).unwrap();
+        let t8 = time(&full.bytes, |b| prepared.apply(b, &units, NEVER).unwrap());
+        let t16 = time16(&wide.bytes, |b| prepared.apply(b, &units, NEVER).unwrap());
+        let p8 = time(&preview.bytes, |b| prepared.apply(b, &pu, NEVER).unwrap());
+        let p16 = time16(&wide_preview.bytes, |b| {
+            prepared.apply(b, &pu, NEVER).unwrap()
+        });
+        let name = if params.starts_with("mode") {
+            format!("{e} {params}")
+        } else {
+            e.into()
+        };
+        println!(
+            "| {name} | {} | {} | {} | {} |",
+            ms(t8),
+            ms(t16),
+            ms(p8),
+            ms(p16)
+        );
+    }
+    println!("\n| Step | Time |\n|---|---|");
+    let t = Instant::now();
+    let _ = full.to_16();
+    println!(
+        "| to 16 bits | {} |",
+        ms(t.elapsed().as_secs_f64() * 1000.0)
+    );
+    let t = Instant::now();
+    let _ = wide.to_8();
+    println!("| to 8 bits | {} |", ms(t.elapsed().as_secs_f64() * 1000.0));
+    let t = Instant::now();
+    let _ = wide.resize(preview.width, preview.height);
+    println!(
+        "| shrink to the preview, 16 | {} |",
+        ms(t.elapsed().as_secs_f64() * 1000.0)
+    );
+    let t = Instant::now();
+    let _ = full.resize(preview.width, preview.height);
+    println!(
+        "| shrink to the preview, 8 | {} |",
+        ms(t.elapsed().as_secs_f64() * 1000.0)
+    );
+    for f in [Format::Tiff, Format::Png] {
+        let t = Instant::now();
+        let n = codec::encode(&wide, f, None).unwrap().len();
+        println!(
+            "| {f}, 16 bits ({} MB) | {} |",
+            n / 1_000_000,
+            ms(t.elapsed().as_secs_f64() * 1000.0)
+        );
+    }
+}
+
+/// [`time`] for 16-bit samples.
+fn time16(input: &[u16], mut f: impl FnMut(&mut [u16])) -> f64 {
+    let mut runs = Vec::new();
+    for _ in 0..3 {
+        let mut samples = input.to_vec();
+        let t = Instant::now();
+        f(&mut samples);
+        runs.push(t.elapsed().as_secs_f64() * 1000.0);
+        if runs[0] > 2000.0 {
+            break;
+        }
+    }
+    runs.sort_by(f64::total_cmp);
+    runs[runs.len() / 2]
+}
+
 /// Sections 1 to 4.
 fn tables(sizes: &Sizes) {
     effects_table(sizes, |_| true);

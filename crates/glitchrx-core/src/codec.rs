@@ -10,7 +10,7 @@ use std::fmt;
 use std::io::Cursor;
 
 use crate::error::{Error, Result};
-use crate::raster::Raster;
+use crate::raster::{Raster, Raster16, Sample, reduce};
 use crate::turbo::{self, EncodeOptions, PixelFormat, Scale, Subsampling};
 
 /// File formats glitchrx writes. The first three it also reads.
@@ -105,12 +105,30 @@ impl fmt::Display for Format {
 /// A decoded image, upright, with what we keep from its file.
 #[derive(Debug, Clone)]
 pub struct Image {
+    /// The picture at 8 bits: for a 16-bit file, rounded exactly as every
+    /// version before 0.6.0 did, so an 8-bit setlist sees what it always
+    /// saw.
     pub raster: Raster,
+    /// The picture at full 16 bits, when the file has them (16-bit TIFF
+    /// and PNG); a 16-bit setlist runs on this (D-97).
+    pub wide: Option<Raster16>,
     pub icc: Option<Vec<u8>>,
     /// The format it was decoded from.
     pub format: Format,
     /// The EXIF orientation that was applied (1 = none).
     pub orientation: u8,
+}
+
+impl Image {
+    /// The depth a new setlist on this photo takes (D-97): 16 for a 16-bit
+    /// TIFF or PNG, else 8.
+    pub fn depth(&self) -> crate::raster::Depth {
+        if self.wide.is_some() {
+            crate::raster::Depth::Sixteen
+        } else {
+            crate::raster::Depth::Eight
+        }
+    }
 }
 
 /// The most pixels a picture may have: 200 megapixels, about 600 MB once
@@ -143,19 +161,25 @@ pub fn decode(bytes: &[u8]) -> Result<Image> {
 /// decode; other formats are decoded fully and then downscaled.
 pub fn decode_scaled(bytes: &[u8], max: Option<(usize, usize)>) -> Result<Image> {
     let format = Format::sniff(bytes).ok_or(Error::UnknownFormat)?;
-    let (raster, icc, orientation) = match format {
-        Format::Jpeg => decode_jpeg(bytes, max)?,
+    let ((raster, wide), icc, orientation) = match format {
+        Format::Jpeg => {
+            let (r, icc, o) = decode_jpeg(bytes, max)?;
+            ((r, None), icc, o)
+        }
         Format::Png => decode_png(bytes)?,
         Format::Tiff => decode_tiff(bytes)?,
         // sniff only names formats it can read.
         Format::Webp | Format::Avif => return Err(Error::UnknownFormat),
     };
     let mut raster = raster.orient(orientation);
+    let mut wide = wide.map(|w| w.orient(orientation));
     if let Some((w, h)) = max {
         raster = raster.downscale(w, h);
+        wide = wide.map(|r| r.downscale(w, h));
     }
     Ok(Image {
         raster,
+        wide,
         icc,
         format,
         orientation,
@@ -184,7 +208,10 @@ fn decode_jpeg(bytes: &[u8], max: Option<(usize, usize)>) -> Result<(Raster, Opt
     Ok((raster, d.icc, orientation))
 }
 
-fn decode_png(bytes: &[u8]) -> Result<(Raster, Option<Vec<u8>>, u8)> {
+/// A picture at 8 bits, and at 16 when the file has them.
+type Both = (Raster, Option<Raster16>);
+
+fn decode_png(bytes: &[u8]) -> Result<(Both, Option<Vec<u8>>, u8)> {
     let bad = |e: png::DecodingError| Error::Malformed(format!("png: {e}"));
     let mut dec = png::Decoder::new(Cursor::new(bytes));
     // Palette -> RGB(A), low bit depths -> 8, tRNS -> alpha.
@@ -207,24 +234,26 @@ fn decode_png(bytes: &[u8]) -> Result<(Raster, Option<Vec<u8>>, u8)> {
             return Err(Error::Unsupported("png: palette was not expanded".into()));
         }
     };
-    let samples: Vec<u8> = match out.bit_depth {
-        png::BitDepth::Sixteen => buf
-            .chunks_exact(2)
-            .map(|b| from16(u16::from_be_bytes([b[0], b[1]])))
-            .collect(),
-        _ => buf,
+    let (w, h) = (out.width as usize, out.height as usize);
+    let both = match out.bit_depth {
+        png::BitDepth::Sixteen => {
+            // PNG stores 16-bit samples big-endian.
+            let wide: Vec<u16> = buf
+                .chunks_exact(2)
+                .map(|b| u16::from_be_bytes([b[0], b[1]]))
+                .collect();
+            let narrow: Vec<u8> = wide.iter().map(|&v| reduce(v)).collect();
+            (
+                to_rgb(w, h, &narrow, channels, false)?,
+                Some(to_rgb(w, h, &wide, channels, false)?),
+            )
+        }
+        _ => (to_rgb(w, h, &buf, channels, false)?, None),
     };
-    let raster = to_rgb(
-        out.width as usize,
-        out.height as usize,
-        &samples,
-        channels,
-        false,
-    )?;
-    Ok((raster, icc, 1))
+    Ok((both, icc, 1))
 }
 
-fn decode_tiff(bytes: &[u8]) -> Result<(Raster, Option<Vec<u8>>, u8)> {
+fn decode_tiff(bytes: &[u8]) -> Result<(Both, Option<Vec<u8>>, u8)> {
     use tiff::ColorType as C;
     use tiff::decoder::{Decoder, DecodingResult};
     use tiff::tags::Tag;
@@ -240,9 +269,9 @@ fn decode_tiff(bytes: &[u8]) -> Result<(Raster, Option<Vec<u8>>, u8)> {
         .filter(|o| (1..=8).contains(o))
         .unwrap_or(1) as u8;
     let icc = dec.get_tag_u8_vec(Tag::IccProfile).ok();
-    let samples: Vec<u8> = match dec.read_image().map_err(bad)? {
-        DecodingResult::U8(v) => v,
-        DecodingResult::U16(v) => v.into_iter().map(from16).collect(),
+    let (samples, wide): (Vec<u8>, Option<Vec<u16>>) = match dec.read_image().map_err(bad)? {
+        DecodingResult::U8(v) => (v, None),
+        DecodingResult::U16(v) => (v.iter().map(|&s| reduce(s)).collect(), Some(v)),
         _ => {
             return Err(Error::Unsupported(
                 "tiff: only 8- and 16-bit integer samples".into(),
@@ -257,24 +286,33 @@ fn decode_tiff(bytes: &[u8]) -> Result<(Raster, Option<Vec<u8>>, u8)> {
         C::CMYK(_) => (4, true),
         other => return Err(Error::Unsupported(format!("tiff: color type {other:?}"))),
     };
-    let raster = to_rgb(w as usize, h as usize, &samples, channels, cmyk)?;
-    Ok((raster, icc, orientation))
+    let (w, h) = (w as usize, h as usize);
+    let raster = to_rgb(w, h, &samples, channels, cmyk)?;
+    let wide = match wide {
+        Some(v) => Some(to_rgb(w, h, &v, channels, cmyk)?),
+        None => None,
+    };
+    Ok(((raster, wide), icc, orientation))
 }
 
-/// 16-bit to 8-bit, rounded (not truncated): `round(v * 255 / 65535)`.
-fn from16(v: u16) -> u8 {
-    ((v as u32 * 255 + 32767) / 65535) as u8
-}
-
-/// Interleaved samples with 1-4 channels to RGB. Alpha is dropped.
-fn to_rgb(w: usize, h: usize, s: &[u8], channels: usize, cmyk: bool) -> Result<Raster> {
+/// Interleaved samples with 1-4 channels to RGB. Alpha is dropped. At 8
+/// bits (the 8-bit picture of a 16-bit file included, from its rounded
+/// samples) this is the arithmetic of every version before 0.6.0.
+fn to_rgb<S: Sample>(
+    w: usize,
+    h: usize,
+    s: &[S],
+    channels: usize,
+    cmyk: bool,
+) -> Result<Raster<S>> {
     if s.len() < w * h * channels {
         return Err(Error::Malformed(
             "image data is shorter than its size".into(),
         ));
     }
     let px = &s[..w * h * channels];
-    let rgb: Vec<u8> = match (channels, cmyk) {
+    let max = S::MAX as u64;
+    let rgb: Vec<S> = match (channels, cmyk) {
         (1, _) | (2, _) => px.chunks_exact(channels).flat_map(|p| [p[0]; 3]).collect(),
         (3, _) => px.to_vec(),
         (4, false) => px
@@ -285,13 +323,15 @@ fn to_rgb(w: usize, h: usize, s: &[u8], channels: usize, cmyk: bool) -> Result<R
         (4, true) => px
             .chunks_exact(4)
             .flat_map(|p| {
-                let k = 255 - p[3] as u32;
-                [0, 1, 2].map(|i| (((255 - p[i] as u32) * k + 127) / 255) as u8)
+                let k = max - p[3].to_u32() as u64;
+                [0, 1, 2].map(|i| {
+                    S::from_u32((((max - p[i].to_u32() as u64) * k + max / 2) / max) as u32)
+                })
             })
             .collect(),
         _ => unreachable!("channels is 1..=4"),
     };
-    Ok(Raster::new(w, h, rgb))
+    Ok(Raster::from_samples(w, h, rgb))
 }
 
 /// How to encode the lossy formats. Each format reads only what applies to
@@ -316,17 +356,33 @@ impl EncodeSettings {
 
 /// Encode a raster with each format's default settings. `icc` is embedded
 /// when given (AVIF: see [`crate::avif`]).
-pub fn encode(raster: &Raster, format: Format, icc: Option<&[u8]>) -> Result<Vec<u8>> {
+pub fn encode<S: Sample>(
+    raster: &Raster<S>,
+    format: Format,
+    icc: Option<&[u8]>,
+) -> Result<Vec<u8>> {
     encode_with(raster, format, icc, &EncodeSettings::default())
 }
 
 /// Encode a raster. The same raster and settings always give the same bytes.
-pub fn encode_with(
-    raster: &Raster,
+///
+/// A 16-bit raster is written at 16 bits as TIFF or PNG; JPEG, WebP and
+/// AVIF get it rounded to 8 (D-97).
+pub fn encode_with<S: Sample>(
+    raster: &Raster<S>,
     format: Format,
     icc: Option<&[u8]>,
     settings: &EncodeSettings,
 ) -> Result<Vec<u8>> {
+    if let Some(wide) = S::wide(raster) {
+        match format {
+            Format::Tiff => return encode_tiff16(wide, icc),
+            Format::Png => return encode_png16(wide, icc),
+            _ => {}
+        }
+    }
+    let narrow = S::narrow(raster);
+    let raster: &Raster = &narrow;
     let quality = |default| settings.quality.unwrap_or(default).clamp(1, 100);
     match format {
         Format::Tiff => encode_tiff(raster, icc),
@@ -379,6 +435,45 @@ fn encode_tiff(raster: &Raster, icc: Option<&[u8]>) -> Result<Vec<u8>> {
         img.write_data(&raster.bytes).map_err(bad)?;
     }
     Ok(out.into_inner())
+}
+
+/// Uncompressed 16-bit RGB TIFF, in the machine's byte order with the
+/// header saying which (the tiff crate's way; every reader follows it).
+fn encode_tiff16(raster: &Raster16, icc: Option<&[u8]>) -> Result<Vec<u8>> {
+    use tiff::encoder::{TiffEncoder, colortype};
+    use tiff::tags::Tag;
+
+    let bad = |e: tiff::TiffError| Error::Malformed(format!("tiff encoding: {e}"));
+    let mut out = Cursor::new(Vec::new());
+    {
+        let mut enc = TiffEncoder::new(&mut out).map_err(bad)?;
+        let mut img = enc
+            .new_image::<colortype::RGB16>(raster.width as u32, raster.height as u32)
+            .map_err(bad)?;
+        if let Some(icc) = icc {
+            img.encoder().write_tag(Tag::IccProfile, icc).map_err(bad)?;
+        }
+        img.write_data(&raster.bytes).map_err(bad)?;
+    }
+    Ok(out.into_inner())
+}
+
+/// 16-bit RGB PNG: samples big-endian, as the format requires.
+fn encode_png16(raster: &Raster16, icc: Option<&[u8]>) -> Result<Vec<u8>> {
+    let bad = |e: png::EncodingError| Error::Malformed(format!("png encoding: {e}"));
+    let mut info = png::Info::with_size(raster.width as u32, raster.height as u32);
+    info.color_type = png::ColorType::Rgb;
+    info.bit_depth = png::BitDepth::Sixteen;
+    info.icc_profile = icc.map(Cow::Borrowed);
+    let data: Vec<u8> = raster.bytes.iter().flat_map(|v| v.to_be_bytes()).collect();
+    let mut out = Vec::new();
+    {
+        let mut enc = png::Encoder::with_info(&mut out, info).map_err(bad)?;
+        enc.set_compression(png::Compression::Fast);
+        let mut w = enc.write_header().map_err(bad)?;
+        w.write_image_data(&data).map_err(bad)?;
+    }
+    Ok(out)
 }
 
 fn encode_png(raster: &Raster, icc: Option<&[u8]>) -> Result<Vec<u8>> {
@@ -508,6 +603,39 @@ mod tests {
             assert_eq!(img.raster, sample(), "{f}");
             assert_eq!(img.icc.as_deref(), Some(&icc[..]), "{f}");
         }
+    }
+
+    /// 16 bits in and out (D-97): TIFF and PNG keep every sample, with the
+    /// 8-bit picture beside it rounded as before; the other formats get 8
+    /// bits, and an 8-bit file has no 16-bit picture.
+    #[test]
+    fn sixteen_bits_round_trip_through_tiff_and_png() {
+        let wide = Raster::new16(
+            12,
+            8,
+            (0..12 * 8 * 3u32)
+                .map(|i| (i * 2731 % 65536) as u16)
+                .collect(),
+        );
+        let icc = b"a profile".to_vec();
+        for f in [Format::Tiff, Format::Png] {
+            let bytes = encode(&wide, f, Some(&icc)).unwrap();
+            let img = decode(&bytes).unwrap();
+            assert_eq!(img.wide.as_ref(), Some(&wide), "{f}");
+            assert_eq!(img.raster, wide.to_8(), "{f}");
+            assert_eq!(img.icc.as_deref(), Some(&icc[..]), "{f}");
+            // Scaled decodes keep both, the same size.
+            let small = decode_scaled(&bytes, Some((6, 6))).unwrap();
+            let w = small.wide.unwrap();
+            assert_eq!(
+                (w.width, w.height),
+                (small.raster.width, small.raster.height)
+            );
+        }
+        let jpeg = encode(&wide, Format::Jpeg, None).unwrap();
+        assert!(decode(&jpeg).unwrap().wide.is_none());
+        let png8 = encode(&wide.to_8(), Format::Png, None).unwrap();
+        assert!(decode(&png8).unwrap().wide.is_none());
     }
 
     /// A minimal ICC profile with only a description, v2 (`desc`) or v4

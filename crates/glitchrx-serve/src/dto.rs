@@ -11,6 +11,7 @@ use glitchrx_core::codec::Image;
 use glitchrx_core::effects::{self, REGISTRY};
 use glitchrx_core::mask::Mask;
 use glitchrx_core::params::Kind;
+use glitchrx_core::raster::Depth;
 use glitchrx_core::recipe::Crop;
 use glitchrx_core::{Encoding, Recipe, Result, Step};
 use serde::{Deserialize, Serialize};
@@ -37,6 +38,10 @@ pub struct RecipeDto {
     /// The crop frames the finished picture (`Recipe::crop_result`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub crop_result: bool,
+    /// Bits per channel the steps run at (`Recipe::depth`, D-97): 16, or
+    /// absent for 8.
+    #[serde(default, skip_serializing_if = "Depth::is_eight")]
+    pub depth: Depth,
     #[serde(default)]
     pub steps: Vec<StepDto>,
 }
@@ -65,6 +70,7 @@ impl Default for RecipeDto {
             source: None,
             crop: None,
             crop_result: false,
+            depth: Depth::Eight,
             steps: Vec::new(),
         }
     }
@@ -171,6 +177,7 @@ impl RecipeDto {
                 .filter(|s| !s.is_empty()),
             crop: self.crop,
             crop_result: self.crop_result,
+            depth: self.depth,
             steps,
             ..Recipe::default()
         };
@@ -187,6 +194,7 @@ impl RecipeDto {
             source: r.source.clone(),
             crop: r.crop,
             crop_result: r.crop_result,
+            depth: r.depth,
             steps: r
                 .steps
                 .iter()
@@ -372,6 +380,9 @@ pub struct DocDto {
     pub file_len: usize,
     /// Raw RGB bytes the effects work on.
     pub raw_len: usize,
+    /// Bits per channel in the file: 16 for a 16-bit TIFF or PNG, else 8.
+    /// The GUI runs a photo's jams at its depth (D-97).
+    pub depth: u8,
     /// Recipes on the server made on this photo, newest first (to offer
     /// "continue from"; see `recipes`).
     pub recipes: Vec<crate::recipes::Found>,
@@ -401,6 +412,7 @@ impl DocDto {
             avif_keeps_profile: glitchrx_core::avif::keeps_profile(img.icc.as_deref()),
             file_len,
             raw_len: img.raster.bytes.len(),
+            depth: img.depth().bits() as u8,
             recipes: Vec::new(),
             project: None,
             recipe: None,

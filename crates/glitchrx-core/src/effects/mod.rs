@@ -78,6 +78,20 @@ pub trait Effect: Send + Sync {
     fn on_pixels(&self) -> bool {
         false
     }
+
+    /// True if this step has its own way to run on 16-bit samples
+    /// ([`Effect::run16`]). Only photo steps (those on whole pixels) are
+    /// asked; every other step, and a photo step without one, runs on the
+    /// picture rounded to 8 bits (D-97).
+    fn sixteen(&self) -> bool {
+        false
+    }
+
+    /// Process one window of 16-bit samples, laid out as the 8-bit bytes
+    /// are (see `raster`). Called only when [`Effect::sixteen`] is true.
+    fn run16(&self, _w: &mut Window<'_, u16>, _rng: &mut Rng) -> Result<()> {
+        Err(Error::Unsupported("this effect has no 16-bit form".into()))
+    }
 }
 
 /// A streaming sample processor; a fresh one is made for every window and
@@ -86,10 +100,11 @@ pub trait Filter {
     fn process(&mut self, x: &mut [f64]);
 }
 
-/// One window of the raster, as an effect sees it.
-pub struct Window<'a> {
-    /// The window's bytes, a whole number of frames.
-    pub bytes: &'a mut [u8],
+/// One window of the raster, as an effect sees it: bytes, or for a photo
+/// step at 16 bits, `u16` samples in the same places.
+pub struct Window<'a, S = u8> {
+    /// The window's bytes (samples), a whole number of frames.
+    pub bytes: &'a mut [S],
     /// Where the window starts in the raster, in bytes. Pixel effects use
     /// it to find rows and columns; for them it is a multiple of 3.
     pub start: usize,

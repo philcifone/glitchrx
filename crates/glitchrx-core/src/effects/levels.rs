@@ -1,6 +1,6 @@
 //! `levels`: black point, white point and gamma, as in Photoshop's Levels.
 
-use super::adjust::{CHANNEL, apply_table, channels, table};
+use super::adjust::{CHANNEL, Curve, channels};
 use super::{Effect, EffectInfo, Group, PlacementDefaults, Upgrade, Window};
 use crate::dsp::pow;
 use crate::error::{Error, Result};
@@ -88,8 +88,7 @@ fn build(p: &Params) -> Result<Box<dyn Effect>> {
     // Measured in whole input steps, so a value half way between the
     // points divides exactly to 0.5 (rather than via 1/255 rounding).
     Ok(Box::new(Levels {
-        which: channels(p),
-        table: table(|v| {
+        curve: Curve::new(channels(p), move |v| {
             let t = ((v - black) / (white - black)).clamp(0.0, 1.0);
             out_black + pow(t, inv_gamma) * (out_white - out_black)
         }),
@@ -97,13 +96,20 @@ fn build(p: &Params) -> Result<Box<dyn Effect>> {
 }
 
 struct Levels {
-    which: [bool; 3],
-    table: [u8; 256],
+    curve: Curve,
 }
 
 impl Effect for Levels {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
-        apply_table(w, &self.table, self.which)
+        self.curve.run(w)
+    }
+
+    fn sixteen(&self) -> bool {
+        true
+    }
+
+    fn run16(&self, w: &mut Window<'_, u16>, _rng: &mut Rng) -> Result<()> {
+        self.curve.run16(w)
     }
 }
 

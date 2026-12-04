@@ -64,6 +64,8 @@ export interface DocInfo {
   file_len: number;
   /** Raw RGB bytes the effects work on. */
   raw_len: number;
+  /** Bits per channel in the file: 16 for a 16-bit TIFF or PNG (D-97). */
+  depth: 8 | 16;
   /** Recipes on the server made on this photo, newest first. */
   recipes?: SavedRecipe[];
   /** Opened from a project (.glrx): its file name; `name` is the original's. */
@@ -225,6 +227,11 @@ export interface RecipeDto {
   crop_result?: boolean;
   /** The photo's file name, recorded in saved recipes. */
   source?: string;
+  /**
+   * Bits per channel the jams run at: 16, or absent for 8 (D-97). The GUI
+   * sends the photo's own; a loaded setlist's is not kept.
+   */
+  depth?: 16;
   steps: StepDto[];
 }
 

@@ -6,7 +6,7 @@
 //! S without ringing at its ends. Left of the first point and right of the
 //! last the curve is flat, so moving an end point in clips.
 
-use super::adjust::{CHANNEL, apply_table, channels, table};
+use super::adjust::{CHANNEL, Curve, channels};
 use super::{Effect, EffectInfo, Group, PlacementDefaults, Upgrade, Window};
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
@@ -58,8 +58,7 @@ fn build(p: &Params) -> Result<Box<dyn Effect>> {
         .collect();
     let m = tangents(&pts);
     Ok(Box::new(Curves {
-        which: channels(p),
-        table: table(|x| eval(&pts, &m, x / 255.0)),
+        curve: Curve::new(channels(p), move |x| eval(&pts, &m, x / 255.0)),
     }))
 }
 
@@ -124,13 +123,20 @@ pub(crate) fn eval(p: &[(f64, f64)], m: &[f64], x: f64) -> f64 {
 }
 
 struct Curves {
-    which: [bool; 3],
-    table: [u8; 256],
+    curve: Curve,
 }
 
 impl Effect for Curves {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
-        apply_table(w, &self.table, self.which)
+        self.curve.run(w)
+    }
+
+    fn sixteen(&self) -> bool {
+        true
+    }
+
+    fn run16(&self, w: &mut Window<'_, u16>, _rng: &mut Rng) -> Result<()> {
+        self.curve.run16(w)
     }
 }
 

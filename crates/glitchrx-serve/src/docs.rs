@@ -20,6 +20,10 @@
 //! step being edited, and the last finished render. Editing one step over
 //! and over re-runs only that step and the ones after it; panning a zoomed
 //! view, or exporting what the preview just showed, re-runs nothing.
+//!
+//! Everything runs at the setlist's depth (D-97): a 16-bit setlist keeps
+//! 16-bit pictures in both caches (twice the memory), and a preview is
+//! rounded to 8 bits only at the end, to be shown.
 
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -30,11 +34,14 @@ use std::time::Instant;
 use glitchrx_core::codec::{self, Image};
 use glitchrx_core::recipe::{Cancel, Crop};
 
-/// What decides a photo's canvas: work size and crop (`Recipe::framing`).
-type Framing = (Option<u32>, Option<Crop>);
 use glitchrx_core::project::{self, Project};
-use glitchrx_core::raster::fit_size;
+use glitchrx_core::raster::{Depth, Picture, Raster16, fit_size};
+use glitchrx_core::recipe::Prepared;
 use glitchrx_core::{Encoding, Raster, Recipe, Result, Step, Units};
+
+/// What decides a photo's canvas: work size and crop (`Recipe::framing`),
+/// and the depth it runs at.
+type Framing = ((Option<u32>, Option<Crop>), Depth);
 
 /// The longest side of a whole-canvas preview made larger for a crop of
 /// the result: a small frame on a large photo would otherwise ask for a
@@ -75,7 +82,7 @@ pub struct Doc {
     /// cropped and shrunk to it (none for the whole photo at full size:
     /// the canvas is then the image itself, not a copy). Both caches above
     /// hold renders of this canvas, so they are cleared when it changes.
-    canvas: Mutex<(Framing, Option<Arc<Raster>>)>,
+    canvas: Mutex<(Framing, Option<Arc<Picture>>)>,
     /// The framings used before the current one, the latest first, with
     /// their canvases and renders (0.4.2 phase 3b), so switching back to a
     /// work size shows its render at once instead of starting over.
@@ -107,19 +114,93 @@ pub struct LastSave {
     pub with_recipe: bool,
 }
 
-/// The raster a recipe's steps run on: the image itself, or a shrunk copy.
+/// The picture a recipe's steps run on: the image itself, at its own
+/// depth, or a copy (cropped, shrunk, or an 8-bit photo promoted to 16).
 pub enum Canvas<'a> {
-    Full(&'a Raster),
-    Work(Arc<Raster>),
+    Eight(&'a Raster),
+    Sixteen(&'a Raster16),
+    Made(Arc<Picture>),
 }
 
-impl std::ops::Deref for Canvas<'_> {
-    type Target = Raster;
-    fn deref(&self) -> &Raster {
+impl Canvas<'_> {
+    pub fn view(&self) -> View<'_> {
         match self {
-            Canvas::Full(r) => r,
-            Canvas::Work(r) => r,
+            Canvas::Eight(r) => View::Eight(r),
+            Canvas::Sixteen(r) => View::Sixteen(r),
+            Canvas::Made(p) => View::of(p),
         }
+    }
+
+    pub fn size(&self) -> (usize, usize) {
+        self.view().size()
+    }
+
+    /// The size it takes fitted into `max_w` x `max_h`.
+    pub fn fit(&self, max_w: usize, max_h: usize) -> (usize, usize) {
+        let (w, h) = self.size();
+        fit_size(w, h, max_w, max_h)
+    }
+}
+
+/// A picture at either depth, borrowed. Code that works on both depths
+/// matches on it once and calls the same generic function in each arm.
+#[derive(Clone, Copy)]
+pub enum View<'a> {
+    Eight(&'a Raster),
+    Sixteen(&'a Raster16),
+}
+
+impl<'a> View<'a> {
+    pub fn of(p: &'a Picture) -> View<'a> {
+        match p {
+            Picture::Eight(r) => View::Eight(r),
+            Picture::Sixteen(r) => View::Sixteen(r),
+        }
+    }
+
+    pub fn size(self) -> (usize, usize) {
+        match self {
+            View::Eight(r) => (r.width, r.height),
+            View::Sixteen(r) => (r.width, r.height),
+        }
+    }
+
+    fn to_picture(self) -> Picture {
+        match self {
+            View::Eight(r) => Picture::Eight(r.clone()),
+            View::Sixteen(r) => Picture::Sixteen(r.clone()),
+        }
+    }
+
+    fn resize(self, w: usize, h: usize) -> Picture {
+        match self {
+            View::Eight(r) => Picture::Eight(r.resize(w, h)),
+            View::Sixteen(r) => Picture::Sixteen(r.resize(w, h)),
+        }
+    }
+}
+
+/// Run one prepared step on a picture, at its depth.
+fn apply(p: &Prepared, pic: &mut Picture, units: &Units, cancel: Cancel<'_>) -> Result<()> {
+    match pic {
+        Picture::Eight(r) => p.apply(&mut r.bytes, units, cancel),
+        Picture::Sixteen(r) => p.apply(&mut r.bytes, units, cancel),
+    }
+}
+
+/// The memory a picture's samples take.
+fn byte_len(pic: &Picture) -> usize {
+    match pic {
+        Picture::Eight(r) => r.bytes.len(),
+        Picture::Sixteen(r) => r.bytes.len() * 2,
+    }
+}
+
+/// A picture as shown: at 8 bits, rounded if it has 16.
+fn into_8(pic: Picture) -> Raster {
+    match pic {
+        Picture::Eight(r) => r,
+        Picture::Sixteen(r) => r.to_8(),
     }
 }
 
@@ -132,7 +213,8 @@ struct RenderCache {
 type StepKey = (Step, Encoding, usize);
 
 /// Full-resolution renders kept between requests. A 26 MP raster is about
-/// 78 MB, so only two are kept, and opening another photo drops them.
+/// 78 MB (156 MB at 16 bits), so only two are kept, and opening another
+/// photo drops them.
 #[derive(Default)]
 struct FullCache {
     /// The steps of the last recipe asked for. The first step that differs
@@ -140,18 +222,18 @@ struct FullCache {
     last: Vec<StepKey>,
     /// The picture after the first `keys.len()` steps of `keys`: just
     /// before the step being edited.
-    before: Option<(Vec<StepKey>, Arc<Vec<u8>>)>,
+    before: Option<(Vec<StepKey>, Arc<Picture>)>,
     /// The last finished render, with all its steps.
-    done: Option<(Vec<StepKey>, Arc<Raster>)>,
+    done: Option<(Vec<StepKey>, Arc<Picture>)>,
 }
 
 /// A framing set aside by [`Doc::canvas`]: its canvas, its preview cache
 /// and its last finished full render.
 struct Earlier {
     framing: Framing,
-    canvas: Option<Arc<Raster>>,
+    canvas: Option<Arc<Picture>>,
     cache: RenderCache,
-    done: Option<(Vec<StepKey>, Arc<Raster>)>,
+    done: Option<(Vec<StepKey>, Arc<Picture>)>,
 }
 
 /// How many framings besides the current one keep their renders. With the
@@ -160,9 +242,9 @@ const EARLIER_KEPT: usize = 2;
 
 /// The preview-sized original plus per-step snapshots.
 struct Base {
-    raster: Raster,
-    /// `steps[i]` holds step `i` and the raster after steps `0..=i`.
-    steps: Vec<(StepKey, Vec<u8>)>,
+    raster: Picture,
+    /// `steps[i]` holds step `i` and the picture after steps `0..=i`.
+    steps: Vec<(StepKey, Picture)>,
 }
 
 impl Doc {
@@ -212,7 +294,7 @@ impl Doc {
             zoom_generation: AtomicU64::new(0),
             cache: Mutex::new(RenderCache::default()),
             full: Mutex::new(FullCache::default()),
-            canvas: Mutex::new(((None, None), None)),
+            canvas: Mutex::new((((None, None), Depth::Eight), None)),
             earlier: Mutex::new(VecDeque::new()),
             export_name: Mutex::new(None),
             last_save: Mutex::new(None),
@@ -279,13 +361,13 @@ impl Doc {
         self.earlier.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    /// The raster `recipe`'s steps run on: the image, cropped and shrunk
-    /// to its work size. A new framing sets the current one's renders
+    /// The picture `recipe`'s steps run on: the image at the recipe's
+    /// depth, cropped and shrunk to its work size. A new framing sets the current one's renders
     /// aside, and takes back its own if it was used lately (0.4.2 phase
     /// 3b); otherwise it starts with none.
     pub fn canvas(&self, recipe: &Recipe) -> Canvas<'_> {
         let mut c = self.canvas.lock().unwrap_or_else(|p| p.into_inner());
-        let framing = recipe.framing();
+        let framing = (recipe.framing(), recipe.depth);
         if c.0 != framing {
             let mut earlier = self.lock_earlier();
             // Set the current framing aside. The picture before the step
@@ -309,17 +391,32 @@ impl Doc {
                     self.lock_full().done = e.done;
                 }
                 None => {
-                    let (w, h) = (self.image.raster.width, self.image.raster.height);
+                    let img = &self.image;
+                    let (w, h) = (img.raster.width, img.raster.height);
                     let whole = recipe.crop_rect(w, h) == (0, 0, w, h)
                         && recipe.canvas_size(w, h) == (w, h);
-                    let made = (!whole).then(|| Arc::new(recipe.canvas(&self.image.raster)));
-                    *c = (framing, made);
+                    // As `Recipe::render_image` does, so an export here is
+                    // the CLI's: an 8-bit photo is promoted before the
+                    // canvas is cut from it.
+                    let made = match (recipe.depth, &img.wide) {
+                        (Depth::Eight, _) => {
+                            (!whole).then(|| Picture::Eight(recipe.canvas(&img.raster)))
+                        }
+                        (Depth::Sixteen, Some(wide)) => {
+                            (!whole).then(|| Picture::Sixteen(recipe.canvas(wide)))
+                        }
+                        (Depth::Sixteen, None) => {
+                            Some(Picture::Sixteen(recipe.canvas(&img.raster.to_16())))
+                        }
+                    };
+                    *c = (framing, made.map(Arc::new));
                 }
             }
         }
-        match &c.1 {
-            Some(r) => Canvas::Work(r.clone()),
-            None => Canvas::Full(&self.image.raster),
+        match (&c.1, &self.image.wide) {
+            (Some(p), _) => Canvas::Made(p.clone()),
+            (None, Some(wide)) if c.0.1 == Depth::Sixteen => Canvas::Sixteen(wide),
+            (None, _) => Canvas::Eight(&self.image.raster),
         }
     }
 
@@ -328,11 +425,12 @@ impl Doc {
         (self.image.raster.width, self.image.raster.height)
     }
 
-    /// Units for a raster of `w` x `h` standing in for `canvas`.
-    fn units(canvas: &Raster, w: usize, h: usize) -> Units {
+    /// Units for a raster of `w` x `h` standing in for a canvas of
+    /// `canvas` (its width and height).
+    fn units(canvas: (usize, usize), w: usize, h: usize) -> Units {
         Units {
-            full_width: canvas.width,
-            full_height: canvas.height,
+            full_width: canvas.0,
+            full_height: canvas.1,
             width: w,
             height: h,
         }
@@ -359,9 +457,9 @@ impl Doc {
         let size = canvas.fit(max_w, max_h);
 
         let mut cache = self.lock();
-        if !matches!(&cache.base, Some(b) if (b.raster.width, b.raster.height) == size) {
+        if !matches!(&cache.base, Some(b) if b.raster.size() == size) {
             cache.base = Some(Base {
-                raster: canvas.resize(size.0, size.1),
+                raster: canvas.view().resize(size.0, size.1),
                 steps: Vec::new(),
             });
         }
@@ -382,31 +480,30 @@ impl Doc {
             base.steps.truncate(keep);
         }
 
-        let mut bytes = match keep {
-            0 => base.raster.bytes.clone(),
+        let mut pic = match keep {
+            0 => base.raster.clone(),
             n => base.steps[n - 1].1.clone(),
         };
-        let units = Self::units(&canvas, size.0, size.1);
-        let max_cached = (STEP_CACHE_BYTES / bytes.len().max(1)).max(1);
+        let units = Self::units(canvas.size(), size.0, size.1);
+        let max_cached = (STEP_CACHE_BYTES / byte_len(&pic).max(1)).max(1);
         let mut timings = Timings::new("preview", size, keep);
         for (key, p) in keys.into_iter().zip(&prepared).skip(keep) {
             let t = Instant::now();
-            p.apply(&mut bytes, &units, cancel)?;
+            apply(p, &mut pic, &units, cancel)?;
             timings.jam(p, t);
             if base.steps.len() < max_cached {
-                base.steps.push((key, bytes.clone()));
+                base.steps.push((key, pic.clone()));
             }
         }
         timings.log();
-        Ok(Raster::new(size.0, size.1, bytes))
+        Ok(into_8(pic))
     }
 
     /// The box a preview of the whole canvas is fitted into: `max_w` x
     /// `max_h`, or with a crop of the result (D-69), larger, so that the
     /// framed part alone fills the box (at most [`MAX_WHOLE_SIDE`]).
     fn whole_box(&self, recipe: &Recipe, max_w: usize, max_h: usize) -> (usize, usize) {
-        let canvas = self.canvas(recipe);
-        let (cw, ch) = (canvas.width, canvas.height);
+        let (cw, ch) = self.canvas(recipe).size();
         let Some((_, _, rw, rh)) = recipe.result_rect(cw, ch) else {
             return (max_w, max_h);
         };
@@ -516,7 +613,7 @@ impl Doc {
     /// from the cache where it can ([`FullCache`]). Running the steps after
     /// a cached intermediate gives the same bytes as running them all,
     /// since each step only sees the bytes the one before it left.
-    pub fn render_full(&self, recipe: &Recipe, cancel: Cancel<'_>) -> Result<Arc<Raster>> {
+    pub fn render_full(&self, recipe: &Recipe, cancel: Cancel<'_>) -> Result<Arc<Picture>> {
         self.render_full_with(recipe, cancel, &|_, _| {})
     }
 
@@ -528,16 +625,16 @@ impl Doc {
         recipe: &Recipe,
         cancel: Cancel<'_>,
         progress: &dyn Fn(usize, usize),
-    ) -> Result<Arc<Raster>> {
+    ) -> Result<Arc<Picture>> {
         let prepared = recipe.prepare_for(self.photo_size())?;
         let canvas = self.canvas(recipe);
         let keys = step_keys(recipe, &prepared);
-        let (start, mut bytes, edit) = {
+        let (start, mut pic, edit) = {
             let mut full = self.lock_full();
-            if let Some((done, raster)) = &full.done
+            if let Some((done, picture)) = &full.done
                 && *done == keys
             {
-                return Ok(raster.clone());
+                return Ok(picture.clone());
             }
             // With nothing to compare with yet, guess the last step: it is
             // the one usually being tuned.
@@ -553,11 +650,11 @@ impl Doc {
             full.last = keys.clone();
             match &full.before {
                 Some((k, b)) if keys.starts_with(k) => (k.len(), b.as_ref().clone(), edit),
-                _ => (0, canvas.bytes.clone(), edit),
+                _ => (0, canvas.view().to_picture(), edit),
             }
         };
-        let (w, h) = (canvas.width, canvas.height);
-        let units = Self::units(&canvas, w, h);
+        let (w, h) = canvas.size();
+        let units = Self::units((w, h), w, h);
         progress(start, prepared.len());
         let mut timings = Timings::new("full", (w, h), start);
         for (i, p) in prepared.iter().enumerate().skip(start) {
@@ -565,17 +662,17 @@ impl Doc {
                 // Keep the picture as it arrives at the step being edited,
                 // so the next change to it starts here. Stored at once, so
                 // it survives a cancel.
-                self.lock_full().before = Some((keys[..i].to_vec(), Arc::new(bytes.clone())));
+                self.lock_full().before = Some((keys[..i].to_vec(), Arc::new(pic.clone())));
             }
             let t = Instant::now();
-            p.apply(&mut bytes, &units, cancel)?;
+            apply(p, &mut pic, &units, cancel)?;
             timings.jam(p, t);
             progress(i + 1, prepared.len());
         }
         timings.log();
-        let raster = Arc::new(Raster::new(w, h, bytes));
-        self.lock_full().done = Some((keys, raster.clone()));
-        Ok(raster)
+        let picture = Arc::new(pic);
+        self.lock_full().done = Some((keys, picture.clone()));
+        Ok(picture)
     }
 }
 
@@ -611,7 +708,7 @@ impl Timings {
     }
 
     /// A jam just finished, started at `t`.
-    fn jam(&mut self, p: &glitchrx_core::recipe::Prepared, t: Instant) {
+    fn jam(&mut self, p: &Prepared, t: Instant) {
         if self.on {
             self.jams
                 .push((p.info.id, t.elapsed().as_secs_f64() * 1000.0));
@@ -641,7 +738,7 @@ impl Timings {
 
 /// Each step of `recipe` with the sample format it runs with: what decides
 /// the bytes it gives, and so what the caches compare.
-fn step_keys(recipe: &Recipe, prepared: &[glitchrx_core::recipe::Prepared]) -> Vec<StepKey> {
+fn step_keys(recipe: &Recipe, prepared: &[Prepared]) -> Vec<StepKey> {
     recipe
         .steps
         .iter()
@@ -767,10 +864,57 @@ mod tests {
             for r in &sequence {
                 let got = d.preview(r, w, h, NEVER).unwrap();
                 let mut want = d.original(w, h);
-                let units = Doc::units(&d.image.raster, want.width, want.height);
+                let units = Doc::units(d.photo_size(), want.width, want.height);
                 r.apply_with(&mut want.bytes, &units, NEVER).unwrap();
                 assert_eq!(got, want, "{r:?} at {w}x{h}");
             }
+        }
+    }
+
+    /// At 16 bits (D-97): a 16-bit photo, and an 8-bit one promoted, render
+    /// in full exactly as the CLI renders them (`Recipe::render_image`),
+    /// with a work size and a crop too, and cached previews equal fresh
+    /// runs, rounded to 8 bits to be shown.
+    #[test]
+    fn sixteen_bits_render_as_the_cli_does() {
+        for name in ["rgb16.png", "baseline-420.jpg"] {
+            let d = doc(name);
+            let mut r = recipe(
+                &[("levels", "black=20,gamma=1.3", 1), ("echo", "", 2)],
+                Encoding::U8,
+            );
+            r.depth = Depth::Sixteen;
+            for (work, crop) in [(None, None), (Some(100), None), (Some(100), Some(0.2))] {
+                r.work_size = work;
+                r.crop = crop.map(|x| Crop {
+                    x,
+                    y: 0.0,
+                    w: 0.7,
+                    h: 1.0,
+                });
+                let want = r.render_image(&d.image).unwrap();
+                assert_eq!(want.depth(), Depth::Sixteen);
+                // render_image includes the scale back and crop of the
+                // result (none here): the bent canvas is the picture.
+                assert_eq!(
+                    *d.render_full(&r, NEVER).unwrap(),
+                    want,
+                    "{name} {work:?} {crop:?}"
+                );
+                let got = d.preview(&r, 120, 120, NEVER).unwrap();
+                let canvas = d.canvas(&r);
+                let size = canvas.fit(120, 120);
+                let mut small = canvas.view().resize(size.0, size.1);
+                let units = Doc::units(canvas.size(), size.0, size.1);
+                for p in r.prepare_for(d.photo_size()).unwrap() {
+                    apply(&p, &mut small, &units, NEVER).unwrap();
+                }
+                assert_eq!(got, into_8(small), "{name} {work:?} {crop:?}");
+            }
+            // Back at 8 bits, the 8-bit render.
+            r.depth = Depth::Eight;
+            let full = d.render_full(&r, NEVER).unwrap();
+            assert_eq!(*full, Picture::Eight(r.render(&d.image.raster).unwrap()));
         }
     }
 
@@ -780,7 +924,7 @@ mod tests {
         let r = recipe(&[("reverb", "", 9)], Encoding::S8);
         let mut want = d.image.raster.clone();
         r.apply(&mut want).unwrap();
-        assert_eq!(*d.render_full(&r, NEVER).unwrap(), want);
+        assert_eq!(*d.render_full(&r, NEVER).unwrap(), Picture::Eight(want));
     }
 
     /// Whatever order edits arrive in, and even after a cancelled render,
@@ -867,7 +1011,7 @@ mod tests {
             let got = d.render_full(r, NEVER).unwrap();
             let mut want = d.image.raster.clone();
             r.apply(&mut want).unwrap();
-            assert_eq!(*got, want, "edit {i}: {r:?}");
+            assert_eq!(*got, Picture::Eight(want), "edit {i}: {r:?}");
         }
     }
 
@@ -896,8 +1040,11 @@ mod tests {
             &small,
             &d.render_full(&at(Some(64)), NEVER).unwrap()
         ));
-        let mut want = d.canvas(&at(Some(64))).clone();
-        at(Some(64)).apply(&mut want).unwrap();
+        let mut want = d.canvas(&at(Some(64))).view().to_picture();
+        let Picture::Eight(ref mut w) = want else {
+            panic!("an 8-bit canvas")
+        };
+        at(Some(64)).apply(w).unwrap();
         assert_eq!(*small, want);
         // Two more framings: Full, the oldest, is no longer kept.
         d.render_full(&at(Some(48)), NEVER).unwrap();

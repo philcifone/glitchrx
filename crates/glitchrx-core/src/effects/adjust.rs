@@ -7,10 +7,18 @@
 //! Like everything else they use basic `f64` operations only (D-25), and
 //! where an output depends on one channel value alone they compute a
 //! 256-entry table once and look every pixel up in it.
+//!
+//! At 16 bits (D-97) they work on the full samples: the same functions of
+//! a value on the 0 to 255 scale, read at v / 257, so their settings mean
+//! the same at both depths. A table then has 65,536 entries, made the first
+//! time a 16-bit picture needs it.
+
+use std::sync::OnceLock;
 
 use super::Window;
 use crate::error::{Error, Result};
 use crate::params::{Kind, ParamSpec, Params};
+use crate::raster::Sample;
 
 /// Which colors an adjustment changes.
 pub(crate) const CHANNEL: ParamSpec = ParamSpec {
@@ -37,7 +45,10 @@ const BLOCK: usize = 1 << 16;
 /// Run `f` on every pixel of the window, blocks of pixels shared out over
 /// the cores (0.4.2 phase 3c). Each pixel is worked out from itself alone,
 /// so the bytes are the same whichever core does it, and in any order.
-pub(crate) fn per_pixel(w: &mut Window<'_>, f: impl Fn(&mut [u8]) + Sync) -> Result<()> {
+pub(crate) fn per_pixel<S: Sample>(
+    w: &mut Window<'_, S>,
+    f: impl Fn(&mut [S]) + Sync,
+) -> Result<()> {
     use rayon::prelude::*;
     let cancel = w.cancel;
     w.bytes.par_chunks_mut(BLOCK * 3).try_for_each(|block| {
@@ -49,15 +60,57 @@ pub(crate) fn per_pixel(w: &mut Window<'_>, f: impl Fn(&mut [u8]) + Sync) -> Res
     })
 }
 
-/// Map the selected channels of every pixel through `table`.
-pub(crate) fn apply_table(w: &mut Window<'_>, table: &[u8; 256], which: [bool; 3]) -> Result<()> {
+/// Map the selected channels of every pixel through `table`, one entry
+/// for every value the samples can take (256, or 65,536).
+pub(crate) fn apply_table<S: Sample>(
+    w: &mut Window<'_, S>,
+    table: &[S],
+    which: [bool; 3],
+) -> Result<()> {
     per_pixel(w, |px| {
         for c in 0..3 {
             if which[c] {
-                px[c] = table[px[c] as usize];
+                px[c] = table[px[c].to_u32() as usize];
             }
         }
     })
+}
+
+/// An adjustment that maps each channel value on its own (levels,
+/// curves): its function, its 8-bit table, and its 16-bit table once
+/// needed.
+pub(crate) struct Curve {
+    which: [bool; 3],
+    f: Box<dyn Fn(f64) -> f64 + Send + Sync>,
+    eight: [u8; 256],
+    wide: OnceLock<Vec<u16>>,
+}
+
+impl Curve {
+    /// `f` takes a value on the 0 to 255 scale (fractional at 16 bits) and
+    /// gives 0..1.
+    pub(crate) fn new(which: [bool; 3], f: impl Fn(f64) -> f64 + Send + Sync + 'static) -> Curve {
+        let eight = table(&f);
+        Curve {
+            which,
+            f: Box::new(f),
+            eight,
+            wide: OnceLock::new(),
+        }
+    }
+
+    pub(crate) fn run(&self, w: &mut Window<'_>) -> Result<()> {
+        apply_table(w, &self.eight, self.which)
+    }
+
+    pub(crate) fn run16(&self, w: &mut Window<'_, u16>) -> Result<()> {
+        let t = self.wide.get_or_init(|| {
+            (0..=u16::MAX)
+                .map(|v| u16::of_unit((self.f)(v as f64 / 257.0)))
+                .collect()
+        });
+        apply_table(w, t, self.which)
+    }
 }
 
 /// A table from a function of the input value (0 to 255, as a float) to

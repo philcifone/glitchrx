@@ -1291,11 +1291,28 @@ All of it is additive, and existing calls compile unchanged:
   8-bit view, so a mask is identical at both depths. Blending (opacity,
   mask) happens at 16 bits for photo steps. For a run of glitch steps it
   happens in the 8-bit view, as part of the glitch.
-- **Previews.** Measure first. If 16 bits is too slow while a slider
-  moves, the live preview runs at 8 (allowed under C, since the glitches
-  are identical) and the settled preview at the setlist's depth.
+- **Previews.** Measured (2026-12-04, 24 MP, 16 threads, `speed.rs`
+  `sixteen_speed`): a jam at 16 bits takes 0 to 25 ms more than at 8
+  (levels 3 to 5 ms, pixel sort 66 to 77, echo 382 to 404, reverb 1.06
+  to 1.07 s), and the same on a 1600 px preview. Converting is 7 to 12
+  ms; the 16-bit shrink to a preview 68 ms against 30. So there are no
+  8-bit live previews: everything runs at the setlist's depth.
+- **In the GUI** there is no control (choice 1): the depth sent with
+  every render is the photo's own, so a setlist loaded from a file or
+  a project takes the photo's depth too (the CLI keeps a setlist's own).
+  Under C that changes nothing but the precision of photo steps, and it
+  means a 16-bit TIFF is never exported at 8 bits by an old setlist.
+- **Built:** the 16-bit forms of levels, curves, hsl, balance,
+  pixel sort and invert's negative and solarize. Invert's other color
+  modes and pull run on the 8-bit view for now (correct, without the
+  extra precision); each can gain a 16-bit form later without changing
+  anything at 8 bits.
 - **Memory.** A 24 MP picture is 144 MB at 16 bits, so the server's
-  caches double. `MAX_PIXELS` may need a lower value at 16 bits. Measure.
+  caches double for a 16-bit photo: its two full renders, the earlier
+  framings' finished renders, and the per-jam previews (whose cap,
+  `STEP_CACHE_BYTES`, counts bytes, so it holds half as many). An open
+  16-bit photo also keeps both its 8- and 16-bit pictures. `MAX_PIXELS`
+  is unchanged for now.
 
 #### Tests
 

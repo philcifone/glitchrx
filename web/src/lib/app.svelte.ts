@@ -591,6 +591,10 @@ export class App {
       ...(r.scale_back ? { scale_back: true } : {}),
       ...(r.crop ? { crop: { ...r.crop } } : {}),
       ...(r.crop && r.crop_result ? { crop_result: true } : {}),
+      // The depth follows the photo (D-97): a 16-bit TIFF or PNG keeps its
+      // precision. Not part of the recipe state, so undo and a loaded
+      // setlist cannot set it apart from the photo.
+      ...(this.doc?.depth === 16 ? { depth: 16 as const } : {}),
       steps: r.steps
         .filter((s) => s.enabled)
         .map(({ effect, effect_version, seed, name, params, mask, pull }) => ({

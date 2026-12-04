@@ -130,13 +130,16 @@
     void suggest();
   }
 
-  const FORMATS: { id: ExportFormat; label: string; note: string }[] = [
-    { id: 'tiff', label: 'TIFF', note: 'Uncompressed 8-bit RGB with the color profile: ready for masking in Photoshop. Large.' },
-    { id: 'png', label: 'PNG', note: 'Lossless and smaller than TIFF. Every pixel exactly as bent.' },
+  // TIFF and PNG are written at the photo's depth (D-97); the others are
+  // always 8-bit.
+  const wide = $derived(app.doc?.depth === 16);
+  const FORMATS: { id: ExportFormat; label: string; note: string }[] = $derived([
+    { id: 'tiff', label: 'TIFF', note: `Uncompressed ${wide ? '16' : '8'}-bit RGB with the color profile: ready for masking in Photoshop. Large.` },
+    { id: 'png', label: 'PNG', note: `Lossless${wide ? ', 16-bit,' : ''} and smaller than TIFF. Every pixel exactly as bent.` },
     { id: 'jpeg', label: 'JPEG', note: 'Small and readable everywhere.' },
     { id: 'webp', label: 'WebP', note: 'Smaller than JPEG at the same look, or lossless and smaller than PNG.' },
     { id: 'avif', label: 'AVIF', note: 'The smallest files. Slow to encode: about 10 seconds for a 20 MP photo at speed 6.' },
-  ];
+  ]);
 
   const doc = $derived(app.doc);
   const project = $derived(prefs.kind === 'project');
@@ -269,6 +272,9 @@
         {/each}
       </div>
       <p class="dim small">{FORMATS.find((f) => f.id === prefs.format)?.note}</p>
+      {#if wide && prefs.format !== 'tiff' && prefs.format !== 'png'}
+        <p class="dim small">8 bits per channel: TIFF and PNG keep this photo's 16.</p>
+      {/if}
 
       {#if prefs.format === 'jpeg'}
         {@render slider('Quality', prefs.jpegQuality, 1, 100, (v) => set({ jpegQuality: v }))}
