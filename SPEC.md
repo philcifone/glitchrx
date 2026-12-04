@@ -815,7 +815,7 @@ Effort: large for a patch release. Phase 1 is small to medium; phase 2
 medium, most of it the options round; phase 3 medium to large, depending
 on 3a.
 
-### 0.5.0: the FFT, and the first effects that need it (planned with Phil, 2026-12-02)
+### 0.5.0: the FFT and the rest of the Audacity effects (planned with Phil, 2026-12-02)
 
 One shared FFT, then three effects built on it, each its own commit and
 tried on the LAN server before the next. A minor release: new effects, no
@@ -855,6 +855,23 @@ covers each new effect; golden hashes as for every effect. A micro
 benchmark (one 24 MP channel through the STFT and back) is recorded in
 section 10's speed notes, so the effects' numbers can be read against it.
 
+*Built 2026-12-02 (branch `fft`).* `fft.rs`: `Plan`, `RealPlan`, shared
+plans, the Hann window and `spectral`, with `Window::spectral` for the
+effects. Each block decodes its input once (mirrored at the window's
+edges) and the twiddles are laid out stage by stage; a profile then put
+about half the time in the butterflies. The STFT alone, changing
+nothing, on the 24 MP picture with 16 threads (`tests/speed.rs`,
+`fft_speed`): 1024/256 0.36 s, 4096/1024 0.40 s, 16384/4096 0.51 s,
+4096/2048 0.22 s, the same mono or RGB (frames, not channels, are what
+run in parallel). A preview (1.7 MP) is about 30 ms. A radix-4 FFT might
+save another tenth; not done, and it would have to come before the
+first effect ships, since changing the FFT changes the effects' bytes.
+Tests: against a plain DFT, the round trip, a pure tone in one bin,
+mirroring, a frame function that changes nothing giving back every byte
+(four encodings, one to three channels, windows shorter than a frame,
+several blocks, both hops), frame numbering, and 1, 4 and 16 threads
+giving the same bytes.
+
 **2. Filter Curve EQ** (`eq`). A drawn gain curve over frequency, the
 general form of bass, treble and the pass filters. In a picture,
 frequency is the size of detail along the rows: the left of the curve is
@@ -872,6 +889,22 @@ read through the same monotone cubic as the tone curves. Window size: a
 setting (1024 to 16384, default 4096). The axis labels and the dB range
 are for the options round when it is tried.
 
+*Built 2026-12-02 (branch `fft`).* `eq` in `effects/eq.rs`. The axis is
+a size in pixels, as the filters' cutoff is: 4096 px at the left to half
+a pixel at the right, log scale; up is 3/16 dB per step from 128 (no
+change), so -24 to about +23.8 dB. A size in pixels means the same
+detail in Mono, Stereo or RGB and at any work size: on a preview, frames
+shrink to the nearest power of two and each bin is read at the size it
+stands for in the export (`exact_preview`, as the filters, for Mono's
+channel interleave). The default boosts detail about 4 px across by
+15 dB (an effect must change the picture at its defaults; flat is
+`0:128/255:128`). `frame`: 1024 to 16384, default 4096. A new parameter
+kind, `eq-curve` (the curve's text, drawn with a flat middle line, ends
+fixed at the edges, no histogram, Size in px and Gain in dB under it).
+Icon provisional (a chart spline). Speed at defaults, 24 MP: 0.40 s mono
+or RGB, 4K 165 ms, preview 26 ms (Bass and Treble, serial: 1.27 s
+mono).
+
 **3. Change Pitch** (`pitch`). Semitones (-24 to +24) inside the window,
 the length kept. Audacity's default is a time-domain shifter (SoundTouch,
 WSOLA): it cuts the signal into overlapping pieces and resamples them,
@@ -880,12 +913,119 @@ other method is a phase vocoder (STFT): smoother, phasey smears. Build the
 time-domain one first (Audacity's look, cheaper); add the phase vocoder as
 a method setting only if Phil finds it different enough to keep.
 
+*Built 2026-12-02 (branch `fft`).* `pitch` in `effects/pitch.rs`,
+time-domain as planned: WSOLA (pieces `size` long, half overlapping,
+each placed within a quarter piece of its nominal spot where its first
+half best matches what would have followed the last piece; a coarse then
+a fine search), then read back at `2^(semitones/12)` times the speed by
+linear interpolation. `step=pixel` (default) moves whole pixels, as
+`speed` does: every byte of a pixel its own stream, all cut at the same
+places. The chain of pieces is serial, so the output is cut into fixed
+blocks of 32768 groups, each starting its own chain at its nominal
+place: parallel, and the same bytes on any number of cores. Defaults
+`semitones=7`, `size=64px`. Speed, 24 MP: 157 ms mono or RGB, 4K 65 ms,
+preview 12 ms (`speed`, serial: 629 ms). Icon provisional (a keyboard).
+
 **4. Paulstretch** (`paulstretch`). Extreme stretching: soft streaks and
 washes. Like `speed`, it keeps the window's length by stretching the
 start of the window to fill it. Settings: stretch (1 to 50, default 8) and
 time resolution (the window size, 1024 to 65536). Each frame keeps its
 magnitudes and gets random phases, drawn from the effect's seed and the
 frame's index (ChaCha8, D-25), so frames stay independent and parallel.
+
+*Built 2026-12-02 (branch `fft`).* `paulstretch` in
+`effects/paulstretch.rs`, its own frame driver (frames read
+`1 / stretch` as far apart as they are laid), built on the same plans,
+window and block scheme as `fft::spectral`. A windowed flat color is a
+slow wave, and a random phase on it ripples flat areas into soft bands:
+Audacity's behavior (audio shows it only with a DC offset), kept as
+`ripple=on`, the default (Phil, 2026-12-02: "sounds kinda cool"); `off`
+keeps each frame's average out of the randomizing. With the ripple on
+the bands land elsewhere on a smaller raster, so `exact_preview`. Bins 0
+and n/2 keep their phases.
+Phases from a 4096-angle table, drawn from the seed and the frame's
+index (ChaCha8), shared by the bytes of a pixel with `step=pixel`
+(default). `size` in px, rounded to a power of two in samples (64 to
+65536). Defaults from Phil (2026-12-02), so the effect opens gently and
+is pushed from there: `stretch=1`, `size=1px`, `step=pixel`,
+`ripple=off` (at first `stretch=8`, `size=512px`, which opened as full
+static). Only the defaults changed (Phil, 2026-12-03): the smallest frame
+was briefly lowered to 8 samples and put back, as it made small sizes
+change faster and harder. Icon provisional (fog).
+
+**5. Bass and Treble's preview like the export** (Phil, 2026-12-02: its
+live preview was dramatically off in Mono). *Built the same day.* A
+preview shrinks the shapes but not Mono's R, G, B alternation, so the
+shrunk shelf lands elsewhere against it. On a scaled preview with an
+alternation (Mono, Stereo), `filters.rs` now filters through the FFT
+(frames of 2048, hop 512), each frequency `(v + k) / g` given the
+export filter's complex response at `(s v + k) / g`: `k` whole cycles
+per group of `g` samples (the alternation, kept), `v` the shapes
+(scaled by the preview's scale `s`). Exports and RGB are unchanged; the
+other four filters can use the same function when wanted. On the test
+photo at a quarter scale with `bass=1,treble=18` (Phil's settings) the
+preview's error against the export fell from 78.7 to 5.5 levels (the
+effect's own strength is 54); a test keeps it under 6 at 1/4 and 1/2
+scale, Mono and Stereo.
+
+**5b. The matched preview for the other filters and the EQ** (Phil,
+2026-12-03). High-pass, Band-pass and Notch use Bass and Treble's
+preview path (low-pass too, as it shares the code; its preview only
+improved); `eq` reads each bin at `filters::at_full_size`, the
+alternation kept and the shapes scaled, instead of scaling the whole
+frequency. Preview error against the export at defaults, before and
+after: `highpass` 13.6 to 1.5, `bandpass` 9.4 to 1.0, `notch` 9.1 to
+1.0, `eq` 61.4 to 3.1, `lowpass` 1.3 to 0.8. The fixtures test (now
+`filter_previews_look_like_the_export`) keeps pushed settings of each
+under 6 levels at 1/4 and 1/2 scale, Mono and Stereo. Exports and RGB
+unchanged.
+
+**6. Folded in from 0.5.1** (Phil, 2026-12-02: "go ham with the rest of
+the Audacity effects in 0.5.0"). *Built the same day.* Names, defaults
+and icons provisional, for Phil.
+
+- **Shared WSOLA.** Change Pitch's piece-laying became
+  `pitch::stretch(w, pixels, size, wrap, course)`: a `Course` says where
+  output sample `t` reads the stretched stream and where piece `m`
+  nominally starts in the input. Pitch's bytes did not change (golden
+  hashes). Input before the window mirrors; past its end it wraps
+  (`wrap`, tempo and slide, as `speed` does) or mirrors (pitch).
+- **`tempo`** (Change Tempo): pieces read every half piece times
+  `1 + percent / 100`, the stretch read straight back, so detail keeps
+  its size; faster wraps to the window's start, slower spreads its start.
+  Params `percent` (-90 to 400, default 50), `size` (64px), `step`.
+  Icon a metronome.
+- **`slide`** (Sliding Stretch): tempo and pitch each linear from
+  `_from` at the window's start to `_to` at its end. Rates exact at 513
+  knots and linear between, so where they lead is trapezoids plus a
+  quadratic, inverted per segment (`Glide::at`, `Glide::when`). Params
+  `tempo_from`, `tempo_to` (0), `pitch_from` (0), `pitch_to` (12),
+  `size`, `step`. Steady settings match `pitch` to within 1% of bytes.
+  Icon a rising line.
+- **`denoise`** (Noise Reduction; `noise` was taken by 0.4.0's
+  generator): a spectral gate. The profile is learned from the window:
+  each bin's median power over its frames laid end to end (a quarter
+  mark was tried first and let a third of the noise through), counted
+  in histograms keyed by the power's float bits (exponent and two
+  mantissa bits, about 1 dB), integer counts so any split of the frames
+  sums alike. A bin under the floor times `sensitivity` is scaled by
+  `reduction`; a closed bin is averaged with `smoothing` neighbors each
+  side, an open one stays at 1 (averaged too, a strong wave lost half
+  its level); bin 0 always open. `output=residue` keeps `1 - gain`.
+  Frames shrink with a preview as the EQ's (`eq::scaled_frame`), and
+  `exact_preview`. Params `reduction` (0 to 48 dB, default 12),
+  `sensitivity` (0 to 24, default 6), `smoothing` (0 to 12, default 3),
+  `output`, `frame` (512 to 8192, default 2048). A steady pattern
+  across the whole window sets its own floor and is gated as noise.
+  Icon a cleaning brush. Open for Phil: the profile could instead come
+  from a region the user picks, as Audacity's does (a second region on
+  the card, a UI question).
+- **Speed**, 24 MP, 16 threads (Full mono / 4K / preview / Full RGB):
+  `tempo` 172 / 61 / 11 / 148 ms; `slide` 204 / 85 / 16 / 206 ms;
+  `denoise` 521 / 225 / 35 / 537 ms (722 ms at first: the floor pass
+  kept a 2 MB tally per rayon split, hundreds of them; capped at 64).
+- **Preview error** against the export (fixtures test, strength first):
+  `tempo` 53.6 / 11.1, `slide` 8.5 / 6.1, `denoise` exact on pause.
 
 **Benchmarks.** Each new effect gets a row in the speed test's effect
 table (`tests/speed.rs`: 6000 x 4000, mono and RGB, defaults), run once

@@ -684,6 +684,167 @@ Example:
 glitchrx --basstreble bass=12,treble=-6 photo.jpg
 ```
 
+## eq
+
+Boost or cut detail by its size, along a curve you draw.
+
+`points` lists `SIZE:GAIN` pairs from 0 to 255, joined by `/`. Across, size: 0 is broad shapes about 4096 px across, 255 is detail half a pixel wide, on a log scale. Up, gain: 128 changes nothing, 255 boosts by about 24 dB, 0 cuts by 24 dB. The default raises detail about 4 px across by 15 dB, bringing out texture; `0:128/255:128` is flat, `0:128/180:128/255:0` softens the finest detail, `0:60/120:128/255:200` drops broad shading and sharpens. Unlike the filters nothing smears sideways. `frame` is the FFT's frame length in samples: longer frames separate sizes more finely but blur where in the row a change lands.
+
+Follows Audacity's Filter Curve EQ. Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `points` | `0:128/150:128/196:208/240:128/255:128` | SIZE:GAIN pairs, 0 to 255, sizes rising, joined by /; 128 is no change |
+| `frame` | `4096` | FFT frame length in samples: longer is finer in size, softer in place |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --eq points=0:128/170:128/255:20 photo.jpg
+```
+
+## pitch
+
+Shift the pitch, keeping the length: detail squeezes and repeats in pieces, with seams.
+
+Up by `semitones` (12 is an octave, twice the frequency) squeezes detail and repeats it; down widens it. The window is cut into overlapping pieces `size` long, each laid where it best continues the last (Audacity's default, SoundTouch's WSOLA), then read back faster or slower to keep the length; the seams between pieces are part of the look, and larger pieces repeat larger stretches. With `step=pixel` (the default) whole pixels move together, so colors hold; `step=sample` lets the samples drift across R, G and B.
+
+Follows Audacity's Change Pitch. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `semitones` | `7` | up (squeezes, repeats) or down (widens); 12 is an octave |
+| `size` | `64px` | the length of each piece (rows, px, % or bytes) |
+| `step` | `pixel` | move whole pixels (colors hold) or single samples (colors drift) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --pitch semitones=12,size=40px photo.jpg
+```
+
+## paulstretch
+
+Stretch the start of the window across all of it, into soft washes and streaks.
+
+The first `1 / stretch` of the window is stretched to fill it: each frame keeps how much of every size of detail it holds and gets random phases, which turns edges and texture into smooth washes in the window's colors. Larger `stretch` reads less of the window, slower; `size` is the frame length (rounded to a power of two in samples): larger frames keep broader shapes and stripe more along the rows, smaller ones blur into finer grain. A new seed gives new phases. With `step=pixel` (the default) the bytes of a pixel share their phases, so colors hold; `step=sample` breaks them into colored grain. `ripple=on` (as Audacity does it) ripples flat areas into soft bands; `off` keeps them flat.
+
+Follows Audacity's Paulstretch. Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed picks where hits land and what happens inside each window.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `stretch` | `1` | how many times longer: the start of the window, slowed to fill it |
+| `size` | `1px` | frame length (rows, px, % or bytes): larger keeps broader shapes |
+| `step` | `pixel` | share phases across a pixel (colors hold) or not (colored grain) |
+| `ripple` | `off` | ripple flat areas into soft bands (as Audacity) or keep them flat |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --paulstretch stretch=20,size=1024px,ripple=on photo.jpg
+```
+
+## tempo
+
+Run through the window faster or slower, keeping detail its size: pieces skip or repeat.
+
+`percent` faster (positive) or slower (negative): 100 reads twice as much of the stream into the window, wrapping to its start for the rest; -50 spreads its first half across it. Unlike `speed`, detail keeps its size: the window is cut into overlapping pieces `size` long, each laid where it best continues the last (Audacity's default, SoundTouch's WSOLA), so stretches drop out (faster) or repeat (slower) at the seams. With `step=pixel` (the default) whole pixels move together, so colors hold; `step=sample` lets the samples drift across R, G and B.
+
+Follows Audacity's Change Tempo. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `percent` | `50` | faster (skips pieces, wraps) or slower (repeats pieces), in percent |
+| `size` | `64px` | the length of each piece (rows, px, % or bytes) |
+| `step` | `pixel` | move whole pixels (colors hold) or single samples (colors drift) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --tempo percent=-50,size=120px photo.jpg
+```
+
+## slide
+
+Tempo and pitch that glide along the window: detail squeezes or widens as it goes.
+
+Change Tempo and Change Pitch at once, each gliding from its `_from` value at the window's start to its `_to` value at its end. `tempo_*` in percent, faster (positive) or slower; `pitch_*` in semitones, up (detail squeezes and repeats) or down (widens). The default glides the pitch up an octave, so detail grows finer along the window. Pieces `size` long are laid where each best continues the last (WSOLA, as Change Pitch); faster tempos wrap to the window's start for the extra. With `step=pixel` (the default) whole pixels move together, so colors hold.
+
+Follows Audacity's Sliding Stretch. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `tempo_from` | `0` | tempo change at the window's start, in percent |
+| `tempo_to` | `0` | tempo change at the window's end, in percent |
+| `pitch_from` | `0` | pitch shift at the window's start, in semitones |
+| `pitch_to` | `12` | pitch shift at the window's end, in semitones |
+| `size` | `64px` | the length of each piece (rows, px, % or bytes) |
+| `step` | `pixel` | move whole pixels (colors hold) or single samples (colors drift) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --slide tempo_from=-50,tempo_to=100,pitch_to=-12 photo.jpg
+```
+
+## denoise
+
+Turn down whatever is not louder than the picture's own grain: smears, or the grain alone.
+
+A spectral gate. The noise profile is learned from the window itself: for each size of detail, the level it stays under in half of the window (its median). Each frame, detail not at least `sensitivity` dB above that is turned down by `reduction` dB, eased open beside what passes over `smoothing` neighbors each side. Strong reductions leave edges standing in soft smears, with the gate's warble along them. `output=residue` keeps only what was taken out: the grain, on mid-grey. `frame` is the FFT's frame length in samples: longer frames gate finer sizes apart but smear further along the row.
+
+Follows Audacity's Noise Reduction. Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `reduction` | `12` | dB to turn down what the gate closes on |
+| `sensitivity` | `6` | dB above the noise floor detail must reach to pass |
+| `smoothing` | `3` | neighboring frequencies each side the gains are averaged over |
+| `output` | `reduce` | the picture with the noise turned down, or only what was taken out |
+| `frame` | `2048` | FFT frame length in samples: longer is finer in size, softer in place |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --denoise reduction=30,sensitivity=3,output=residue photo.jpg
+```
+
 ## pixelsort
 
 Sort runs of pixels by brightness, hue or saturation: streaks that melt down or across the picture.

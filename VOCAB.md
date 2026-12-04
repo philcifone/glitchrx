@@ -202,15 +202,27 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Radix-2 and butterflies.** The common FFT: it needs a power-of-two size (1024, 2048, 4096...), and its basic step, combining two values into two, is drawn as a butterfly.
 - **Twiddle factors.** The fixed sine and cosine values an FFT multiplies by. Computed once per size with glitchRx's own sine and kept (the FFT's **plan**).
 - **Spectrum, bins, magnitude and phase.** The FFT's output is the spectrum: one **bin** per frequency band. Each bin holds a **magnitude** (how much of that frequency) and a **phase** (where its wave starts). EQ changes magnitudes; Paulstretch randomizes phases.
+- **Bit reversal.** The in-place FFT first shuffles its input so that index 6 (binary 110) swaps with index 3 (011): each index's bits read backwards. The butterflies then work on neighbors, pairs, quads and so on up to the whole (**decimation in time**).
+- **Radix-4.** An FFT whose basic step combines four values instead of two: fewer multiplies, more code. Not used; changing the FFT now would change every spectral effect's bytes.
 - **Real FFT.** Samples are plain numbers (real), not pairs (complex), so half the spectrum mirrors the other half; a real FFT skips the mirror and runs about twice as fast.
 - **STFT (short-time Fourier transform).** Cutting a long signal into short overlapping **frames** and transforming each, so an effect can change over the length of a picture. The **window size** is the frame length; the **hop** is how far the next frame starts.
 - **Window function (Hann window).** A smooth bump each frame is multiplied by, so its ends fade to zero and the cuts between frames do not click (or, in a picture, show seams).
+- **Mirroring (edge handling).** Frames reach past a window's ends; there the samples are read mirrored back into the window (... 2 1 0 | 0 1 2 ...), so the effect sees no sudden silence and the edges show no dark seam.
 - **Overlap-add.** Putting the frames back: each transformed frame is added into the output where it came from, overlapping its neighbors.
+- **Matched preview.** glitchRx's name for making a smaller live preview filter the way the full-size export does: shapes shrink with the picture, but in Mono and Stereo the R, G, B alternation repeats every 3 samples at any size, so each frequency is split into the two parts and only the shapes part is scaled.
 - **Equalizer (EQ).** A filter that raises or lowers chosen frequencies. A **graphic EQ** or **filter curve** lets you draw the gain against frequency; **dB** (decibels) measure the gain on a log scale: +6 dB is about twice as strong, -6 dB about half.
 - **Pitch shifting vs time stretching.** Pitch shifting moves every frequency up or down while keeping the length; time stretching changes the length while keeping the pitch. Either can be built from the other plus resampling.
 - **WSOLA (time-domain stretching).** Cutting a signal into overlapping pieces and fitting them back together at another spacing, choosing each cut where the pieces match best. Audacity's default for Change Pitch and Change Tempo (the SoundTouch library); its seams are part of the look.
 - **Phase vocoder.** Stretching or pitch-shifting in the frequency domain, with an STFT, by advancing each bin's phase at a new rate. Smoother than WSOLA, with a phasey smear.
 - **Paulstretch.** Extreme time stretching by Paul Nasca: each frame keeps its magnitudes and gets random phases, which turns any sound (or picture) into slow, smooth washes.
+- **Tempo.** How fast a recording plays through its material while the pitch stays put. In a picture: how much of the stream a window runs through, with detail kept its size (Change Tempo). Speed changes both at once.
+- **Sliding stretch.** Tempo and pitch that change gradually over a selection, from a start value to an end value (Audacity's Sliding Stretch, glitchRx's `slide`). The settings are **ramped** or **interpolated** between the ends.
+- **Noise reduction and noise profile.** Removing steady background noise (hiss, hum). Audacity first learns a **noise profile**, the level of each frequency in a stretch of noise alone; glitchRx learns it from the window itself.
+- **Noise floor.** The level the background noise sits at, below which nothing is worth keeping. glitchRx's Noise Reduction takes each frequency's median level across the window as its floor.
+- **Spectral gate.** A noise reduction that, frame by frame, turns down each frequency that is not clearly above the noise floor (the gate **closes** on it) and leaves the rest alone (the gate is **open**). **Sensitivity** is how far above the floor counts as clearly; **reduction** is how far a closed frequency is turned down.
+- **Residue.** What a noise reduction took out, kept on its own: in audio, the hiss; in a picture, the grain without the shapes.
+- **Minimum statistics.** Finding noise in a recording that has no noise-only part, by watching each frequency's quietest moments. glitchRx's floor is a cousin of it: the median rather than a low mark.
+- **Histogram (for a median).** Counting values into buckets, then walking the buckets to the middle count: a median without sorting, and the counts add up the same in any order, so cores can share the work exactly.
 
 ## Speed (0.4.2 phase 3)
 

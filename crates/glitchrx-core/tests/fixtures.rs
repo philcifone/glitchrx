@@ -671,6 +671,56 @@ fn previews_resemble_the_export() {
     }
 }
 
+/// The filters' live previews in Mono look like the export even when
+/// pushed (0.5.0, the matched preview): before, a preview's shrunk sizes
+/// moved them against the R, G, B alternation and swung the colors.
+/// Previews at two scales, in Mono and Stereo; printed with `--nocapture`.
+#[test]
+fn filter_previews_look_like_the_export() {
+    let full = decode("baseline-444.jpg").raster;
+    for (div, id, list, channels) in [
+        (4, "basstreble", "bass=1,treble=18", 1),
+        (2, "basstreble", "bass=1,treble=18", 1),
+        (4, "basstreble", "bass=-6,treble=12,high=2px", 1),
+        (4, "basstreble", "bass=12,treble=-12", 1),
+        (4, "basstreble", "bass=1,treble=18", 2),
+        (4, "highpass", "size=3px", 1),
+        (2, "highpass", "size=6px", 2),
+        (4, "lowpass", "size=2px", 1),
+        (4, "bandpass", "size=4px", 1),
+        (4, "notch", "size=3px", 1),
+        (4, "eq", "points=0:128/170:128/200:250/230:250/255:128", 1),
+        (2, "eq", "points=0:60/120:128/255:230", 1),
+        (4, "eq", "points=0:128/190:128/215:250/255:250", 2),
+    ] {
+        let (pw, ph) = (full.width / div, full.height / div);
+        let small = full.downscale(pw, ph);
+        let units = Units {
+            full_width: full.width,
+            full_height: full.height,
+            width: small.width,
+            height: small.height,
+        };
+        let mut r = recipe(id, list, 3, Encoding::U8);
+        r.channels = channels;
+        let mut export = full.clone();
+        r.apply(&mut export).unwrap();
+        let export = export.downscale(pw, ph);
+        let mut preview = small.clone();
+        r.apply_with(&mut preview.bytes, &units, glitchrx_core::recipe::NEVER)
+            .unwrap();
+        let strength = mean_diff(&small, &export);
+        let error = mean_diff(&preview, &export);
+        println!(
+            "1/{div} {id} {list} x{channels}: strength {strength:6.2}  preview error {error:6.2}"
+        );
+        assert!(
+            error < 6.0,
+            "1/{div} {id} {list} x{channels}: preview error {error:.2} vs strength {strength:.2}"
+        );
+    }
+}
+
 /// A recipe with one pull step: three strokes, one curving, one large and
 /// gentle, one running off the picture.
 fn pulled(params: &str) -> Recipe {

@@ -59,7 +59,7 @@ const ORDER = [
   'echo', 'delay', 'reverb', 'amplify', 'distort', 'speed',
   'phaser', 'wahwah', 'tremolo', 'ringmod', 'flanger', 'chorus',
   'bitcrush', 'backwards', 'shift', 'shuffle', 'noise', 'tone',
-  'lowpass', 'highpass', 'bandpass', 'notch', 'basstreble',
+  'lowpass', 'highpass', 'bandpass', 'notch', 'basstreble', 'eq', 'pitch', 'paulstretch', 'tempo', 'slide', 'denoise',
   'pixelsort', 'pull', 'stutter',
   'levels', 'curves', 'hsl', 'balance', 'invert',
 ];

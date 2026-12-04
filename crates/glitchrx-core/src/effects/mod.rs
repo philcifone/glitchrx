@@ -35,21 +35,27 @@ mod balance;
 mod bitcrush;
 mod curves;
 mod delay;
+mod denoise;
 mod distort;
 mod echo;
+mod eq;
 mod filters;
 mod generate;
 mod hsl;
 mod invert;
 mod levels;
 mod modulation;
+mod paulstretch;
 mod phaser;
+mod pitch;
 mod pixelsort;
 mod reverb;
 mod shift;
 mod shuffle;
+mod slide;
 mod speed;
 mod stutter;
+mod tempo;
 mod wahwah;
 
 /// Samples processed per block by [`Window::filter`]; also how often a
@@ -208,6 +214,22 @@ impl Window<'_> {
                 }
             });
         Ok(())
+    }
+
+    /// Run every channel through a short-time Fourier transform (0.5.0):
+    /// frames of `n` samples, `hop` apart, each changed in the frequency
+    /// domain by `f` and overlap-added back. See [`crate::fft::spectral`].
+    /// Frames are independent, so this uses every core even in mono.
+    pub fn spectral(&mut self, n: usize, hop: usize, f: &dyn crate::fft::Frame) -> Result<()> {
+        crate::fft::spectral(
+            self.bytes,
+            self.encoding,
+            self.channels,
+            n,
+            hop,
+            self.cancel,
+            f,
+        )
     }
 }
 
@@ -376,6 +398,12 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &filters::BANDPASS,
     &filters::NOTCH,
     &filters::BASSTREBLE,
+    &eq::INFO,
+    &pitch::INFO,
+    &paulstretch::INFO,
+    &tempo::INFO,
+    &slide::INFO,
+    &denoise::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
     &levels::INFO,

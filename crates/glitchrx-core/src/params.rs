@@ -32,6 +32,10 @@ pub enum Kind {
     /// rising (`0:0/64:40/192:215/255:255`). `/` rather than `,` because
     /// the command line separates parameters with commas.
     Curve,
+    /// A gain curve against size (`eq`, 0.5.0): the same text as
+    /// [`Kind::Curve`], read as `SIZE:GAIN` (128 is no change). Its own kind
+    /// so front ends draw it with a flat middle line and fixed ends.
+    EqCurve,
 }
 
 /// The most points a curve may have.
@@ -410,7 +414,7 @@ fn parse_value(spec: &ParamSpec, text: &str) -> std::result::Result<Value, Strin
             }
         }
         Kind::Set(options) => parse_set(t, options).map(Value::Set),
-        Kind::Curve => parse_curve(t).map(Value::Curve),
+        Kind::Curve | Kind::EqCurve => parse_curve(t).map(Value::Curve),
     }
 }
 

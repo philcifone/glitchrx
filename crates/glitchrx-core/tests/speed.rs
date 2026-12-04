@@ -23,6 +23,14 @@
 //! `GLITCHRX_SPEED_EFFECTS=chorus,flanger` times only those effects, in
 //! table 1 alone: quick enough to run under a profiler (`perf record`).
 //!
+//! The FFT on its own (0.5.0): the whole 24 MP picture through the
+//! short-time transform and back, changing nothing, at three frame sizes,
+//! mono and RGB; the floor under every spectral effect:
+//!
+//! ```text
+//! cargo test --release -p glitchrx-core --test speed fft -- --ignored --nocapture
+//! ```
+//!
 //! Times are the median of three runs, or one run where a single run takes
 //! over two seconds. The machine's other work shows in them: close what
 //! you can, and compare runs on the same machine.
@@ -205,6 +213,30 @@ fn speed() {
         }
     }
     println!("Took {:.0} s in all.", t0.elapsed().as_secs_f64());
+}
+
+/// The short-time transform alone, at the sizes the spectral effects use.
+#[test]
+#[ignore]
+fn fft_speed() {
+    let full = picture(FULL.0, FULL.1);
+    let keep = |_: usize, _: usize, _: &mut [glitchrx_core::fft::Complex]| {};
+    println!(
+        "\n# The STFT alone, 6000 x 4000, {} threads\n",
+        std::thread::available_parallelism().map_or(1, |n| n.get())
+    );
+    println!("| Frame | Hop | Mono | RGB |\n|---|---|---|---|");
+    for (n, hop) in [(1024, 256), (4096, 1024), (16384, 4096), (4096, 2048)] {
+        let mut row = format!("| {n} | {hop} |");
+        for channels in [1, 3] {
+            let t = time(&full.bytes, |b| {
+                glitchrx_core::fft::spectral(b, Encoding::U8, channels, n, hop, &|| false, &keep)
+                    .unwrap()
+            });
+            row += &format!(" {} |", ms(t));
+        }
+        println!("{row}");
+    }
 }
 
 /// Sections 1 to 4.

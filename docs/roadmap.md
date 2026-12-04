@@ -18,18 +18,23 @@ runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
 
-## 0.5.0: the FFT, and the first effects that need it
+## 0.5.0: the FFT and the rest of the Audacity effects
 
 Spec: `SPEC.md` section 10, "0.5.0". One shared, deterministic FFT
 (D-25's rules), then Filter Curve EQ (reusing the curves editor), Change
-Pitch and Paulstretch, in the Filters group for now. See [More
-Audacity effects](#more-audacity-effects). Check the palette groups as
-they fill.
+Pitch and Paulstretch, in the Filters group for now; Bass and Treble's
+preview made to match the export. Then, folded in from 0.5.1 (Phil,
+2026-12-02: "go ham with the rest of the Audacity effects in 0.5.0"):
+Noise Reduction (needs a "noise profile"), Change Tempo and Sliding
+Stretch. See [More Audacity effects](#more-audacity-effects). Check the
+palette groups as they fill.
 
-## 0.5.1: the rest of the FFT effects
+## 0.5.1: original effects
 
-Noise Reduction (needs a "noise profile": a region of the picture, or all
-of it), Change Tempo and Sliding Stretch.
+Effects beyond Audacity's list, spec'd after 0.5.0 merges (Phil,
+2026-12-02), starting from the ideas under
+[Later](#later-in-no-set-order), "Original effects": a brief and an
+options round first.
 
 ## 0.5.2: ready for beta testers
 
@@ -118,6 +123,29 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   prototypes behind a switch in Settings (they share the slider-held
   detection, about two days together), tried on a long setlist, then
   decided.
+- **Previews that match the export for the filters in Mono and Stereo**:
+  done in 0.5.0 for Bass and Treble, the four pass filters and the EQ
+  (`SPEC.md` section 10, parts 5 and 5b).
+- **Original effects** (Phil, 2026-12-02: "I think you could create
+  something really unique"). Ideas beyond Audacity's list, for a brief
+  and an options round; most use the FFT 0.5.0 built:
+  - *Frequency shift:* every frequency moved up by the same amount (not
+    pitch, which multiplies), so detail stops lining up with itself:
+    metallic, inharmonic stripes.
+  - *Spectral freeze:* one frame's spectrum held across the window, with
+    fresh phases: a texture sampled from one spot and spread.
+  - *Keep the loudest:* each frame rebuilt from its few strongest
+    frequencies only: the picture redrawn as a handful of stripes.
+  - *Row cross-synthesis:* each row's magnitudes with the phases of the
+    row above (or a row further up): a vocoder without a second picture.
+  - *Phase crush:* phases rounded to a few angles, as bitcrush rounds
+    levels: crystalline, faceted edges.
+  - *Self-modulated delay:* an echo whose delay follows each sample's own
+    brightness: bright areas drag further, flowing organic warps.
+  - *Plucked string (Karplus-Strong):* a short delay fed back through a
+    gentle smoothing: each edge rings into a decaying, tinted streak.
+  - *Row resonance:* a comb filter tuned to exactly one row, an image's
+    own "note": vertical echoes and stacking that no sound effect has.
 - **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
   2026-12-01: the full render's time below the picture already says how
   long a setlist takes; the work is making it faster). The server logs

@@ -209,8 +209,8 @@
         autocomplete="off"
       />
     </div>
-  {:else if spec.kind === 'curve'}
-    <CurveField {uid} {text} oninput={live} onchange={(v) => set(v)} />
+  {:else if spec.kind === 'curve' || spec.kind === 'eq-curve'}
+    <CurveField {uid} {text} eq={spec.kind === 'eq-curve'} oninput={live} onchange={(v) => set(v)} />
     <input
       {id}
       class="num wide"

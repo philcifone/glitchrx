@@ -19,6 +19,7 @@
 use super::{Effect, EffectInfo, Filter, Group, PlacementDefaults, Window};
 use crate::dsp::{cos_turns, db_to_gain, sin_turns};
 use crate::error::Result;
+use crate::fft::Complex;
 use crate::params::{Bound, Kind, ParamSpec};
 use crate::rng::Rng;
 
@@ -50,6 +51,21 @@ impl Biquad {
     /// gentlest rolloff, 6 dB per octave.
     fn first_order(b0: f64, b1: f64, a1: f64) -> Biquad {
         Biquad::new(b0, b1, 0.0, 1.0, a1, 0.0)
+    }
+
+    /// The section's response at `f` cycles per sample: H(z) at
+    /// z = e^(2 pi i f), how much it scales and shifts a wave of that
+    /// frequency.
+    fn response(&self, f: f64) -> Complex {
+        let z1 = Complex::turns(-f); // z^-1, one sample's delay
+        let z2 = z1.mul(z1);
+        let num = Complex::new(self.b[0], 0.0)
+            .add(z1.scale(self.b[1]))
+            .add(z2.scale(self.b[2]));
+        let den = Complex::new(1.0, 0.0)
+            .add(z1.scale(self.a[0]))
+            .add(z2.scale(self.a[1]));
+        num.div(den)
     }
 
     fn tick(&mut self, input: f64) -> f64 {
@@ -168,6 +184,76 @@ fn cycles(w: &Window<'_>, size: Bound) -> f64 {
     let bytes = w.units.to_raster(w.units.full_bytes(size));
     let samples = bytes as f64 / w.frame() as f64;
     1.0 / samples.max(2.0)
+}
+
+/// A distance as cycles per sample at full resolution, whatever is being
+/// rendered: what the export's filter is designed for.
+fn full_cycles(w: &Window<'_>, size: Bound) -> f64 {
+    let samples = w.units.full_bytes(size) as f64 / w.frame() as f64;
+    1.0 / samples.max(2.0)
+}
+
+fn gcd(a: usize, b: usize) -> usize {
+    if b == 0 { a } else { gcd(b, a % b) }
+}
+
+/// Samples to a repeating group of whole pixels in this window's stream,
+/// when a preview needs [`like_the_export`]: 3 in Mono (R, G, B take
+/// turns), 3 in Stereo; `None` at full size, or when each sample is a
+/// pixel (RGB channels), where shrinking the sizes is already right.
+pub(crate) fn alternation(w: &Window<'_>) -> Option<usize> {
+    let scaled = w.units.width != w.units.full_width;
+    let frame = w.frame();
+    let group = frame / gcd(frame, 3) * 3;
+    (scaled && group / frame > 1).then_some(group / frame)
+}
+
+/// Run a chain on a scaled preview the way the export hears it (0.5.0,
+/// Phil: Bass and Treble's live preview was dramatically off).
+///
+/// Why it is off otherwise: a preview shrinks the picture's shapes, so
+/// their frequencies rise and the filter's sizes shrink with them, but
+/// in Mono R, G and B take turns every 3 samples at any size. A filter
+/// shrunk for the shapes lands elsewhere against that alternation, and a
+/// treble shelf near it swings the colors.
+///
+/// So the preview is filtered in the frequency domain, each frequency
+/// given the export filter's response at the frequency it stands for.
+/// With `g` samples to a group (one pixel's R, G, B in Mono), a frequency
+/// `f` is `(v + k) / g`: `k` whole cycles per group, the alternation,
+/// which a preview keeps, and `v`, within half a cycle of it, the shapes,
+/// which a preview makes `1 / s` times faster. At full size it was
+/// `(s v + k) / g`. The response is complex, so the export filter's lean
+/// to the right comes along too.
+fn like_the_export(w: &mut Window<'_>, g: usize, stages: &[Biquad], gain: f64) -> Result<()> {
+    let n = 2048;
+    let s = w.units.width as f64 / w.units.full_width as f64;
+    let response: Vec<Complex> = (0..=n / 2)
+        .map(|k| {
+            let full = at_full_size(k as f64 / n as f64, g, s);
+            stages
+                .iter()
+                .fold(Complex::new(gain, 0.0), |h, b| h.mul(b.response(full)))
+        })
+        .collect();
+    let apply = |_: usize, _: usize, bins: &mut [Complex]| {
+        for (b, h) in bins.iter_mut().zip(&response) {
+            *b = b.mul(*h);
+        }
+    };
+    w.spectral(n, n / 4, &apply)
+}
+
+/// The frequency (cycles per sample) that `f` on a preview at scale `s`
+/// stands for at full size, when `g` samples make a repeating group (see
+/// [`like_the_export`]): `f = (v + k) / g` becomes `(s v + k) / g`, the
+/// alternation `k` kept and the shapes `v` scaled. Shared with `eq`, and
+/// with `freqshift` on its branch.
+pub(crate) fn at_full_size(f: f64, g: usize, s: f64) -> f64 {
+    let g = g as f64;
+    let m = f * g;
+    let whole = m.round();
+    (s * (m - whole) + whole) / g
 }
 
 // ---------------------------------------------------------------------------
@@ -422,6 +508,11 @@ struct Pass {
 
 impl Effect for Pass {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
+        if let Some(g) = alternation(w) {
+            // A preview, with colors taking turns: as the export hears it.
+            let stages = butterworth(self.high, self.order, full_cycles(w, self.size));
+            return like_the_export(w, g, &stages, 1.0);
+        }
         let stages = butterworth(self.high, self.order, cycles(w, self.size));
         w.filter(|_| Chain {
             stages: stages.clone(),
@@ -438,6 +529,10 @@ struct Band {
 
 impl Effect for Band {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
+        if let Some(g) = alternation(w) {
+            let stage = band(self.notch, full_cycles(w, self.size), self.q);
+            return like_the_export(w, g, &[stage], 1.0);
+        }
         let stage = band(self.notch, cycles(w, self.size), self.q);
         w.filter(|_| Chain {
             stages: vec![stage],
@@ -456,6 +551,18 @@ struct BassTreble {
 
 impl Effect for BassTreble {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
+        let gain = db_to_gain(self.gain);
+        if let Some(g) = alternation(w) {
+            // A preview, with colors taking turns: as the export hears it.
+            let mut stages = Vec::new();
+            if self.bass != 0.0 {
+                stages.push(shelf(false, full_cycles(w, self.low), self.bass));
+            }
+            if self.treble != 0.0 {
+                stages.push(shelf(true, full_cycles(w, self.high), self.treble));
+            }
+            return like_the_export(w, g, &stages, gain);
+        }
         let mut stages = Vec::new();
         // A shelf of 0 dB is the identity; skip it rather than run it.
         if self.bass != 0.0 {
@@ -464,7 +571,6 @@ impl Effect for BassTreble {
         if self.treble != 0.0 {
             stages.push(shelf(true, cycles(w, self.high), self.treble));
         }
-        let gain = db_to_gain(self.gain);
         w.filter(|_| Chain {
             stages: stages.clone(),
             gain,

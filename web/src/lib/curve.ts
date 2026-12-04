@@ -73,6 +73,22 @@ export function curveFn(p: CurvePoint[]): (x: number) => number {
   };
 }
 
+// The `eq` curve (0.5.0) uses the same text and editor, read another way:
+// across is the size of detail, from 4096 px at 0 to half a pixel at 255 on
+// a log scale; up is gain, 128 no change, 3/16 dB per step (as eq.rs).
+
+/** The size of detail, in pixels, at a place across an `eq` curve. */
+export const eqSize = (x: number) => 2 ** (12 - (13 * x) / 255);
+
+/** The gain in dB at a height on an `eq` curve. */
+export const eqDb = (y: number) => (y - 128) * 0.1875;
+
+/** A size for reading: whole pixels from 10 up, one decimal below. */
+export const formatSize = (px: number) => (px >= 10 ? Math.round(px).toLocaleString('en-US') : px.toFixed(1));
+
+/** A gain for reading, signed: +4.5, 0.0, -12.0. */
+export const formatDb = (db: number) => `${db > 0 ? '+' : ''}${db.toFixed(1)}`;
+
 const clamp255 = (v: number) => Math.min(255, Math.max(0, v));
 
 /**
