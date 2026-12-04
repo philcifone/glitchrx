@@ -20,7 +20,7 @@
       {app.doc.width}x{app.doc.height}{#if app.canvasSize && (app.canvasSize.w !== app.doc.width || app.canvasSize.h !== app.doc.height)}<span class="dim">{` at ${app.canvasSize.w}x${app.canvasSize.h}`}</span>{/if}
     </span>
     <span class="wide">
-      {app.doc.format}{app.doc.orientation !== 1 ? ', turned upright' : ''}{app.doc.has_icc ? ', ICC' : ''},
+      {app.doc.format}{app.doc.depth === 16 ? ', 16-bit' : ''}{app.doc.orientation !== 1 ? ', turned upright' : ''}{app.doc.has_icc ? ', ICC' : ''},
       {mb(app.doc.raw_len)} raw
     </span>
     {#if app.heavy}

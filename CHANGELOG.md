@@ -8,6 +8,48 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- **16-bit pictures.** A 16-bit TIFF or PNG (as Lightroom, Photoshop and
+  scanners write them) now keeps its 16 bits per channel all the way
+  through: Levels, Curves, Hue/Saturation, Color Balance, pixel sorting
+  and Invert's negative and solarize work at full precision, so chains of
+  adjustments no longer band in smooth skies, and TIFF and PNG exports
+  are written at 16 bits for the next editor to use. JPEG, WebP and AVIF
+  stay 8-bit.
+- The glitches look exactly as they do on an 8-bit photo: they work on
+  the picture rounded to 8 bits, and only the channels they change lose
+  the extra precision.
+- The app works at the photo's depth on its own, and the status bar says
+  "16-bit". Export's notes say which formats keep it.
+- On the command line, `--depth 8|16`. Effect flags take the photo's
+  depth; a setlist or project keeps its own. `glitchrx info` shows a
+  photo's depth.
+- A 16-bit setlist records `depth = 16` (and so needs this version to
+  open). Every older setlist is 8-bit and renders exactly as before.
+
+### For code using glitchrx-core
+
+All source-compatible with 0.5.0: calls written for 8 bits compile and
+behave as before.
+
+- `Raster` is now `Raster<S = u8>`, generic over the sample type (`u8`
+  or `u16`), with `Raster16 = Raster<u16>`, `Raster::new16`,
+  `Raster::from_samples`, and `to_16` (x 257) and `to_8` (rounded). At 16
+  bits `bytes` holds native `u16` samples. The `Sample` trait names the
+  two.
+- `codec::Image` gains `wide: Option<Raster16>` (the 16 bits of a 16-bit
+  TIFF or PNG; `raster` is still the 8-bit picture) and `depth()`.
+- `Recipe` gains `depth: Depth` (8 by default), and `render_image`, which
+  renders an `Image` at that depth into a `Picture` (8 or 16 bits).
+- Generic over the sample type: `Prepared::apply`, `Recipe::apply`,
+  `apply_with`, `canvas`, `render` and `finish`, and `codec::encode` and
+  `encode_with` (TIFF and PNG are written at 16 bits from a 16-bit
+  raster). `mask::composite` stays 8-bit; `mask::composite_at` is the
+  generic one.
+- At 16 bits, `Units` and step windows are measured exactly as at 8: one
+  sample of a 16-bit raster is one byte of the 8-bit one.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added
