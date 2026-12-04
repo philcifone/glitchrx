@@ -53,6 +53,8 @@ earlier version always open in a later one.
   scrolls sideways and fades at the edge that has more.
 - **Short choices are tabs**, such as the spectral effects' frame
   lengths, which were a dropdown.
+- **The sign-in page** (where a browser without the token pastes it)
+  has its name in Young Serif, as the app does, and spells it glitchRx.
 - **The filters' previews match the export.** In Mono and Stereo, Bass
   and Treble, the high-pass, band-pass and notch filters, and the new EQ
   could show quite different colors while you dragged than the export

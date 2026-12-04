@@ -676,6 +676,7 @@ async fn sign_in_page_and_public_icons() {
         "/manifest.webmanifest",
         "/apple-touch-icon.png",
         "/icon-512.png",
+        "/fonts/young-serif.woff2",
     ] {
         let (s, _, _) = send(&app, Request::get(path).body(Body::empty()).unwrap()).await;
         // 404 when the frontend is not built (placeholder only), never 401.
