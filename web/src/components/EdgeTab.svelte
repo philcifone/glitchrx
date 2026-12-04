@@ -642,13 +642,14 @@
      foot). The first effect sits next to the button (row-reverse), so
      the row reads outwards from where the thumb is, and a long one
      scrolls sideways from there. */
+  /* Flush against the Type column, out of it (Phil, 2026-12-03: no gap). */
   .row {
     position: absolute;
     top: clamp(96px, var(--row-y), calc(100% - var(--foot) - 40px));
-    right: calc(var(--tab-w) + 8px + var(--col-w) + 8px);
+    right: calc(var(--tab-w) + 8px + var(--col-w));
     /* Out to 6px from the screen's left edge. With 50px buttons, five fit
        on a 390px-wide phone (an iPhone 13); longer rows scroll. */
-    max-width: calc(100% - var(--tab-w) - var(--col-w) - 22px);
+    max-width: calc(100% - var(--tab-w) - var(--col-w) - 14px);
     padding: 4px;
     border-radius: 20px;
     background: color-mix(in srgb, var(--card) 86%, transparent);
@@ -691,10 +692,17 @@
     --fade-r: 22px;
   }
 
+  /* 50px each, a long name ("paulstretch") widening its own button just
+     enough to keep a little room either side, rather than all of them. */
   .row .it {
-    width: 50px;
-    padding-inline: 1px;
+    min-width: 50px;
+    padding-inline: 4px;
     font-size: 0.62rem;
+  }
+
+  .row .it span {
+    max-width: none;
+    overflow: visible;
   }
 
   .effects {
