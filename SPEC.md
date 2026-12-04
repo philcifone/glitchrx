@@ -815,7 +815,7 @@ Effort: large for a patch release. Phase 1 is small to medium; phase 2
 medium, most of it the options round; phase 3 medium to large, depending
 on 3a.
 
-### 0.5.0: the FFT and the rest of the Audacity effects (planned with Phil, 2026-12-02)
+### 0.5.0: the FFT and the rest of the Audacity effects (planned with Phil, 2026-12-02; released 2026-12-04)
 
 One shared FFT, then three effects built on it, each its own commit and
 tried on the LAN server before the next. A minor release: new effects, no
@@ -1066,13 +1066,7 @@ change touches the shared render path.
 part; the EQ is small once the editor takes other axes; pitch is medium;
 Paulstretch is small once the STFT exists.
 
-### Parked
-
-Ideas not yet scheduled, and the longer-term plans (RAW import, the macOS build, public hosting), live in `docs/roadmap.md`.
-
-Each phase ends in a working, tested tool, followed by a stop-and-summarize.
-
-### 0.5.1: original effects (started 2026-12-03)
+### 0.5.1: original effects (started 2026-12-03; released as part of 0.5.0, 2026-12-04)
 
 Effects no audio editor has, from the roadmap's "Original effects"
 list, built on 0.5.0's FFT and drivers. In the Filters group for now
@@ -1150,6 +1144,17 @@ rest"):
   window's first sample, so the start does not fade in from grey. Serial
   per channel (`Window::filter`): 501 ms mono, 198 RGB, 4K 204, preview
   35. At `size=1rows` it is the idea list's row resonance. Icon a guitar.
+
+### 0.5.2: ready for beta testers (not yet specified)
+
+Next, per `docs/roadmap.md`. To be specified with Phil before work
+starts.
+
+### Parked
+
+Ideas not yet scheduled, and the longer-term plans (RAW import, the macOS build, public hosting), live in `docs/roadmap.md`.
+
+Each phase ends in a working, tested tool, followed by a stop-and-summarize.
 
 ## 11. Testing and quality
 
