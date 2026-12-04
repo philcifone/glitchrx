@@ -980,6 +980,36 @@ after: `highpass` 13.6 to 1.5, `bandpass` 9.4 to 1.0, `notch` 9.1 to
 under 6 levels at 1/4 and 1/2 scale, Mono and Stereo. Exports and RGB
 unchanged.
 
+**Picker groups** (Phil, 2026-12-03: "mostly Audacity categories +
+photo"). The web picker splits the server's `filter` group along
+Audacity's own menu: **EQ** (`basstreble`, `eq`; icon a drawn curve),
+**Filters** (the four pass filters; icon unchanged), **Tempo**
+(`speed`, moved from Audio as Audacity files Change Speed under Pitch
+and Tempo, then `tempo`, `pitch`, `slide`, `paulstretch`; icon a
+metronome) and **Spectral** (`denoise`, `freqshift`, `freeze`,
+`crossrow`; icon a ghost). Adjust is shown as **Photo**. Then the rest
+along the same menu (Phil, 2026-12-03: he expected Modulation and Data
+reorganized too): **Delay** (Audacity's "Delay and Reverb"; the old
+Audio group, its sound-lines icon kept: `echo`, `delay`, `reverb`,
+`pluck`, `drag`), **Distortion** (Audacity's "Volume" and the
+distortion half of "Distortion and Modulation"; provisional icon a
+spark: `amplify`, `distort`, `bitcrush`), **Modulation** unchanged, and
+**Data** keeps `backwards`, `shift`, `shuffle`, `noise` and `tone`
+(Audacity files Reverse under "Special" and the two generators under
+Generate; glitchRx's own moves have no Audacity home). Ten groups, in
+the order Delay, Distortion, Modulation, Tempo, EQ, Filters, Spectral,
+Data, Pixel, Photo. Display only
+(`palette.ts`'s `SHELF`): the server's groups, recipes and how each
+effect reads the picture are unchanged.
+
+**Wave drawings** (Phil, 2026-12-03). The oscillators' `wave` choice
+(Tone, Tremolo, Ring Modulation; sine, triangle, saw, inverse-saw,
+square) was a dropdown, its words too long for tabs; the tabs now show
+a small drawing of each wave (`web/src/lib/waves.ts`, Lucide's stroke),
+the name as its label for screen readers and on hover. A core test,
+`every_choice_fits_the_tabs`, lists any choice that would fall back to a
+dropdown; Invert's eight modes are the one on purpose.
+
 **6. Folded in from 0.5.1** (Phil, 2026-12-02: "go ham with the rest of
 the Audacity effects in 0.5.0"). *Built the same day.* Names, defaults
 and icons provisional, for Phil.
@@ -1041,6 +1071,85 @@ Paulstretch is small once the STFT exists.
 Ideas not yet scheduled, and the longer-term plans (RAW import, the macOS build, public hosting), live in `docs/roadmap.md`.
 
 Each phase ends in a working, tested tool, followed by a stop-and-summarize.
+
+### 0.5.1: original effects (started 2026-12-03)
+
+Effects no audio editor has, from the roadmap's "Original effects"
+list, built on 0.5.0's FFT and drivers. In the Filters group for now
+(Phil decides the grouping as it fills); names, ids, defaults and icons
+provisional. `audacity` reads "none (an original ...)", so the card
+shows no "In Audacity" line. Three first, for Phil to see before the
+rest (Phil, 2026-12-03).
+
+- **`freqshift`, Frequency Shift.** Every frequency moved by the same
+  amount, one cycle per `by` (Size, default 12px), `direction` up or
+  down, `frame` 256 to 4096 (default 1024). Each frame's bins move by a
+  whole number of bins, past the ends dropped; each frame turned by
+  `delta * k / 4` turns (hop n/4) so frames join. The average stays: bin
+  0 and its Hann share of bin 1 (minus half of bin 0), else flat areas
+  stripe. `exact_preview`. Speed 24 MP: 376 ms mono, 364 ms RGB, 4K 156,
+  preview 24. Its live preview is far off (error 39 against a strength
+  of 42). Not the alternation, it turned out (2026-12-03): the matched
+  preview, each bin moved to where the export's shift lands it, changed
+  nothing (38.9), and in RGB, with no alternation, the error is 20
+  against 23 too. There the top rows match (0.5) and the error grows
+  where the picture has fine detail: shifted up, detail lands where a
+  quarter-size picture has no room for it (past its finest frequency),
+  so the preview drops what the export keeps. Possibly only a smaller
+  preview frame or a gentler shift there would help; it settles to the
+  exact render on pause.
+  Icon a radio tower.
+- **`loudest`, Keep the Loudest: built and dropped** (Phil, 2026-12-03:
+  "I don't think I like 'loudest'"). Each frame kept its `keep`
+  strongest bins by power (ties to the lower bin), the average always
+  kept.
+- **`drag`, Brightness Drag.** A delay modulated by its input: each
+  group reads from `depth * brightness` back (Size, default 24px;
+  `follow=dark` inverts), the brightness a box average over `smooth`
+  (4px) of the mean of a group's samples, reads blended linearly,
+  mirrored before the window. Fixed blocks of 2^15 groups on every core,
+  each restarting its running sum. `step` pixel or sample. Speed: 130 ms,
+  132 ms RGB, 4K 54, preview 10; preview error 1.1 against 7.0. Icon a
+  magnet.
+
+The rest, on Phil's go-ahead (2026-12-03: "Keep going, finish the
+rest"):
+
+- **`freeze`, Spectral Freeze.** The frame centered at `at` (0 to 100%
+  of the window, default 50) is captured per channel; every frame's bins
+  take its magnitudes (blended by `texture`, default 100%; named `mix` at
+  first, renamed as it is not a fade between pictures, Phil, 2026-12-03), keeping their own
+  phases (`phases=own`, default) or random ones (`random`). Bins with no
+  phase to keep (under 1e-9 of the frame's level) take random ones, else
+  the captured texture lines up into a pulse each frame. Random phases
+  from a 4096-angle table, seeded by a fixed constant and the frame
+  index, not the recipe seed, so `random_within` stays false. The average
+  is each frame's own. `frame` 512 to 8192 (2048; 256 dropped so the list
+  fits the tabs, 2026-12-03). Speed 415 ms mono,
+  407 RGB, 4K 167, preview 27. Icon a snowflake.
+- **`crossrow`, Row Cross-Synthesis.** Each frame's magnitudes with the
+  phases of the frame `up` back in the stream (Size, default `12rows`;
+  whole rows put it straight above), or the reverse
+  (`take=magnitudes`). The other frame is transformed afresh from a
+  copy of the window, mirrored, so frames stay independent. First built
+  with `rows` as a count of the raster's rows, which a preview reaches
+  four times as far with: preview error 32 against a strength of 13; as
+  a Size, 2.9. `frame` 256 to 4096 (1024). Speed 617 ms, 627 RGB, 4K 260,
+  preview 42 (two transforms a frame). Icon rows slotting in.
+- **`phasecrush`, Phase Crush: built and dropped** (Phil, 2026-12-03:
+  "I want these original ones to be outstanding ... this one isn't").
+  Each bin's phase rounded to `steps` angles by the largest dot product;
+  on the test photo it moved the picture 21 levels at 2 steps, 6 at its
+  default of 6, 1 at 32. The idea stays in the roadmap's list, marked so.
+- **`pluck`, Plucked String.** Karplus-Strong as a filter:
+  `y[t] = (1 - ring) x[t] + ring (a y[t-L] + (1 - a) y[t-L-g])`, `L` =
+  `size` (default 10px) in whole groups, `g` a pixel's worth of samples
+  (`step=pixel`) or 1, `a = 1 - tone / 2`; `ring` 0 to 0.99 (0.85),
+  `tone` 0 to 1 (0.5). A `mix` was dropped (Phil, 2026-12-03): the
+  step's opacity does the same. The string starts filled with the
+  window's first sample, so the start does not fade in from grey. Serial
+  per channel (`Window::filter`): 501 ms mono, 198 RGB, 4K 204, preview
+  35. At `size=1rows` it is the idea list's row resonance. Icon a guitar.
 
 ## 11. Testing and quality
 

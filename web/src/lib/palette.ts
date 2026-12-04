@@ -9,14 +9,22 @@
 // (repeats, ghosts, gain). "Data" effects treat the bytes as data: flipping,
 // crushing, reversing, moving them around. "Pixel" effects are not audio at
 // all: they work on whole pixels in two dimensions (pixel sorting).
-// "Adjust" holds the photo tools (levels, curves, hue and saturation,
-// color balance), steps like any other. Within a group, effects keep a
-// fixed picker order, so related ones sit together.
+// "Photo" (the server's "adjust") holds the photo tools (levels, curves,
+// hue and saturation, color balance), steps like any other. Within a
+// group, effects keep a fixed picker order, so related ones sit together.
+//
+// Since 0.5.0 the groups follow Audacity's own menu (Phil, 2026-12-03):
+// Delay ("Delay and Reverb", the server's "audio"), Distortion ("Volume"
+// and the distortion half of "Distortion and Modulation"), Modulation,
+// Tempo ("Pitch and Tempo"), EQ and Filters ("EQ and Filters", split),
+// Spectral ("Spectral Tools" and "Noise Removal"), then glitchRx's own:
+// Data, Pixel and Photo. Distortion, EQ, Tempo and Spectral exist only
+// here; the server's groups decide how an effect reads the picture.
 
 import type { EffectGroup, EffectInfo } from './types';
 
-/** A group in the picker: the server's groups, and Modulation. */
-export type Shelf = EffectGroup | 'modulation';
+/** A group in the picker: the server's groups, and the picker's own. */
+export type Shelf = EffectGroup | 'distortion' | 'modulation' | 'eq' | 'tempo' | 'spectral';
 
 export interface Group {
   id: Shelf;
@@ -27,12 +35,16 @@ export interface Group {
 }
 
 const GROUPS: { id: Shelf; label: string; about: string }[] = [
-  { id: 'audio', label: 'Audio', about: 'Like their Audacity namesakes: repeats, ghosts, gain, distortion' },
+  { id: 'audio', label: 'Delay', about: 'Repeats and echoes: echo, delay, reverb, a plucked string, a drag' },
+  { id: 'distortion', label: 'Distortion', about: 'Gain and grit: amplify, distort, bitcrush' },
   { id: 'modulation', label: 'Modulation', about: 'Swept by a wave: phaser, wah, tremolo, ring modulation, flanger, chorus' },
-  { id: 'data', label: 'Data', about: 'The bytes as data: crushed, reversed, moved around, or made anew' },
-  { id: 'filter', label: 'Filters', about: 'Keep or remove detail by its size, as an equalizer does' },
+  { id: 'tempo', label: 'Tempo', about: 'Detail moved in time: faster, slower, higher, lower, stretched' },
+  { id: 'eq', label: 'EQ', about: 'Boost or cut detail by its size: bass and treble, or a curve you draw' },
+  { id: 'filter', label: 'Filters', about: 'Keep or remove detail by its size: low, high, band and notch' },
+  { id: 'spectral', label: 'Spectral', about: 'Taken apart into frequencies and rebuilt: gated, shifted, frozen, crossed' },
+  { id: 'data', label: 'Data', about: 'The bytes as data: reversed, moved around, or made anew' },
   { id: 'pixel', label: 'Pixel', about: 'Whole pixels and whole rows, in two dimensions' },
-  { id: 'adjust', label: 'Adjust', about: 'Photo tools: levels, curves, hue and saturation, color balance, invert' },
+  { id: 'adjust', label: 'Photo', about: 'Photo tools: levels, curves, hue and saturation, color balance, invert' },
 ];
 
 /**
@@ -49,6 +61,24 @@ const SHELF: Record<string, Shelf> = {
   chorus: 'modulation',
   stutter: 'pixel',
   invert: 'adjust',
+  // Audacity's menu (Phil, 2026-12-03).
+  amplify: 'distortion',
+  distort: 'distortion',
+  bitcrush: 'distortion',
+  basstreble: 'eq',
+  eq: 'eq',
+  speed: 'tempo',
+  tempo: 'tempo',
+  pitch: 'tempo',
+  slide: 'tempo',
+  paulstretch: 'tempo',
+  denoise: 'spectral',
+  freqshift: 'spectral',
+  freeze: 'spectral',
+  crossrow: 'spectral',
+  // Delays with feedback, beside echo and delay.
+  pluck: 'audio',
+  drag: 'audio',
 };
 
 /** The picker group an effect appears in. */
@@ -56,10 +86,15 @@ export const shelfOf = (e: EffectInfo): Shelf => SHELF[e.id] ?? e.group ?? 'audi
 
 /** Picker order inside each group; effects not listed go last. */
 const ORDER = [
-  'echo', 'delay', 'reverb', 'amplify', 'distort', 'speed',
+  'echo', 'delay', 'reverb', 'pluck', 'drag',
+  'amplify', 'distort', 'bitcrush',
   'phaser', 'wahwah', 'tremolo', 'ringmod', 'flanger', 'chorus',
-  'bitcrush', 'backwards', 'shift', 'shuffle', 'noise', 'tone',
-  'lowpass', 'highpass', 'bandpass', 'notch', 'basstreble', 'eq', 'pitch', 'paulstretch', 'tempo', 'slide', 'denoise',
+  'backwards', 'shift', 'shuffle', 'noise', 'tone',
+  'basstreble', 'eq',
+  'lowpass', 'highpass', 'bandpass', 'notch',
+  // Paulstretch in the middle: its long name crowded the row's open end.
+  'speed', 'tempo', 'paulstretch', 'pitch', 'slide',
+  'denoise', 'freqshift', 'freeze', 'crossrow',
   'pixelsort', 'pull', 'stutter',
   'levels', 'curves', 'hsl', 'balance', 'invert',
 ];

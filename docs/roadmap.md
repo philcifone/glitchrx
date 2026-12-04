@@ -22,19 +22,27 @@ beta@glitchrx.app.
 
 Spec: `SPEC.md` section 10, "0.5.0". One shared, deterministic FFT
 (D-25's rules), then Filter Curve EQ (reusing the curves editor), Change
-Pitch and Paulstretch, in the Filters group for now; Bass and Treble's
+Pitch and Paulstretch; Bass and Treble's
 preview made to match the export. Then, folded in from 0.5.1 (Phil,
 2026-12-02: "go ham with the rest of the Audacity effects in 0.5.0"):
 Noise Reduction (needs a "noise profile"), Change Tempo and Sliding
-Stretch. See [More Audacity effects](#more-audacity-effects). Check the
-palette groups as they fill.
+Stretch. See [More Audacity effects](#more-audacity-effects). The
+palette groups now follow Audacity's menu (`SPEC.md`).
 
 ## 0.5.1: original effects
 
-Effects beyond Audacity's list, spec'd after 0.5.0 merges (Phil,
-2026-12-02), starting from the ideas under
-[Later](#later-in-no-set-order), "Original effects": a brief and an
-options round first.
+Effects beyond Audacity's list (Phil, 2026-12-02). Built on the
+`original-effects` branch, cut from `fft` while 0.5.0 is unmerged, so
+**merge in this order: `spec-0.5.0`, then `fft`, then
+`original-effects`**. Three first for Phil to judge (Phil, 2026-12-03),
+then the rest on his go-ahead the same day: Frequency Shift, Brightness
+Drag, Spectral Freeze, Row Cross-Synthesis and
+Plucked String (which, at `size=1rows`, is the idea list's row
+resonance). Phase Crush and Keep the Loudest were built and dropped
+(Phil, 2026-12-03: not outstanding). The picker now groups every effect
+along Audacity's menu (`SPEC.md`). Still for Phil: names, defaults and
+icons. Merging is Phil's call, and he is still weighing it. Spec: `SPEC.md` section 10,
+"0.5.1".
 
 ## 0.5.2: ready for beta testers
 
@@ -127,25 +135,19 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   done in 0.5.0 for Bass and Treble, the four pass filters and the EQ
   (`SPEC.md` section 10, parts 5 and 5b).
 - **Original effects** (Phil, 2026-12-02: "I think you could create
-  something really unique"). Ideas beyond Audacity's list, for a brief
-  and an options round; most use the FFT 0.5.0 built:
-  - *Frequency shift:* every frequency moved up by the same amount (not
-    pitch, which multiplies), so detail stops lining up with itself:
-    metallic, inharmonic stripes.
-  - *Spectral freeze:* one frame's spectrum held across the window, with
-    fresh phases: a texture sampled from one spot and spread.
-  - *Keep the loudest:* each frame rebuilt from its few strongest
-    frequencies only: the picture redrawn as a handful of stripes.
-  - *Row cross-synthesis:* each row's magnitudes with the phases of the
-    row above (or a row further up): a vocoder without a second picture.
-  - *Phase crush:* phases rounded to a few angles, as bitcrush rounds
-    levels: crystalline, faceted edges.
-  - *Self-modulated delay:* an echo whose delay follows each sample's own
-    brightness: bright areas drag further, flowing organic warps.
-  - *Plucked string (Karplus-Strong):* a short delay fed back through a
-    gentle smoothing: each edge rings into a decaying, tinted streak.
-  - *Row resonance:* a comb filter tuned to exactly one row, an image's
-    own "note": vertical echoes and stacking that no sound effect has.
+  something really unique"). All eight ideas built for 0.5.1 (see that
+  section) but Phase Crush (phases rounded to a few angles), built and
+  dropped as too quiet to stand out; Row resonance became Plucked String
+  at `size=1rows`. More ideas can join here.
+- **Sweet spots on the sliders** (Phil, 2026-12-03, a spark of an idea,
+  no action yet). Zones painted on each effect's sliders by taste: Gruvbox
+  green for the sweet spot, yellow for the danger zone, red for absolute
+  destruction, perhaps with the slider itself taking the zone's color and
+  a glowing marker on top (Phil has a glowing-button element from another
+  project to show when this comes up). Purely UI: no effect changes. The
+  zones are an artistic call; measuring how far each setting moves the
+  picture from the original (and screenshots at several settings) could
+  give a first draft for Phil to correct.
 - **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
   2026-12-01: the full render's time below the picture already says how
   long a setlist takes; the work is making it faster). The server logs

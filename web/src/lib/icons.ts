@@ -32,6 +32,13 @@ import CloudFog from '@lucide/svelte/icons/cloud-fog';
 import Metronome from '@lucide/svelte/icons/metronome';
 import TrendingUp from '@lucide/svelte/icons/trending-up';
 import BrushCleaning from '@lucide/svelte/icons/brush-cleaning';
+import RadioTower from '@lucide/svelte/icons/radio-tower';
+import Magnet from '@lucide/svelte/icons/magnet';
+import Ghost from '@lucide/svelte/icons/ghost';
+import Zap from '@lucide/svelte/icons/zap';
+import Snowflake from '@lucide/svelte/icons/snowflake';
+import BetweenHorizontalStart from '@lucide/svelte/icons/between-horizontal-start';
+import Guitar from '@lucide/svelte/icons/guitar';
 import Activity from '@lucide/svelte/icons/activity';
 import AudioWaveform from '@lucide/svelte/icons/audio-waveform';
 import Funnel from '@lucide/svelte/icons/funnel';
@@ -98,6 +105,16 @@ const ICONS: Record<string, IconComponent> = {
   tempo: Metronome,
   slide: TrendingUp,
   denoise: BrushCleaning,
+  // 0.5.1's original effects, provisional: a transmitter for the
+  // frequency shifter (a radio's sideband), a magnet for the drag toward
+  // the light.
+  freqshift: RadioTower,
+  drag: Magnet,
+  // A snowflake for the freeze, rows slotting in for the cross-synthesis,
+  // a guitar for the plucked string.
+  freeze: Snowflake,
+  crossrow: BetweenHorizontalStart,
+  pluck: Guitar,
   // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
   // radio's carrier for ring modulation, wind for the flanger's whoosh,
   // voices for the chorus, a television's static for noise, a bell for tone.
@@ -115,12 +132,20 @@ export const iconFor = (effect: string): IconComponent => ICONS[effect] ?? Spark
 // Each effect group's icon, for the add tab's first column (D-86), picked
 // by Phil from three candidates each (2026-11-27): sound for audio, ones
 // and zeros for data, two overlapping circles for filters (what passes
-// where they meet), a grid for pixels, and the contrast disc for adjust.
+// where they meet), a grid for pixels, and the contrast disc for adjust
+// (the Photo group). 0.5.0's groups (Phil, 2026-12-03): a drawn curve for
+// EQ, a metronome for Tempo, a ghost for Spectral; then, provisional, the
+// sound lines carried over to Delay (Audio's, before) and a spark for
+// Distortion.
 const GROUP_ICONS: Record<string, IconComponent> = {
   audio: AudioLines,
+  distortion: Zap,
   modulation: ChartBellCurve,
   data: Binary,
+  eq: ChartSpline,
   filter: Blend,
+  tempo: Metronome,
+  spectral: Ghost,
   pixel: Grid3x3,
   adjust: Aperture,
 };

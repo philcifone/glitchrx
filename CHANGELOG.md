@@ -10,8 +10,7 @@ earlier version always open in a later one.
 
 ### Added
 
-- **Six new filters**, after Audacity's, at the end of the Filters
-  group:
+- **Six new effects**, after Audacity's:
   - **Filter Curve EQ**: draw a gain against the size of detail, on the
     same editor as Curves, to bring out texture, soften the finest
     detail or drop broad shading.
@@ -29,9 +28,31 @@ earlier version always open in a later one.
     keeps only the grain.
 - Under them, glitchRx has its own fast Fourier transform, written so
   every machine gives the same picture byte for byte.
+- **Five effects of glitchRx's own**, beyond Audacity's list:
+  - **Frequency Shift**: every size of detail moved by the same amount,
+    up or down, so textures turn metallic and fringe.
+  - **Brightness Drag**: each spot echoes from further back the brighter
+    (or the darker) it is, so light smears into streaks.
+  - **Spectral Freeze**: one moment of the window held across all of it,
+    as a frozen chord, its texture kept or smoothed.
+  - **Row Cross-Synthesis**: each spot rebuilt from the shapes of the rows
+    above in its own texture, or the other way round: ghosted copies.
+  - **Plucked String**: the picture rings like a plucked string, tuned to
+    a size of detail; at one row, rows that ring down the picture.
+- **Wave choices are drawn**: the modulation effects' waves are small
+  drawings rather than a list.
 
 ### Changed
 
+- **The effect groups follow Audacity's menu**: Delay, Distortion,
+  Modulation, Tempo, EQ, Filters, Spectral, then glitchRx's own Data,
+  Pixel and Photo (Adjust, renamed). The new effects sit where Audacity
+  puts them.
+- **On phones, a group's effects slide out in a row** from the group
+  picked, instead of a second column. A row that holds more than fits
+  scrolls sideways and fades at the edge that has more.
+- **Short choices are tabs**, such as the spectral effects' frame
+  lengths, which were a dropdown.
 - **The filters' previews match the export.** In Mono and Stereo, Bass
   and Treble, the high-pass, band-pass and notch filters, and the new EQ
   could show quite different colors while you dragged than the export

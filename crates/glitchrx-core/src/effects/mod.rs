@@ -33,13 +33,17 @@ mod amplify;
 mod backwards;
 mod balance;
 mod bitcrush;
+mod crossrow;
 mod curves;
 mod delay;
 mod denoise;
 mod distort;
+mod drag;
 mod echo;
 mod eq;
 mod filters;
+mod freeze;
+mod freqshift;
 mod generate;
 mod hsl;
 mod invert;
@@ -49,6 +53,7 @@ mod paulstretch;
 mod phaser;
 mod pitch;
 mod pixelsort;
+mod pluck;
 mod reverb;
 mod shift;
 mod shuffle;
@@ -404,6 +409,11 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &tempo::INFO,
     &slide::INFO,
     &denoise::INFO,
+    &freqshift::INFO,
+    &drag::INFO,
+    &freeze::INFO,
+    &crossrow::INFO,
+    &pluck::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
     &levels::INFO,
@@ -648,6 +658,42 @@ mod tests {
             e.run(&mut w, &mut Rng::new(1)),
             Err(Error::Cancelled)
         ));
+    }
+
+    /// Every choice fits the GUI's segmented control (tabs), so no card
+    /// falls back to a dropdown (Phil, 2026-12-03: Spectral Freeze's frame
+    /// list of six showed as one). The numbers mirror `segmented` in
+    /// `web/src/components/ParamField.svelte`; change both together.
+    #[test]
+    fn every_choice_fits_the_tabs() {
+        const MOST: usize = 5; // options
+        const LETTERS: usize = 28; // all options' letters together
+        // Choices the tabs draw instead of spelling (`web/src/lib/waves.ts`),
+        // so their letters do not count: the oscillators' waves.
+        const DRAWN: &[&str] = &crate::dsp::Wave::NAMES;
+        // A dropdown on purpose: Invert's eight modes.
+        const DROPDOWNS: &[&str] = &["invert.mode"];
+        let mut misfits = Vec::new();
+        for e in REGISTRY {
+            for p in e.params {
+                if DROPDOWNS.contains(&format!("{}.{}", e.id, p.name).as_str()) {
+                    continue;
+                }
+                if let Kind::Choice(options) = p.kind {
+                    let letters: usize = options.iter().map(|o| o.len()).sum();
+                    let pictures = options.iter().all(|o| DRAWN.contains(o));
+                    if options.len() > MOST || (letters > LETTERS && !pictures) {
+                        misfits.push(format!(
+                            "{}.{} ({} options, {letters} letters)",
+                            e.id,
+                            p.name,
+                            options.len()
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(misfits.is_empty(), "dropdowns: {}", misfits.join(", "));
     }
 
     #[test]

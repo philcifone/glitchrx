@@ -845,6 +845,140 @@ Example:
 glitchrx --denoise reduction=30,sensitivity=3,output=residue photo.jpg
 ```
 
+## freqshift
+
+Add the same frequency to all detail, so it stops lining up with itself: metallic stripes.
+
+Pitch multiplies every frequency; this adds to it. Every detail moves up (or down) by one cycle per `by`, so a pattern and its finer echoes fall out of step and edges turn metallic and striped. Smaller `by` shifts further. Shifted down, the broadest shapes drop out; shifted up, the finest. The picture keeps its average. `frame` is the FFT's frame length in samples: longer frames shift more cleanly, shorter ones warble.
+
+Follows Audacity's none (an original, after the analog frequency shifter). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `by` | `12px` | shift by one cycle per this distance; smaller shifts further (rows, px, % or bytes) |
+| `direction` | `up` | toward finer detail (up) or broader (down) |
+| `frame` | `1024` | FFT frame length in samples: longer is cleaner, shorter warbles |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --freqshift by=6px,direction=down photo.jpg
+```
+
+## drag
+
+A delay that follows the picture's brightness: bright areas drag the picture behind them.
+
+Each sample reads the window from up to `depth` back, as far as its brightness says: the brightest read the full `depth`, the darkest none (`follow=dark` the reverse). The brightness is averaged over `smooth` first, so the drag flows along shapes; small `smooth` tears and frays. With `step=pixel` (the default) whole pixels move together, so colors hold; `step=sample` lets the samples drift across R, G and B.
+
+Follows Audacity's none (an original, a delay modulated by its input). Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `depth` | `24px` | the furthest back a sample reads, where it is brightest (rows, px, % or bytes) |
+| `smooth` | `4px` | the brightness is averaged over this, so the drag flows (rows, px, % or bytes) |
+| `follow` | `bright` | bright areas drag furthest, or dark ones |
+| `step` | `pixel` | move whole pixels (colors hold) or single samples (colors drift) |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --drag depth=3rows,smooth=20px photo.jpg
+```
+
+## freeze
+
+Capture one spot's texture and spread it across the window.
+
+The frame at `at` (percent into the window) is captured, and every frame is rebuilt with its texture: how much of each size of detail it holds. With `phases=own` (the default) shapes stay in place, re-textured in the captured grain; with `random` the texture washes over them. `texture` sets how much of the captured grain each spot takes, against its own. Light and shade are kept. `frame` is the FFT's frame length in samples: longer captures broader texture.
+
+Follows Audacity's none (an original, after the freeze pedal). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `at` | `50` | where the texture is captured, in percent of the window |
+| `texture` | `100` | percent of the captured grain each spot takes, against its own |
+| `phases` | `own` | keep each spot's shapes (own) or wash them out (random) |
+| `frame` | `2048` | FFT frame length in samples: longer captures broader texture |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --freeze at=20,phases=random,frame=4096 photo.jpg
+```
+
+## crossrow
+
+Rebuild each spot from the shapes of the rows above, in its own texture: ghosted copies.
+
+Cross-synthesis with the picture itself. Each frame keeps how much of each size of detail it holds (its texture and color) but takes where that detail sits (its phases) from the same spot `up` higher, so the shapes above come down as ghosted, re-textured copies. `take=magnitudes` swaps them: this row's shapes in the texture from above. Light and shade are kept. `frame` is the FFT's frame length in samples: longer frames carry longer stretches of shape.
+
+Follows Audacity's none (an original, after the vocoder's cross-synthesis). Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `up` | `12rows` | how far up the other half comes from; whole rows keep it straight above (rows, px, % or bytes) |
+| `take` | `phases` | take the shapes from above (phases) or the texture (magnitudes) |
+| `frame` | `1024` | FFT frame length in samples: longer carries longer shapes |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --crossrow up=40rows,take=magnitudes photo.jpg
+```
+
+## pluck
+
+Each edge plucks a string that rings after it in fading, softening repeats.
+
+A Karplus-Strong string, `size` long, plucked by the picture as it passes: every edge rings on in repeats `size` apart, each fainter (`ring`) and softer (`tone`) than the last. `ring` near 1 rings long and turns the picture into the string's streaks; lower is a short echo. `tone` 0 keeps the repeats sharp, 1 mellows them fast. With `size=1rows` the string is tuned to the picture's rows and marks ring straight down. With `step=pixel` (the default) each color rings with itself, so colors hold; `step=sample` lets the ring drift across R, G and B.
+
+Follows Audacity's none (an original, the Karplus-Strong string). Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `size` | `10px` | the string's length: how far apart the repeats are (rows, px, % or bytes) |
+| `ring` | `0.85` | how much survives each trip round the string; higher rings longer |
+| `tone` | `0.5` | how fast the ring mellows: 0 stays sharp, 1 softens fastest |
+| `step` | `pixel` | each color rings with itself (colors hold) or the ring drifts across them |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --pluck size=1rows,ring=0.95,tone=0.2 photo.jpg
+```
+
 ## pixelsort
 
 Sort runs of pixels by brightness, hue or saturation: streaks that melt down or across the picture.

@@ -3,15 +3,18 @@
   // screen's right edge, shaped like the iPhone's Camera Control overlay
   // (Phil, 2026-11-27). Tucked away, a sliver of it shows with a small
   // chevron beside it; pulled out (or tapped), it is a green tab with a
-  // plus. The plus opens two glass columns sliding out leftwards: the
-  // effect groups, then the picked group's effects. Picking one adds the
-  // jam. A desktop keeps the palette in its panel.
+  // plus. The plus opens a glass column sliding out leftwards: the effect
+  // groups. Picking one sends its effects out leftwards from that button
+  // in a glass row (Phil, 2026-12-03, a trial: before, a second column;
+  // the row keeps the column short whatever a group holds), scrolling
+  // sideways when they do not fit. Picking an effect adds the jam. A
+  // desktop keeps the palette in its panel.
   //
   // It lives in StepStack, which knows how to add a jam, but its markup is
   // moved to <body> (a portal): the jam panel clips what it holds and is a
   // stacking layer of its own, and the scrim and columns must cover the
   // whole screen.
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { Spring, prefersReducedMotion } from 'svelte/motion';
   import { MediaQuery } from 'svelte/reactivity';
   import Plus from '@lucide/svelte/icons/plus';
@@ -165,9 +168,47 @@
     if (tuck && hasJams && !(held && document.activeElement === tab)) later(() => show(false, true), 120);
   }
 
+  /** The group buttons, to find where the picked one sits. */
+  const groupButtons: Record<string, HTMLButtonElement> = {};
+  /** The middle of the picked group's button, from the top of the screen. */
+  let rowY = $state(0);
+
+  /** Lines the row up with the picked group's button. */
+  function placeRow() {
+    const b = picked ? groupButtons[picked] : undefined;
+    if (!b) return;
+    const r = b.getBoundingClientRect();
+    rowY = r.top + r.height / 2;
+  }
+
+  // Fades at the row's ends where it scrolls on (Phil, 2026-12-03): a
+  // hint that there is more, as iOS lists do. Worked out from the scroll
+  // position. The row runs right to left (row-reverse), so its scroll
+  // starts at the right: scrollLeft is 0 there and negative leftwards.
+  let strip = $state<HTMLDivElement>();
+  let moreLeft = $state(false);
+  let moreRight = $state(false);
+
+  function fades() {
+    if (!strip) return;
+    const far = strip.scrollWidth - strip.clientWidth;
+    const at = Math.abs(strip.scrollLeft);
+    moreRight = at > 1;
+    moreLeft = at < far - 1;
+  }
+
   function pickGroup(id: string) {
     picked = picked === id ? null : id;
-    if (picked) listed = picked;
+    if (picked) {
+      listed = picked;
+      placeRow();
+      // The new list is laid out on the next tick; start at its first
+      // effect, by the button.
+      tick().then(() => {
+        if (strip) strip.scrollLeft = 0;
+        fades();
+      });
+    }
   }
 
   function pickEffect(id: string) {
@@ -276,26 +317,39 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="scrim" onclick={() => setOpen(false)}></div>
 
-    <nav class="col effects" aria-label="{listedGroup?.label ?? ''} effects" inert={!edgeTab.open || picked === null}>
-      <div class="section-label title" aria-hidden="true">Effect</div>
-      {#if listedGroup}
-        {#key listed}
-          {#each listedGroup.effects as e (e.id)}
-            {@const Icon = iconFor(e.id)}
-            <button class="it" onclick={() => pickEffect(e.id)} title={e.summary} disabled={!app.config}>
-              <Icon size={22} strokeWidth={1.75} />
-              <span>{e.id}</span>
-            </button>
-          {/each}
-        {/key}
-      {/if}
-    </nav>
+    <!-- Rebuilt for each group picked, so each one slides out afresh. -->
+    {#key listed}
+      <nav
+        class="row effects"
+        style:--row-y="{rowY}px"
+        aria-label="{listedGroup?.label ?? ''} effects"
+        inert={!edgeTab.open || picked === null}
+      >
+        <div class="strip" class:more-left={moreLeft} class:more-right={moreRight} bind:this={strip} onscroll={fades}>
+          {#if listedGroup}
+            {#each listedGroup.effects as e (e.id)}
+              {@const Icon = iconFor(e.id)}
+              <button class="it" onclick={() => pickEffect(e.id)} title={e.summary} disabled={!app.config}>
+                <Icon size={22} strokeWidth={1.75} />
+                <span>{e.id}</span>
+              </button>
+            {/each}
+          {/if}
+        </div>
+      </nav>
+    {/key}
 
-    <nav class="col groups" aria-label="Effect groups" inert={!edgeTab.open}>
+    <nav class="col groups" aria-label="Effect groups" inert={!edgeTab.open} onscroll={placeRow}>
       <div class="section-label title" aria-hidden="true">Type</div>
       {#each groups as g (g.id)}
         {@const Icon = groupIconFor(g.id)}
-        <button class="it" class:on={picked === g.id} aria-pressed={picked === g.id} onclick={() => pickGroup(g.id)}>
+        <button
+          class="it"
+          bind:this={groupButtons[g.id]}
+          class:on={picked === g.id}
+          aria-pressed={picked === g.id}
+          onclick={() => pickGroup(g.id)}
+        >
           <Icon size={22} strokeWidth={1.75} />
           <span>{g.label}</span>
         </button>
@@ -404,8 +458,10 @@
     transition: background 0.32s ease;
   }
 
+  /* Darker since the effects row (Phil, 2026-12-03): the glass bars
+     stand out from the page behind. */
   .open .scrim {
-    background: rgb(0 0 0 / 0.24);
+    background: rgb(0 0 0 / 0.42);
     pointer-events: auto;
   }
 
@@ -571,7 +627,12 @@
   }
 
   /* The groups: just left of the tab, in from past the edge, behind it. */
+  /* As much room under the last group as the title takes above the
+     first, so a row out of either end meets the column's straight side,
+     clear of its rounded corners (Phil, 2026-12-03). The groups give two
+     pixels each to keep the column no taller than before. */
   .groups {
+    padding-bottom: 24px;
     right: calc(var(--tab-w) + 8px);
     z-index: 2;
     transform: translateX(calc(100% + var(--tab-w) + 40px));
@@ -584,24 +645,111 @@
     transition: transform 0.38s var(--ease-out);
   }
 
-  /* The effects: out from behind the groups, leftwards. */
+  /* The effects: a row out from behind the picked group's button,
+     leftwards, centered on it (kept clear of the top bar and the tab's
+     foot). The first effect sits next to the button (row-reverse), so
+     the row reads outwards from where the thumb is, and a long one
+     scrolls sideways from there. */
+  /* Flush against the Type column, out of it (Phil, 2026-12-03: no gap). */
+  .row {
+    position: absolute;
+    top: clamp(96px, var(--row-y), calc(100% - var(--foot) - 40px));
+    right: calc(var(--tab-w) + 8px + var(--col-w));
+    /* Out to 6px from the screen's left edge. With 50px buttons, five fit
+       on a 390px-wide phone (an iPhone 13); longer rows scroll. */
+    max-width: calc(100% - var(--tab-w) - var(--col-w) - 14px);
+    padding: 4px;
+    /* Square where it meets the column, so it reads as coming out of it. */
+    border-radius: 20px 0 0 20px;
+    background: color-mix(in srgb, var(--card) 86%, transparent);
+    backdrop-filter: saturate(180%) blur(22px);
+    box-shadow:
+      0 2px 6px rgb(0 0 0 / 0.12),
+      0 12px 32px rgb(0 0 0 / 0.2);
+  }
+
+  /* The scrolling part, inside the glass so the glass's own edges stay
+     crisp while the buttons fade at the ends. */
+  .strip {
+    display: flex;
+    flex-direction: row-reverse;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    border-radius: 16px 0 0 16px;
+    --fade-l: 0px;
+    --fade-r: 0px;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--fade-l),
+      #000 calc(100% - var(--fade-r)),
+      transparent
+    );
+  }
+
+  .strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .strip.more-left {
+    --fade-l: 22px;
+  }
+
+  .strip.more-right {
+    --fade-r: 22px;
+  }
+
+  /* 50px each, a long name ("paulstretch") widening its own button just
+     enough to keep a little room either side, rather than all of them. */
+  .row .it {
+    min-width: 50px;
+    padding-inline: 4px;
+    font-size: 0.62rem;
+  }
+
+  .row .it span {
+    max-width: none;
+    overflow: visible;
+  }
+
+  /* Out of the column, whole (Phil, 2026-12-03: the bar slides out as
+     it is, already filled, neither unrolled nor uncovered): no clip, just
+     the whole row moving leftwards from under the column, which covers
+     its first stretch (a shift no wider than the column, so it never
+     shows past it), fading in on the way. Played on each group picked
+     (the row is rebuilt then); closing slides it back. */
   .effects {
-    right: calc(var(--tab-w) + 8px + var(--col-w) + 8px);
     z-index: 1;
-    transform: translateX(calc(var(--col-w) + 8px));
+    transform: translate(var(--col-w), -50%);
     opacity: 0;
     transition:
       transform 0.22s var(--ease-in),
-      opacity 0.18s ease;
+      opacity 0.18s ease 0.04s;
   }
 
   .open.picked .effects {
-    transform: none;
+    transform: translate(0, -50%);
     opacity: 1;
     pointer-events: auto;
-    transition:
-      transform 0.34s var(--ease-out),
-      opacity 0.16s ease;
+    transition: none;
+    /* Half a second out (Phil, 2026-12-03; was 0.36s). */
+    animation:
+      slide-out 0.5s var(--ease-out),
+      fade-in 0.26s ease;
+  }
+
+  @keyframes slide-out {
+    from {
+      transform: translate(var(--col-w), -50%);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
   }
 
   .it {
@@ -643,19 +791,12 @@
     background: var(--accent-soft);
   }
 
+  .groups .it {
+    padding-block: 8px 6px;
+  }
+
   .picked .groups .it:not(.on) {
     opacity: 0.38;
-  }
-
-  /* Another group picked: its list fades in where the last one was. */
-  .effects .it {
-    animation: swap 0.16s ease;
-  }
-
-  @keyframes swap {
-    from {
-      opacity: 0;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
