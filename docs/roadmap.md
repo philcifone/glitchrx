@@ -20,8 +20,9 @@ beta@glitchrx.app.
 
 ## 0.5.0: the FFT, and the first effects that need it
 
-One shared, deterministic FFT (D-25's rules), then Filter Curve EQ
-(reusing the curves editor), Change Pitch and Paulstretch. See [More
+Spec: `SPEC.md` section 10, "0.5.0". One shared, deterministic FFT
+(D-25's rules), then Filter Curve EQ (reusing the curves editor), Change
+Pitch and Paulstretch, in the Filters group for now. See [More
 Audacity effects](#more-audacity-effects). Check the palette groups as
 they fill.
 

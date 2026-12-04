@@ -815,11 +815,86 @@ Effort: large for a patch release. Phase 1 is small to medium; phase 2
 medium, most of it the options round; phase 3 medium to large, depending
 on 3a.
 
-### 0.5.0: the FFT (not yet specified)
+### 0.5.0: the FFT, and the first effects that need it (planned with Phil, 2026-12-02)
 
-Next, per `docs/roadmap.md`: one shared, deterministic FFT, then Filter
-Curve EQ, Change Pitch and Paulstretch. To be specified with Phil before
-work starts.
+One shared FFT, then three effects built on it, each its own commit and
+tried on the LAN server before the next. A minor release: new effects, no
+format change (each starts at `VERSION` 1).
+
+Phil's calls (2026-12-02): the new effects go in the **Filters** group for
+now; Filter Curve EQ is drawn with the curves editor; the work keeps
+0.4.2's speed (threads where the bytes cannot change), and each new effect
+is benchmarked on its own as it is built, not with full setlist reruns.
+The back end is left to judgment.
+
+**1. The FFT** (`fft.rs` in the core). Our own, so its output is
+the same everywhere (D-25: basic f64 operations only):
+
+- An iterative radix-2 complex FFT on power-of-two sizes, with a fixed
+  butterfly order. The twiddle factors come from `dsp::sin_turns` and
+  `cos_turns`, worked out once per size and kept (a plan per size, shared
+  between threads), never from the platform's `sin`.
+- A real-input transform on top (a real signal of N samples packed as N/2
+  complex ones), about twice as fast, since samples are real.
+- The short-time transform (STFT) the effects share: a Hann window from
+  `cos_turns`, a hop of N/4 (EQ, pitch) or N/2 (Paulstretch), and
+  overlap-add back. Each effect supplies only what it does to one frame's
+  spectrum.
+
+Speed, from the start. Unlike the mono IIR effects, frames do not depend
+on each other, so even a mono FFT effect uses every core: frames are
+transformed in parallel, and the overlap-add runs in parallel over blocks
+of output, each block summing its frames in frame order, so the sums (and
+the bytes) are the same on any number of cores. Stereo and RGB channels
+run side by side as now. Frame buffers are allocated once per thread,
+not per frame.
+
+Tests: the round trip gives back the input to within rounding; the FFT
+matches a plain DFT on small sizes; the threads-against-one-core test
+covers each new effect; golden hashes as for every effect. A micro
+benchmark (one 24 MP channel through the STFT and back) is recorded in
+section 10's speed notes, so the effects' numbers can be read against it.
+
+**2. Filter Curve EQ** (`eq`). A drawn gain curve over frequency, the
+general form of bass, treble and the pass filters. In a picture,
+frequency is the size of detail along the rows: the left of the curve is
+broad bands, the right fine detail and edges. Drawn in the curves editor,
+with three differences from a tone curve (the same editor, other axes):
+
+- across, frequency on a log scale (as Audacity draws it);
+- up, gain in dB (about -24 to +24), with a flat line at 0 dB, the
+  default, which changes nothing;
+- the ends move up and down only, as the middle points do; no histogram
+  behind it.
+
+Each frame's bins are multiplied by the curve's gain at their frequency,
+read through the same monotone cubic as the tone curves. Window size: a
+setting (1024 to 16384, default 4096). The axis labels and the dB range
+are for the options round when it is tried.
+
+**3. Change Pitch** (`pitch`). Semitones (-24 to +24) inside the window,
+the length kept. Audacity's default is a time-domain shifter (SoundTouch,
+WSOLA): it cuts the signal into overlapping pieces and resamples them,
+which leaves the seam pattern the roadmap describes, and needs no FFT. Its
+other method is a phase vocoder (STFT): smoother, phasey smears. Build the
+time-domain one first (Audacity's look, cheaper); add the phase vocoder as
+a method setting only if Phil finds it different enough to keep.
+
+**4. Paulstretch** (`paulstretch`). Extreme stretching: soft streaks and
+washes. Like `speed`, it keeps the window's length by stretching the
+start of the window to fill it. Settings: stretch (1 to 50, default 8) and
+time resolution (the window size, 1024 to 65536). Each frame keeps its
+magnitudes and gets random phases, drawn from the effect's seed and the
+frame's index (ChaCha8, D-25), so frames stay independent and parallel.
+
+**Benchmarks.** Each new effect gets a row in the speed test's effect
+table (`tests/speed.rs`: 6000 x 4000, mono and RGB, defaults), run once
+when the effect is built and noted here. No setlist reruns unless a
+change touches the shared render path.
+
+**Effort:** medium. The FFT and STFT with their tests are the biggest
+part; the EQ is small once the editor takes other axes; pitch is medium;
+Paulstretch is small once the STFT exists.
 
 ### Parked
 
