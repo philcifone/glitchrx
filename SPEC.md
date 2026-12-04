@@ -992,8 +992,8 @@ along the same menu (Phil, 2026-12-03: he expected Modulation and Data
 reorganized too): **Delay** (Audacity's "Delay and Reverb"; the old
 Audio group, its sound-lines icon kept: `echo`, `delay`, `reverb`,
 `pluck`, `drag`), **Distortion** (Audacity's "Volume" and the
-distortion half of "Distortion and Modulation"; provisional icon a
-spark: `amplify`, `distort`, `bitcrush`), **Modulation** unchanged, and
+distortion half of "Distortion and Modulation"; icon distort's shell,
+Phil, 2026-12-04: `amplify`, `distort`, `bitcrush`), **Modulation** unchanged, and
 **Data** keeps `backwards`, `shift`, `shuffle`, `noise` and `tone`
 (Audacity files Reverse under "Special" and the two generators under
 Generate; glitchRx's own moves have no Audacity home). Ten groups, in
