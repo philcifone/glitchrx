@@ -17,6 +17,7 @@ use super::{ChoiceNote, Effect, EffectInfo, Group, PlacementDefaults, Upgrade, W
 use crate::dsp;
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
+use crate::raster::Sample;
 use crate::rng::Rng;
 
 /// The modes, the default first.
@@ -134,22 +135,35 @@ const fn note(value: &'static str, text: &'static str) -> ChoiceNote {
 
 fn build(p: &Params) -> Result<Box<dyn Effect>> {
     let which = channels(p);
-    let table = |f: &dyn Fn(u8) -> u8| {
+    // `wide`: the same mode on 16-bit samples, where it has one (D-97);
+    // the others run on the picture rounded to 8 bits.
+    let table = |f: &dyn Fn(u8) -> u8, wide: Option<Wide>| {
         let mut t = [0u8; 256];
         for (i, v) in t.iter_mut().enumerate() {
             *v = f(i as u8);
         }
-        Box::new(Table { table: t, which })
+        Box::new(Table {
+            table: t,
+            which,
+            wide,
+        })
     };
     Ok(match p.choice("mode") {
-        "negative" => table(&|v| 255 - v),
+        "negative" => table(&|v| 255 - v, Some(Box::new(|v| u16::MAX - v))),
         "linear" => {
             let srgb = Srgb::new();
-            table(&|v| srgb.to_byte(1.0 - srgb.lin[v as usize]))
+            table(&|v| srgb.to_byte(1.0 - srgb.lin[v as usize]), None)
         }
         "solarize" => {
             let t = p.int("threshold") as u8;
-            table(&|v| if v >= t { 255 - v } else { v })
+            // The threshold is judged on the value at 8 bits, so the same
+            // pixels flip at both depths.
+            table(
+                &|v| if v >= t { 255 - v } else { v },
+                Some(Box::new(
+                    move |v| if v.to_8() >= t { u16::MAX - v } else { v },
+                )),
+            )
         }
         "value" => Box::new(PerPixel(value)),
         "hue" => Box::new(PerPixel(hue)),
@@ -168,15 +182,37 @@ impl Effect for Invert {
     }
 }
 
+/// A 16-bit color mode's function of one value.
+type Wide = Box<dyn Fn(u16) -> u16 + Send + Sync>;
+
 /// A color mode where each value maps on its own, through a table.
 struct Table {
     table: [u8; 256],
     which: [bool; 3],
+    wide: Option<Wide>,
 }
 
 impl Effect for Table {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
         apply_table(w, &self.table, self.which)
+    }
+
+    fn sixteen(&self) -> bool {
+        self.wide.is_some()
+    }
+
+    fn run16(&self, w: &mut Window<'_, u16>, _rng: &mut Rng) -> Result<()> {
+        let (f, which) = (
+            self.wide.as_ref().expect("asked only if sixteen"),
+            self.which,
+        );
+        per_pixel(w, |px| {
+            for c in 0..3 {
+                if which[c] {
+                    px[c] = f(px[c]);
+                }
+            }
+        })
     }
 
     fn on_pixels(&self) -> bool {

@@ -44,6 +44,7 @@ use serde::{Deserialize, Serialize};
 use crate::dsp;
 use crate::error::{Error, Result};
 use crate::fill::{self, Pt};
+use crate::raster::Sample;
 use crate::recipe::Cancel;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -942,11 +943,18 @@ fn blur_columns(m: &mut [f32], w: usize, h: usize, k: usize) {
 }
 
 /// Blend a step's result over its input: `after = before + (after -
-/// before) * coverage * opacity`, per pixel, rounded to the nearest byte.
-/// Without a mask, coverage is 1 everywhere.
+/// before) * coverage * opacity`, per pixel, rounded to the nearest value
+/// (byte, or 16-bit sample). Without a mask, coverage is 1 everywhere.
 ///
 /// Pixel by pixel, so over the cores (0.4.2 phase 3c).
+///
+/// Bytes only, as before 0.6.0; [`composite_at`] takes either depth.
 pub fn composite(before: &[u8], after: &mut [u8], mask: Option<&[f32]>, opacity: f64) {
+    composite_at(before, after, mask, opacity)
+}
+
+/// [`composite`] at either depth: bytes, or 16-bit samples.
+pub fn composite_at<S: Sample>(before: &[S], after: &mut [S], mask: Option<&[f32]>, opacity: f64) {
     before
         .par_chunks_exact(3)
         .zip(after.par_chunks_exact_mut(3))
@@ -961,8 +969,9 @@ pub fn composite(before: &[u8], after: &mut [u8], mask: Option<&[f32]>, opacity:
                 return;
             }
             for (av, &bv) in a.iter_mut().zip(b) {
-                let v = bv as f64 + (*av as f64 - bv as f64) * m;
-                *av = (v + 0.5).floor() as u8;
+                let (av0, bv) = (av.to_u32() as f64, bv.to_u32() as f64);
+                let v = bv + (av0 - bv) * m;
+                *av = S::from_u32((v + 0.5).floor() as u32);
             }
         });
 }

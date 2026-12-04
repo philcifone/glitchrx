@@ -15,10 +15,11 @@
 //! colorful the pixel is (full from a chroma of 1/8 of the range), so
 //! greys and near-greys, whose hue means little, are left alone.
 
-use super::adjust::{per_pixel, to_byte};
+use super::adjust::per_pixel;
 use super::{Effect, EffectInfo, Group, PlacementDefaults, Upgrade, Window};
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
+use crate::raster::Sample;
 use crate::rng::Rng;
 
 pub static INFO: EffectInfo = EffectInfo {
@@ -160,9 +161,23 @@ fn share(centre: f64, h: f64, c: f64) -> f64 {
 
 impl Effect for Hsl {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
-        per_pixel(w, |px| {
-            let f = |v: u8| v as f64 / 255.0;
-            let (r0, g0, b0) = (f(px[0]), f(px[1]), f(px[2]));
+        per_pixel(w, |px| self.pixel(px))
+    }
+
+    fn sixteen(&self) -> bool {
+        true
+    }
+
+    fn run16(&self, w: &mut Window<'_, u16>, _rng: &mut Rng) -> Result<()> {
+        per_pixel(w, |px| self.pixel(px))
+    }
+}
+
+impl Hsl {
+    /// One pixel, at either depth: the same arithmetic on 0..1.
+    fn pixel<S: Sample>(&self, px: &mut [S]) {
+        {
+            let (r0, g0, b0) = (px[0].unit(), px[1].unit(), px[2].unit());
             let (h, s, l) = to_hsl(r0, g0, b0);
             let k = if self.centres.is_empty() {
                 1.0
@@ -191,16 +206,17 @@ impl Effect for Hsl {
             // Only part of the way for pixels at a range's soft edge (and
             // exactly the full change otherwise, with no rounding detour).
             let mix = |a: f64, b: f64| if k == 1.0 { b } else { a + (b - a) * k };
-            px[0] = to_byte(mix(r0, r));
-            px[1] = to_byte(mix(g0, g));
-            px[2] = to_byte(mix(b0, b));
-        })
+            px[0] = S::of_unit(mix(r0, r));
+            px[1] = S::of_unit(mix(g0, g));
+            px[2] = S::of_unit(mix(b0, b));
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::effects::adjust::to_byte;
     use crate::effects::testutil::*;
     use crate::samples::Encoding;
 

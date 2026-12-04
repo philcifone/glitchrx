@@ -71,12 +71,20 @@
 //! version 6 added pull pins, in a list of their own (`[[step.pin]]`, run
 //! after the strokes); version 7 put them among the strokes, in order, and
 //! added brushes; version 8 added `crop_result`; version 9 a mask's `off`;
-//! version 10 a jam's own `name`. A version 6 recipe loads
+//! version 10 a jam's own `name`; version 11 `depth = 16`. A version 6 recipe loads
 //! with its pins after its strokes, the picture it made.
 //! Older recipes load unchanged (they have none of it) and are written
 //! back as the oldest version that holds them, 7 or newer (`needed_version`). A build that only knows an older version
 //! refuses a newer one, rather than ignore what it does not know and
 //! quietly give a different picture.
+//!
+//! **Depth** (`depth = 16`, D-97): the steps run on 16 bits per channel
+//! rather than 8. Photo steps with a 16-bit form use them; every other
+//! step runs exactly as at 8 bits, on the picture rounded to 8 (see
+//! `Prepared::apply`), so a setlist looks the same at either depth and
+//! only gains precision. Without it a setlist is 8-bit, as every setlist
+//! before version 11 is. A 16-bit photo run at 8 bits is rounded first,
+//! as always; an 8-bit photo run at 16 is promoted (times 257).
 //!
 //! **The canvas.** Before the steps run, the picture can be shrunk so its
 //! longer side is `work_size` pixels (never enlarged). Steps then run on
@@ -102,14 +110,16 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::codec::Image;
 use crate::effects::{self, Effect, EffectInfo, Window};
 use crate::error::{Error, Result};
 use crate::mask::{self, Mask};
 use crate::params::{Params, Units, parse_list};
 use crate::placement::{Placement, hit_rng};
-use crate::raster::Raster;
+use crate::raster::{Depth, Picture, Raster, Sample, Samples, to_8};
 use crate::rng::derive;
 use crate::samples::Encoding;
+use rayon::prelude::*;
 
 /// Magic string identifying a recipe (setlist) file.
 pub const FORMAT: &str = "glitchrx-setlist";
@@ -119,7 +129,7 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 10;
+pub const VERSION: u32 = 11;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
@@ -376,9 +386,97 @@ impl Prepared {
         }
     }
 
-    /// Apply this step to raster bytes measured by `units`, then blend the
-    /// result over the input through the mask and opacity, if any.
-    pub fn apply(&self, bytes: &mut [u8], units: &Units, cancel: Cancel<'_>) -> Result<()> {
+    /// Apply this step to raster samples measured by `units`, then blend
+    /// the result over the input through the mask and opacity, if any.
+    ///
+    /// Bytes as always, or 16-bit samples (D-97): a photo step with a
+    /// 16-bit form works on them; any other step works, exactly as at 8
+    /// bits, on the picture rounded to 8 bits, and a channel it changed
+    /// takes its new value (times 257) while one it left alone keeps its
+    /// 16 bits. So a run of glitches gives, rounded, what it gives at 8.
+    pub fn apply<S: Sample>(
+        &self,
+        bytes: &mut [S],
+        units: &Units,
+        cancel: Cancel<'_>,
+    ) -> Result<()> {
+        match S::view(bytes) {
+            Samples::Eight(b) => self.apply8(b, units, cancel),
+            Samples::Sixteen(w) => self.apply16(w, units, cancel),
+        }
+    }
+
+    /// True if this step runs on 16-bit samples itself (see `apply`).
+    pub fn sixteen(&self) -> bool {
+        self.pull.is_none()
+            && (self.info.group.on_pixels() || self.effect.on_pixels())
+            && self.effect.sixteen()
+    }
+
+    fn apply16(&self, wide: &mut [u16], units: &Units, cancel: Cancel<'_>) -> Result<()> {
+        if !self.sixteen() {
+            let before = to_8(wide);
+            let mut view = before.clone();
+            self.apply8(&mut view, units, cancel)?;
+            wide.par_iter_mut()
+                .zip(view.par_iter().zip(&before))
+                .for_each(|(w, (&v, &b))| {
+                    if v != b {
+                        *w = u16::from_8(v);
+                    }
+                });
+            return Ok(());
+        }
+        if !self.blends() {
+            return self.run16(wide, units, cancel);
+        }
+        let before = wide.to_vec();
+        self.run16(wide, units, cancel)?;
+        // Masks read the picture at 8 bits, so a mask is the same at both
+        // depths.
+        let coverage = match &self.mask {
+            Some(m) => Some(m.render_kept(units.width, units.height, &to_8(&before), cancel)?),
+            None => None,
+        };
+        mask::composite_at(
+            &before,
+            wide,
+            coverage.as_deref().map(|m| m.as_slice()),
+            self.opacity,
+        );
+        Ok(())
+    }
+
+    /// The effect alone on 16-bit samples, window by window; the windows
+    /// are those of the 8-bit picture (the same places).
+    fn run16(&self, wide: &mut [u16], units: &Units, cancel: Cancel<'_>) -> Result<()> {
+        assert_eq!(
+            wide.len(),
+            units.len(),
+            "raster measured as {}x{}",
+            units.width,
+            units.height
+        );
+        let windows = self.placement.windows(units, self.frame(), self.seed);
+        for (h, w) in windows.into_iter().enumerate() {
+            if cancel() {
+                return Err(Error::Cancelled);
+            }
+            let start = w.start;
+            let mut win = Window {
+                bytes: &mut wide[w],
+                start,
+                encoding: self.encoding,
+                channels: self.channels,
+                units,
+                cancel,
+            };
+            self.effect.run16(&mut win, &mut hit_rng(self.seed, h))?;
+        }
+        Ok(())
+    }
+
+    fn apply8(&self, bytes: &mut [u8], units: &Units, cancel: Cancel<'_>) -> Result<()> {
         if !self.blends() {
             return self.run(bytes, units, cancel);
         }
@@ -445,6 +543,9 @@ pub struct Recipe {
     /// 1 (mono) or 2 (stereo), unless a step overrides it.
     #[serde(default = "default_channels")]
     pub channels: usize,
+    /// Bits per channel while the steps run (D-97); 8 unless it says 16.
+    #[serde(default, skip_serializing_if = "Depth::is_eight")]
+    pub depth: Depth,
     /// The longest side of the canvas the steps run on, in pixels; none
     /// for the full size. See the module documentation.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -547,6 +648,7 @@ impl Default for Recipe {
             version: VERSION,
             encoding: Encoding::default(),
             channels: 1,
+            depth: Depth::Eight,
             work_size: None,
             scale_back: false,
             source: None,
@@ -586,7 +688,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=10) => {}
+            Some(2..=11) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -626,9 +728,11 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component) and version 10's `name` raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name` and version 11's `depth = 16` raise it.
     pub fn needed_version(&self) -> u32 {
-        if self.steps.iter().any(|s| s.name.is_some()) {
+        if !self.depth.is_eight() {
+            11
+        } else if self.steps.iter().any(|s| s.name.is_some()) {
             10
         } else if self.steps.iter().any(|s| {
             s.mask
@@ -715,8 +819,9 @@ impl Recipe {
         }
     }
 
-    /// The raster the steps run on (see the module documentation).
-    pub fn canvas(&self, original: &Raster) -> Raster {
+    /// The raster the steps run on (see the module documentation), at the
+    /// depth it is given.
+    pub fn canvas<S: Sample>(&self, original: &Raster<S>) -> Raster<S> {
         let (x, y, cw, ch) = self.crop_rect(original.width, original.height);
         let (w, h) = self.canvas_size(original.width, original.height);
         if (cw, ch) == (original.width, original.height) {
@@ -730,7 +835,7 @@ impl Recipe {
     /// `scale_back`, enlarged to the crop's size (the size before the
     /// work size); then, when the crop frames the result, that crop of it.
     /// `original` is the photo's size.
-    pub fn finish(&self, bent: Raster, original: (usize, usize)) -> Raster {
+    pub fn finish<S: Sample>(&self, bent: Raster<S>, original: (usize, usize)) -> Raster<S> {
         let full = self.cropped_size(original.0, original.1);
         let done = if self.scale_back && (bent.width, bent.height) != full {
             bent.enlarge(full.0, full.1)
@@ -758,9 +863,22 @@ impl Recipe {
     }
 
     /// The whole run, as the CLI and the exports do it: canvas, steps,
-    /// finish.
-    pub fn render(&self, original: &Raster) -> Result<Raster> {
+    /// finish. At the depth of the raster given; see [`Recipe::render_image`]
+    /// for the setlist's own.
+    pub fn render<S: Sample>(&self, original: &Raster<S>) -> Result<Raster<S>> {
         self.run_on(original)
+    }
+
+    /// The whole run on a decoded photo at this setlist's depth: its 8-bit
+    /// picture, or its 16 bits (an 8-bit photo promoted).
+    pub fn render_image(&self, img: &Image) -> Result<Picture> {
+        Ok(match self.depth {
+            Depth::Eight => Picture::Eight(self.render(&img.raster)?),
+            Depth::Sixteen => Picture::Sixteen(match &img.wide {
+                Some(w) => self.render(w)?,
+                None => self.render(&img.raster.to_16())?,
+            }),
+        })
     }
 
     /// Validate and build every step.
@@ -803,7 +921,7 @@ impl Recipe {
     }
 
     /// The whole run on a photo: canvas, steps, finish.
-    fn run_on(&self, original: &Raster) -> Result<Raster> {
+    fn run_on<S: Sample>(&self, original: &Raster<S>) -> Result<Raster<S>> {
         let mut canvas = self.canvas(original);
         let units = Units::full(canvas.width, canvas.height);
         for s in self.prepare_for((original.width, original.height))? {
@@ -814,14 +932,19 @@ impl Recipe {
 
     /// Bend a raster at full resolution. The raster is the canvas itself
     /// (no crop is taken here); use `render` to start from the photo.
-    pub fn apply(&self, raster: &mut Raster) -> Result<()> {
+    pub fn apply<S: Sample>(&self, raster: &mut Raster<S>) -> Result<()> {
         let units = Units::full(raster.width, raster.height);
         self.apply_with(&mut raster.bytes, &units, NEVER)
     }
 
     /// Bend raster bytes measured by `units` (a preview passes its own size
     /// and the full image's), stopping early if `cancel` says so.
-    pub fn apply_with(&self, bytes: &mut [u8], units: &Units, cancel: Cancel<'_>) -> Result<()> {
+    pub fn apply_with<S: Sample>(
+        &self,
+        bytes: &mut [S],
+        units: &Units,
+        cancel: Cancel<'_>,
+    ) -> Result<()> {
         for s in self.prepare_all()? {
             s.apply(bytes, units, cancel)?;
         }
@@ -1309,7 +1432,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 11")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 12")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.

@@ -10,10 +10,11 @@
 //! then shifts all three channels equally to restore the brightness, so
 //! only the color changes.
 
-use super::adjust::{luma, per_pixel, to_byte};
+use super::adjust::{luma, per_pixel};
 use super::{Effect, EffectInfo, Group, PlacementDefaults, Upgrade, Window};
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
+use crate::raster::Sample;
 use crate::rng::Rng;
 
 pub static INFO: EffectInfo = EffectInfo {
@@ -129,9 +130,23 @@ impl Balance {
 
 impl Effect for Balance {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
-        per_pixel(w, |px| {
-            let f = |v: u8| v as f64 / 255.0;
-            let (r, g, b) = (f(px[0]), f(px[1]), f(px[2]));
+        per_pixel(w, |px| self.pixel(px))
+    }
+
+    fn sixteen(&self) -> bool {
+        true
+    }
+
+    fn run16(&self, w: &mut Window<'_, u16>, _rng: &mut Rng) -> Result<()> {
+        per_pixel(w, |px| self.pixel(px))
+    }
+}
+
+impl Balance {
+    /// One pixel, at either depth: the same arithmetic on 0..1.
+    fn pixel<S: Sample>(&self, px: &mut [S]) {
+        {
+            let (r, g, b) = (px[0].unit(), px[1].unit(), px[2].unit());
             let l = luma(r, g, b);
             let k = self.weight(l);
             let mut c = [
@@ -144,9 +159,9 @@ impl Effect for Balance {
                 c.iter_mut().for_each(|v| *v += shift);
             }
             for i in 0..3 {
-                px[i] = to_byte(c[i]);
+                px[i] = S::of_unit(c[i]);
             }
-        })
+        }
     }
 }
 

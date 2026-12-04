@@ -10,6 +10,7 @@
 use super::{Effect, EffectInfo, Group, PlacementDefaults, Window};
 use crate::error::{Error, Result};
 use crate::params::{Bound, Kind, ParamSpec, Params};
+use crate::raster::Sample;
 use crate::rng::Rng;
 use rayon::prelude::*;
 
@@ -154,7 +155,10 @@ fn saturation(p: &[u8]) -> f64 {
 }
 
 impl PixelSort {
-    fn key_of(&self, p: &[u8]) -> f64 {
+    /// The sort key, from the pixel at 8 bits: at 16 bits too, so the same
+    /// pixels move at both depths (D-97). The pixels moved keep their bits.
+    fn key_of<S: Sample>(&self, p: &[S; 3]) -> f64 {
+        let p = &p.map(|v| v.to_8());
         match self.key {
             Key::Brightness => luma(p) as f64,
             Key::Hue => hue(p),
@@ -164,7 +168,7 @@ impl PixelSort {
 
     /// Sort one line of pixels, in order along the line, in place. `cap`
     /// is the longest run.
-    fn sort_line(&self, line: &mut [[u8; 3]], cap: usize, buf: &mut Vec<(f64, [u8; 3])>) {
+    fn sort_line<S: Sample>(&self, line: &mut [[S; 3]], cap: usize, buf: &mut Vec<(f64, [S; 3])>) {
         // Which pixels are in the band, decided before anything moves.
         // (Sorting only permutes pixels inside one run, all in the band, so
         // the answer would not change anyway; this just keeps the borrows
@@ -172,7 +176,7 @@ impl PixelSort {
         let in_band: Vec<bool> = line
             .iter()
             .map(|p| {
-                let l = luma(p);
+                let l = luma(&p.map(|v| v.to_8()));
                 self.low <= l && l <= self.high
             })
             .collect();
@@ -197,7 +201,7 @@ impl PixelSort {
         }
     }
 
-    fn sort_run(&self, run: &mut [[u8; 3]], buf: &mut Vec<(f64, [u8; 3])>) {
+    fn sort_run<S: Sample>(&self, run: &mut [[S; 3]], buf: &mut Vec<(f64, [S; 3])>) {
         if run.len() < 2 {
             return;
         }
@@ -216,8 +220,8 @@ impl PixelSort {
     }
 }
 
-/// The pixels of a run of bytes, as RGB triples.
-fn pixels(bytes: &[u8]) -> Vec<[u8; 3]> {
+/// The pixels of a run of samples, as RGB triples.
+fn pixels<S: Sample>(bytes: &[S]) -> Vec<[S; 3]> {
     bytes.chunks_exact(3).map(|p| [p[0], p[1], p[2]]).collect()
 }
 
@@ -226,6 +230,21 @@ impl Effect for PixelSort {
     // the lines go to different cores (0.4.2 phase 3c) and come out the
     // same as on one.
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
+        self.sort(w)
+    }
+
+    fn sixteen(&self) -> bool {
+        true
+    }
+
+    fn run16(&self, w: &mut Window<'_, u16>, _rng: &mut Rng) -> Result<()> {
+        self.sort(w)
+    }
+}
+
+impl PixelSort {
+    /// One window, at either depth.
+    fn sort<S: Sample>(&self, w: &mut Window<'_, S>) -> Result<()> {
         let width = w.units.width.max(1);
         // The window as pixel indices into the raster: p0..p1. Windows of
         // pixel effects start and end on whole pixels.
@@ -251,7 +270,7 @@ impl Effect for PixelSort {
             // window. The window is contiguous in raster order, so those
             // rows are contiguous too. Each column is gathered and sorted
             // on its own; its first row comes with it.
-            let src: &[u8] = w.bytes;
+            let src: &[S] = w.bytes;
             let columns = (0..width)
                 .into_par_iter()
                 .map(|x| {
@@ -261,7 +280,7 @@ impl Effect for PixelSort {
                     }
                     let first = if p0 > x { (p0 - x).div_ceil(width) } else { 0 };
                     let last = (p1 - 1 - x) / width;
-                    let mut line: Vec<[u8; 3]> = (first..=last)
+                    let mut line: Vec<[S; 3]> = (first..=last)
                         .map(|y| {
                             let i = (y * width + x - p0) * 3;
                             [src[i], src[i + 1], src[i + 2]]
@@ -285,7 +304,7 @@ impl Effect for PixelSort {
             // Rows, clipped to the window: contiguous, so the window splits
             // into one slice per row.
             let mut rows = Vec::new();
-            let mut rest: &mut [u8] = w.bytes;
+            let mut rest: &mut [S] = w.bytes;
             let mut at = p0;
             while at < p1 {
                 let end = ((at / width + 1) * width).min(p1);
