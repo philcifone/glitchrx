@@ -715,36 +715,39 @@
   }
 
   /* Out of the column, whole (Phil, 2026-12-03: the bar slides out as
-     it is, not unrolled): it moves its full width leftwards from where
-     the column covers it. A clip that recedes as fast as the row moves
-     keeps the column's edge the boundary, so nothing shows to its right
-     on the way; the clip stands 40px off the other sides to leave the
-     shadow. Played on each group picked (the row is rebuilt then);
-     closing slides it back in. */
+     it is, already filled, neither unrolled nor uncovered): no clip, just
+     the whole row moving leftwards from under the column, which covers
+     its first stretch (a shift no wider than the column, so it never
+     shows past it), fading in on the way. Played on each group picked
+     (the row is rebuilt then); closing slides it back. */
   .effects {
     z-index: 1;
-    transform: translate(100%, -50%);
-    clip-path: inset(-40px 100% -40px -40px);
+    transform: translate(var(--col-w), -50%);
     opacity: 0;
     transition:
-      transform 0.24s var(--ease-in),
-      clip-path 0.24s var(--ease-in),
-      opacity 0s linear 0.24s;
+      transform 0.22s var(--ease-in),
+      opacity 0.18s ease 0.04s;
   }
 
   .open.picked .effects {
     transform: translate(0, -50%);
-    clip-path: inset(-40px 0 -40px -40px);
     opacity: 1;
     pointer-events: auto;
     transition: none;
-    animation: slide-out 0.36s var(--ease-out);
+    animation:
+      slide-out 0.36s var(--ease-out),
+      fade-in 0.2s ease;
   }
 
   @keyframes slide-out {
     from {
-      transform: translate(100%, -50%);
-      clip-path: inset(-40px 100% -40px -40px);
+      transform: translate(var(--col-w), -50%);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
     }
   }
 
