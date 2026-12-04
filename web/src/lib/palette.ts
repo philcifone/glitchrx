@@ -92,7 +92,8 @@ const ORDER = [
   'backwards', 'shift', 'shuffle', 'noise', 'tone',
   'basstreble', 'eq',
   'lowpass', 'highpass', 'bandpass', 'notch',
-  'speed', 'tempo', 'pitch', 'slide', 'paulstretch',
+  // Paulstretch in the middle: its long name crowded the row's open end.
+  'speed', 'tempo', 'paulstretch', 'pitch', 'slide',
   'denoise', 'freqshift', 'freeze', 'crossrow',
   'pixelsort', 'pull', 'stutter',
   'levels', 'curves', 'hsl', 'balance', 'invert',

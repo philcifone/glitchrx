@@ -317,15 +317,16 @@
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <div class="scrim" onclick={() => setOpen(false)}></div>
 
-    <nav
-      class="row effects"
-      style:--row-y="{rowY}px"
-      aria-label="{listedGroup?.label ?? ''} effects"
-      inert={!edgeTab.open || picked === null}
-    >
-      <div class="strip" class:more-left={moreLeft} class:more-right={moreRight} bind:this={strip} onscroll={fades}>
-        {#if listedGroup}
-          {#key listed}
+    <!-- Rebuilt for each group picked, so each one slides out afresh. -->
+    {#key listed}
+      <nav
+        class="row effects"
+        style:--row-y="{rowY}px"
+        aria-label="{listedGroup?.label ?? ''} effects"
+        inert={!edgeTab.open || picked === null}
+      >
+        <div class="strip" class:more-left={moreLeft} class:more-right={moreRight} bind:this={strip} onscroll={fades}>
+          {#if listedGroup}
             {#each listedGroup.effects as e (e.id)}
               {@const Icon = iconFor(e.id)}
               <button class="it" onclick={() => pickEffect(e.id)} title={e.summary} disabled={!app.config}>
@@ -333,10 +334,10 @@
                 <span>{e.id}</span>
               </button>
             {/each}
-          {/key}
-        {/if}
-      </div>
-    </nav>
+          {/if}
+        </div>
+      </nav>
+    {/key}
 
     <nav class="col groups" aria-label="Effect groups" inert={!edgeTab.open} onscroll={placeRow}>
       <div class="section-label title" aria-hidden="true">Type</div>
@@ -651,7 +652,8 @@
        on a 390px-wide phone (an iPhone 13); longer rows scroll. */
     max-width: calc(100% - var(--tab-w) - var(--col-w) - 14px);
     padding: 4px;
-    border-radius: 20px;
+    /* Square where it meets the column, so it reads as coming out of it. */
+    border-radius: 20px 0 0 20px;
     background: color-mix(in srgb, var(--card) 86%, transparent);
     backdrop-filter: saturate(180%) blur(22px);
     box-shadow:
@@ -668,7 +670,7 @@
     overflow-y: hidden;
     overscroll-behavior: contain;
     scrollbar-width: none;
-    border-radius: 16px;
+    border-radius: 16px 0 0 16px;
     --fade-l: 0px;
     --fade-r: 0px;
     mask-image: linear-gradient(
@@ -705,22 +707,34 @@
     overflow: visible;
   }
 
+  /* Out of the column: the row is uncovered from its right edge leftwards
+     (a clip) while it slides a little the same way, so it seems to come
+     out of the column rather than appear beside it. It plays on each
+     group picked (the row is rebuilt then); closing runs it back. */
   .effects {
     z-index: 1;
-    transform: translate(calc(var(--col-w) + 8px), -50%);
+    transform: translate(24px, -50%);
+    clip-path: inset(0 0 0 100%);
     opacity: 0;
     transition:
       transform 0.22s var(--ease-in),
-      opacity 0.18s ease;
+      clip-path 0.22s var(--ease-in),
+      opacity 0.18s ease 0.04s;
   }
 
   .open.picked .effects {
     transform: translate(0, -50%);
+    clip-path: inset(0);
     opacity: 1;
     pointer-events: auto;
-    transition:
-      transform 0.34s var(--ease-out),
-      opacity 0.16s ease;
+    animation: slide-out 0.34s var(--ease-out);
+  }
+
+  @keyframes slide-out {
+    from {
+      transform: translate(24px, -50%);
+      clip-path: inset(0 0 0 100%);
+    }
   }
 
   .it {
@@ -764,17 +778,6 @@
 
   .picked .groups .it:not(.on) {
     opacity: 0.38;
-  }
-
-  /* Another group picked: its list fades in where the last one was. */
-  .effects .it {
-    animation: swap 0.16s ease;
-  }
-
-  @keyframes swap {
-    from {
-      opacity: 0;
-    }
   }
 
   @media (prefers-reduced-motion: reduce) {
