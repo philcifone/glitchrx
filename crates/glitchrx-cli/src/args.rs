@@ -187,6 +187,15 @@ pub struct Cli {
     #[arg(long, value_name = "ENC", value_parser = parse_encoding)]
     pub encoding: Option<Encoding>,
 
+    /// Bits per color channel while the jams run: 8 or 16. At 16 the photo
+    /// jams (levels, curves, hsl, balance) keep a 16-bit TIFF or PNG's
+    /// precision, and TIFF and PNG are written at 16 bits; the glitches
+    /// look the same either way. [default: the photo's, with effect flags;
+    /// the setlist's own, with --setlist or a project]. Saved in the
+    /// setlist.
+    #[arg(long, value_name = "8|16", value_parser = parse_depth)]
+    pub depth: Option<glitchrx_core::raster::Depth>,
+
     /// 1 (mono), 2 (stereo: alternate samples are left and right) or 3 (one
     /// channel per color, like importing raw data with 3 channels) [default: 1].
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..=3))]
@@ -216,6 +225,14 @@ pub struct Cli {
     /// Print more detail (each jam's seed and encoding).
     #[arg(short, long, action = ArgAction::SetTrue)]
     pub verbose: bool,
+}
+
+fn parse_depth(s: &str) -> Result<glitchrx_core::raster::Depth, String> {
+    s.trim()
+        .parse()
+        .ok()
+        .and_then(glitchrx_core::raster::Depth::from_bits)
+        .ok_or_else(|| format!("`{s}`: the depth is 8 or 16"))
 }
 
 fn parse_encoding(s: &str) -> Result<Encoding, String> {

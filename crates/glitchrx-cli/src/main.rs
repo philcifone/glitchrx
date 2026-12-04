@@ -228,8 +228,11 @@ fn adjust(cli: &Cli, mut recipe: Recipe) -> Result<(Recipe, Option<u64>), Fail> 
 }
 
 /// `--encoding`, `--channels`, `--work-size`, `--scale-back`, `--crop`,
-/// `--crop-result`.
+/// `--crop-result`, `--depth`.
 fn overrides(cli: &Cli, recipe: &mut Recipe) -> Result<(), Fail> {
+    if let Some(d) = cli.depth {
+        recipe.depth = d;
+    }
     if let Some(e) = cli.encoding {
         recipe.encoding = e;
     }
@@ -338,7 +341,11 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
     let bytes = fs::read(input).map_err(|e| Fail::Runtime(format!("{}: {e}", input.display())))?;
     // The photo, its name, and the recipe to run on it: a project's own,
     // or the one given.
-    let (original, name, recipe, master_seed) = if project::is_project(&bytes) {
+    // A setlist made here from effect flags, with no --depth, takes the
+    // photo's depth (D-97); a setlist file or a project keeps its own.
+    let is_project = project::is_project(&bytes);
+    let from_flags = cli.recipe.is_none() && cli.depth.is_none() && !is_project;
+    let (original, name, mut recipe, master_seed) = if is_project {
         let p = Project::from_bytes(&bytes)?;
         let (recipe, seed) = adjust(cli, p.recipe)?;
         (p.original, p.name, recipe, seed)
@@ -355,16 +362,21 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         (bytes, name, recipe.clone(), *seed)
     };
+    let image = codec::decode(&original)?;
+    if from_flags {
+        recipe.depth = image.depth();
+    }
     let recipe = &recipe;
-    let mut image = codec::decode(&original)?;
-    // Canvas (work size), steps, then scale back if asked.
-    image.raster = recipe.render(&image.raster)?;
+    // Canvas (work size), steps, then scale back if asked; at the setlist's
+    // depth.
+    let picture = recipe.render_image(&image)?;
+    let (width, height) = picture.size();
     let settings = codec::EncodeSettings {
         quality: cli.quality,
         lossless: cli.lossless,
         speed: cli.avif_speed,
     };
-    let out_bytes = codec::encode_with(&image.raster, format, image.icc.as_deref(), &settings)?;
+    let out_bytes = picture.encode_with(format, image.icc.as_deref(), &settings)?;
     if format == Format::Avif
         && !glitchrx_core::avif::keeps_profile(image.icc.as_deref())
         && !cli.quiet
@@ -406,7 +418,7 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
                 .map_err(|e| Fail::Runtime(format!("{}: {e}", input.display())))?,
             None => output.with_extension(project::EXTENSION),
         };
-        let preview = project::preview(&image.raster, image.icc.as_deref())?;
+        let preview = project::preview(&picture.to_8(), image.icc.as_deref())?;
         let p = Project::new(recipe.clone(), &name, &original, Some(preview))?;
         write_project(input, &path, &p.to_bytes()?, cli.force)?;
         extra.push(format!("project {}", path.display()));
@@ -417,8 +429,8 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
         println!(
             "{}  ({} x {}, {format}{seed})",
             output.display(),
-            image.raster.width,
-            image.raster.height
+            width,
+            height
         );
         for e in extra {
             println!("  {e}");
@@ -481,6 +493,7 @@ fn print_photo(bytes: &[u8]) -> Result<(), Fail> {
     let r = &img.raster;
     println!("  file         {}, {}", img.format, human_size(bytes.len()));
     println!("  dimensions   {} x {} (upright)", r.width, r.height);
+    println!("  depth        {} bits per channel", img.depth().bits());
     let turn = match img.orientation {
         1 => "none",
         2 => "mirrored",
