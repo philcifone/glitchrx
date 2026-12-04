@@ -97,6 +97,7 @@ Decisions from earlier versions keep their numbers. Superseded ones say so.
 | D-82 | **A jam can have its own name** (Phil, 2026-11-27) | In Edit mode a selected jam shows a pencil beside its name; it turns the name into a text field, a plain fill with no outline and no grey effect name until the name is kept (Enter or leaving the field keeps it, Escape drops it, a blank name goes back to the effect's). The name shows in place of the effect's on the card, in Edit mode and in the mask and pull bars, with the effect's label (`echo-1`) beside it in grey on the card and under it in Edit mode. Stored as `name` on the `[[jam]]` (at most 60 characters, one line), setlist version 10, written only when some jam has a name (D-70's oldest-version rule). The name is left out of what is sent for a render, so renaming never re-renders; it is kept in saved setlists, projects and the setlist saved beside an export, and renaming a jam of a setlist group counts as modifying it. |
 | D-83 | **More info on every jam** (Phil, 2026-11-27) | Each jam card has a More info toggle under its settings, closed by default, with the effect's summary and write-up (the same text as `docs/effects.md`, names in backticks set as code) and, for effects from Audacity, which one. The Encoding card's More info adds where the encoding comes from in audio (ulaw and alaw are telephone companding) and a sentence on what an encoding is. Toggleable everywhere, so nothing grows unless asked. |
 | D-84 | **Invert gains color modes** (Phil, 2026-11-27) | Invert has a `mode`: `samples` (the default, today's Audacity invert, byte for byte, so the version stays 2), `negative` (GIMP's Invert, 255 minus each value), `linear` (inverted in linear light), `value` (HSV value; hue and saturation kept), `hue` (turned 180 degrees: `max + min - c` per channel), `saturation` (HSL), `lightness` (CIELAB L; a and b kept) and `solarize` (values at or above `threshold`, 0 to 255, default 128). `channel` (rgb, red, green, blue, as levels and curves have) limits `negative`, `linear` and `solarize`; it is the per-channel invert. The color modes work on whole pixels: the encoding and channels do not apply, and their bands start on pixel boundaries (an effect can say it works on pixels per step, `Effect::on_pixels`, beside its group). In the GUI the mode is a dropdown; Channel shows only for the three modes it limits and Threshold only for solarize, and in a color mode the Encoding and Channels pickers give way to "Color modes work on whole pixels: Encoding doesn't apply." More info gives the general line and then the note for the mode picked (each mode's note lives with the effect as a `ChoiceNote`, so the reference lists them all); "In Audacity" shows only for `samples`. Phil picked short plain mode names, a Channel setting over three extra modes, a Threshold slider, and hiding the pickers. All in basic `f64` operations (D-25): sRGB curves by table and search, cube roots by Newton's method. |
+| D-97 | **16-bit pictures: glitches in 8 bits, photos in 16** (Phil, 2026-12-04, every recommendation of the 0.6.0 options round; he most wanted old setlists unchanged) | (1) Steps of the Audio, Data and Filter groups (and invert's sample modes) run exactly as at 8 bits, on the picture rounded to 8 bits; after each, a channel it left alone keeps its 16 bits and one it changed takes the new value times 257. Adjust and Pixel steps, the crop and blending of photo steps work at 16; masks read the 8-bit view. So a glitch-only setlist at 16 bits, rounded, equals its 8-bit render, and old setlists look the same at either depth. Rejected: the raw 16-bit bytes (every `u8` glitch turns to noise; later, as an explicit choice) and redefining the encodings over 16-bit values (a rewrite, and everything looks slightly different). (2) The setlist records `depth = 16` (default 8, written only when 16, which needs version 11); a new setlist takes the photo's depth (16 for 16-bit TIFF and PNG), the CLI's `--depth` overrides. Promoting is v x 257, reducing rounds as decoding always has. (3) TIFF and PNG export at the render's depth; JPEG, WebP and AVIF at 8; no 8-bit TIFF or PNG of a 16-bit render yet. (4) The core's API grows without breaking photoRx: `Raster<S = u8>` over `u8` or native `u16` samples, generic `Prepared::apply`, `mask::composite`, `codec::encode_with`, `Recipe::canvas`, `finish` and `render`; `Units` and `EncodeSettings` unchanged. (5) DNG export is 0.7.0, its own release, right after. Section 10, "0.6.0". |
 | D-96 | **Save over, at the top of Export** (Phil, 2026-12-01, option A of three: a Save over card, two tabs, or Save beside Export As at the foot) | Editors save over the file they last wrote and export elsewhere on purpose; glitchRx only had the second. Once the open photo has been saved on the server (next to the original, Save As into a folder, the desktop app's Save as, or over its project), the server remembers where and how (`Doc::last_save`: the path, its folder as shown, the format and its settings, project or picture, the setlist beside it or not), for the session. Export then opens with one card on top: **Save over**, the file's name in full, and its folder with "PNG as before"; under it, "Or export as" and the rest of the sheet. A tap renders the current jams and writes over that file the same way, setlist too, without asking: the card names the file (`POST /api/docs/{id}/save-over`; `GET .../last-save` for the card). Whatever the sheet's format now shows does not apply to it. Downloads do not count (the file is on the device). The original is never written: the write refuses the input file, as every save does. Rejected: tabs (a tap more every time), Save beside Export As at the foot (crowds a phone). |
 | D-95 | **A page out of date stops before saving** (2026-12-01) | A page left open while the server is updated keeps running its old code against the new server, which may misread its answers (D-93's `.glrx` question). Each web build gets an id (`web/vite.config.ts`), compiled into the page and written to `dist/build-id.txt`, which `build.rs` embeds; `/api/config` reports it as `build`. Before any download or save, the page compares the two and, when they differ, saves nothing and says: "glitchRx was updated on the server since this page opened. Reload the page, then save again. Nothing was saved." The dev server (`build` "dev") and a server without a built page (empty) are never compared. Pages from before this have no check; the server's removal of `X-Replaceable` covers them for D-93. |
 | D-94 | **The top bar as on the site** (Phil, 2026-11-30; moved from 0.4.2 into 0.4.1) | (1) "glitchRx" in a static dark tab at the top left (`#1d2021`, text `#d5c4a1`, Young Serif), flush with the edge, its right end one S-curve up to the top edge, its corners bending as round as the add tab's (radius about 28 px; `hangingCurve` in `web/src/lib/edgetab.ts`, and the site's tab likewise), reaching 6 px below the bar; Export in its mirror image at the top right, in the accent, flush with the edge. (2) Between them, a bar in each theme's card color, frosted (`backdrop-filter: saturate(180%) blur(20px)`), with a hairline below, running beneath both curves. Its icons are the accent, as everywhere in the app. (The first build used the site's frosted negative; Phil chose the card color the same day, for the app and the site.) (3) The tools stay as they were, centered: Open, Setlists, Undo, Redo; Settings moves to just left of Export. Nothing added or removed. (4) While a mask or pull is drawn, the middle shows what is drawn with compare, undo and redo, and the right tab is Done. (5) Each tab's contents are centered on its visible body (from the screen edge to the middle of its curve), and the tools on the bar as it shows, from curve to curve (Phil, 2026-11-30). Only the painted tabs take taps. (6) Phones get a narrower name tab and an icon-only Export tab (to 320 px wide); there the five icons, Settings included, are spread evenly from curve to curve like an iOS toolbar, and so are the items of the edit bar. The menu behind the name tab stays in 0.4.2. |
@@ -809,7 +810,7 @@ changing a byte of any output (golden hashes unchanged, no effect
   3e is not needed for now.
 
 Not in 0.4.2: freezing ("smushing") jams into one picture waits for
-groups of jams (0.5.3), and an adjustment zone waits for 3a's numbers.
+groups of jams (0.8.0; was 0.5.3), and an adjustment zone waits for 3a's numbers.
 
 Effort: large for a patch release. Phase 1 is small to medium; phase 2
 medium, most of it the options round; phase 3 medium to large, depending
@@ -1145,10 +1146,202 @@ rest"):
   per channel (`Window::filter`): 501 ms mono, 198 RGB, 4K 204, preview
   35. At `size=1rows` it is the idea list's row resonance. Icon a guitar.
 
-### 0.5.2: ready for beta testers (not yet specified)
+### 0.6.0: 16-bit pictures (planned with Phil, 2026-12-04; D-97)
 
-Next, per `docs/roadmap.md`. To be specified with Phil before work
-starts.
+From `docs/roadmap.md` ("16-bit pictures", "DNG export") and photoRx's
+handoff brief (`~/coding/photoraxia/docs/briefs/glitchrx-16bit.md`).
+photoRx pins `glitchrx-core` at a tag (v0.5.0 today) and runs glitchRx's
+prepared steps one by one between its own, so what the core exposes is
+part of this design. Nothing in photoRx or `rx-develop` changes here.
+
+Size: a big feature. It changes the setlist format (a `depth`) and the
+core's public API, both hard to undo, so the choices came before any
+code. **Phil's calls (2026-12-04), all as recommended:** C below; a new
+setlist's depth follows the photo; no 8-bit TIFF or PNG of a 16-bit
+render for now; DNG is its own release, 0.7.0, right after. He was most
+concerned that old setlists not change: under C they cannot. 0.6.0 goes
+ahead of the beta-tester release and the others, which moved back a
+number each (`docs/roadmap.md`).
+
+**Brief.**
+
+- **Problem.** Every picture is cut to 8 bits per channel on the way in,
+  16-bit TIFFs and PNGs included. Chains of levels and curves band
+  (skies), and an export cannot hand 16 bits on to Lightroom or
+  Photoshop.
+- **Done looks like.** A 16-bit TIFF or PNG goes in and comes out at 16
+  bits, with the photo steps (levels, curves, hsl, balance) worked at
+  full precision, while the glitches look exactly as they do today.
+- **Must keep.** Every existing setlist renders byte for byte as now (the
+  golden hashes do not move); determinism (D-25); photoRx's calls into the
+  core compile unchanged.
+- **Out of scope.** Glitches that see the 16-bit bytes (the "new byte
+  look", later, below); 16-bit JPEG, WebP and AVIF; RAW decoding
+  (photoRx 0.7's shared crate); `.phrx` and photoRx-owned steps (the
+  0.8.0 handoff).
+
+#### The central choice: what the glitches see at 16 bits
+
+- **A. The bytes as they are.** The picture is stored as bytes, two per
+  channel, and every effect reads that stream as today. `s16le` lines up
+  with one color channel, which is a new look. But `u8`, the default,
+  alternates each channel's high and low byte, so every glitch turns
+  into heavy noise. An old setlist would look nothing like itself at 16
+  bits, depth would become an aesthetic choice, and a preview at 8 bits
+  could not stand in for an export at 16. It is the honest "Audacity on
+  a 16-bit TIFF".
+- **B. Samples are channel values.** The encodings are redefined over
+  16-bit channel values (`u8` reads a channel's top byte, and so on). The
+  glitches come out smoother, but every byte-level idea (shifts by bytes,
+  the color rotation of a phase, bitcrush, the companded encodings) needs
+  a second definition. It is a large rewrite, and everything looks
+  slightly different.
+- **C. Glitches in 8 bits, photos in 16 (recommended).** Steps of the
+  Audio, Data and Filter groups (and invert's sample modes) run exactly
+  as today, on an **8-bit view** of the picture: each channel rounded to 8
+  bits, as decoding does now. After each such step, a channel it left
+  alone keeps its 16 bits, and a channel it changed takes its new 8-bit
+  value (times 257). Adjust and Pixel steps, and the crop, work on the 16
+  bits. (Step by step rather than once per run of glitch steps, so that
+  photoRx, which runs the steps one at a time, gets the same result as
+  glitchRx's own render. The two would differ only in a channel changed
+  and then changed back, and only below the 8th bit.)
+
+  What follows from C:
+  - A setlist of glitches only, rendered at 16 bits and rounded to 8,
+    equals the 8-bit render exactly. This is tested across random
+    setlists. With photo steps the two differ only by rounding.
+  - So depth is about precision, not look. An old setlist looks the same
+    at either depth, and photoRx can preview at 8 and export at 16 (its
+    brief's point 4).
+  - Option A can come later, as an explicit choice, without changing
+    anything C renders.
+
+Chosen: C (D-97).
+
+#### Depth in the setlist
+
+- A new recipe field, `depth = 16`. It defaults to 8, so every existing
+  setlist is 8-bit and renders as now. It is written only when 16, which
+  raises `needed_version` to 11 only then, so 8-bit setlists still open in
+  older builds.
+- Rendering at 16 a photo that has only 8 bits **promotes** it (v x 257,
+  exact). Rendering at 8 a 16-bit photo **reduces** it, as decoding does
+  today (`from16`).
+
+Where a new setlist's depth comes from (chosen: 1):
+
+1. **It follows the photo (recommended).** A new setlist on a 16-bit TIFF
+   or PNG gets 16, anything else 8. There is no new control. The status
+   bar says "16-bit", the CLI's `--depth 8|16` overrides, and an existing
+   setlist keeps its own depth.
+2. **A segmented control, 8-bit and 16-bit,** under the photo beside Work
+   size (the same control), defaulting as in 1. This lets a JPEG be
+   promoted for smoother adjustments.
+3. **Always 16 for new setlists.** The simplest rule, but double the
+   memory and slower previews for JPEGs, which gain little.
+
+#### Export
+
+TIFF and PNG are written at the render's depth (16-bit RGB; PNG stores
+its samples big-endian, as the format requires). JPEG, WebP and AVIF are
+reduced to 8 bits, with the same rounding as `from16`. No 8-bit TIFF or
+PNG of a 16-bit render for now (Phil, 2026-12-04: not until someone
+asks).
+
+#### The core's API (photoRx's brief, points 1, 2, 5 and 6)
+
+All of it is additive, and existing calls compile unchanged:
+
+- `Raster` becomes `Raster<S = u8>` over a sample type (`u8` or `u16`),
+  with `Raster16 = Raster<u16>`. The 8-bit form, `Raster::new` and the
+  `bytes` field stay as they are. At 16 bits, `bytes` holds native `u16`
+  samples: R, G, B interleaved, pixels left to right, rows top to bottom,
+  no padding. Conversions `to_16` (x 257) and `to_8` (rounded) go both
+  ways.
+- `Prepared::apply`, `mask::composite`, `codec::encode_with` and
+  `Recipe::canvas`, `finish` and `render` become generic over the sample
+  type. An 8-bit call compiles as before; photoRx passes a `&mut [u16]`
+  to run a step at 16 bits.
+- `Units` gains no field, because photoRx builds it as a struct literal.
+  Sizes and windows are measured in the 8-bit geometry at both depths,
+  which is also what keeps the glitches identical. `EncodeSettings` is
+  left alone for the same reason: the output depth follows the raster.
+- The samples are native `u16` rather than bytes: arithmetic in the photo
+  steps, and no byte-order question. If option A ever comes, its byte
+  stream is defined as little-endian and built explicitly, so it is the
+  same on every machine.
+- The CHANGELOG gets a "For code using glitchrx-core" list. No breaking
+  change is expected for photoRx's current calls; any type-inference edge
+  case found while building is listed there.
+
+#### Inside
+
+- **Decoders** keep 16 bits for 16-bit TIFFs and PNGs (gray becomes RGB,
+  alpha is dropped, CMYK as now). JPEG and 8-bit TIFFs and PNGs stay 8.
+- **Adjust.** The per-channel tables grow from 256 entries to 65,536,
+  each worked out from the continuous input v / 257 on the 0 to 255
+  scale. The parameters (black and white points 0 to 255, curve points)
+  mean the same at both depths, so no parameter or format changes.
+- **Pixel sort** takes its sort key (brightness) from the 8-bit view, so
+  the same pixels move at both depths; the pixels it moves keep their 16
+  bits. **Pull** moves 16-bit pixels, with its smooth sampling at full
+  precision. **Invert's color modes** work at 16.
+- **Masks** that read the picture (brightness, color range) read the
+  8-bit view, so a mask is identical at both depths. Blending (opacity,
+  mask) happens at 16 bits for photo steps. For a run of glitch steps it
+  happens in the 8-bit view, as part of the glitch.
+- **Previews.** Measure first. If 16 bits is too slow while a slider
+  moves, the live preview runs at 8 (allowed under C, since the glitches
+  are identical) and the settled preview at the setlist's depth.
+- **Memory.** A 24 MP picture is 144 MB at 16 bits, so the server's
+  caches double. `MAX_PIXELS` may need a lower value at 16 bits. Measure.
+
+#### Tests
+
+- The 8-bit golden hashes do not change: this proves old setlists still
+  look the same.
+- A 16-bit golden hash per effect.
+- A property test: random glitch-only setlists rendered at 16 and rounded
+  to 8 equal the 8-bit render.
+- 16-bit TIFFs and PNGs round-trip through the decoders and encoders
+  sample for sample.
+- Photo steps at 16 bits stay within rounding of 8.
+
+#### DNG export: 0.7.0, right after (Phil, 2026-12-04)
+
+- **What it writes.** A linear DNG: the 16-bit render with the sRGB curve
+  taken off (`dsp::pow`, so it stays deterministic), photometric
+  interpretation `LinearRaw`, the DNG version tags, a color matrix for
+  sRGB (D65) and a neutral white balance.
+- **How it is checked.** In Lightroom and with Adobe's DNG validator.
+- **Sharing it.** photoRx 0.7 wants a DNG writer too, for raw sensor data
+  from a RAF, and its brief asks for one writer, shared. Recommended:
+  build it as a module whose tag plumbing is separate from what it
+  writes, and move it to a crate both apps depend on when photoRx needs
+  it. Where that crate lives is Phil's call, then.
+
+#### Slices
+
+Each slice is its own commits, tried on the LAN server before the next:
+
+1. **The 16-bit pipeline.** `Raster<S>`, decoders at 16, `depth` in the
+   setlist, 16-bit TIFF and PNG out, glitches through the 8-bit view,
+   and adjust, pixel effects and masks at 16. Gate: the 8-bit goldens
+   unchanged and the property test green. Most of the work.
+2. **Speed and memory** measured at 24 MP; decide on 8-bit live
+   previews; size the server's caches.
+3. **The GUI:** depth as chosen above, the status bar, Export's notes.
+
+Effort: large, as the roadmap says, most of it in slice 1.
+
+#### Later, not 0.6.0
+
+- **The new byte look:** option A, as an explicit choice per setlist or
+  per step.
+- **An unsigned 16-bit encoding.** Audacity has none. `s16le` on 16-bit
+  pixels behaves as `s8` does on 8-bit ones: it clips at mid-brightness
+  and inverts the highlights.
 
 ### Parked
 

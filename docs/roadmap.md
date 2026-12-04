@@ -20,7 +20,17 @@ runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
 
-## 0.5.2: ready for beta testers
+## 0.6.0: 16-bit pictures
+
+Started 2026-12-04, ahead of the releases below (Phil: "I really want to
+do 0.6 as soon as possible"); they moved back a number each. Spec:
+`SPEC.md` section 10, "0.6.0", and D-97: glitches keep working in 8 bits,
+exactly as now, while the photo steps, the crop and TIFF and PNG exports
+get 16. Old setlists look the same. Written with photoRx's handoff brief
+(it runs glitchRx's steps at a pinned tag). See
+[16-bit pictures](#16-bit-pictures).
+
+## 0.6.1: ready for beta testers
 
 The first tester (2026-12-02) is hosted by Phil from 0.4.2: their own
 container, with its own ZFS dataset under a quota and nothing of Phil's
@@ -47,7 +57,14 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.5.3: groups of jams, and freezing
+## 0.7.0: DNG export
+
+Right after 0.6.0, which it needs (D-97): a linear DNG of the 16-bit
+render. See [DNG export](#dng-export) and `SPEC.md` section 10, "0.6.0".
+photoRx 0.7 wants a DNG writer too; build it so it can move to a crate
+both apps share.
+
+## 0.8.0: groups of jams, and freezing
 
 - **Groups of jams:** a parent jam holding others, with its own on/off,
   mask and opacity. A file format change; full design first.
@@ -57,7 +74,7 @@ the first item below asks for: what was missing or unclear goes into it.
   reopening, at the cost of a full-size picture in the file. Designed
   together with groups.
 
-## 0.5.4: the .glrx format made official
+## 0.9.0: the .glrx format made official
 
 The published spec, checksums and `glitchrx verify`, the version that made
 the file, the README inside it; then registration (IANA,
@@ -149,11 +166,6 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   Audacity effects](#more-audacity-effects).
 - **Smaller ideas.** See [Smaller ideas](#smaller-ideas).
 
-## 0.6: 16-bit pictures
-
-Big enough for a minor version of its own, with DNG export alongside. See
-[16-bit pictures](#16-bit-pictures) and [DNG export](#dng-export).
-
 ## With public mode
 
 A mode for sharing beyond a close circle, with separate sessions and no
@@ -241,11 +253,12 @@ code (Phil, 2026-11-27). Built 2026-11-29:
   section 9), published with `just site-deploy`. The README has badges
   and screenshots (`docs/images/`, shared with the site), and both call
   for beta testers at beta@glitchrx.app. **Still to come:** about,
-  contributing and licensing pages (0.5.2).
+  contributing and licensing pages (0.6.1).
 
 ### 16-bit pictures
 
-**Phil wants this** (2026-11-26). Scheduled as 0.6 (2026-11-30).
+**Phil wants this** (2026-11-26). Scheduled as 0.6 (2026-11-30), started
+2026-12-04 (D-97).
 
 **What it is.** Today every picture is 8 bits per color channel (256
 levels) inside the tool. 16-bit TIFFs and PNGs already open, but they are
