@@ -35,7 +35,7 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.5.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
+**Status: beta (0.6.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux today; macOS planned) with the same GUI in its own window.
@@ -260,6 +260,7 @@ glitchrx --shift --crop 0.1,0,0.8,1 photo.jpg   # crop first: X,Y,W,H as shares 
 glitchrx --shift --crop 0.1,0,0.8,1 --crop-result photo.jpg   # glitch the whole photo, then crop
 glitchrx --pixelsort --work-size 1024 photo.jpg # run on a 1024 px copy: coarser, faster
 glitchrx --shift --work-size 1024 --scale-back photo.jpg   # ...enlarged back, hard pixel edges
+glitchrx --levels --depth 8 scan.tif              # a 16-bit TIFF or PNG stays 16-bit unless told otherwise
 glitchrx --setlist moody.toml photo.jpg          # replay a saved setlist (a pull is drawn in the GUI and replayed this way)
 glitchrx --setlist moody.toml --project photo.jpg   # also write photo-glitch.glrx
 glitchrx edit.glrx out.png                      # render a project with its own jams
@@ -276,7 +277,7 @@ photo-glitch.tif  (6240 x 4160, tiff, seed 81723)
 
 Re-run with `--seed` to reproduce a result you liked. `--save-setlist` keeps the whole chain in a small TOML file, and `--setlist` replays it later. `glitchrx --help` lists every option.
 
-The output is TIFF by default: uncompressed 8-bit RGB, ready for masking in Photoshop. The color profile of the original is written into every output, so colors match. AVIF is the exception: it can only mark sRGB and Display P3 (most phone photos are one of the two), and warns when it drops another profile. The same input, setlist, seed and settings give the same file every time, on every machine.
+The output is TIFF by default: uncompressed RGB, ready for masking in Photoshop. A 16-bit TIFF or PNG keeps its 16 bits per channel through the photo adjustments and into TIFF and PNG outputs (the glitches look the same either way); JPEG, WebP and AVIF are 8-bit. The color profile of the original is written into every output, so colors match. AVIF is the exception: it can only mark sRGB and Display P3 (most phone photos are one of the two), and warns when it drops another profile. The same input, setlist, seed and settings give the same file every time, on every machine.
 
 ## Encodings
 

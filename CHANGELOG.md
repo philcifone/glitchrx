@@ -8,6 +8,8 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-04
+
 ### Added
 
 - **16-bit pictures.** A 16-bit TIFF or PNG (as Lightroom, Photoshop and
@@ -345,7 +347,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/philcifone/glitchrx/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/philcifone/glitchrx/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/philcifone/glitchrx/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/philcifone/glitchrx/compare/v0.4.0...v0.4.1
