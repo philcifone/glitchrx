@@ -6,47 +6,21 @@ section saying what goes in it; the next one or two are specified in
 version ships it leaves this file: what changed is in `CHANGELOG.md`, and
 why in the decision log. Ideas without a version wait under
 [Later](#later-in-no-set-order), and the longer write-ups behind several
-items are under [Reference](#reference). Updated 2026-12-02.
+items are under [Reference](#reference). Updated 2026-12-04.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.4.2 (2026-12-02; saving keeps the name, Save over,
-renders several times faster on a machine with several cores; the speed
-work is written up in `docs/speed/report.md`). Phases 1 to 8 of the spec are built. It
+Released: 0.1.0 to 0.5.0 (2026-12-04; glitchRx's own FFT, six more
+effects after Audacity's, five of its own, matched filter previews, and
+the picker grouped along Audacity's menu; the originals planned as 0.5.1
+shipped with it). The speed work of 0.4.2 is written up in
+`docs/speed/report.md`. Phases 1 to 8 of the spec are built. It
 runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 2026-11-29 the repository is public on GitHub, the site is live at
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
 
-## 0.5.0: the FFT and the rest of the Audacity effects
-
-Spec: `SPEC.md` section 10, "0.5.0". One shared, deterministic FFT
-(D-25's rules), then Filter Curve EQ (reusing the curves editor), Change
-Pitch and Paulstretch; Bass and Treble's
-preview made to match the export. Then, folded in from 0.5.1 (Phil,
-2026-12-02: "go ham with the rest of the Audacity effects in 0.5.0"):
-Noise Reduction (needs a "noise profile"), Change Tempo and Sliding
-Stretch. See [More Audacity effects](#more-audacity-effects). The
-palette groups now follow Audacity's menu (`SPEC.md`).
-
-## 0.5.1: original effects
-
-Effects beyond Audacity's list (Phil, 2026-12-02). Built on the
-`original-effects` branch, cut from `fft` while 0.5.0 is unmerged, so
-**merge in this order: `spec-0.5.0`, then `fft`, then
-`original-effects`**. Three first for Phil to judge (Phil, 2026-12-03),
-then the rest on his go-ahead the same day: Frequency Shift, Brightness
-Drag, Spectral Freeze, Row Cross-Synthesis and
-Plucked String (which, at `size=1rows`, is the idea list's row
-resonance). Phase Crush and Keep the Loudest were built and dropped
-(Phil, 2026-12-03: not outstanding). The picker now groups every effect
-along Audacity's menu (`SPEC.md`). Still for Phil: names, defaults and
-icons. Merging is Phil's call, and he is still weighing it. Spec: `SPEC.md` section 10,
-"0.5.1".
-
 ## 0.5.2: ready for beta testers
-
-Could move ahead of 0.5.0, as a 0.4.3, if testers struggle to install it.
 
 The first tester (2026-12-02) is hosted by Phil from 0.4.2: their own
 container, with its own ZFS dataset under a quota and nothing of Phil's
@@ -135,10 +109,11 @@ step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and
   done in 0.5.0 for Bass and Treble, the four pass filters and the EQ
   (`SPEC.md` section 10, parts 5 and 5b).
 - **Original effects** (Phil, 2026-12-02: "I think you could create
-  something really unique"). All eight ideas built for 0.5.1 (see that
-  section) but Phase Crush (phases rounded to a few angles), built and
-  dropped as too quiet to stand out; Row resonance became Plucked String
-  at `size=1rows`. More ideas can join here.
+  something really unique"). All eight ideas were built; five shipped in
+  0.5.0 (`SPEC.md` section 10, "0.5.1"). Phase Crush (phases rounded to a
+  few angles) and Keep the Loudest were dropped as not outstanding; Row
+  resonance became Plucked String at `size=1rows`. More ideas can join
+  here.
 - **Sweet spots on the sliders** (Phil, 2026-12-03, a spark of an idea,
   no action yet). Zones painted on each effect's sliders by taste: Gruvbox
   green for the sweet spot, yellow for the danger zone, red for absolute
