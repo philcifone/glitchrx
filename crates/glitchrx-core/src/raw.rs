@@ -195,7 +195,11 @@ pub fn raw_dng(bytes: &[u8], file_name: &str) -> Result<Vec<u8>> {
     let dng = match crate::codec::Format::sniff(bytes) {
         Some(Format::Dng) => bytes.to_vec(),
         Some(Format::Raf | Format::Cr2) => {
-            rx_raw::dng::from_raw(bytes, file_name, &software()).map_err(err)?
+            let mut dng = rx_raw::dng::from_raw(bytes, file_name, &software()).map_err(err)?;
+            // rawler stamps the time of conversion: blank it, so the same
+            // raw gives the same DNG (D-25).
+            crate::meta::blank_write_time(&mut dng)?;
+            dng
         }
         _ => {
             return Err(Error::Unsupported(

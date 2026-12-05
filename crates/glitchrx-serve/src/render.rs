@@ -59,6 +59,9 @@ pub enum Format {
     Jpeg,
     Webp,
     Avif,
+    /// DNG (0.7.0, D-98): a raw left as it is converted, its sensor data
+    /// kept; anything else the finished picture as a 16-bit linear DNG.
+    Dng,
 }
 
 impl From<Format> for codec::Format {
@@ -69,6 +72,7 @@ impl From<Format> for codec::Format {
             Format::Jpeg => codec::Format::Jpeg,
             Format::Webp => codec::Format::Webp,
             Format::Avif => codec::Format::Avif,
+            Format::Dng => codec::Format::Dng,
         }
     }
 }

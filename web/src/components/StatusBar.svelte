@@ -1,6 +1,7 @@
 <script lang="ts">
   // Bottom line: photo facts, render time, messages.
   import { app } from '../lib/app.svelte';
+  import { describeDevelop, isRawFormat } from '../lib/raw';
 
   const mb = (n: number) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 </script>
@@ -23,6 +24,10 @@
       {app.doc.format}{app.doc.depth === 16 ? ', 16-bit' : ''}{app.doc.orientation !== 1 ? ', turned upright' : ''}{app.doc.has_icc ? ', ICC' : ''},
       {mb(app.doc.raw_len)} raw
     </span>
+    {#if isRawFormat(app.doc.format) && app.recipe.develop}
+      <!-- No controls for these in glitchRx (D-98): they came with a setlist or project. -->
+      <span class="wide" title="How this raw is developed, from the setlist's [develop] table">Raw: {describeDevelop(app.recipe.develop)}</span>
+    {/if}
     {#if app.heavy}
       <span class="warn" title={app.heavy}>too heavy live</span>
     {:else if app.renderMs !== null}

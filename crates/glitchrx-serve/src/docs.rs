@@ -36,6 +36,7 @@ use glitchrx_core::recipe::{Cancel, Crop};
 
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Depth, Picture, Raster16, fit_size};
+use glitchrx_core::raw::{self, Develop};
 use glitchrx_core::recipe::Prepared;
 use glitchrx_core::{Encoding, Raster, Recipe, Result, Step, Units};
 
@@ -70,6 +71,12 @@ pub struct Doc {
     pub project: Option<String>,
     /// The decoded, upright image.
     pub image: Arc<Image>,
+    /// For a raw: the settings it was developed with (D-98). A request
+    /// whose setlist says otherwise gets a doc developed anew
+    /// ([`Doc::redeveloped`]); a raw is never developed twice at once for
+    /// the same doc ([`Doc::developing`]).
+    pub develop: Option<Develop>,
+    developing: Mutex<()>,
     /// Bumped by every preview request; a request that finds it changed by
     /// the time it gets to run has been superseded and is dropped.
     generation: AtomicU64,
@@ -280,10 +287,25 @@ impl Doc {
         *self.last_save.lock().unwrap_or_else(|e| e.into_inner()) = Some(save);
     }
 
-    /// Decode `bytes` (JPEG, PNG or TIFF) and wrap it as a document.
+    /// Decode `bytes` (JPEG, PNG, TIFF; a raw as shot) and wrap it as a
+    /// document.
     pub fn new(id: String, name: String, source: Option<PathBuf>, bytes: &[u8]) -> Result<Doc> {
-        let image = codec::decode(bytes)?;
+        Doc::developed(id, name, source, bytes, &raw::as_shot())
+    }
+
+    /// As [`Doc::new`], a raw developed with `settings`.
+    pub fn developed(
+        id: String,
+        name: String,
+        source: Option<PathBuf>,
+        bytes: &[u8],
+        settings: &Develop,
+    ) -> Result<Doc> {
+        let image = codec::decode_developed(bytes, settings)?;
+        let develop = image.format.is_raw().then_some(*settings);
         Ok(Doc {
+            develop,
+            developing: Mutex::new(()),
             id,
             name,
             source,
@@ -315,9 +337,39 @@ impl Doc {
             return Ok((Doc::new(id, file_name, source, bytes)?, None));
         }
         let p = Project::from_bytes(bytes)?;
-        let mut doc = Doc::new(id, p.name, source, &p.original)?;
+        let settings = p.recipe.develop_settings();
+        let mut doc = Doc::developed(id, p.name, source, &p.original, &settings)?;
         doc.project = Some(file_name);
         Ok((doc, Some(p.recipe)))
+    }
+
+    /// Whether `recipe` asks for this raw developed otherwise than it is
+    /// (never for other photos).
+    pub fn needs_developing(&self, recipe: &Recipe) -> bool {
+        self.develop.is_some_and(|d| d != recipe.develop_settings())
+    }
+
+    /// Held while this doc's raw is being developed anew, so a second
+    /// request waits and then finds the new doc rather than developing it
+    /// again.
+    pub fn developing(&self) -> MutexGuard<'_, ()> {
+        self.developing.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    /// This raw developed with `recipe`'s settings: a new doc with the same
+    /// id, file and names (and what Export remembers), and empty caches.
+    pub fn redeveloped(&self, recipe: &Recipe) -> Result<Doc> {
+        let mut doc = Doc::developed(
+            self.id.clone(),
+            self.name.clone(),
+            self.source.clone(),
+            &self.file,
+            &recipe.develop_settings(),
+        )?;
+        doc.project = self.project.clone();
+        *doc.export_name.get_mut().unwrap_or_else(|p| p.into_inner()) = self.export_name();
+        *doc.last_save.get_mut().unwrap_or_else(|p| p.into_inner()) = self.last_save();
+        Ok(doc)
     }
 
     /// Register a new render request and return its generation number.
@@ -776,6 +828,16 @@ impl Store {
         }
         docs.push_front(doc.clone());
         docs.truncate(self.max_docs);
+        doc
+    }
+
+    /// Put `doc` in place of the document with its id (a raw developed
+    /// anew), keeping its place as the most recently used.
+    pub fn replace(&self, doc: Doc) -> Arc<Doc> {
+        let doc = Arc::new(doc);
+        let mut docs = self.lock();
+        docs.retain(|d| d.id != doc.id);
+        docs.push_front(doc.clone());
         doc
     }
 

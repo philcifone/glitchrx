@@ -219,6 +219,15 @@ fn dngs_of_raws_keep_the_camera_and_lose_the_location() {
         let picture = Picture::Sixteen(img.wide.clone().unwrap());
         let linear = raw::linear_dng(&picture, None, Some(&bytes)).unwrap();
         let converted = raw::raw_dng(&bytes, name).unwrap();
+        // The same bytes every time, across a change of second (rawler
+        // stamps the time of a conversion; glitchRx blanks it).
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        assert_eq!(raw::raw_dng(&bytes, name).unwrap(), converted, "{name}");
+        assert_eq!(
+            raw::linear_dng(&picture, None, Some(&bytes)).unwrap(),
+            linear,
+            "{name}"
+        );
         for dng in [&linear, &converted] {
             assert_eq!(Format::sniff(dng), Some(Format::Dng), "{name}");
             // Already clean: removing the location again changes nothing.

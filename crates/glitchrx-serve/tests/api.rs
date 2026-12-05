@@ -361,7 +361,7 @@ async fn errors_are_json_with_useful_codes() {
         json_of(&b)["error"]
             .as_str()
             .unwrap()
-            .contains("JPEG, PNG or TIFF")
+            .contains("JPEG, PNG, TIFF")
     );
 
     // A broken PNG.
@@ -2484,4 +2484,116 @@ async fn sixteen_bit_photos_export_at_sixteen_bits() {
     recipe.as_object_mut().unwrap().remove("depth");
     let (_, _, b) = send(&app, export(&recipe, "tiff")).await;
     assert!(codec::decode(&b).unwrap().wide.is_none());
+}
+
+/// A raw fixture (`just raw-fixtures`), or none, with a note.
+fn raw_fixture(name: &str) -> Option<Vec<u8>> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/raw")
+        .join(name);
+    let b = fs::read(&path).ok();
+    if b.is_none() {
+        eprintln!("skipped: {name} is missing (run `just raw-fixtures`)");
+    }
+    b
+}
+
+/// A raw opens at 16 bits (D-98); a setlist's `[develop]` table develops
+/// it anew under the same id; DNG goes out as a raw DNG when nothing
+/// changes it and as a linear DNG otherwise, and a project carries it.
+#[tokio::test]
+async fn raws_open_develop_and_export_as_dng() {
+    let Some(original) = raw_fixture("EOS_6D_RAW.CR2") else {
+        return;
+    };
+    let app = app(None, None);
+    let doc = upload(&app, "IMG_1.CR2", original.clone()).await;
+    assert_eq!(doc["format"], "cr2");
+    assert_eq!(doc["depth"], 16);
+    let id = doc["id"].as_str().unwrap();
+    let export = |r: &Value, format: &str| {
+        post_json(
+            &format!("/api/docs/{id}/export"),
+            json!({"recipe": r, "format": format}),
+        )
+    };
+    let as_shot = codec::decode(&original).unwrap();
+
+    // Nothing changes it: the sensor's data, as a raw DNG.
+    let plain = json!({"encoding": "u8", "depth": 16, "steps": []});
+    let (s, _, b) = send(&app, export(&plain, "dng")).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(
+        b,
+        glitchrx_core::raw::raw_dng(&original, "IMG_1.CR2").unwrap()
+    );
+
+    // Brighter through [develop]: the doc is developed anew, and a TIFF
+    // shows it.
+    let lit = json!({"encoding": "u8", "depth": 16, "develop": {"exposure": 1.0}, "steps": []});
+    let (s, _, b) = send(&app, export(&lit, "tiff")).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    let brighter = glitchrx_core::raw::Develop {
+        exposure: 1.0,
+        ..glitchrx_core::raw::as_shot()
+    };
+    let want = codec::decode_developed(&original, &brighter).unwrap();
+    assert_eq!(codec::decode(&b).unwrap().wide, want.wide);
+    // And back as shot.
+    let (_, _, b) = send(&app, export(&plain, "tiff")).await;
+    assert_eq!(codec::decode(&b).unwrap().wide, as_shot.wide);
+
+    // With a jam: a linear DNG of the render, the camera named.
+    let jam = json!({"encoding": "u8", "depth": 16, "work_size": 800,
+        "steps": [{"effect": "echo", "seed": "2", "params": {}}]});
+    let (s, _, b) = send(&app, export(&jam, "dng")).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(Format::sniff(&b), Some(Format::Dng));
+    assert_eq!(glitchrx_core::raw::probe(&b).unwrap().model, "EOS 6D");
+    let back = codec::decode(&b).unwrap();
+    assert_eq!(back.raster.width.max(back.raster.height), 800);
+
+    // A project carries the raw.
+    let (s, _, b) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/export"),
+            json!({"recipe": lit, "format": "tiff", "project": true}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    let p = glitchrx_core::project::Project::from_bytes(&b).unwrap();
+    assert_eq!(p.recipe.develop, Some(brighter));
+    assert_eq!(Format::sniff(&p.original), Some(Format::Cr2));
+}
+
+/// Any photo exports as DNG, an 8-bit one widened.
+#[tokio::test]
+async fn any_photo_exports_as_dng() {
+    let app = app(None, None);
+    let doc = upload(&app, "photo.jpg", fixture("baseline-420.jpg")).await;
+    let id = doc["id"].as_str().unwrap();
+    let (s, _, b) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/export"),
+            json!({"recipe": sample_recipe(), "format": "dng"}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(Format::sniff(&b), Some(Format::Dng));
+    let (_, _, tif) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/export"),
+            json!({"recipe": sample_recipe(), "format": "tiff"}),
+        ),
+    )
+    .await;
+    assert_eq!(
+        codec::decode(&b).unwrap().raster,
+        codec::decode(&tif).unwrap().raster
+    );
 }

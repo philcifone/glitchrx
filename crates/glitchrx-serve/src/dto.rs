@@ -12,6 +12,7 @@ use glitchrx_core::effects::{self, REGISTRY};
 use glitchrx_core::mask::Mask;
 use glitchrx_core::params::Kind;
 use glitchrx_core::raster::Depth;
+use glitchrx_core::raw::{self, Develop};
 use glitchrx_core::recipe::Crop;
 use glitchrx_core::{Encoding, Recipe, Result, Step};
 use serde::{Deserialize, Serialize};
@@ -42,6 +43,11 @@ pub struct RecipeDto {
     /// absent for 8.
     #[serde(default, skip_serializing_if = "Depth::is_eight")]
     pub depth: Depth,
+    /// How a raw is developed (`Recipe::develop`, D-98): absent for as
+    /// shot. The GUI has no controls for it; it keeps what a loaded
+    /// setlist or project brought, and sends it back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub develop: Option<Develop>,
     #[serde(default)]
     pub steps: Vec<StepDto>,
 }
@@ -71,6 +77,7 @@ impl Default for RecipeDto {
             crop: None,
             crop_result: false,
             depth: Depth::Eight,
+            develop: None,
             steps: Vec::new(),
         }
     }
@@ -178,6 +185,7 @@ impl RecipeDto {
             crop: self.crop,
             crop_result: self.crop_result,
             depth: self.depth,
+            develop: self.develop.and_then(raw::kept),
             steps,
             ..Recipe::default()
         };
@@ -195,6 +203,7 @@ impl RecipeDto {
             crop: r.crop,
             crop_result: r.crop_result,
             depth: r.depth,
+            develop: r.develop,
             steps: r
                 .steps
                 .iter()
@@ -368,7 +377,7 @@ pub struct DocDto {
     /// Upright size in pixels.
     pub width: usize,
     pub height: usize,
-    /// `jpeg`, `png` or `tiff`.
+    /// `jpeg`, `png`, `tiff`, or a raw: `raf`, `cr2`, `dng`.
     pub format: &'static str,
     /// The EXIF orientation that was applied (1 = none).
     pub orientation: u8,
@@ -380,7 +389,8 @@ pub struct DocDto {
     pub file_len: usize,
     /// Raw RGB bytes the effects work on.
     pub raw_len: usize,
-    /// Bits per channel in the file: 16 for a 16-bit TIFF or PNG, else 8.
+    /// Bits per channel in the file: 16 for a 16-bit TIFF or PNG or a raw,
+    /// else 8.
     /// The GUI runs a photo's jams at its depth (D-97).
     pub depth: u8,
     /// Recipes on the server made on this photo, newest first (to offer

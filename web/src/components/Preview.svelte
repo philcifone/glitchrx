@@ -328,7 +328,7 @@
     {/if}
   {:else if !app.doc}
     <div class="empty">
-      <p>Open a photo to start: JPEG, PNG or TIFF.</p>
+      <p>Open a photo to start: JPEG, PNG, TIFF, or a raw (RAF, CR2, DNG).</p>
       <button class="primary" onclick={onopen}>Open a photo</button>
       <p class="dim hint">
         {app.desktop ? 'Or drop one here.' : 'Or drop one here. Photos go to this glitchrx server only.'}

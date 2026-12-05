@@ -23,6 +23,7 @@
   import { app } from '../lib/app.svelte';
   import * as api from '../lib/api';
   import { WEBP_MAX_SIDE, cleanPrefs, isLossy, optionsOf, type ExportPrefs } from '../lib/exportprefs';
+  import { isRawFormat } from '../lib/raw';
   import { storageGet, storageSet } from '../lib/storage';
   import type { ExportFormat, LastSave } from '../lib/types';
   import RecipePicker from './RecipePicker.svelte';
@@ -133,12 +134,23 @@
   // TIFF and PNG are written at the photo's depth (D-97); the others are
   // always 8-bit.
   const wide = $derived(app.doc?.depth === 16);
+  // A raw nothing changes goes out as a raw DNG, its sensor data (D-98).
+  const untouchedRaw = $derived(
+    isRawFormat(app.doc?.format) && !app.recipe.steps.some((s) => s.enabled) && !app.recipe.crop && !app.recipe.work_size && !app.recipe.develop,
+  );
   const FORMATS: { id: ExportFormat; label: string; note: string }[] = $derived([
     { id: 'tiff', label: 'TIFF', note: `Uncompressed ${wide ? '16' : '8'}-bit RGB with the color profile: ready for masking in Photoshop. Large.` },
     { id: 'png', label: 'PNG', note: `Lossless${wide ? ', 16-bit,' : ''} and smaller than TIFF. Every pixel exactly as bent.` },
     { id: 'jpeg', label: 'JPEG', note: 'Small and readable everywhere.' },
     { id: 'webp', label: 'WebP', note: 'Smaller than JPEG at the same look, or lossless and smaller than PNG.' },
     { id: 'avif', label: 'AVIF', note: 'The smallest files. Slow to encode: about 10 seconds for a 20 MP photo at speed 6.' },
+    {
+      id: 'dng',
+      label: 'DNG',
+      note: untouchedRaw
+        ? 'This raw is unedited: its sensor data goes out as a raw DNG, lossless, to develop in Lightroom or darktable. No location.'
+        : '16-bit linear DNG, to take further in Lightroom or darktable. Very large: 50 to 125 MB for 26 MP. Camera details kept, never the location.',
+    },
   ]);
 
   const doc = $derived(app.doc);
@@ -272,7 +284,7 @@
         {/each}
       </div>
       <p class="dim small">{FORMATS.find((f) => f.id === prefs.format)?.note}</p>
-      {#if wide && prefs.format !== 'tiff' && prefs.format !== 'png'}
+      {#if wide && prefs.format !== 'tiff' && prefs.format !== 'png' && prefs.format !== 'dng'}
         <p class="dim small">8 bits per channel: TIFF and PNG keep this photo's 16.</p>
       {/if}
 

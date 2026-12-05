@@ -66,6 +66,34 @@ fn raf(b: &mut [u8]) -> Result<()> {
     Ok(())
 }
 
+/// Blank the time a file was written (`DateTime`, tag 306, in a TIFF's
+/// first directory) to EXIF's "unknown" form, in place. rawler stamps the
+/// time of conversion there in a DNG made from a raw, so the same raw would
+/// give different bytes every second; glitchRx promises the same bytes
+/// (D-25). The time the photo was taken (`DateTimeOriginal`) is untouched.
+pub fn blank_write_time(b: &mut [u8]) -> Result<()> {
+    const DATE_TIME: u16 = 306;
+    let r = Tiff::of(b).ok_or_else(|| refuse("not a TIFF"))?;
+    let unreadable = || refuse("unreadable TIFF directory");
+    let ifd = r.u32(b, 4).ok_or_else(unreadable)? as usize;
+    let n = r.count(b, ifd).ok_or_else(unreadable)?;
+    for k in 0..n {
+        let e = ifd + 2 + k * 12;
+        if r.u16(b, e) == Some(DATE_TIME) {
+            let (at, len) = r.value(b, e).ok_or_else(unreadable)?;
+            // "    :  :     :  :  " and its NUL: unknown, by the EXIF spec.
+            for (i, c) in b[at..at + len].iter_mut().enumerate() {
+                *c = match i {
+                    19.. => 0,
+                    4 | 7 | 13 | 16 => b':',
+                    _ => b' ',
+                };
+            }
+        }
+    }
+    Ok(())
+}
+
 fn refuse(what: &str) -> Error {
     Error::Malformed(format!("cannot remove the location: {what}"))
 }
