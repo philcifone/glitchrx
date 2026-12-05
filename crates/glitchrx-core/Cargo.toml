@@ -8,13 +8,17 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["fs"]
+default = ["fs", "raw"]
 # libjpeg-turbo (TurboJPEG 3 API) is always used and found through pkg-config.
 # This builds it from bundled source instead (needs cmake; nasm for SIMD),
 # for macOS/Windows builds where no system library is present.
 vendored = ["turbojpeg-sys/cmake"]
 # Filesystem helpers: output naming rules and safe (no-clobber) writes.
 fs = ["dep:tempfile", "dep:same-file"]
+# Raw photos in (RAF, CR2, DNG) and DNG out, through photoRx's rx-raw
+# (D-98). photoRx builds glitchrx-core without it, since it has rx-raw
+# in its own workspace.
+raw = ["dep:rx-raw", "dep:moxcms"]
 
 [dependencies]
 turbojpeg-sys.workspace = true
@@ -35,6 +39,8 @@ crc32fast.workspace = true
 rayon.workspace = true
 tempfile = { workspace = true, optional = true }
 same-file = { workspace = true, optional = true }
+rx-raw = { workspace = true, optional = true }
+moxcms = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest.workspace = true

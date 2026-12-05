@@ -1,5 +1,6 @@
-//! Image files in and out: decode JPEG, PNG or TIFF to a [`Raster`],
-//! encode a raster as TIFF, PNG, JPEG, WebP or AVIF.
+//! Image files in and out: decode JPEG, PNG, TIFF or a raw photo (RAF,
+//! CR2, DNG; see [`crate::raw`]) to a [`Raster`], encode a raster as TIFF,
+//! PNG, JPEG, WebP or AVIF (DNG through [`crate::raw`]).
 //!
 //! Decoding applies the EXIF orientation (so the raster is upright) and
 //! keeps the ICC color profile, which is written into the output so the
@@ -13,7 +14,9 @@ use crate::error::{Error, Result};
 use crate::raster::{Raster, Raster16, Sample, reduce};
 use crate::turbo::{self, EncodeOptions, PixelFormat, Scale, Subsampling};
 
-/// File formats glitchrx writes. The first three it also reads.
+/// File formats glitchrx reads or writes: TIFF, PNG and JPEG both ways,
+/// WebP and AVIF out only, the raws (RAF, CR2) in only, DNG both ways
+/// (0.7.0, D-98; in and out need the `raw` feature).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Format {
     Tiff,
@@ -21,7 +24,13 @@ pub enum Format {
     Jpeg,
     Webp,
     Avif,
+    Raf,
+    Cr2,
+    Dng,
 }
+
+/// Whether this build reads and writes raws (the `raw` feature).
+const RAW: bool = cfg!(feature = "raw");
 
 impl Format {
     pub fn name(self) -> &'static str {
@@ -31,6 +40,9 @@ impl Format {
             Format::Jpeg => "jpeg",
             Format::Webp => "webp",
             Format::Avif => "avif",
+            Format::Raf => "raf",
+            Format::Cr2 => "cr2",
+            Format::Dng => "dng",
         }
     }
 
@@ -42,6 +54,9 @@ impl Format {
             Format::Jpeg => "jpg",
             Format::Webp => "webp",
             Format::Avif => "avif",
+            Format::Raf => "raf",
+            Format::Cr2 => "cr2",
+            Format::Dng => "dng",
         }
     }
 
@@ -52,10 +67,14 @@ impl Format {
             Format::Jpeg => "image/jpeg",
             Format::Webp => "image/webp",
             Format::Avif => "image/avif",
+            Format::Raf => "image/x-fuji-raf",
+            Format::Cr2 => "image/x-canon-cr2",
+            Format::Dng => "image/x-adobe-dng",
         }
     }
 
-    /// `tiff`, `tif`, `png`, `jpeg`, `jpg`, `webp`, `avif` (any case).
+    /// `tiff`, `tif`, `png`, `jpeg`, `jpg`, `webp`, `avif`, `raf`, `cr2`,
+    /// `dng` (any case).
     pub fn parse(s: &str) -> Option<Format> {
         match s.trim().to_ascii_lowercase().as_str() {
             "tiff" | "tif" => Some(Format::Tiff),
@@ -63,28 +82,53 @@ impl Format {
             "jpeg" | "jpg" | "jpe" | "jfif" => Some(Format::Jpeg),
             "webp" => Some(Format::Webp),
             "avif" => Some(Format::Avif),
+            "raf" => Some(Format::Raf),
+            "cr2" => Some(Format::Cr2),
+            "dng" => Some(Format::Dng),
             _ => None,
         }
     }
 
     /// Whether glitchrx can open files of this format (WebP and AVIF are
-    /// export only).
+    /// export only; the raws need the `raw` feature).
     pub fn readable(self) -> bool {
-        matches!(self, Format::Tiff | Format::Png | Format::Jpeg)
+        match self {
+            Format::Tiff | Format::Png | Format::Jpeg => true,
+            Format::Webp | Format::Avif => false,
+            Format::Raf | Format::Cr2 | Format::Dng => RAW,
+        }
+    }
+
+    /// Whether glitchrx can write files of this format (RAF and CR2 are
+    /// read only; DNG needs the `raw` feature).
+    pub fn writable(self) -> bool {
+        match self {
+            Format::Raf | Format::Cr2 => false,
+            Format::Dng => RAW,
+            _ => true,
+        }
+    }
+
+    /// A camera's raw file: RAF, CR2 or DNG.
+    pub fn is_raw(self) -> bool {
+        matches!(self, Format::Raf | Format::Cr2 | Format::Dng)
     }
 
     /// Whether some detail is thrown away when encoding with `settings`.
     pub fn lossy(self, settings: &EncodeSettings) -> bool {
         match self {
-            Format::Tiff | Format::Png => false,
+            Format::Tiff | Format::Png | Format::Raf | Format::Cr2 | Format::Dng => false,
             Format::Webp => !settings.lossless,
             Format::Jpeg | Format::Avif => true,
         }
     }
 
-    /// Recognise a file glitchrx can open by its first bytes.
+    /// Recognise a file glitchrx can open by its first bytes. A raw comes
+    /// before TIFF: CR2 and DNG are TIFF inside.
     pub fn sniff(bytes: &[u8]) -> Option<Format> {
-        if bytes.starts_with(&[0xFF, 0xD8]) {
+        if let Some(raw) = crate::raw::sniff(bytes) {
+            Some(raw)
+        } else if bytes.starts_with(&[0xFF, 0xD8]) {
             Some(Format::Jpeg)
         } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
             Some(Format::Png)
@@ -110,7 +154,7 @@ pub struct Image {
     /// saw.
     pub raster: Raster,
     /// The picture at full 16 bits, when the file has them (16-bit TIFF
-    /// and PNG); a 16-bit setlist runs on this (D-97).
+    /// and PNG, and every raw); a 16-bit setlist runs on this (D-97).
     pub wide: Option<Raster16>,
     pub icc: Option<Vec<u8>>,
     /// The format it was decoded from.
@@ -121,7 +165,7 @@ pub struct Image {
 
 impl Image {
     /// The depth a new setlist on this photo takes (D-97): 16 for a 16-bit
-    /// TIFF or PNG, else 8.
+    /// TIFF or PNG or a raw, else 8.
     pub fn depth(&self) -> crate::raster::Depth {
         if self.wide.is_some() {
             crate::raster::Depth::Sixteen
@@ -140,7 +184,7 @@ impl Image {
 pub const MAX_PIXELS: usize = 200_000_000;
 
 /// Refuse a picture larger than [`MAX_PIXELS`], from its header's size.
-fn check_pixels(w: usize, h: usize) -> Result<()> {
+pub(crate) fn check_pixels(w: usize, h: usize) -> Result<()> {
     if w.saturating_mul(h) > MAX_PIXELS {
         return Err(Error::Unsupported(format!(
             "this picture is {w}x{h}, {} megapixels; the most it can open is {} megapixels",
@@ -151,16 +195,41 @@ fn check_pixels(w: usize, h: usize) -> Result<()> {
     Ok(())
 }
 
-/// Decode a JPEG, PNG or TIFF file.
+/// Decode a JPEG, PNG or TIFF file, or develop a raw as shot.
 pub fn decode(bytes: &[u8]) -> Result<Image> {
     decode_scaled(bytes, None)
 }
 
+/// Decode a photo as [`decode`] does, a raw developed with `settings` (a
+/// setlist's `[develop]` table; see [`crate::raw`]). Other photos ignore
+/// them.
+#[cfg(feature = "raw")]
+pub fn decode_developed(bytes: &[u8], settings: &crate::raw::Develop) -> Result<Image> {
+    match Format::sniff(bytes) {
+        Some(format) if format.is_raw() => {
+            let (wide, orientation) = crate::raw::develop(bytes, settings)?;
+            let narrow = wide.bytes.iter().map(|&v| reduce(v)).collect();
+            Ok(Image {
+                raster: Raster::new(wide.width, wide.height, narrow),
+                wide: Some(wide),
+                icc: None,
+                format,
+                orientation,
+            })
+        }
+        _ => decode(bytes),
+    }
+}
+
 /// Decode, shrinking to fit `max` (width, height) after orientation. JPEGs
 /// are scaled inside the decoder, which is several times faster than a full
-/// decode; other formats are decoded fully and then downscaled.
+/// decode; a raw gives the picture the camera stored inside it; other
+/// formats are decoded fully and then downscaled.
 pub fn decode_scaled(bytes: &[u8], max: Option<(usize, usize)>) -> Result<Image> {
     let format = Format::sniff(bytes).ok_or(Error::UnknownFormat)?;
+    if format.is_raw() {
+        return decode_raw(bytes, format, max);
+    }
     let ((raster, wide), icc, orientation) = match format {
         Format::Jpeg => {
             let (r, icc, o) = decode_jpeg(bytes, max)?;
@@ -168,8 +237,10 @@ pub fn decode_scaled(bytes: &[u8], max: Option<(usize, usize)>) -> Result<Image>
         }
         Format::Png => decode_png(bytes)?,
         Format::Tiff => decode_tiff(bytes)?,
-        // sniff only names formats it can read.
-        Format::Webp | Format::Avif => return Err(Error::UnknownFormat),
+        // sniff only names formats it can read; raws are handled above.
+        Format::Webp | Format::Avif | Format::Raf | Format::Cr2 | Format::Dng => {
+            return Err(Error::UnknownFormat);
+        }
     };
     let mut raster = raster.orient(orientation);
     let mut wide = wide.map(|w| w.orient(orientation));
@@ -184,6 +255,31 @@ pub fn decode_scaled(bytes: &[u8], max: Option<(usize, usize)>) -> Result<Image>
         format,
         orientation,
     })
+}
+
+/// A raw: developed as shot at full size, or for a small `max` (the file
+/// browser's thumbnails), the camera's own picture inside it.
+#[cfg(feature = "raw")]
+fn decode_raw(bytes: &[u8], format: Format, max: Option<(usize, usize)>) -> Result<Image> {
+    if let Some(max) = max {
+        return Ok(Image {
+            raster: crate::raw::thumbnail(bytes, max)?,
+            wide: None,
+            icc: None,
+            format,
+            orientation: 1,
+        });
+    }
+    let image = decode_developed(bytes, &crate::raw::as_shot())?;
+    Ok(image)
+}
+
+#[cfg(not(feature = "raw"))]
+fn decode_raw(_: &[u8], format: Format, _: Option<(usize, usize)>) -> Result<Image> {
+    Err(Error::Unsupported(format!(
+        "{} is a raw photo, and this build was made without raw support (the `raw` feature)",
+        format.name().to_ascii_uppercase()
+    )))
 }
 
 fn decode_jpeg(bytes: &[u8], max: Option<(usize, usize)>) -> Result<(Raster, Option<Vec<u8>>, u8)> {
@@ -381,6 +477,31 @@ pub fn encode_with<S: Sample>(
             _ => {}
         }
     }
+    match format {
+        // A linear DNG of the picture alone, with no camera metadata (see
+        // `raw::linear_dng`, which can copy it from the raw it came from).
+        #[cfg(feature = "raw")]
+        Format::Dng => {
+            let picture = match S::wide(raster) {
+                Some(wide) => crate::raster::Picture::Sixteen(wide.clone()),
+                None => crate::raster::Picture::Eight(S::narrow(raster).into_owned()),
+            };
+            return crate::raw::linear_dng(&picture, icc, None);
+        }
+        #[cfg(not(feature = "raw"))]
+        Format::Dng => {
+            return Err(Error::Unsupported(
+                "this build was made without DNG support (the `raw` feature)".into(),
+            ));
+        }
+        Format::Raf | Format::Cr2 => {
+            return Err(Error::Unsupported(format!(
+                "glitchrx cannot write {}",
+                format.name().to_ascii_uppercase()
+            )));
+        }
+        _ => {}
+    }
     let narrow = S::narrow(raster);
     let raster: &Raster = &narrow;
     let quality = |default| settings.quality.unwrap_or(default).clamp(1, 100);
@@ -399,6 +520,7 @@ pub fn encode_with<S: Sample>(
             settings.speed.unwrap_or(EncodeSettings::AVIF_SPEED),
             icc,
         ),
+        Format::Raf | Format::Cr2 | Format::Dng => unreachable!("handled above"),
         Format::Jpeg => turbo::encode(
             raster.width as u32,
             raster.height as u32,

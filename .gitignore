@@ -1,5 +1,8 @@
 /target
 /samples/
+# Raw fixtures, downloaded by `just raw-fixtures` (tests/raw/README.md)
+/tests/raw/*
+!/tests/raw/README.md
 # Scratch output from tools and manual runs
 /out/
 *.recipe.toml

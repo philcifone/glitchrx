@@ -8,8 +8,8 @@ use thiserror::Error;
 /// variants are grouped by how a user should react to them.
 #[derive(Debug, Error)]
 pub enum Error {
-    /// The input is not a JPEG, PNG or TIFF file.
-    #[error("not a JPEG, PNG or TIFF file")]
+    /// The input is not a photo glitchrx opens.
+    #[error("not a JPEG, PNG, TIFF, RAF, CR2 or DNG file")]
     UnknownFormat,
 
     /// A valid file that uses a feature we do not handle.

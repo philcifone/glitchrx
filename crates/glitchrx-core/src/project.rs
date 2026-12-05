@@ -11,7 +11,8 @@
 //! project.toml    the manifest: format, version, where the original is
 //! setlist.toml    the recipe, a setlist in the app (SPEC 8; `recipe.toml`
 //!                 before 0.4.0, still read)
-//! original.jpg    the original photo (or .png, .tif), its location removed
+//! original.jpg    the original photo (or .png, .tif, or a raw: .raf, .cr2,
+//!                 .dng), its location removed
 //! preview.jpg     the finished picture, 1024 px on the longer side
 //! ```
 //!
@@ -46,8 +47,22 @@ const FORMAT: &str = "glitchrx-project";
 /// glitcharaxia). Still read; never written.
 const OLD_MIMETYPE: &str = "application/vnd.glitcharaxia.project";
 const OLD_FORMAT: &str = "glitcharaxia-project";
-/// The format version this build writes, and the newest it reads.
-pub const VERSION: u32 = 1;
+/// The newest format version this build reads. Version 2 (0.7.0, D-98)
+/// may hold a raw original (`original.raf`, `.cr2` or `.dng`, as photoRx's
+/// projects do); every other project is still written as version 1, so
+/// glitchRx 0.6 opens it, and refuses a version 2 one with its
+/// newer-project message rather than failing on the raw inside.
+pub const VERSION: u32 = 2;
+
+/// The entry names an original may have.
+const ORIGINALS: &[&str] = &[
+    "original.jpg",
+    "original.png",
+    "original.tif",
+    "original.raf",
+    "original.cr2",
+    "original.dng",
+];
 
 /// Size caps for reading.
 const MAX_ORIGINAL: u64 = 256 << 20; // the server's upload limit
@@ -109,6 +124,9 @@ fn original_entry(f: Format) -> &'static str {
     match f {
         Format::Png => "original.png",
         Format::Tiff => "original.tif",
+        Format::Raf => "original.raf",
+        Format::Cr2 => "original.cr2",
+        Format::Dng => "original.dng",
         _ => "original.jpg",
     }
 }
@@ -143,7 +161,7 @@ impl Project {
         let entry = original_entry(format);
         let manifest = Manifest {
             format: FORMAT.into(),
-            version: VERSION,
+            version: if format.is_raw() { 2 } else { 1 },
             original: entry.into(),
             name: self.name.clone(),
             writer: Some(format!("glitchrx {}", env!("CARGO_PKG_VERSION"))),
@@ -201,7 +219,7 @@ impl Project {
                 m.version
             )));
         }
-        if !["original.jpg", "original.png", "original.tif"].contains(&m.original.as_str()) {
+        if !ORIGINALS.contains(&m.original.as_str()) {
             return Err(bad(format!("unexpected original entry `{}`", m.original)));
         }
         // `recipe.toml` before 0.4.0.
@@ -362,13 +380,39 @@ mod tests {
         assert!(Project::from_bytes(&z).is_err());
     }
 
+    /// A project of a raw is version 2 (D-98), every other one still 1.
+    #[test]
+    fn only_a_raw_original_makes_version_2() {
+        let jpg = Project::new(recipe(), "a.jpg", &photo(Format::Jpeg), None).unwrap();
+        let text = |p: &Project| {
+            let bytes = p.to_bytes().unwrap();
+            let mut z = ZipArchive::new(Cursor::new(bytes.as_slice())).unwrap();
+            String::from_utf8(entry(&mut z, "project.toml", MAX_TEXT).unwrap()).unwrap()
+        };
+        assert!(text(&jpg).contains("version = 1"));
+        // A tiny DNG stands in for a raw.
+        #[cfg(feature = "raw")]
+        {
+            let small = crate::raster::Picture::Eight(Raster::new(8, 6, vec![90; 8 * 6 * 3]));
+            let dng = crate::raw::linear_dng(&small, None, None).unwrap();
+            let p = Project::new(recipe(), "a.dng", &dng, None).unwrap();
+            let m = text(&p);
+            assert!(
+                m.contains("version = 2") && m.contains("original.dng"),
+                "{m}"
+            );
+            let back = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+            assert_eq!(back.original, p.original);
+        }
+    }
+
     #[test]
     fn refuses_a_newer_version_with_a_message() {
         let r = recipe().to_toml();
         let jpg = photo(Format::Jpeg);
         let z = zip_of(&[
             ("mimetype", MIMETYPE.as_bytes()),
-            ("project.toml", manifest(2, "original.jpg").as_bytes()),
+            ("project.toml", manifest(3, "original.jpg").as_bytes()),
             ("recipe.toml", r.as_bytes()),
             ("original.jpg", &jpg),
         ]);

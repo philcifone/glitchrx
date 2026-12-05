@@ -22,6 +22,7 @@ pub mod placement;
 pub mod project;
 pub mod pull;
 pub mod raster;
+pub mod raw;
 pub mod recipe;
 pub mod rng;
 pub mod samples;
