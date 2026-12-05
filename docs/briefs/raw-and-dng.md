@@ -1,7 +1,8 @@
 # Brief: RAW and DNG (glitchRx 0.7.0)
 
 Written 2026-12-04, after photoRx tagged v0.7.0 with the shared crate
-`rx-raw`. Waiting on Phil's answers to the questions below; no code yet.
+`rx-raw`. **Decided** (Phil, 2026-12-05, SPEC D-98): every
+recommendation below, 1 A, 2 A, 3 B, 4 A.
 
 Sources: glitchRx's own needs (`docs/briefs/photorx-raw.md`), photoRx's
 brief and its note to glitchRx (`~/coding/photoraxia/docs/briefs/raw-and-dng.md`,
@@ -242,3 +243,12 @@ reuses photoRx's labels. The tag's look and wording are yours.
   databending only raws allow. Needs its own brief and a look at
   rx-raw's API (the mosaic is not exposed today).
 - Opening `.phrx` projects (photoRx's own steps).
+
+## The note to photoRx (filled in at release)
+
+- **The loading screen** (Phil, 2026-12-05: "I may want to replicate the
+  loading screen on photoRx"): while a photo opens, glitchRx shows a
+  spinner over the stage with "Opening NAME" beneath it
+  (`web/src/components/Preview.svelte`, the `app.working` state set by
+  `opening()` in `web/src/lib/app.svelte.ts`). A raw keeps it up for the
+  seconds its developing takes. photoRx may copy it; Phil's call there.
