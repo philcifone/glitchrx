@@ -42,7 +42,7 @@ It applies the same jams with the same settings and seeds, so it gives the same 
 
 ## Why is the export a TIFF?
 
-TIFF keeps every pixel exactly and is ready for further work in Photoshop or similar. Export can also write PNG (exact, smaller), JPEG, WebP or AVIF. Lossy formats smooth fine glitch texture a little.
+TIFF keeps every pixel exactly and is ready for further work in Photoshop or similar. Export can also write PNG (exact, smaller), JPEG, WebP, AVIF, or DNG to finish a picture in Lightroom or darktable. Lossy formats smooth fine glitch texture a little.
 
 ## How big a photo can it open?
 

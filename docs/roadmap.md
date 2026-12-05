@@ -58,10 +58,13 @@ photoRx tags it. What glitchRx needs from it:
 (2026-12-04); glitchRx's brief, with the questions for Phil:
 `docs/briefs/raw-and-dng.md`.
 
+Decided (D-98, 2026-12-05) and built on branch `raw-dng`, not yet
+released:
+
 - **Open RAF, CR2 and DNG** as 16-bit pictures (0.6.0's pipeline, D-97).
-- **Export DNG:** a linear DNG of the 16-bit render. See
-  [DNG export](#dng-export).
-- Develop controls, if any, through an options round.
+- **Export DNG:** a raw nothing changes as a raw DNG, anything else as a
+  linear DNG of the 16-bit render. See [DNG export](#dng-export).
+- No develop controls in 0.7.0; photoRx's Raw card is a 0.7.x candidate.
 
 ## 0.8.0: groups of jams, and freezing
 
