@@ -1360,14 +1360,15 @@ Effort: large, as the roadmap says, most of it in slice 1.
   pixels behaves as `s8` does on 8-bit ones: it clips at mid-brightness
   and inverts the highlights.
 
-### 0.7.0: RAW and DNG (waiting on photoRx 0.7.0)
+### 0.7.0: RAW and DNG (brief written, waiting on Phil's answers)
 
 Phil, 2026-12-04: edit CR2, RAF and DNG files, and export DNG, in both
-apps. photoRx builds the shared crate first (its D-48, SPEC 15.9);
-glitchRx's needs are in `docs/briefs/photorx-raw.md`. This section is
-written once photoRx tags it: the crate's answers to the brief, then an
-options round for anything Phil sees, then slices. The linear DNG
-export planned above (under 0.6.0) is part of it.
+apps. photoRx tagged v0.7.0 with the shared crate `rx-raw` (its D-48,
+D-60 to D-63). The brief, with rx-raw's answers to glitchRx's needs
+(`docs/briefs/photorx-raw.md`), the technical plan, four questions and
+five slices: `docs/briefs/raw-and-dng.md`. This section is filled in from
+Phil's answers. The linear DNG export planned above (under 0.6.0) is
+part of it.
 
 ### Parked
 

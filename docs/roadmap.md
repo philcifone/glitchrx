@@ -54,7 +54,9 @@ and also export .dngs", in both apps. Under photoRx's D-48, RAW decoding
 and the DNG writer are one shared crate built in photoRx's workspace
 (photoRx 0.7.0, `rawler` first); glitchRx takes it up here, after
 photoRx tags it. What glitchRx needs from it:
-`docs/briefs/photorx-raw.md`.
+`docs/briefs/photorx-raw.md`. photoRx tagged v0.7.0 with `rx-raw`
+(2026-12-04); glitchRx's brief, with the questions for Phil:
+`docs/briefs/raw-and-dng.md`.
 
 - **Open RAF, CR2 and DNG** as 16-bit pictures (0.6.0's pipeline, D-97).
 - **Export DNG:** a linear DNG of the 16-bit render. See
