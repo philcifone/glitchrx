@@ -10,10 +10,11 @@ items are under [Reference](#reference). Updated 2026-12-04.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.5.0 (2026-12-04; glitchRx's own FFT, six more
-effects after Audacity's, five of its own, matched filter previews, and
-the picker grouped along Audacity's menu; the originals planned as 0.5.1
-shipped with it). The speed work of 0.4.2 is written up in
+Released: 0.1.0 to 0.7.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+more effects after Audacity's, five of its own, and the picker grouped
+along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
+(2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
+photoRx's rx-raw. The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. It
 runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 2026-11-29 the repository is public on GitHub, the site is live at
@@ -46,25 +47,6 @@ the first item below asks for: what was missing or unclear goes into it.
 - **The site's about, contributing and licensing pages.**
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
-
-## 0.7.0: RAW and DNG
-
-Phil, 2026-12-04: "I want to be able to edit .cr2s and .rafs and .dngs
-and also export .dngs", in both apps. Under photoRx's D-48, RAW decoding
-and the DNG writer are one shared crate built in photoRx's workspace
-(photoRx 0.7.0, `rawler` first); glitchRx takes it up here, after
-photoRx tags it. What glitchRx needs from it:
-`docs/briefs/photorx-raw.md`. photoRx tagged v0.7.0 with `rx-raw`
-(2026-12-04); glitchRx's brief, with the questions for Phil:
-`docs/briefs/raw-and-dng.md`.
-
-Decided (D-98, 2026-12-05) and built on branch `raw-dng`, not yet
-released:
-
-- **Open RAF, CR2 and DNG** as 16-bit pictures (0.6.0's pipeline, D-97).
-- **Export DNG:** a raw nothing changes as a raw DNG, anything else as a
-  linear DNG of the 16-bit render. See [DNG export](#dng-export).
-- No develop controls in 0.7.0; photoRx's Raw card is a 0.7.x candidate.
 
 ## 0.8.0: groups of jams, and freezing
 
@@ -341,6 +323,9 @@ the places above.
 
 ### DNG export
 
+Shipped in 0.7.0 (2026-12-05): a linear DNG of any render, and a raw DNG
+of a raw nothing changes (D-98). The notes below are from the planning.
+
 **What it is.** DNG is Adobe's open raw format (2004), meant as a lasting,
 documented alternative to each camera maker's own raw files. Some cameras
 write it directly (Leica, Pentax, Ricoh, and phones through Apple ProRAW
@@ -491,7 +476,7 @@ details before the first one goes.
 
 ### RAW import
 
-Now planned as 0.7.0, with photoRx (Phil, 2026-12-04); the notes below
+Shipped in 0.7.0 (2026-12-05), through photoRx's rx-raw; the notes below
 are from when it was put off (2026-11-23). There are dozens of
 camera raw formats, and turning sensor data into a picture needs
 demosaicing, white balance, color profiles and a tone curve: a raw
