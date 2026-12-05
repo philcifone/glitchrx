@@ -1361,7 +1361,7 @@ Effort: large, as the roadmap says, most of it in slice 1.
   pixels behaves as `s8` does on 8-bit ones: it clips at mid-brightness
   and inverts the highlights.
 
-### 0.7.0: RAW and DNG (decided, D-98)
+### 0.7.0: RAW and DNG (released 2026-12-05, D-98)
 
 Phil, 2026-12-04: edit CR2, RAF and DNG files, and export DNG, in both
 apps. photoRx tagged v0.7.0 with the shared crate `rx-raw` (its D-48,

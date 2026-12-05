@@ -8,6 +8,8 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-05
+
 ### Added
 
 - **Raw photos.** glitchRx opens Fujifilm RAF (X-Trans included), Canon
@@ -20,6 +22,8 @@ earlier version always open in a later one.
   lossless; anything else as the finished picture, a 16-bit linear DNG
   for Lightroom or darktable to take further. A DNG keeps the camera,
   lens and date, never the location. Any photo can be exported as DNG.
+- On a phone, a DNG export opens as a download only: browsers can show
+  just the small preview inside it.
 - In the file browser, raws carry a RAF, CR2 or DNG tag, so a raw and its
   camera JPEG are easy to tell apart.
 - A setlist from photoRx keeps how its raw was developed (its `[develop]`
@@ -388,7 +392,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/philcifone/glitchrx/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/philcifone/glitchrx/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/philcifone/glitchrx/compare/v0.4.2...v0.5.0
 [0.4.2]: https://github.com/philcifone/glitchrx/compare/v0.4.1...v0.4.2
