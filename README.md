@@ -41,7 +41,7 @@ Everything runs locally. No image is ever uploaded anywhere besides the server o
 - **A desktop app** (Linux today; macOS planned) with the same GUI in its own window.
 - **A command-line tool** (`glitchrx`) for scripts and batches.
 
-It reads JPEG, PNG and TIFF photos and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP and AVIF. There are 20 effects: 14 audio and data effects that read the pixels as sound, pixel sorting, a hand-drawn pull, and four photo adjustments.
+It reads JPEG, PNG and TIFF photos, camera raws (Fujifilm RAF, Canon CR2, DNG) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF and DNG. There are 20 effects: 14 audio and data effects that read the pixels as sound, pixel sorting, a hand-drawn pull, and four photo adjustments.
 
 **One engine, three ways in.** All three use the same engine, so every effect, format and safety rule is the same everywhere, and an export from the GUI is byte for byte what the command line writes (the tests check this). Setlists and projects move freely between them: make something in the GUI, replay it with `glitchrx --setlist`, open the project on another device. The differences are in how you work, not in what comes out:
 
@@ -203,7 +203,7 @@ While you change things, the preview runs the setlist on a copy of the photo shr
 
 - **Name** at the top: one name for every way of saving. It suggests the next free name (`photo-glitch`, `photo-glitch-1`, ...) until you type your own.
 - **Picture or Project.** A picture is the finished image; a [project](#projects) keeps the original and every jam to open again later.
-- **Formats:** TIFF, PNG, JPEG (with quality), WebP (quality, or lossless) or AVIF (quality and speed; slow). Your choice is remembered on each device. Lossy formats smooth fine glitch texture a little.
+- **Formats:** TIFF, PNG, JPEG (with quality), WebP (quality, or lossless), AVIF (quality and speed; slow) or DNG (for Lightroom or darktable). Your choice is remembered on each device. Lossy formats smooth fine glitch texture a little.
 - **Download** to this device. On a phone, the floppy disk at the top of the photo then opens the share sheet (Save Image, Save to Files, AirDrop); the trash can discards it. Browsers offer the share sheet only over HTTPS, so on a plain `http://` address the floppy disk opens the picture full screen instead: press and hold it to save it to Photos, or tap Download file.
 - While it renders, the bar at the top of the photo counts the jams ("Jam 3 of 7"), then encodes; the X cancels, and nothing is saved.
 - **Save next to original** puts it beside the photo in the library, under the name you typed, adding `-1`, `-2` if that is taken.
@@ -278,6 +278,8 @@ photo-glitch.tif  (6240 x 4160, tiff, seed 81723)
 Re-run with `--seed` to reproduce a result you liked. `--save-setlist` keeps the whole chain in a small TOML file, and `--setlist` replays it later. `glitchrx --help` lists every option.
 
 The output is TIFF by default: uncompressed RGB, ready for masking in Photoshop. A 16-bit TIFF or PNG keeps its 16 bits per channel through the photo adjustments and into TIFF and PNG outputs (the glitches look the same either way); JPEG, WebP and AVIF are 8-bit. The color profile of the original is written into every output, so colors match. AVIF is the exception: it can only mark sRGB and Display P3 (most phone photos are one of the two), and warns when it drops another profile. The same input, setlist, seed and settings give the same file every time, on every machine.
+
+**Raw photos.** A RAF, CR2 or DNG is developed from its sensor data at full size and 16 bits, as shot, by photoRx's shared crate `rx-raw`, then glitched like any 16-bit photo. A setlist's `[develop]` table (from photoRx) changes how it is developed. `-o NAME.dng` writes a DNG: a raw that nothing changes as a raw DNG of its sensor data, anything else as a 16-bit linear DNG of the picture. A DNG keeps the camera, lens and date, never the location.
 
 ## Encodings
 
@@ -403,7 +405,7 @@ The raster always keeps its length, so the image keeps its dimensions. The math 
 - **Your original is never written,** even with `--force`, and also through symlinks and hard links.
 - **Existing files are never overwritten** unless you pass `--force` (or confirm in the GUI). The one exception is a project you choose to save over.
 - **Output names continue a sequence:** `-glitch`, `-glitch-1`, `-glitch-2`. Bending `photo-glitch-1.tif` produces the next free `photo-glitch-N.tif`, not `photo-glitch-1-glitch.tif`. The numbers are shared across formats.
-- **Exit codes** of the command line: 0 success, 1 runtime error, 2 bad command line, 3 refused (for safety), 4 unsupported file (not a JPEG, PNG, TIFF or project).
+- **Exit codes** of the command line: 0 success, 1 runtime error, 2 bad command line, 3 refused (for safety), 4 unsupported file (not a JPEG, PNG, TIFF, raw or project).
 
 ## Privacy
 
@@ -443,3 +445,5 @@ The website ([glitchrx.app](https://glitchrx.app)) is built from `site/`; see `s
 ## License
 
 GPL-3.0-or-later. See `LICENSE`.
+
+Raw photos are read through photoRx's `rx-raw` (GPL-3.0-or-later) and rawler, the decoder behind dnglab (LGPL-2.1, which GPL-3.0 allows). Every other dependency is under a permissive license (Apache-2.0, MIT, BSD, Zlib, Unicode-3.0). To list them: `cargo tree -e normal --prefix none -f "{p} {l}" | sort -u`.

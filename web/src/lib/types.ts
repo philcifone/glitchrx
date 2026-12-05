@@ -53,7 +53,8 @@ export interface DocInfo {
   /** Upright size in pixels. */
   width: number;
   height: number;
-  format: 'jpeg' | 'png' | 'tiff';
+  /** A raw (`raf`, `cr2`, `dng`) is developed on the server, at 16 bits (D-98). */
+  format: 'jpeg' | 'png' | 'tiff' | 'raf' | 'cr2' | 'dng';
   /** EXIF orientation that was applied (1 = none). */
   orientation: number;
   has_icc: boolean;
@@ -64,7 +65,7 @@ export interface DocInfo {
   file_len: number;
   /** Raw RGB bytes the effects work on. */
   raw_len: number;
-  /** Bits per channel in the file: 16 for a 16-bit TIFF or PNG (D-97). */
+  /** Bits per channel in the file: 16 for a 16-bit TIFF or PNG or a raw (D-97). */
   depth: 8 | 16;
   /** Recipes on the server made on this photo, newest first. */
   recipes?: SavedRecipe[];
@@ -232,7 +233,23 @@ export interface RecipeDto {
    * sends the photo's own; a loaded setlist's is not kept.
    */
   depth?: 16;
+  /** How a raw is developed (D-98): absent for as shot. Kept from a loaded setlist or project; no controls. */
+  develop?: Develop;
   steps: StepDto[];
+}
+
+/**
+ * A raw's development settings, rx-raw's `[develop]` table (D-98): white
+ * balance (absent for the camera's own), exposure in stops, highlights
+ * and shadows 0 to 100, and the version of the developing.
+ */
+export interface Develop {
+  version?: number;
+  temperature?: number;
+  tint?: number;
+  exposure?: number;
+  highlights?: number;
+  shadows?: number;
 }
 
 /** A crop: shares (0 to 1) of the photo's width and height. */
@@ -275,6 +292,8 @@ export interface RecipeState {
   scale_back?: boolean;
   crop?: Crop;
   crop_result?: boolean;
+  /** See RecipeDto. Belongs to the photo it came with, as a crop does. */
+  develop?: Develop;
   steps: StepState[];
   /** Preset groups; UI only, never sent to the server or saved in recipes. */
   groups?: PresetGroup[];
@@ -304,7 +323,7 @@ export interface Listing {
   files: BrowseEntry[];
 }
 
-export type ExportFormat = 'tiff' | 'png' | 'jpeg' | 'webp' | 'avif';
+export type ExportFormat = 'tiff' | 'png' | 'jpeg' | 'webp' | 'avif' | 'dng';
 
 /** An export's format and, for the lossy ones, how to encode it. */
 export interface ExportOptions {

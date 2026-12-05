@@ -71,7 +71,8 @@
 //! version 6 added pull pins, in a list of their own (`[[step.pin]]`, run
 //! after the strokes); version 7 put them among the strokes, in order, and
 //! added brushes; version 8 added `crop_result`; version 9 a mask's `off`;
-//! version 10 a jam's own `name`; version 11 `depth = 16`. A version 6 recipe loads
+//! version 10 a jam's own `name`; version 11 `depth = 16`; version 12 a raw's
+//! `[develop]` table. A version 6 recipe loads
 //! with its pins after its strokes, the picture it made.
 //! Older recipes load unchanged (they have none of it) and are written
 //! back as the oldest version that holds them, 7 or newer (`needed_version`). A build that only knows an older version
@@ -85,6 +86,21 @@
 //! only gains precision. Without it a setlist is 8-bit, as every setlist
 //! before version 11 is. A 16-bit photo run at 8 bits is rounded first,
 //! as always; an 8-bit photo run at 16 is promoted (times 257).
+//!
+//! **Develop** (`[develop]`, 0.7.0, D-98): how a raw photo (RAF, CR2,
+//! DNG) is developed before anything else, as photoRx's rx-raw defines
+//! it: white balance, exposure, highlights, shadows, and the version of
+//! the developing. Left out while the raw is as shot; ignored for other
+//! photos. photoRx writes the same table, so a setlist moves between the
+//! two apps unchanged.
+//!
+//! ```toml
+//! [develop]
+//! version = 1
+//! temperature = 4800.0   # kelvin; left out for the camera's own
+//! exposure = 0.7         # stops
+//! highlights = 60.0      # 0 to 100
+//! ```
 //!
 //! **The canvas.** Before the steps run, the picture can be shrunk so its
 //! longer side is `work_size` pixels (never enlarged). Steps then run on
@@ -129,7 +145,7 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 11;
+pub const VERSION: u32 = 12;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
@@ -566,6 +582,13 @@ pub struct Recipe {
     /// steps run on (D-69). Nothing without a crop.
     #[serde(default, skip_serializing_if = "is_false")]
     pub crop_result: bool,
+    /// How a raw photo is developed (0.7.0, D-98); none for as shot. See
+    /// the module documentation. Without the `raw` feature the table is
+    /// not read (photoRx, which builds the core without it, reads it
+    /// itself).
+    #[cfg(feature = "raw")]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub develop: Option<crate::raw::Develop>,
     /// Written `[[jam]]`; `[[step]]` (before 0.4.0) still reads.
     #[serde(rename = "jam", alias = "step", default)]
     pub steps: Vec<Step>,
@@ -654,6 +677,8 @@ impl Default for Recipe {
             source: None,
             crop: None,
             crop_result: false,
+            #[cfg(feature = "raw")]
+            develop: None,
             steps: Vec::new(),
         }
     }
@@ -688,7 +713,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=11) => {}
+            Some(2..=12) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -709,6 +734,11 @@ impl Recipe {
         .map_err(|e| Error::Recipe(e.to_string()))?;
         // Older versions are subsets of this one; from here on it is current.
         r.version = VERSION;
+        // A table that says "as shot" is the same as none.
+        #[cfg(feature = "raw")]
+        {
+            r.develop = r.develop.and_then(crate::raw::kept);
+        }
         r.upgrade();
         r.validate()?;
         Ok(r)
@@ -728,9 +758,11 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name` and version 11's `depth = 16` raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16` and version 12's `[develop]` raise it.
     pub fn needed_version(&self) -> u32 {
-        if !self.depth.is_eight() {
+        if self.has_develop() {
+            12
+        } else if !self.depth.is_eight() {
             11
         } else if self.steps.iter().any(|s| s.name.is_some()) {
             10
@@ -745,6 +777,25 @@ impl Recipe {
         } else {
             7
         }
+    }
+
+    /// Whether a raw's `[develop]` table is set (always false without the
+    /// `raw` feature).
+    pub fn has_develop(&self) -> bool {
+        #[cfg(feature = "raw")]
+        {
+            self.develop.is_some()
+        }
+        #[cfg(not(feature = "raw"))]
+        {
+            false
+        }
+    }
+
+    /// The settings a raw develops with: the table's, or as shot.
+    #[cfg(feature = "raw")]
+    pub fn develop_settings(&self) -> crate::raw::Develop {
+        self.develop.unwrap_or_else(crate::raw::as_shot)
     }
 
     /// Bring every step up to its effect's current version (D-56).
@@ -765,6 +816,11 @@ impl Recipe {
         }
         if let Some(c) = &self.crop {
             c.check().map_err(Error::Recipe)?;
+        }
+        #[cfg(feature = "raw")]
+        if let Some(d) = &self.develop {
+            d.check()
+                .map_err(|e| Error::Recipe(format!("[develop]: {e}")))?;
         }
         self.prepare_all().map(|_| ())
     }
@@ -1432,7 +1488,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 12")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 13")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.

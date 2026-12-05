@@ -35,6 +35,12 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 crc32fast = "1"
 # Threads (0.4.2 phase 3c). Already built in for ravif; the same version.
 rayon = "1.12"
+# Raw photos (0.7.0, D-98): photoRx's shared crate, which decodes RAF, CR2
+# and DNG through rawler and develops them at 16 bits, and writes DNG.
+# Pinned at a photoRx tag: a raw's look is part of what a setlist makes.
+rx-raw = { git = "https://github.com/philcifone/photorx.git", tag = "v0.7.0" }
+# ICC profiles to sRGB, for a linear DNG (it holds sRGB). photoRx's choice too.
+moxcms = "0.8"
 tempfile = "3"
 same-file = "1"
 clap = { version = "4", features = ["derive"] }
@@ -52,3 +58,10 @@ http-body-util = "0.1"
 [profile.dev.package."*"]
 # Dependencies optimized even in debug builds; keeps tests on large buffers fast.
 opt-level = 2
+
+[profile.dev.package.rawler]
+# rawler's X-Trans demosaic looks up its color pattern with indexes that
+# wrap below zero on purpose: fine in release builds, a panic in debug ones
+# (photoRx's workspace says the same). Debug builds wrap here as release
+# does; rx-raw's results are the same either way.
+overflow-checks = false

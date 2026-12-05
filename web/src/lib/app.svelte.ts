@@ -62,6 +62,7 @@ import type {
   StepDto,
   StepState,
 } from './types';
+import { cleanDevelop, isRawFormat } from './raw';
 
 /** Recipe-wide encoding for new recipes, matching the CLI default. */
 export const DEFAULT_ENCODING = 'u8';
@@ -162,6 +163,7 @@ function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo |
     ...(work && r.scale_back === true ? { scale_back: true } : {}),
     ...(validCrop(r.crop) ? { crop: { ...r.crop } } : {}),
     ...(validCrop(r.crop) && r.crop_result === true ? { crop_result: true } : {}),
+    ...(cleanDevelop(r.develop) ? { develop: cleanDevelop(r.develop) } : {}),
     ...groups.tidy(steps, groups.cleanGroups(r.groups)),
   };
 }
@@ -529,6 +531,7 @@ export class App {
         // A crop belongs to the photo it was made on: a new photo starts
         // uncropped, even when it keeps the steps (Phil, 2026-11-25).
         this.dropCrop();
+        this.dropDevelop();
         // Steps from the last photo: keep them, clear them, or ask.
         if (carried && this.newPhoto === 'fresh') this.startFresh();
         else if (carried && this.newPhoto === 'ask') this.askNewPhoto = carried;
@@ -552,6 +555,13 @@ export class App {
     if (!this.recipe.crop) return;
     delete this.recipe.crop;
     delete this.recipe.crop_result;
+    this.changed();
+  }
+
+  /** A raw's settings belong to the photo they came with, as a crop does (D-98). Undo brings them back. */
+  private dropDevelop(): void {
+    if (!this.recipe.develop) return;
+    delete this.recipe.develop;
     this.changed();
   }
 
@@ -595,6 +605,9 @@ export class App {
       // precision. Not part of the recipe state, so undo and a loaded
       // setlist cannot set it apart from the photo.
       ...(this.doc?.depth === 16 ? { depth: 16 as const } : {}),
+      // A raw's settings, kept from a loaded setlist or project (D-98);
+      // other photos have no use for them.
+      ...(r.develop && isRawFormat(this.doc?.format) ? { develop: { ...r.develop } } : {}),
       steps: r.steps
         .filter((s) => s.enabled)
         .map(({ effect, effect_version, seed, name, params, mask, pull }) => ({
@@ -1431,6 +1444,7 @@ export class App {
         scale_back: dto.scale_back,
         crop: dto.crop,
         crop_result: dto.crop_result,
+        develop: dto.develop,
         steps: dto.steps.map((s) => ({
           ...s,
           params: { ...s.params },

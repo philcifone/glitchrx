@@ -73,7 +73,8 @@ fn looks_like_params(s: &str) -> bool {
 /// Output formats for `--format`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
 pub enum FormatArg {
-    /// Uncompressed 8-bit RGB TIFF, for Photoshop (the default).
+    /// Uncompressed RGB TIFF, for Photoshop (the default); 16 bits for a
+    /// 16-bit photo or a raw.
     Tiff,
     /// Lossless PNG.
     Png,
@@ -83,6 +84,9 @@ pub enum FormatArg {
     Webp,
     /// AVIF (quality 80, speed 6 unless --quality, --avif-speed).
     Avif,
+    /// DNG for Lightroom or darktable: a raw left as it is converted, its
+    /// sensor data kept; anything else the finished picture, 16-bit linear.
+    Dng,
 }
 
 impl From<FormatArg> for Format {
@@ -93,6 +97,7 @@ impl From<FormatArg> for Format {
             FormatArg::Jpeg => Format::Jpeg,
             FormatArg::Webp => Format::Webp,
             FormatArg::Avif => Format::Avif,
+            FormatArg::Dng => Format::Dng,
         }
     }
 }

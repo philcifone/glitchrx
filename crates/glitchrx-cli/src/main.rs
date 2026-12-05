@@ -18,6 +18,7 @@ use glitchrx_core::io::{
     WriteError, auto_output, is_project_file, picture_output, write_output, write_project,
 };
 use glitchrx_core::project::{self, Project};
+use glitchrx_core::raw;
 use glitchrx_core::{Error, Recipe, Step};
 
 use args::{Cli, EffectArg};
@@ -320,12 +321,22 @@ fn output_format(cli: &Cli, output: Option<&Path>) -> Result<Format, Fail> {
         .extension()
         .map(|e| e.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let named = Format::parse(&ext).ok_or_else(|| {
-        Fail::Usage(format!(
-            "{}: unknown output extension (use .tif, .png, .jpg, .webp or .avif)",
-            out.display()
-        ))
-    })?;
+    let named = match Format::parse(&ext) {
+        Some(f) if f.writable() => f,
+        Some(f) => {
+            return Err(Fail::Usage(format!(
+                "{}: glitchrx reads {} files but cannot write them (use .dng for a raw file)",
+                out.display(),
+                f.name().to_ascii_uppercase()
+            )));
+        }
+        None => {
+            return Err(Fail::Usage(format!(
+                "{}: unknown output extension (use .tif, .png, .jpg, .webp, .avif or .dng)",
+                out.display()
+            )));
+        }
+    };
     match flag {
         Some(f) if f != named => Err(Fail::Usage(format!(
             "--format {f} contradicts the output name {}",
@@ -362,7 +373,12 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         (bytes, name, recipe.clone(), *seed)
     };
-    let image = codec::decode(&original)?;
+    // A raw develops with the setlist's `[develop]` table, if it has one
+    // (D-98); other photos have no use for it, and their setlists drop it.
+    let image = codec::decode_developed(&original, &recipe.develop_settings())?;
+    if !image.format.is_raw() {
+        recipe.develop = None;
+    }
     if from_flags {
         recipe.depth = image.depth();
     }
@@ -376,7 +392,18 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
         lossless: cli.lossless,
         speed: cli.avif_speed,
     };
-    let out_bytes = picture.encode_with(format, image.icc.as_deref(), &settings)?;
+    let out_bytes = if format == Format::Dng {
+        // A raw left as it is goes out as a raw DNG (its sensor data);
+        // anything else as the finished picture, a linear DNG with the
+        // raw's camera metadata if it came from one (D-98).
+        if image.format.is_raw() && raw::leaves_as_is(recipe) {
+            raw::raw_dng(&original, &name)?
+        } else {
+            raw::linear_dng(&picture, image.icc.as_deref(), Some(&original))?
+        }
+    } else {
+        picture.encode_with(format, image.icc.as_deref(), &settings)?
+    };
     if format == Format::Avif
         && !glitchrx_core::avif::keeps_profile(image.icc.as_deref())
         && !cli.quiet
@@ -475,6 +502,9 @@ fn print_project(bytes: &[u8]) -> Result<(), Fail> {
     if let Some(w) = p.recipe.work_size {
         recipe.push_str(&format!("; work size {w}"));
     }
+    if let Some(d) = &p.recipe.develop {
+        recipe.push_str(&format!("; raw {}", raw::describe(d)));
+    }
     println!("  setlist      {recipe}");
     if let Some(pv) = &p.preview {
         let img = codec::decode(pv)?;
@@ -492,6 +522,10 @@ fn print_photo(bytes: &[u8]) -> Result<(), Fail> {
     let img = codec::decode(bytes)?;
     let r = &img.raster;
     println!("  file         {}, {}", img.format, human_size(bytes.len()));
+    if img.format.is_raw() {
+        let info = raw::probe(bytes)?;
+        println!("  camera       {} {}", info.make, info.model);
+    }
     println!("  dimensions   {} x {} (upright)", r.width, r.height);
     println!("  depth        {} bits per channel", img.depth().bits());
     let turn = match img.orientation {
@@ -510,6 +544,9 @@ fn print_photo(bytes: &[u8]) -> Result<(), Fail> {
             "  color       ICC profile, {} (kept in the output)",
             human_size(p.len())
         ),
+        None if img.format.is_raw() => {
+            println!("  color       sRGB (developed by rx-raw, as shot)")
+        }
         None => println!("  color       no ICC profile (sRGB assumed)"),
     }
     println!("  raw data     {} as samples", human_size(r.bytes.len()));

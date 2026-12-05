@@ -26,16 +26,72 @@
 use crate::codec::Format;
 use crate::error::{Error, Result};
 
-/// A copy of `bytes` (a JPEG, PNG or TIFF file) without its location.
+/// A copy of `bytes` (a JPEG, PNG or TIFF file, or a raw: RAF, CR2 or
+/// DNG) without its location.
 pub fn remove_location(bytes: &[u8]) -> Result<Vec<u8>> {
     let mut out = bytes.to_vec();
     match Format::sniff(bytes) {
         Some(Format::Jpeg) => jpeg(&mut out)?,
         Some(Format::Png) => return png(bytes),
-        Some(Format::Tiff) => tiff_file(&mut out)?,
+        // CR2 and DNG are TIFF files: their metadata is in the first
+        // directory, as a TIFF's (0.7.0, D-98).
+        Some(Format::Tiff | Format::Cr2 | Format::Dng) => tiff_file(&mut out)?,
+        Some(Format::Raf) => raf(&mut out)?,
         _ => return Err(Error::UnknownFormat),
     }
     Ok(out)
+}
+
+/// A Fujifilm RAF: a header of offsets (big-endian), then the camera's
+/// JPEG, whose EXIF holds the location the camera recorded (from a paired
+/// phone), and the sensor data, a TIFF of its own in newer cameras. Both
+/// are cleared in place; the offsets and the sensor data are untouched.
+fn raf(b: &mut [u8]) -> Result<()> {
+    let at = |i: usize| -> Option<usize> {
+        let v = b.get(i..i + 4)?;
+        Some(u32::from_be_bytes([v[0], v[1], v[2], v[3]]) as usize)
+    };
+    let part = |off: Option<usize>, len: Option<usize>| -> Option<(usize, usize)> {
+        let (off, len) = (off?, len?);
+        (len > 0 && off.checked_add(len)? <= b.len()).then_some((off, off + len))
+    };
+    let jpeg_part = part(at(84), at(88)).ok_or_else(|| refuse("unreadable RAF header"))?;
+    let raw_part = part(at(100), at(104));
+    jpeg(&mut b[jpeg_part.0..jpeg_part.1])?;
+    if let Some((from, to)) = raw_part
+        && Tiff::of(&b[from..to]).is_some()
+    {
+        clear_tiff(&mut b[from..to]).ok_or_else(|| refuse("unreadable RAF directory"))?;
+    }
+    Ok(())
+}
+
+/// Blank the time a file was written (`DateTime`, tag 306, in a TIFF's
+/// first directory) to EXIF's "unknown" form, in place. rawler stamps the
+/// time of conversion there in a DNG made from a raw, so the same raw would
+/// give different bytes every second; glitchRx promises the same bytes
+/// (D-25). The time the photo was taken (`DateTimeOriginal`) is untouched.
+pub fn blank_write_time(b: &mut [u8]) -> Result<()> {
+    const DATE_TIME: u16 = 306;
+    let r = Tiff::of(b).ok_or_else(|| refuse("not a TIFF"))?;
+    let unreadable = || refuse("unreadable TIFF directory");
+    let ifd = r.u32(b, 4).ok_or_else(unreadable)? as usize;
+    let n = r.count(b, ifd).ok_or_else(unreadable)?;
+    for k in 0..n {
+        let e = ifd + 2 + k * 12;
+        if r.u16(b, e) == Some(DATE_TIME) {
+            let (at, len) = r.value(b, e).ok_or_else(unreadable)?;
+            // "    :  :     :  :  " and its NUL: unknown, by the EXIF spec.
+            for (i, c) in b[at..at + len].iter_mut().enumerate() {
+                *c = match i {
+                    19.. => 0,
+                    4 | 7 | 13 | 16 => b':',
+                    _ => b' ',
+                };
+            }
+        }
+    }
+    Ok(())
 }
 
 fn refuse(what: &str) -> Error {

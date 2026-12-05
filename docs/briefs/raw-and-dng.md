@@ -252,3 +252,13 @@ reuses photoRx's labels. The tag's look and wording are yours.
   (`web/src/components/Preview.svelte`, the `app.working` state set by
   `opening()` in `web/src/lib/app.svelte.ts`). A raw keeps it up for the
   seconds its developing takes. photoRx may copy it; Phil's call there.
+- **Pinning glitchrx-core 0.7.0:** keep `default-features = false`. The
+  new `raw` feature (on by default) pulls rx-raw from photoRx's git tag,
+  which would be a second copy beside photoRx's own path crate. Without
+  it, glitchrx-core's `Recipe` has no `develop` field, so photoRx's own
+  `[develop]` handling stays as it is.
+- **Raw DNGs are not byte-stable:** rawler's converter writes the time of
+  conversion into `DateTime`. glitchRx blanks it (`meta::blank_write_time`)
+  for its same-bytes rule; photoRx may want the same, or not.
+- **Debug builds:** glitchRx copied photoRx's `overflow-checks = false`
+  profile for rawler; without it, X-Trans demosaicing panics in tests.

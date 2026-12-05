@@ -7,6 +7,7 @@
   import DirList from './DirList.svelte';
   import { app } from '../lib/app.svelte';
   import * as api from '../lib/api';
+  import { rawKind } from '../lib/raw';
   import type { Listing } from '../lib/types';
 
   let dialog: HTMLDialogElement;
@@ -68,7 +69,7 @@
 
   <div class="body">
     <section>
-      <input bind:this={fileInput} type="file" accept="image/jpeg,image/png,image/tiff,.jpg,.jpeg,.png,.tif,.tiff" class="visually-hidden" onchange={() => pickFile(fileInput)} tabindex="-1" />
+      <input bind:this={fileInput} type="file" accept="image/jpeg,image/png,image/tiff,image/x-adobe-dng,image/x-fuji-raf,image/x-canon-cr2,.jpg,.jpeg,.png,.tif,.tiff,.raf,.cr2,.dng" class="visually-hidden" onchange={() => pickFile(fileInput)} tabindex="-1" />
       <!-- No accept filter: iOS knows no file type for .glrx and would grey
            projects out. The photo button keeps its filter, which is what
            makes iOS hand over a JPEG for a HEIC photo. The server checks
@@ -77,14 +78,14 @@
       <div class="pick">
         <!-- Two equal buttons, neither the obvious default (Phil, 2026-11-25):
              a project picked under the photo button is greyed out by iOS. -->
-        <button onclick={() => fileInput.click()} title="A photo from this device: JPEG, PNG or TIFF">
+        <button onclick={() => fileInput.click()} title="A photo from this device: JPEG, PNG, TIFF, or a raw (RAF, CR2, DNG)">
           <Upload size={18} strokeWidth={1.75} /> From Device
         </button>
         <button onclick={() => projectInput.click()} title="A .glrx project: the original, its jams and a preview">
           <FileArchive size={18} strokeWidth={1.75} /> Open .glrx
         </button>
       </div>
-      <p class="dim small">Sent to this glitchrx server only. A photo (JPEG, PNG or TIFF), or a .glrx project to carry on with.</p>
+      <p class="dim small">Sent to this glitchrx server only. A photo (JPEG, PNG, TIFF, or a raw: RAF, CR2, DNG), or a .glrx project to carry on with.</p>
     </section>
 
     {#if app.config?.browse}
@@ -106,7 +107,7 @@
                 <li>
                   <button onclick={() => openPath(f.path)} title="{f.name}, {mb(f.size)}">
                     <img src={api.thumbUrl(f.path)} alt="" loading="lazy" decoding="async" />
-                    {#if isProject(f.name)}<span class="badge">Project</span>{/if}
+                    {#if isProject(f.name)}<span class="badge">Project</span>{:else if rawKind(f.name)}<span class="badge">{rawKind(f.name)}</span>{/if}
                     <span>{f.name}</span>
                   </button>
                 </li>
@@ -237,7 +238,7 @@
     text-align: center;
   }
 
-  /* A project's tag, on its thumbnail's corner. */
+  /* A project's or a raw's tag (D-98), on its thumbnail's corner. */
   .files .badge {
     position: absolute;
     top: 6px;

@@ -28,7 +28,7 @@ export const DEFAULT_PREFS: ExportPrefs = {
   avifSpeed: 6,
 };
 
-const FORMATS: ExportFormat[] = ['tiff', 'png', 'jpeg', 'webp', 'avif'];
+const FORMATS: ExportFormat[] = ['tiff', 'png', 'jpeg', 'webp', 'avif', 'dng'];
 
 const whole = (v: unknown, lo: number, hi: number, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback;

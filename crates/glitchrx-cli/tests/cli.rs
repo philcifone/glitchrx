@@ -634,3 +634,135 @@ fn a_project_may_be_saved_over_with_force_but_a_photo_never() {
     assert_eq!(code(&o), 3, "{}", stderr(&o));
     assert_eq!(fs::read(d.path().join("photo.jpg")).unwrap(), before);
 }
+
+/// A raw fixture copied into `dir`, or none when `just raw-fixtures` has
+/// not downloaded it.
+fn raw_fixture(dir: &Path, name: &str) -> bool {
+    let from = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../tests/raw")
+        .join(name);
+    if !from.exists() {
+        eprintln!("skipped: {name} is missing (run `just raw-fixtures`)");
+        return false;
+    }
+    fs::copy(from, dir.join(name)).unwrap();
+    true
+}
+
+/// DNG out of any photo (D-98), and RAF or CR2 refused as outputs.
+#[test]
+fn dng_is_an_output_and_raws_are_not() {
+    let d = workdir();
+    let o = run(d.path(), &["--echo", "photo.jpg", "-o", "a.dng"]);
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let dng = fs::read(d.path().join("a.dng")).unwrap();
+    assert_eq!(Format::sniff(&dng), Some(Format::Dng));
+    // An 8-bit photo widened: it opens again as the picture written.
+    let tif = run(
+        d.path(),
+        &["--echo", "--seed", "1", "photo.jpg", "-o", "b.tif"],
+    );
+    assert_eq!(code(&tif), 0);
+    let o = run(
+        d.path(),
+        &["--echo", "--seed", "1", "photo.jpg", "-o", "b.dng"],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let back = |n: &str| {
+        codec::decode(&fs::read(d.path().join(n)).unwrap())
+            .unwrap()
+            .raster
+    };
+    assert_eq!(back("b.dng"), back("b.tif"));
+    for name in ["c.raf", "c.CR2"] {
+        let o = run(d.path(), &["--echo", "photo.jpg", "-o", name]);
+        assert_eq!(code(&o), 2, "{name}");
+        assert!(stderr(&o).contains("cannot write them"), "{}", stderr(&o));
+    }
+}
+
+/// A raw opens at 16 bits, a `[develop]` table shapes it and is kept in
+/// what is written, and a project carries the raw (D-98).
+#[test]
+fn raws_in_dngs_and_projects_out() {
+    let d = workdir();
+    if !raw_fixture(d.path(), "EOS_6D_RAW.CR2") {
+        return;
+    }
+    let o = run(
+        d.path(),
+        &[
+            "--levels",
+            "EOS_6D_RAW.CR2",
+            "-o",
+            "a.dng",
+            "--save-setlist",
+            "--project",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let a = codec::decode(&fs::read(d.path().join("a.dng")).unwrap()).unwrap();
+    assert!(a.wide.is_some());
+    let setlist = fs::read_to_string(d.path().join("a.setlist.toml")).unwrap();
+    assert!(
+        setlist.contains("depth = 16") && !setlist.contains("[develop]"),
+        "{setlist}"
+    );
+    let info = stdout(&run(d.path(), &["a.glrx", "--info"]));
+    assert!(
+        info.contains("EOS_6D_RAW.CR2") && info.contains("Canon"),
+        "{info}"
+    );
+
+    // Brighter, through a setlist's [develop] table.
+    let lit = setlist.replace("version = 11", "version = 12") + "\n[develop]\nexposure = 1.0\n";
+    fs::write(d.path().join("lit.setlist.toml"), lit).unwrap();
+    let o = run(
+        d.path(),
+        &[
+            "--setlist",
+            "lit.setlist.toml",
+            "EOS_6D_RAW.CR2",
+            "-o",
+            "b.tif",
+            "--save-setlist",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    let plain = run(
+        d.path(),
+        &[
+            "--setlist",
+            "a.setlist.toml",
+            "EOS_6D_RAW.CR2",
+            "-o",
+            "c.tif",
+        ],
+    );
+    assert_eq!(code(&plain), 0, "{}", stderr(&plain));
+    let read = |n: &str| fs::read(d.path().join(n)).unwrap();
+    assert_ne!(read("b.tif"), read("c.tif"));
+    assert!(
+        String::from_utf8(read("b.setlist.toml"))
+            .unwrap()
+            .contains("exposure = 1.0")
+    );
+    // A JPEG has no use for it: its setlist drops the table.
+    let o = run(
+        d.path(),
+        &[
+            "--setlist",
+            "lit.setlist.toml",
+            "photo.jpg",
+            "-o",
+            "d.tif",
+            "--save-setlist",
+        ],
+    );
+    assert_eq!(code(&o), 0, "{}", stderr(&o));
+    assert!(
+        !String::from_utf8(read("d.setlist.toml"))
+            .unwrap()
+            .contains("[develop]")
+    );
+}

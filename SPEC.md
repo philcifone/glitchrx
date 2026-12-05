@@ -183,7 +183,7 @@ Removed from the live tree (tag `archive/jpeg-bytes`): `formats/jpeg.rs`, `resta
 | PNG | must | must | 8- and 16-bit in and out (0.6.0, D-97: a 16-bit PNG keeps its 16 bits). Alpha is dropped. |
 | TIFF | must | must (default) | Uncompressed, LZW and Deflate in; uncompressed RGB out, for Photoshop. 8- and 16-bit in and out (0.6.0, D-97). |
 | WebP, AVIF | later | later | Decode to raster; AVIF behind a feature flag (dav1d). |
-| DNG / camera RAW | 0.7.0 | no | RAF, CR2 and DNG through photoRx's shared crate (D-48; `rawler` first), developed to 16-bit RGB. iPhone ProRAW (JPEG XL inside) to be verified. |
+| RAF, CR2, DNG | must (0.7.0) | DNG (0.7.0) | Through photoRx's `rx-raw` (D-98): developed at 16 bits, as shot or by the setlist's `[develop]`. DNG out: a raw nothing changes as a raw DNG, anything else as a 16-bit linear DNG; camera, lens and date kept, location never. iPhone ProRAW in JPEG XL is refused with a message. |
 
 - Grayscale and CMYK inputs are converted to RGB.
 - **Orientation:** must. A portrait photo shot sideways is bent upright, so "rows" are what Phil sees.
@@ -1370,6 +1370,44 @@ D-60 to D-63). The brief, with rx-raw's answers to glitchRx's needs
 five slices: `docs/briefs/raw-and-dng.md`. Phil took every recommendation
 (D-98, 2026-12-05). The linear DNG export planned above (under 0.6.0) is
 part of it.
+
+**Built (2026-12-05, branch `raw-dng`):**
+
+- **Core** (`raw` module, the `raw` feature, on by default): raws are
+  recognized by their bytes before TIFF (a RAF by its header, a CR2 by
+  Canon's mark, a DNG by `DNGVersion`) and developed by rx-raw, one at a
+  time (decoding peaks near 0.9 GB). The setlist's `[develop]` is
+  rx-raw's `Develop`; an as-shot table reads as none; a setlist with one
+  is version 12. `Format` gains `Raf`, `Cr2` (read only) and `Dng`.
+  Location removal covers the three: CR2 and DNG as TIFF files, a RAF's
+  camera JPEG and its sensor TIFF, in place. Projects of raws are project
+  version 2 (`original.raf`, `.cr2`, `.dng`, as photoRx's).
+- **DNG out:** `raw::raw_dng` (rawler's converter; a DNG as itself) and
+  `raw::linear_dng` (rx-raw's writer; an ICC photo converted to sRGB
+  with moxcms first, as photoRx does), both then without location.
+  rawler stamps the conversion time in a raw DNG's `DateTime`; glitchRx
+  blanks it to EXIF's unknown form, so the same raw gives the same bytes
+  (D-25). Checked in darktable (both kinds open and develop); Lightroom is
+  Phil's check.
+- **CLI:** raws in; `.dng` and `--format dng` out; `.raf` and `.cr2` as
+  outputs refused with a message; `--info` names the camera.
+- **Server and app:** a raw doc remembers its settings; a request whose
+  setlist asks for others develops it anew under the same id (seconds,
+  once; a second request waits). The browser lists raws with their
+  camera JPEG as the thumbnail and a RAF, CR2 or DNG tag (the Project
+  tag's style). The status bar says "Raw: ..." when a `[develop]` table
+  is set. A raw's settings are dropped on opening another photo, as a
+  crop is. Export offers DNG for every photo. The save viewer shows no
+  picture for a DNG, only its download (a browser that draws one shows its
+  small preview; Phil, 2026-12-05).
+- **Tests:** `just raw-fixtures` (photoRx's three CC0 raws, in
+  `tests/raw/`, gitignored); golden hashes of the developed raws and a
+  jam on each; location, DNG round trips and byte stability; CLI and
+  server ends. Without the fixtures those tests say "skipped".
+- **Measured** here (Ryzen 7 7700X, 16 threads, release): opening the
+  26 MP X100V RAF through the server 2.2 s, the 6D CR2 0.6 s, the Pixel
+  DNG 0.3 s; a RAF to a linear DNG on the command line 2.9 s. Prod not
+  yet measured.
 
 ### Parked
 

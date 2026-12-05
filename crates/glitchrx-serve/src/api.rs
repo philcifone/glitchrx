@@ -21,6 +21,7 @@ use glitchrx_core::io::{
 };
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Picture, Sample};
+use glitchrx_core::raw;
 use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
 
@@ -263,6 +264,29 @@ fn find(st: &AppState, id: &str) -> ApiResult<Arc<Doc>> {
             "this photo is no longer open on the server; open it again",
         )
     })
+}
+
+/// The doc a request's setlist renders on (D-98): a raw whose setlist asks
+/// for other `[develop]` settings than it was developed with is developed
+/// anew (seconds, once) and takes the old doc's place under the same id.
+/// A second request arriving meanwhile waits, then finds the new doc.
+async fn developed(st: &Shared, doc: Arc<Doc>, recipe: &Recipe) -> ApiResult<Arc<Doc>> {
+    if !doc.needs_developing(recipe) {
+        return Ok(doc);
+    }
+    let st = st.clone();
+    let recipe = recipe.clone();
+    blocking(move || {
+        let _turn = doc.developing();
+        if let Some(now) = st.store.get(&doc.id)
+            && !now.needs_developing(&recipe)
+        {
+            return Ok(now);
+        }
+        let new = doc.redeveloped(&recipe)?;
+        Ok(st.store.replace(new))
+    })
+    .await
 }
 
 fn root(st: &AppState) -> ApiResult<PathBuf> {
@@ -751,6 +775,7 @@ async fn preview(
     // The recipe comes with an original request too: its work size decides
     // the canvas, so before and after show the same pixels.
     let framing = req.recipe.to_recipe()?;
+    let doc = developed(&st, doc, &framing).await?;
     let (cw, ch) = doc.canvas(&framing).size();
     // The picture shown: the canvas, or the part a crop of the result
     // frames (D-69). A zoomed crop is a part of that.
@@ -875,6 +900,7 @@ async fn mask_view(
 ) -> ApiResult<Response> {
     let doc = find(&st, &id)?;
     let recipe = req.recipe.to_recipe()?;
+    let doc = developed(&st, doc, &recipe).await?;
     let max_w = req.max_w.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
     let max_h = req.max_h.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
     let budget = st.preview_budget;
@@ -929,6 +955,7 @@ async fn histogram(
 ) -> ApiResult<Json<Histogram>> {
     let doc = find(&st, &id)?;
     let recipe = req.recipe.to_recipe()?;
+    let doc = developed(&st, doc, &recipe).await?;
     let max_w = req.max_w.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
     let max_h = req.max_h.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
     let budget = st.preview_budget;
@@ -1107,6 +1134,15 @@ fn output_bytes(
     job: Option<&Job>,
 ) -> ApiResult<Vec<u8>> {
     let cancel = || job.is_some_and(|j| j.cancelled());
+    // A raw left as it is, as DNG, is a conversion of its sensor data: no
+    // render (D-98, as photoRx's D-63).
+    let dng = !req.project && req.format == crate::render::Format::Dng;
+    if dng && doc.image.format.is_raw() && raw::leaves_as_is(recipe) {
+        if let Some(j) = job {
+            j.encoding();
+        }
+        return Ok(raw::raw_dng(&doc.file, &doc.name)?);
+    }
     let progress = |done: usize, total: usize| {
         if let Some(j) = job {
             j.rendered(done, total);
@@ -1125,6 +1161,10 @@ fn output_bytes(
     let bytes = if req.project {
         let preview = project::preview(&picture.to_8(), doc.image.icc.as_deref())?;
         Project::new(recipe.clone(), &doc.name, &doc.file, Some(preview))?.to_bytes()?
+    } else if dng {
+        // The finished picture, with the raw's camera metadata if it came
+        // from one; never the location (D-98).
+        raw::linear_dng(&picture, doc.image.icc.as_deref(), Some(&doc.file))?
     } else {
         picture.encode_with(req.format.into(), doc.image.icc.as_deref(), settings)?
     };
@@ -1181,6 +1221,7 @@ async fn export(
 ) -> ApiResult<Response> {
     let doc = find(&st, &id)?;
     let recipe = req.recipe.to_recipe()?;
+    let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let name = match &req.file_name {
         Some(n) => file_name(n, req.ext())?,
@@ -1314,6 +1355,7 @@ async fn save(
         ));
     };
     let recipe = req.recipe.to_recipe()?;
+    let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     if req.replace && (!req.project || doc.project.is_none()) {
         return Err(ApiError::bad(
@@ -1472,6 +1514,7 @@ async fn save_over(
         job: body.job,
     };
     let recipe = req.recipe.to_recipe()?;
+    let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let job = req.track(&st)?;
     let source = doc.source.clone().unwrap_or_default();
@@ -1588,6 +1631,7 @@ async fn save_as(
     let dialogs = dialogs(&st)?;
     let doc = find(&st, &id)?;
     let recipe = req.recipe.to_recipe()?;
+    let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let job = req.track(&st)?;
     blocking(move || {
@@ -1992,6 +2036,7 @@ async fn save_to(
     let mut export = req.export;
     let out = folder.join(file_name(&req.name, export.ext())?);
     let recipe = export.recipe.to_recipe()?;
+    let doc = developed(&st, doc, &recipe).await?;
     let encode = export.settings()?;
     let with_recipe = export.with_recipe && !export.project;
     // Before D-93, `replace` was this request's word for Replace (for a

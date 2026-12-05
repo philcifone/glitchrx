@@ -429,6 +429,12 @@ the binary. After a pull, build and restart:
 
 Setlists and projects from older versions always open in newer ones.
 
+**Coming to 0.7.0 (raw photos):** the build fetches photoRx's `rx-raw`
+from GitHub (`github.com/philcifone/photorx`, at a fixed tag) and
+compiles rawler and about 100 more crates, so the first build after the
+pull takes several minutes longer. Opening a raw needs up to about 1 GB of
+memory for a moment, one raw at a time, which fits in `MemoryMax=3G`.
+
 **Coming from 0.3.0 or earlier:** the unit used to pass
 `--token=${GLITCHRX_TOKEN}`. That still works, but drop it once the new
 build is running (`sudo systemctl edit --full glitchrx`, then

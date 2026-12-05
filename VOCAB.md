@@ -257,6 +257,19 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **Endianness (byte order).** Which byte of a 16-bit number comes first: little-endian (low byte first, as `s16le`, x86 and ARM) or big-endian (high first, as PNG stores 16-bit samples). Native means whatever the machine uses.
 - **Linear DNG.** A DNG holding finished RGB pixels rather than a sensor's mosaic, with the brightness curve taken off (*linear*: values proportional to light). Its photometric interpretation tag says `LinearRaw`. Raw editors treat it as a raw file.
 
+## Raw photos and DNG (0.7.0)
+
+- **Raw (camera raw).** The file a camera writes with its sensor's own data, before it is made into a picture: Fujifilm's RAF, Canon's CR2, Adobe's DNG. Phil's "raws", ".rafs", ".cr2s".
+- **Developing.** Turning a raw into a picture: demosaicing, white balance, the camera's colors to sRGB, a tone curve. In glitchRx it is done by photoRx's crate, `rx-raw`.
+- **Demosaicing.** A sensor sees one color per pixel through a pattern of filters (the *mosaic*, or CFA, color filter array); demosaicing fills in the other two. *Bayer* is the common 2x2 pattern (the Canon 6D); *X-Trans* is Fujifilm's 6x6 one (the X100V), demosaiced with Markesteijn's method.
+- **As shot.** A raw developed with the camera's own white balance and no changes. A setlist leaves the `[develop]` table out for it.
+- **`[develop]` table.** A setlist's raw settings (rx-raw's `Develop`): `temperature` and `tint` (white balance), `exposure` in stops, `highlights`, `shadows`, and the `version` of the developing. Written by photoRx's Raw card; glitchRx keeps and honors it, with no controls of its own (D-98).
+- **Raw DNG vs linear DNG.** A *raw DNG* keeps the sensor's mosaic, so another app still develops it (a converted RAF or CR2). A *linear DNG* holds finished RGB pixels with the brightness curve taken off (see Linear DNG above). glitchRx writes a raw DNG for a raw nothing changes, a linear DNG for everything else.
+- **rx-raw.** The shared crate in photoRx's workspace that reads RAF, CR2 and DNG (through rawler, the library behind dnglab), develops them, and writes DNG. glitchRx pins it at a photoRx tag, as photoRx pins glitchrx-core.
+- **Cargo feature.** An optional part of a crate, switched on when it is built. glitchrx-core's `raw` feature brings in rx-raw; photoRx builds glitchrx-core without it, since it has rx-raw already.
+- **Embedded preview.** The JPEG a camera stores inside a raw, made with its own look (on the X100V, the film simulation). The file browser's thumbnails of raws are these; the picture you edit is developed from the sensor data, so it looks different.
+- **Write time vs capture time.** A file's `DateTime` (when it was written) and `DateTimeOriginal` (when the photo was taken). glitchRx blanks the first in DNGs it converts, so the same raw gives the same file; the second stays.
+
 ## Speed (0.4.2 phase 3)
 
 - **Benchmark.** A program that times the same work on the same input every run, so results compare across versions and machines. glitchRx's is `crates/glitchrx-core/tests/speed.rs`, an ignored test (it takes minutes, so the gate skips it).

@@ -18,6 +18,10 @@
   /** Loading, shown, or why not: too much for the browser, or expired. */
   let status = $state<'loading' | 'shown' | 'failed' | 'expired'>('loading');
   const link = $derived(app.viewing);
+  /** A DNG is for a raw editor, not for Photos: a browser that draws one
+   *  shows only its small preview inside, so the viewer offers just the
+   *  download (Phil, 2026-12-05). */
+  const fileOnly = $derived(!!link && /\.dng$/i.test(link.name));
 
   $effect(() => {
     if (link && !dialog.open) {
@@ -54,7 +58,9 @@
     </header>
 
     <div class="stage">
-      {#if status !== 'expired'}
+      {#if fileOnly}
+        <p class="note">A DNG, for Lightroom or darktable: download the file.</p>
+      {:else if status !== 'expired'}
         <img
           src={link.url}
           alt={link.name}
@@ -63,7 +69,9 @@
           onerror={failed}
         />
       {/if}
-      {#if status === 'loading'}
+      {#if fileOnly}
+        <!-- No picture to wait for. -->
+      {:else if status === 'loading'}
         <span class="spinner" role="status" aria-label="Loading"></span>
       {:else if status === 'failed'}
         <p class="note">This browser can't show it here: too large, or a format it does not draw. Download the file instead.</p>
@@ -73,7 +81,7 @@
     </div>
 
     <footer>
-      {#if status === 'shown'}
+      {#if status === 'shown' && !fileOnly}
         <p class="hint">Press and hold the picture to save it to Photos.</p>
       {/if}
       {#if status !== 'expired'}

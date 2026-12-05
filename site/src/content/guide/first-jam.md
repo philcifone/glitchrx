@@ -6,7 +6,7 @@ A **jam** is one effect on your photo, with its settings. Jams stack: each one w
 
 Start the app (`glitchrx serve`, then `http://127.0.0.1:7878`) and tap **Open**. **From Device** picks a photo from the phone or computer you are on. To browse a folder of photos on the computer running glitchRx, choose a library folder in Settings first.
 
-glitchRx reads JPEG, PNG and TIFF. Your original is never changed, whatever you do.
+glitchRx reads JPEG, PNG and TIFF, and camera raws: Fujifilm RAF, Canon CR2 and DNG. Your original is never changed, whatever you do.
 
 ## 2. Add an effect
 
@@ -33,7 +33,7 @@ Every jam has an **opacity**, and can have a **mask** that limits where it shows
 
 Tap **Export**:
 
-- **Picture** saves the finished image as TIFF, PNG, JPEG, WebP or AVIF, at full size.
+- **Picture** saves the finished image as TIFF, PNG, JPEG, WebP, AVIF or DNG, at full size.
 - **Project** saves a `.glrx`: the original and every jam in one file, to open again later on any device.
 
 On a phone, **Download** gets the file ready; then tap the floppy disk at the top of the photo to save it to Photos or Files.

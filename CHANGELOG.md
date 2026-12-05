@@ -8,6 +8,47 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- **Raw photos.** glitchRx opens Fujifilm RAF (X-Trans included), Canon
+  CR2 and DNG files wherever it opens photos: the file browser, uploads,
+  the desktop app and the command line. A raw is developed from its sensor
+  data at full size and 16 bits, as shot, and then works like any 16-bit
+  photo. It looks the same as in photoRx, whose developing glitchRx shares.
+- **DNG export,** in the app and with `-o NAME.dng` or `--format dng`. A
+  raw that nothing changes goes out as a raw DNG of its sensor data,
+  lossless; anything else as the finished picture, a 16-bit linear DNG
+  for Lightroom or darktable to take further. A DNG keeps the camera,
+  lens and date, never the location. Any photo can be exported as DNG.
+- In the file browser, raws carry a RAF, CR2 or DNG tag, so a raw and its
+  camera JPEG are easy to tell apart.
+- A setlist from photoRx keeps how its raw was developed (its `[develop]`
+  table: white balance, exposure, highlights, shadows). glitchRx develops
+  the raw that way, the status bar names the settings, and saved setlists
+  and projects keep them. There are no controls for them in glitchRx.
+- Projects can hold a raw original, its location removed as for any
+  photo. `glitchrx --info` names a raw's camera.
+
+### Changed
+
+- A setlist with a `[develop]` table is version 12, and a project holding
+  a raw is project version 2; glitchRx 0.6 refuses both with its "newer"
+  message. Every other setlist and project is written as before.
+
+### For code using glitchrx-core
+
+- New `raw` feature (on by default): `raw` module (`sniff`, `probe`,
+  `develop`, `thumbnail`, `raw_dng`, `linear_dng`, `leaves_as_is`,
+  `Develop`), `codec::decode_developed`, `Format::Raf`, `Format::Cr2`,
+  `Format::Dng`, `Format::writable`, `Format::is_raw`,
+  `Recipe::develop`, `Recipe::develop_settings`, `Recipe::has_develop`,
+  `meta::blank_write_time`. Built without it (as photoRx does, having
+  rx-raw itself), raws are recognized and refused with a message, and
+  `Recipe` has no `develop` field.
+- `Format` has three more variants: a `match` over it needs arms for them.
+- `Error::UnknownFormat` now reads "not a JPEG, PNG, TIFF, RAF, CR2 or DNG
+  file".
+
 ## [0.6.0] - 2026-12-04
 
 ### Added

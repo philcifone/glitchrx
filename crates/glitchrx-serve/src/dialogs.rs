@@ -27,4 +27,6 @@ pub trait Dialogs: Send + Sync {
 
 /// File extensions offered in the Open dialog: the decoders' formats, and
 /// projects (`.glrx`).
-pub const PHOTO_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "tif", "tiff", "glrx"];
+pub const PHOTO_EXTENSIONS: &[&str] = &[
+    "jpg", "jpeg", "png", "tif", "tiff", "raf", "cr2", "dng", "glrx",
+];
