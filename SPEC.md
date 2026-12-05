@@ -1397,7 +1397,9 @@ part of it.
   camera JPEG as the thumbnail and a RAF, CR2 or DNG tag (the Project
   tag's style). The status bar says "Raw: ..." when a `[develop]` table
   is set. A raw's settings are dropped on opening another photo, as a
-  crop is. Export offers DNG for every photo.
+  crop is. Export offers DNG for every photo. The save viewer shows no
+  picture for a DNG, only its download (a browser that draws one shows its
+  small preview; Phil, 2026-12-05).
 - **Tests:** `just raw-fixtures` (photoRx's three CC0 raws, in
   `tests/raw/`, gitignored); golden hashes of the developed raws and a
   jam on each; location, DNG round trips and byte stability; CLI and
