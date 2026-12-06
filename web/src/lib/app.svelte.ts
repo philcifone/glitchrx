@@ -323,6 +323,16 @@ export class App {
     else this.collapsed[uid] = true;
   }
 
+  /** Step cards whose Toolbox (opacity and mask) is open, by step uid:
+   *  closed unless opened (photoRx 0.10.0's cards, Phil 2026-12-05), view
+   *  state, not in history. */
+  toolboxOpen = $state<Record<string, boolean>>({});
+
+  toggleToolbox(uid: string): void {
+    if (this.toolboxOpen[uid]) delete this.toolboxOpen[uid];
+    else this.toolboxOpen[uid] = true;
+  }
+
   /** Every step's card is folded shut. */
   get allCollapsed(): boolean {
     const steps = this.recipe.steps;

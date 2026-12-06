@@ -28,6 +28,8 @@
   import X from '@lucide/svelte/icons/x';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Apple from '@lucide/svelte/icons/apple';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import Toolbox from '@lucide/svelte/icons/toolbox';
   import { OFF_PATHS } from '../lib/icons';
   import MaskToggle from './MaskToggle.svelte';
   import Slashed from './Slashed.svelte';
@@ -46,6 +48,14 @@
   const editing = $derived(app.masking === step.uid);
   const opacity = $derived(app.opacity(step));
   const usable = $derived(step.enabled && !!app.doc);
+  // Folded shut unless opened (Phil, 2026-12-05, in photoRx, whose cards
+  // are these: the cards took too much room); open while its mask is being
+  // edited on the stage. The header still shows a mask's badge and an
+  // opacity under 100%.
+  const open = $derived(!!app.toolboxOpen[uid] || editing);
+  /** Something in it differs from a new jam's: gray if not, green if so,
+   *  so a closed Toolbox says whether to look inside. */
+  const set = $derived(opacity < 1 || !!mask);
 
   const ICON: Record<MaskShape, typeof Paintbrush> = {
     brush: Paintbrush,
@@ -169,8 +179,14 @@
   </div>
 {/snippet}
 
-<section class="group" aria-label="Blend" bind:this={section}>
-  <h3 class="section-label">Blend</h3>
+<section class="group" class:shut={!open} aria-label="Toolbox" bind:this={section}>
+  <button class="toolbox-head" class:set onclick={() => app.toggleToolbox(uid)} aria-expanded={open} disabled={editing}>
+    <Toolbox size={16} strokeWidth={1.75} />
+    <span class="section-label">Toolbox</span>
+    <span class="grow"></span>
+    <span class="chev" class:open><ChevronDown size={16} strokeWidth={1.75} /></span>
+  </button>
+  {#if open}
 
   <div class="row">
     <span class="lbl">Opacity</span>
@@ -436,6 +452,7 @@
       {@render addButtons()}
     {/if}
   {/if}
+  {/if}
 </section>
 
 <style>
@@ -453,6 +470,70 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+  }
+
+  /* Shut, it is one quiet row. */
+  .group.shut {
+    padding-bottom: 4px;
+  }
+
+  /* The Toolbox heading is its toggle: the whole row takes the tap. */
+  .toolbox-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    margin: -6px 0 0;
+    padding: 0 2px;
+    background: none;
+    color: var(--fg-dim);
+    border-radius: var(--radius-sm, 8px);
+  }
+
+  .toolbox-head.set {
+    color: var(--accent);
+  }
+
+  /* Hover only where there is a mouse: iOS keeps a tapped element
+     "hovered" until the next tap elsewhere, which left it lit. */
+  @media (hover: hover) {
+    .toolbox-head:hover:not(:disabled) {
+      background: none;
+      color: var(--fg);
+    }
+
+    .toolbox-head.set:hover:not(:disabled) {
+      color: var(--accent);
+      filter: brightness(1.1);
+    }
+  }
+
+  .toolbox-head:disabled {
+    opacity: 1;
+    cursor: default;
+  }
+
+  .toolbox-head .section-label {
+    color: inherit;
+  }
+
+  .toolbox-head .grow {
+    flex: 1;
+  }
+
+  .chev {
+    display: inline-flex;
+    transition: transform 0.15s ease;
+  }
+
+  .chev.open {
+    transform: rotate(180deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .chev {
+      transition: none;
+    }
   }
 
   .row {
