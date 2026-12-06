@@ -89,17 +89,22 @@
 //!
 //! **Develop** (`[develop]`, 0.7.0, D-98): how a raw photo (RAF, CR2,
 //! DNG) is developed before anything else, as photoRx's rx-raw defines
-//! it: white balance, exposure, highlights, shadows, and the version of
-//! the developing. Left out while the raw is as shot; ignored for other
+//! it: white balance, exposure, highlights and shadows, and since photoRx
+//! 0.10.0 white and black points, a curve, rebuilt highlights, noise
+//! reduction, sharpen, dehaze, vibrance and saturation, with the version
+//! of the developing. Left out while the raw is as shot; ignored for other
 //! photos. photoRx writes the same table, so a setlist moves between the
-//! two apps unchanged.
+//! two apps unchanged. A version 1 table (photoRx 0.7.0 to 0.9.0, glitchRx
+//! 0.7.0) is read as version 2, its Highlights' sign changed, the picture
+//! the same; glitchRx 0.7.0 refuses a version 2 table with rx-raw's
+//! message.
 //!
 //! ```toml
 //! [develop]
-//! version = 1
+//! version = 2
 //! temperature = 4800.0   # kelvin; left out for the camera's own
 //! exposure = 0.7         # stops
-//! highlights = 60.0      # 0 to 100
+//! highlights = -60.0     # -100 (recovery) to 100
 //! ```
 //!
 //! **The canvas.** Before the steps run, the picture can be shrunk so its
@@ -734,10 +739,12 @@ impl Recipe {
         .map_err(|e| Error::Recipe(e.to_string()))?;
         // Older versions are subsets of this one; from here on it is current.
         r.version = VERSION;
-        // A table that says "as shot" is the same as none.
+        // A table that says "as shot" is the same as none, and a version 1
+        // table reads as version 2. Checked first, so a table from a newer
+        // developing is refused rather than dropped as "as shot".
         #[cfg(feature = "raw")]
         {
-            r.develop = r.develop.and_then(crate::raw::kept);
+            r.develop = crate::raw::read(r.develop)?;
         }
         r.upgrade();
         r.validate()?;

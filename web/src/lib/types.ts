@@ -239,9 +239,13 @@ export interface RecipeDto {
 }
 
 /**
- * A raw's development settings, rx-raw's `[develop]` table (D-98): white
- * balance (absent for the camera's own), exposure in stops, highlights
- * and shadows 0 to 100, and the version of the developing.
+ * A raw's development settings, rx-raw's `[develop]` table (D-98), as
+ * photoRx sets them: white balance (absent for the camera's own),
+ * exposure in stops, the other sliders -100 to 100 (noise, color noise
+ * and sharpen 0 to 100), a tone curve as the Curves step's points text,
+ * and the version of the developing (2 since photoRx 0.10.0; a version 1
+ * table is upgraded by `cleanDevelop`). glitchRx has no controls for
+ * them: it keeps and names what a setlist brought.
  */
 export interface Develop {
   version?: number;
@@ -250,6 +254,16 @@ export interface Develop {
   exposure?: number;
   highlights?: number;
   shadows?: number;
+  whites?: number;
+  blacks?: number;
+  curve?: string;
+  rebuild_highlights?: boolean;
+  noise?: number;
+  color_noise?: number;
+  dehaze?: number;
+  vibrance?: number;
+  saturation?: number;
+  sharpen?: number;
 }
 
 /** A crop: shares (0 to 1) of the photo's width and height. */

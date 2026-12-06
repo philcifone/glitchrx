@@ -16,19 +16,33 @@ describe('raw photos', () => {
 
   it('names settings as the CLI does', () => {
     expect(describeDevelop({})).toBe('as shot');
-    expect(describeDevelop({ version: 1, temperature: 4800, tint: 6, exposure: 0.7, highlights: 60 })).toBe(
-      '4800 K, tint +6, +0.7 EV, highlights 60',
+    expect(describeDevelop({ version: 2, temperature: 4800, tint: 6, exposure: 0.7, highlights: -60 })).toBe(
+      '4800 K, tint +6, +0.7 EV, highlights -60',
     );
-    expect(describeDevelop({ exposure: -1.25, shadows: 30 })).toBe('-1.3 EV, shadows 30');
+    // Version 1's Highlights ran the other way.
+    expect(describeDevelop({ version: 1, highlights: 60 })).toBe('highlights -60');
+    expect(describeDevelop({ version: 2, exposure: -1.5, shadows: 30 })).toBe('-1.5 EV, shadows +30');
+    expect(describeDevelop({ version: 2, noise: 30, vibrance: 20, curve: '0:0/255:255', rebuild_highlights: true })).toBe(
+      'curve, rebuilt highlights, noise 30, vibrance +20',
+    );
   });
 
-  it('treats as-shot settings as none, and drops what is not a number', () => {
+  it('treats as-shot settings as none, upgrades version 1, and drops what is not a setting', () => {
     expect(isAsShot(undefined)).toBe(true);
     expect(isAsShot({ version: 1 })).toBe(true);
+    expect(isAsShot({ version: 2 })).toBe(true);
     expect(isAsShot({ exposure: 0.5 })).toBe(false);
-    expect(isAsShot({ version: 2 })).toBe(false);
+    expect(isAsShot({ rebuild_highlights: true })).toBe(false);
     expect(cleanDevelop({ version: 1 })).toBeUndefined();
     expect(cleanDevelop('nope')).toBeUndefined();
-    expect(cleanDevelop({ exposure: 0.7, tint: 'x', highlights: 20 })).toEqual({ exposure: 0.7, highlights: 20 });
+    // No version is version 1, as rx-raw reads it.
+    expect(cleanDevelop({ exposure: 0.7, tint: 'x', highlights: 20 })).toEqual({ version: 2, exposure: 0.7, highlights: -20 });
+    expect(cleanDevelop({ version: 1, highlights: 60 })).toEqual({ version: 2, highlights: -60 });
+    expect(cleanDevelop({ version: 2, sharpen: 40, curve: '0:0/255:255', rebuild_highlights: true, junk: 1 })).toEqual({
+      version: 2,
+      sharpen: 40,
+      curve: '0:0/255:255',
+      rebuild_highlights: true,
+    });
   });
 });

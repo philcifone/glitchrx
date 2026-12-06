@@ -68,28 +68,42 @@ pub fn sniff(bytes: &[u8]) -> Option<Format> {
 }
 
 /// The settings a raw develops with when a setlist has no `[develop]`
-/// table: as shot, by rx-raw's first developing (a missing table has
-/// meant exactly that since photoRx 0.7.0).
+/// table: as shot, by rx-raw's current developing. A missing table has
+/// meant exactly that since photoRx 0.7.0, and version 2 of the
+/// developing (photoRx 0.10.0) looks the same as version 1 did.
 #[cfg(feature = "raw")]
 pub fn as_shot() -> Develop {
-    Develop {
-        version: 1,
-        ..Develop::default()
-    }
+    Develop::default()
 }
 
-/// `settings` as a setlist keeps them: none when they are what a missing
-/// table means, so a raw left as shot writes nothing (as photoRx does).
+/// `settings` as a setlist keeps them: upgraded to rx-raw's current
+/// developing (a version 1 table's Highlights changes sign, the picture
+/// the same), and none when they are the raw as shot, so a raw left as
+/// shot writes nothing (as photoRx does).
 #[cfg(feature = "raw")]
 pub fn kept(settings: Develop) -> Option<Develop> {
-    (settings != as_shot()).then_some(settings)
+    let settings = settings.upgraded();
+    (!settings.is_as_shot()).then_some(settings)
+}
+
+/// A table as read from a setlist or the GUI, checked and then [`kept`]:
+/// checked first, so a table from a newer developing is refused rather
+/// than dropped as "as shot".
+#[cfg(feature = "raw")]
+pub fn read(settings: Option<Develop>) -> Result<Option<Develop>> {
+    let Some(d) = settings else { return Ok(None) };
+    d.check()
+        .map_err(|e| Error::Recipe(format!("[develop]: {}", e.0)))?;
+    Ok(kept(d))
 }
 
 /// A short description of settings for the status bar and `--info`,
-/// such as "4800 K, tint +6, +0.7 EV, highlights 60"; "as shot" when
-/// nothing is changed.
+/// such as "4800 K, tint +6, +0.7 EV, highlights -60"; "as shot" when
+/// nothing is changed. Version 2's signs: plus brighter, minus darker.
+/// Kept in step with the web's `describeDevelop` (`web/src/lib/raw.ts`).
 #[cfg(feature = "raw")]
 pub fn describe(d: &Develop) -> String {
+    let d = d.upgraded();
     let mut parts = Vec::new();
     if let Some(t) = d.temperature {
         parts.push(format!("{t:.0} K"));
@@ -100,11 +114,39 @@ pub fn describe(d: &Develop) -> String {
     if d.exposure != 0.0 {
         parts.push(format!("{:+.1} EV", d.exposure));
     }
-    if d.highlights != 0.0 {
-        parts.push(format!("highlights {:.0}", d.highlights));
+    // The signed sliders, -100 to 100, in photoRx's order.
+    for (v, name) in [
+        (d.highlights, "highlights"),
+        (d.shadows, "shadows"),
+        (d.whites, "white point"),
+        (d.blacks, "black point"),
+    ] {
+        if v != 0.0 {
+            parts.push(format!("{name} {v:+.0}"));
+        }
     }
-    if d.shadows != 0.0 {
-        parts.push(format!("shadows {:.0}", d.shadows));
+    if d.curve.is_some() {
+        parts.push("curve".into());
+    }
+    if d.rebuild_highlights {
+        parts.push("rebuilt highlights".into());
+    }
+    // Detail and color: noise, color noise and sharpen run 0 to 100.
+    for (v, name, signed) in [
+        (d.noise, "noise", false),
+        (d.color_noise, "color noise", false),
+        (d.sharpen, "sharpen", false),
+        (d.dehaze, "dehaze", true),
+        (d.vibrance, "vibrance", true),
+        (d.saturation, "saturation", true),
+    ] {
+        if v != 0.0 {
+            parts.push(if signed {
+                format!("{name} {v:+.0}")
+            } else {
+                format!("{name} {v:.0}")
+            });
+        }
     }
     if parts.is_empty() {
         "as shot".into()
@@ -295,9 +337,37 @@ mod tests {
             temperature: Some(4800.0),
             tint: Some(6.0),
             exposure: 0.7,
+            highlights: -60.0,
+            noise: 30.0,
+            vibrance: 20.0,
+            ..as_shot()
+        };
+        assert_eq!(
+            describe(&d),
+            "4800 K, tint +6, +0.7 EV, highlights -60, noise 30, vibrance +20"
+        );
+    }
+
+    /// photoRx 0.7.0 to 0.9.0 wrote version 1 tables, whose Highlights ran
+    /// the other way: kept and described as version 2, the same picture.
+    #[cfg(feature = "raw")]
+    #[test]
+    fn version_1_settings_are_upgraded() {
+        let old = Develop {
+            version: 1,
             highlights: 60.0,
             ..as_shot()
         };
-        assert_eq!(describe(&d), "4800 K, tint +6, +0.7 EV, highlights 60");
+        let up = kept(old).unwrap();
+        assert_eq!((up.version, up.highlights), (2, -60.0));
+        assert_eq!(describe(&old), "highlights -60");
+        // An as-shot version 1 table is as shot.
+        assert_eq!(
+            kept(Develop {
+                version: 1,
+                ..as_shot()
+            }),
+            None
+        );
     }
 }
