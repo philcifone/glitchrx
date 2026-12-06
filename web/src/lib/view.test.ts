@@ -89,6 +89,31 @@ describe('gestures', () => {
     close(still.y, under.y);
   });
 
+  // The stage pinches step by step, each move from the last (photoRx
+  // 0.10.0's fix, ported).
+  it('pinched step by step, reverses at once after passing the most zoom', () => {
+    const at = (apart: number) => spread({ x: 200 - apart / 2, y: 300 }, { x: 200 + apart / 2, y: 300 });
+    let v = zoomAt(FIT, g.zMax / 2, { x: 200, y: 300 }, g);
+    // Spread to eight times as far apart: four times past the most.
+    for (let a = 50; a < 400; a += 50) v = pinch(v, at(a), at(a + 50), g);
+    close(v.z, g.zMax);
+    // Back together a little: out at once, by the same share.
+    v = pinch(v, at(400), at(300), g);
+    close(v.z, g.zMax * 0.75);
+  });
+
+  it('pinched step by step, lands where one pinch would', () => {
+    const start = zoomAt(FIT, 2, { x: 200, y: 300 }, g);
+    const a = spread({ x: 150, y: 300 }, { x: 250, y: 300 });
+    const b = spread({ x: 120, y: 290 }, { x: 260, y: 300 });
+    const c = spread({ x: 80, y: 300 }, { x: 280, y: 300 });
+    const once = pinch(start, a, c, g);
+    const twice = pinch(pinch(start, a, b, g), b, c, g);
+    close(twice.z, once.z);
+    close(twice.x, once.x);
+    close(twice.y, once.y);
+  });
+
   it('pans with the finger and stops a little past the edges', () => {
     const v = zoomAt(FIT, 4, { x: 200, y: 300 }, g);
     const moved = pan(v, -40, 0, g);
