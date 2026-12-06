@@ -136,6 +136,15 @@ in the wrong folder). So, before beta deploys itself:
   saved after an upgrade may be refused by the build rolled back to. The
   rollback note should say so.
 
+## With photoRx 0.14.0: which folders the browser may open
+
+Planned in photoRx's 0.14.0, as a joint brief for both apps (not
+started): a configurable list of folders the folder browser may open,
+where today both stop at the home folder, built the same way in both
+apps, alongside moving production to Phil's desktop. Read photoRx's
+roadmap and the joint brief before touching `browse.rs` or the library
+setting.
+
 ## Later, in no set order
 
 - **The name tab's menu** (from 0.4.2, Phil, 2026-12-01: "I don't think we

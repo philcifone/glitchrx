@@ -8,6 +8,20 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Changed
+
+- Raw photos are developed by photoRx 0.13.0's rx-raw (from 0.10.0's).
+  Nothing looks or saves differently: developed raws, raw and linear
+  DNGs and glitched exports of them are byte for byte as in 0.7.1.
+  photoRx's new tools (Vignette, Grain, Lens, Retouch, and Draw lines for
+  straightening) come with it but are not in glitchRx.
+
+### Shared with photoRx
+
+- photoRx's copy of the crop tool (`CropTool.svelte`) can now draw over
+  the crop frame (an optional `overlay`, for its Draw lines). glitchRx's
+  crop tool is unchanged and takes it only if glitchRx adopts Draw lines.
+
 ## [0.7.1] - 2026-12-06
 
 ### Changed
