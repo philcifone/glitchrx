@@ -169,6 +169,7 @@
   </div>
 {/snippet}
 
+<!-- Inside the jam card's Toolbox (Toolbox.svelte), which folds it. -->
 <section class="group" aria-label="Blend" bind:this={section}>
   <h3 class="section-label">Blend</h3>
 

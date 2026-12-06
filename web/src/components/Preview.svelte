@@ -104,7 +104,7 @@
     | { kind: 'pan'; last: Point }
     | { kind: 'hold' } // showing the original
     | { kind: 'paint' } // the mask painter has it
-    | { kind: 'pinch'; start: View; from: Spread }
+    | { kind: 'pinch'; last: Spread } // the fingers at the last move
     | { kind: 'spent' }; // fingers still down after a pinch: ignored until all lift
   let gesture: Gesture | null = null;
   /** Fingers (or the mouse) down on the stage, in stage pixels. */
@@ -132,12 +132,23 @@
   function down(e: PointerEvent) {
     if (!g || !shown || (e.target as HTMLElement).closest('button')) return;
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+    // The first finger of a new touch (or the mouse): no other pointer can
+    // be down, so any still listed lost their lift on the way (a lift
+    // outside the page, a browser gesture). Left in, a stale finger would
+    // turn every later touch into a pinch against it. (Found and fixed in
+    // photoRx 0.10.0, whose stage is this one.)
+    if (e.isPrimary && points.size) {
+      stopOne();
+      points.clear();
+      gesture = null;
+      panning = false;
+    }
     box.setPointerCapture(e.pointerId);
     const p = onStage(e);
     points.set(e.pointerId, p);
     if (points.size === 2) {
       stopOne();
-      gesture = { kind: 'pinch', start: app.view, from: twoFingers() };
+      gesture = { kind: 'pinch', last: twoFingers() };
       return;
     }
     if (points.size > 2) return;
@@ -169,7 +180,15 @@
     if (!gesture || !g) return;
     switch (gesture.kind) {
       case 'pinch':
-        if (points.size >= 2) app.setView(pinch(gesture.start, gesture.from, twoFingers(), g));
+        // Step by step from the last move, not from where the pinch began:
+        // past the zoom's limits a pinch reverses at once instead of
+        // waiting for the fingers to come back, and a stage resized
+        // meanwhile cannot make the picture jump.
+        if (points.size >= 2) {
+          const now = twoFingers();
+          app.setView(pinch(app.view, gesture.last, now, g));
+          gesture = { kind: 'pinch', last: now };
+        }
         break;
       case 'paint':
         painter?.move(e);
@@ -207,7 +226,9 @@
     } else if (was?.kind === 'pinch') {
       gesture = { kind: 'spent' }; // one finger left: wait for it to lift
     }
-    const cancelled = e.type === 'pointercancel';
+    // Cancelled by the browser, or the capture lost with the finger still
+    // down: no tap, and a stroke is dropped.
+    const cancelled = e.type !== 'pointerup';
     if (was?.kind === 'paint') {
       if (cancelled) painter?.cancel();
       else painter?.up(e);
@@ -269,6 +290,7 @@
   onpointermove={move}
   onpointerup={up}
   onpointercancel={up}
+  onlostpointercapture={up}
   onpointerleave={() => painter?.leave()}
   oncontextmenu={(e) => e.preventDefault()}
   role="presentation"

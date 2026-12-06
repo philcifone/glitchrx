@@ -18,6 +18,7 @@
   import ParamField from './ParamField.svelte';
   import LevelsField from './LevelsField.svelte';
   import BlendSection from './BlendSection.svelte';
+  import Toolbox from './Toolbox.svelte';
   import PullSection from './PullSection.svelte';
   import MaskToggle from './MaskToggle.svelte';
   import MoreInfo from './MoreInfo.svelte';
@@ -59,6 +60,17 @@
   const stepEncoding = $derived(step.params[ENCODING_KEY] ?? '');
   const stepChannels = $derived(step.params[CHANNELS_KEY] ?? '');
   const opacity = $derived(app.opacity(step));
+  /** Something in the Toolbox differs from a new jam's (which has no
+   *  params of its own): an encoding or channels of its own, placement off
+   *  its defaults, an opacity under 100% or a mask. The seed does not
+   *  count: every jam has its own. */
+  const toolboxSet = $derived(
+    opacity < 1 ||
+      !!step.mask ||
+      !!stepEncoding ||
+      !!stepChannels ||
+      (!drawn && placement.some((p) => step.params[p.name] !== undefined && step.params[p.name] !== p.default)),
+  );
   // Open when first added. Collapsing is per card and not part of history;
   // the app keeps it, so it survives the cards being rebuilt (Edit mode).
   const open = $derived(!app.collapsed[step.uid]);
@@ -104,14 +116,13 @@
     <div class="body">
       {#if info}
         <section class="group">
-          <!-- Inside the card, not on its header, where it was easy to bump. -->
-          {#if own.length}<div class="shake-row">
-            <h3 class="section-label">Settings</h3>
-            {#if shakes(info) && !drawn}
-              <button class="plain" onclick={() => app.shake(step.uid)} title="Random settings for this jam (placement stays)" aria-label="Shake settings">
-                <Shuffle size={16} strokeWidth={1.75} /> Shake
-              </button>
-            {/if}
+          <!-- Inside the card, not on its header, where it was easy to bump.
+               No "Settings" heading (Phil, 2026-12-05, in photoRx: "it's
+               obvious what these are"); Shake sits alone at the right. -->
+          {#if own.length && shakes(info) && !drawn}<div class="shake-row">
+            <button class="plain" onclick={() => app.shake(step.uid)} title="Random settings for this jam (placement stays)" aria-label="Shake settings">
+              <Shuffle size={16} strokeWidth={1.75} /> Shake
+            </button>
           </div>{/if}
           {#each fields as spec (spec.name)}
             <ParamField uid={step.uid} {spec} value={step.params[spec.name]} />
@@ -128,6 +139,14 @@
             {#if samples && !info.audacity.startsWith('none')}<span class="from">In Audacity: {info.audacity}.</span>{/if}
           </MoreInfo>
         </section>
+        {#if drawn}
+        <!-- A pull's strokes are the jam itself, drawn on the stage: they
+             stay out of the Toolbox, as its settings do. -->
+        <PullSection {step} />
+        {/if}
+        <!-- How and where the jam applies, folded away (Phil, 2026-12-06):
+             encoding and channels, placement, then blend. -->
+        <Toolbox uid={step.uid} set={toolboxSet} held={app.masking === step.uid}>
         {#if samples}
         <div class="sample">
           <label>
@@ -159,9 +178,7 @@
         <!-- Invert in a color mode (D-84): say why the pickers went away. -->
         <p class="dim pixels-note">Color modes work on whole pixels: Encoding doesn't apply.</p>
         {/if}
-        {#if drawn}
-        <PullSection {step} />
-        {:else}
+        {#if !drawn}
         <section class="group" aria-label="Placement">
           <h3 class="section-label">Placement</h3>
           <!-- Off: the step covers its whole region. On: it lands in seeded
@@ -203,6 +220,7 @@
         </section>
         {/if}
         <BlendSection {step} />
+        </Toolbox>
       {:else}
         <p class="err">Unknown effect `{step.effect}`.</p>
       {/if}
@@ -243,7 +261,7 @@
   .shake-row {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    justify-content: flex-end;
     margin: -4px 0 2px;
   }
 

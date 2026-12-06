@@ -38,7 +38,7 @@ rayon = "1.12"
 # Raw photos (0.7.0, D-98): photoRx's shared crate, which decodes RAF, CR2
 # and DNG through rawler and develops them at 16 bits, and writes DNG.
 # Pinned at a photoRx tag: a raw's look is part of what a setlist makes.
-rx-raw = { git = "https://github.com/philcifone/photorx.git", tag = "v0.7.0" }
+rx-raw = { git = "https://github.com/philcifone/photorx.git", tag = "v0.10.0" }
 # ICC profiles to sRGB, for a linear DNG (it holds sRGB). photoRx's choice too.
 moxcms = "0.8"
 tempfile = "3"

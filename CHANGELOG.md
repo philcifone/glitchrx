@@ -8,6 +8,46 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Changed
+
+- Raw photos are developed by photoRx 0.10.0's rx-raw. A setlist's raw
+  settings may now hold everything photoRx 0.10.0 sets (white and black
+  points, a tone curve, rebuilt highlights, noise reduction, sharpen,
+  dehaze, vibrance and saturation); glitchRx develops the raw that way and
+  the status bar names them. glitchRx still has no raw controls of its
+  own.
+- Raw settings are written the way photoRx 0.10.0 writes them, where
+  Highlights runs from -100 to 100 with minus for recovery. Setlists from
+  glitchRx 0.7.0 and photoRx 0.7.0 to 0.9.0 open with the sign of their
+  Highlights changed and look exactly as before. glitchRx 0.7.0 cannot
+  open a setlist saved this way that holds raw settings, and says so.
+- Jam cards are shorter: no Settings heading over a jam's settings (Shake
+  sits alone at the right), and a jam's encoding and channels, placement,
+  opacity and mask fold away under Toolbox at the foot of the card,
+  closed until you open it. It opens by itself while you edit the mask,
+  and its heading turns green when anything in it differs from a new
+  jam's. The card's header still shows the jam's own encoding, a mask's
+  badge and an opacity under 100%. The fold comes from photoRx 0.10.0's
+  cards (which are glitchRx's own), where it holds opacity and mask.
+
+### Fixed
+
+- Pinch zoom on phones no longer jumps around or refuses to zoom out: a
+  finger whose lift was missed no longer turns every later touch into a
+  pinch, and past the zoom's limits a pinch reverses at once. Found and
+  fixed in photoRx, which shares the stage's gestures.
+- The sharp, full-resolution view when zoomed in no longer stays hidden,
+  leaving the picture soft, after a change that ends where it began, such
+  as a slider let go on its old value. Found and fixed in photoRx, which
+  shares this code.
+
+### For code using glitchrx-core
+
+- `raw::Develop` is rx-raw 0.10.0's, with more fields; build it with
+  `..Develop::default()`. `raw::as_shot()` is version 2. New
+  `raw::read`, which checks a table and then keeps it (upgraded, or none
+  when as shot).
+
 ## [0.7.0] - 2026-12-05
 
 ### Added

@@ -274,15 +274,25 @@ fn setlists_keep_a_raws_settings() {
     assert!(text.contains("[develop]"), "{text}");
     let back = Recipe::from_toml(&text).unwrap();
     assert_eq!(back.develop, r.develop);
-    // photoRx's text reads as written there, an as-shot table as none.
+    // A version 1 table (photoRx 0.7.0 to 0.9.0) reads as version 2, its
+    // Highlights' sign changed; an as-shot table as none.
     let head = "format = \"glitchrx-setlist\"\nversion = 11\ndepth = 16\n";
     let photorx = format!("{head}\n[develop]\nversion = 1\nexposure = 0.7\nhighlights = 60.0\n");
     let d = Recipe::from_toml(&photorx).unwrap().develop.unwrap();
-    assert_eq!((d.exposure, d.highlights), (0.7, 60.0));
+    assert_eq!((d.version, d.exposure, d.highlights), (2, 0.7, -60.0));
     let empty = format!("{head}\n[develop]\nversion = 1\n");
     assert_eq!(Recipe::from_toml(&empty).unwrap().develop, None);
+    // photoRx 0.10.0's new keys read, and are written back as they were.
+    let new = format!(
+        "{head}\n[develop]\nversion = 2\nwhites = 10.0\ncurve = \"0:0/64:52/192:204/255:255\"\n\
+         rebuild_highlights = true\nnoise = 30.0\ndehaze = 40.0\nvibrance = 30.0\nsharpen = 40.0\n"
+    );
+    let r = Recipe::from_toml(&new).unwrap();
+    let d = r.develop.unwrap();
+    assert!(d.rebuild_highlights && d.curve.is_some() && d.sharpen == 40.0);
+    assert_eq!(Recipe::from_toml(&r.to_toml()).unwrap().develop, r.develop);
     // Out of range, a newer developing, or an unknown field: refused.
-    for bad in ["exposure = 9", "version = 7", "sharpness = 2"] {
+    for bad in ["exposure = 9", "version = 7", "sharpness = 2", "noise = -5"] {
         let text = format!("{head}\n[develop]\n{bad}\n");
         assert!(Recipe::from_toml(&text).is_err(), "{bad}");
     }

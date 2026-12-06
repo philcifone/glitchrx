@@ -185,7 +185,7 @@ impl RecipeDto {
             crop: self.crop,
             crop_result: self.crop_result,
             depth: self.depth,
-            develop: self.develop.and_then(raw::kept),
+            develop: raw::read(self.develop)?,
             steps,
             ..Recipe::default()
         };
