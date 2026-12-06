@@ -1892,24 +1892,43 @@ export class App {
     if (this.comparing) void this.loadOriginalCrop();
     const recipe = this.dto();
     const key = JSON.stringify([doc.id, t, recipe]);
-    if (key === this.cropKey) return;
+    if (key === this.cropKey) {
+      // The same picture was asked for already: a change that ended where
+      // it began (a slider let go on its old value, a switch flipped
+      // back). A new revision still came, and the stage hides a crop older
+      // than the picture, so the one on screen is marked current again;
+      // one still on its way is marked when it lands (runCrop). Before,
+      // the view stayed soft until the next real change. (Found and fixed
+      // in photoRx 0.10.0, whose copy of this code had the same bug.)
+      if (this.crop && this.shownCropKey === key && this.crop.rev < this.revision) {
+        this.crop = { ...this.crop, rev: this.revision };
+      }
+      return;
+    }
     this.cropKey = key;
     const rev = this.revision;
     this.busy = true;
-    this.cropQueue.request(() => this.runCrop(doc, recipe, t, rev));
+    this.cropQueue.request(() => this.runCrop(doc, recipe, t, rev, key));
   }
+
+  /** The request the sharp crop on screen answers (see requestCrop). */
+  private shownCropKey = '';
 
   private async runCrop(
     doc: DocInfo,
     recipe: RecipeDto,
     t: { crop: Rect; w: number; h: number },
     rev: number,
+    key: string,
   ): Promise<void> {
     try {
       const res = await api.preview(doc.id, recipe, t.w, t.h, true, t.crop);
       if (!res?.crop || this.doc?.id !== doc.id) return;
       const url = URL.createObjectURL(res.blob);
       await preload(url);
+      // The recipe is still exactly what this crop shows (changes since,
+      // if any, came back to it): it stands for the newest revision.
+      if (JSON.stringify(this.dto()) === JSON.stringify(recipe)) rev = Math.max(rev, this.revision);
       // Zoomed out meanwhile, or a newer change is already on screen.
       if (!this.zoomed || rev < this.imageRevision || this.doc?.id !== doc.id) {
         URL.revokeObjectURL(url);
@@ -1917,6 +1936,7 @@ export class App {
       }
       const size = this.canvasSize;
       if (!size) return;
+      this.shownCropKey = key;
       this.setPatch('crop', { url, rect: fractions(res.crop, size), rev });
       this.renderMs = res.ms;
       this.heavy = null;
