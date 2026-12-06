@@ -65,6 +65,76 @@ the file, the README inside it; then registration (IANA,
 shared-mime-info, `file`, PRONOM). Phil wants to be walked through each
 step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and-registration).
 
+## With photoRx 0.12.0: releases that deploy themselves
+
+Planned in photoRx's roadmap (its 0.12.0, Phil, 2026-12-05: "I want it to
+automatically deploy after I tag and push"), for both apps. Pushing a tag
+(`vX.Y.Z`) runs the gate, and when it passes, three things update with no
+one at a keyboard: personal prod (today `git pull --ff-only && just
+build-all && systemctl restart glitchrx`, `docs/hosting.md` section 8.5),
+the site (today `just site-deploy`), and **the beta server** (today a
+checkout of the tag, section 10.8). photoRx writes the brief, with an
+options round: GitHub Actions with a self-hosted runner on the LAN, a
+timer on each server that watches for new tags and deploys itself, or
+Actions building release binaries the servers fetch. Each deploy keeps
+the build before it to roll back to, and a failed build leaves the old
+one running. Nothing here is built in glitchRx before that brief.
+
+**What the beta server needs, so a deploy can never touch a tester's
+data.** Today everything there is the `glitch` user's: the clone and
+its builds in `~/glitchrx`, the token and settings in
+`~/.config/glitchrx`, and the tester's photos in `~/media` (the ZFS
+dataset). A deploy run as `glitch` could therefore delete or overwrite
+the tester's files through a single bug (a `git clean -fdx` or an `rm`
+in the wrong folder). So, before beta deploys itself:
+
+- **A deploy user of its own** (say `deploy`), owning the code and the
+  builds in `/opt/glitchrx` (one folder per release, `current` a symlink
+  to the running one), with no write access to `~glitch/media` and no
+  read access to `~glitch/.config/glitchrx` (the token). The unit's
+  `ExecStart` points at `/opt/glitchrx/current/glitchrx`; the service
+  still runs as `glitch`, which `deploy` cannot become.
+- **Root for one thing only:** a sudoers (or polkit) rule that lets
+  `deploy` run `systemctl restart glitchrx` and nothing else.
+- **A tighter unit,** so even a bad build can write only where it must:
+  `ProtectSystem=strict`, `ProtectHome=read-only`, and
+  `ReadWritePaths=/home/glitch/media /home/glitch/.config/glitchrx`.
+- **Builds off the dataset.** The checkout, `target/` (several GB with
+  rawler) and Cargo's cache stay on the container's own disk, so a
+  build never fills the tester's quota. Building in the container also
+  shares its cores with the tester; release binaries fetched from
+  Actions would avoid that.
+- **Tags only, and only after prod.** Beta never follows `main`. It
+  deploys a tag once prod has run it for a while (a hold of an hour, or a
+  `hold` file that stops beta updating), so testers get what Phil has
+  already used.
+- **Not in the middle of someone's session.** A photo the tester opened
+  but has not saved lives only in the server's memory and is lost on a
+  restart (the jams survive in the browser). The deploy waits until the
+  server has been idle for some minutes (an idle time on an endpoint the
+  timer can read without the token), or runs at night. The restart
+  itself is safe: the server shuts down gracefully, and every save goes
+  through a temporary file and a rename, so a stop mid-save never leaves
+  half a file.
+- **A snapshot first,** from the host: `zfs snapshot
+  tank/beta-glitchrx@pre-vX.Y.Z` before each deploy, so whatever goes
+  wrong, the tester's files come back. `refquota` does not count
+  snapshots, so they do not eat the tester's space. This needs a hook on
+  the host, since the container cannot snapshot its own dataset.
+- **No runner in the beta container.** A self-hosted Actions runner runs
+  whatever a workflow says, with the runner's rights; in the tester's
+  container it would be one push away from their files. If Actions is
+  chosen, the runner lives elsewhere and beta pulls (a timer, outbound to
+  GitHub only, which its firewall already allows), so nothing on GitHub
+  holds a key to it.
+- **A check after the restart:** the server answers 401 without a token
+  (as the LAN server is checked), or the symlink goes back to the build
+  before.
+- **Rolling back across a format change.** A newer glitchRx always
+  opens what an older one saved, not the other way round: a project
+  saved after an upgrade may be refused by the build rolled back to. The
+  rollback note should say so.
+
 ## Later, in no set order
 
 - **The name tab's menu** (from 0.4.2, Phil, 2026-12-01: "I don't think we
