@@ -41,7 +41,7 @@ unchanged. Projects remove the location (D-63; photoRx changed its own
 rule, glitchRx keeps its). Memory well under prod's `MemoryMax=3G`.
 photoRx's code untouched.
 
-**Out of scope.** Opening `.phrx` projects (a later release). Cameras
+**Out of scope.** Opening `.phrx` projects: never, since each app opens only its own files (photoRx D-65). Cameras
 beyond what rawler reads (CR3, NEF and ARW may just work; not promised).
 Lens correction, noise reduction, camera profiles, film-simulation
 look-alikes. Editing the mosaic itself (a glitch on the sensor data:
@@ -242,7 +242,7 @@ reuses photoRx's labels. The tag's look and wording are yours.
 - Glitching the sensor data itself, before demosaicing: a new kind of
   databending only raws allow. Needs its own brief and a look at
   rx-raw's API (the mosaic is not exposed today).
-- Opening `.phrx` projects (photoRx's own steps).
+- Opening `.phrx` projects (photoRx's own steps): dropped, each app opens only its own files (photoRx D-65).
 
 ## The note to photoRx (filled in at release)
 

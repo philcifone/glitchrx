@@ -10,11 +10,12 @@ earlier version always open in a later one.
 
 ### Changed
 
-- Raw photos are developed by photoRx 0.10.0's rx-raw. Setlists and
-  projects from photoRx 0.10.0 open with all of its new raw settings
-  (white and black points, a tone curve, rebuilt highlights, noise
-  reduction, sharpen, dehaze, vibrance and saturation), and the status bar
-  names them. glitchRx still has no raw controls of its own.
+- Raw photos are developed by photoRx 0.10.0's rx-raw. A setlist's raw
+  settings may now hold everything photoRx 0.10.0 sets (white and black
+  points, a tone curve, rebuilt highlights, noise reduction, sharpen,
+  dehaze, vibrance and saturation); glitchRx develops the raw that way and
+  the status bar names them. glitchRx still has no raw controls of its
+  own.
 - Raw settings are written the way photoRx 0.10.0 writes them, where
   Highlights runs from -100 to 100 with minus for recovery. Setlists from
   glitchRx 0.7.0 and photoRx 0.7.0 to 0.9.0 open with the sign of their
