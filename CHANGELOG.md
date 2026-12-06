@@ -22,11 +22,13 @@ earlier version always open in a later one.
   Highlights changed and look exactly as before. glitchRx 0.7.0 cannot
   open a setlist saved this way that holds raw settings, and says so.
 - Jam cards are shorter: no Settings heading over a jam's settings (Shake
-  sits alone at the right), and the opacity and mask fold away under
-  Toolbox, closed until you open it. It opens by itself while you edit
-  the mask, and its heading turns green when the opacity or a mask is
-  set. The card's header still shows a mask's badge and an opacity under
-  100%. These are photoRx 0.10.0's cards, which are glitchRx's own.
+  sits alone at the right), and a jam's encoding and channels, placement,
+  opacity and mask fold away under Toolbox at the foot of the card,
+  closed until you open it. It opens by itself while you edit the mask,
+  and its heading turns green when anything in it differs from a new
+  jam's. The card's header still shows the jam's own encoding, a mask's
+  badge and an opacity under 100%. The fold comes from photoRx 0.10.0's
+  cards (which are glitchRx's own), where it holds opacity and mask.
 
 ### Fixed
 

@@ -17,7 +17,7 @@ Try **Audio**, then **echo**. A card for the jam appears, and the picture update
 
 ## 3. Try an encoding
 
-Above the jams, the **Encoding** card decides how the photo's bytes are read as sound. It changes the look more than any slider. Start with `u8` (clean ghosts), then try `s16le` (rainbow grain) and `ulaw` (neon blocks). Any jam can use its own encoding too.
+Above the jams, the **Encoding** card decides how the photo's bytes are read as sound. It changes the look more than any slider. Start with `u8` (clean ghosts), then try `s16le` (rainbow grain) and `ulaw` (neon blocks). Any jam can use its own encoding too: open the **Toolbox** at the foot of its card.
 
 ## 4. Stack more jams
 
@@ -27,7 +27,7 @@ Add a second effect, say **pixelsort** from Pixel. Jams run top to bottom, so or
 
 ## 5. Keep it to one part of the picture
 
-Every jam has an **opacity**, and can have a **mask** that limits where it shows: paint it with a brush, or build it from gradients, circles, rectangles, pen paths and brightness ranges. The red overlay shows the mask while you work on it; the check ends editing.
+Every jam has an **opacity**, and can have a **mask** that limits where it shows, both in its card's **Toolbox** with the jam's encoding and placement: paint it with a brush, or build it from gradients, circles, rectangles, pen paths and brightness ranges. The red overlay shows the mask while you work on it; the check ends editing.
 
 ## 6. Export
 
