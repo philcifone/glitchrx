@@ -8,6 +8,8 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-12-06
+
 ### Changed
 
 - Raw photos are developed by photoRx 0.10.0's rx-raw. A setlist's raw
@@ -432,7 +434,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/philcifone/glitchrx/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/philcifone/glitchrx/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/philcifone/glitchrx/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/philcifone/glitchrx/compare/v0.4.2...v0.5.0

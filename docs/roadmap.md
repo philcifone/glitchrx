@@ -14,7 +14,8 @@ Released: 0.1.0 to 0.7.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
-photoRx's rx-raw. The speed work of 0.4.2 is written up in
+photoRx's rx-raw. 0.7.1 (2026-12-06): photoRx 0.10.0's rx-raw and its
+fixes, and the jam card's folding Toolbox. The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. It
 runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 2026-11-29 the repository is public on GitHub, the site is live at
