@@ -1,0 +1,9 @@
+# The Rust this project is built and checked with, here and in CI, so a
+# newer clippy's lints arrive when we choose (Phil, 2026-12-07; CI's Arch
+# Rust 1.100 failed the gate that 1.91 passed). Move it with a commit of
+# its own that fixes what the new lints say. The AUR package builds with
+# the builder's stable Rust instead (RUSTUP_TOOLCHAIN in the PKGBUILD).
+[toolchain]
+channel = "1.91.0"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
