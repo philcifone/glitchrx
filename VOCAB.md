@@ -122,6 +122,9 @@ Background, mostly from the archived JPEG byte engine (`archive/jpeg-bytes`). JP
 - **Sheen.** The slow band of light across a thumbnail still being made.
 - **Debounce vs minimum display time.** Waiting before showing a signal (200 ms) keeps quick work from flickering it; holding it once shown (400 ms) keeps it from blinking. Both together are what makes a loading signal feel calm.
 - **Opening page (desktop).** The page bundled inside the desktop app that the window shows at once, while the server starts: glitchRx's icon assembling from its strips.
+- **Place (folder picker).** A folder tree the picker may open: the server user's home, or one listed as `browse` in config.toml (D-101). Phil's "allowed folders".
+- **Desktop key.** A second secret the desktop app makes each launch; its own window holds it as a cookie, so the server can tell the person at the computer from a phone that has only the token.
+- **Session cookie vs persistent cookie.** A cookie without `Max-Age` or `Expires` lives until the browser (here, the app) closes; the token's cookie has a year's `Max-Age` and survives restarts.
 - **Toolbox (on a jam card).** The folding section at the foot of a jam card that holds how and where the jam applies: its encoding and channels, its placement (bands, region, hits, length, seed) and its blend (opacity and mask). The fold came from photoRx 0.10.0's cards, where it holds only opacity and mask. Closed unless opened, open while its mask is edited, its heading green when anything inside differs from a new jam's (the seed aside). A pull's strokes stay outside it.
 - **Opacity.** How much of a jam's result is blended over the picture it received, 0 to 1. A jam key like `encoding`, so `--echo opacity=0.5` works on the CLI. With a mask, the two multiply.
 - **Strength slider (deferred).** A single 0-100 control per effect that would drive several of its parameters at once. Waiting for the tuning pass; opacity covers the simple case.

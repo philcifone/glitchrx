@@ -70,6 +70,15 @@ impl Dialogs for NativeDialogs {
             .into_path()
             .ok()
     }
+
+    fn pick_folder(&self, title: &str, dir: Option<&Path>) -> Option<PathBuf> {
+        self.builder(dir)
+            .set_title(title)
+            .set_can_create_directories(true)
+            .blocking_pick_folder()?
+            .into_path()
+            .ok()
+    }
 }
 
 /// The home folder, for the in-app browser (the "server's folders" tab).
@@ -91,9 +100,14 @@ const OPENING_WAIT_AT_MOST: Duration = Duration::from_secs(3);
 #[derive(Default)]
 struct Opening(Mutex<Option<Instant>>);
 
-/// The server, listening on `127.0.0.1` at a free port: its address with
-/// the token, which sets the cookie and redirects to the clean URL.
-fn start_server(app: &AppHandle, token: &str, launch: Option<PathBuf>) -> Result<String, String> {
+/// The server, listening on `127.0.0.1` at a free port: its address.
+/// `key` is the window's own secret (D-101; see `AppState::with_desktop`).
+fn start_server(
+    app: &AppHandle,
+    token: &str,
+    key: &str,
+    launch: Option<PathBuf>,
+) -> Result<String, String> {
     // Bound before the window leaves the opening page: the socket listens
     // from here on, so the first page load queues instead of failing.
     let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
@@ -106,7 +120,20 @@ fn start_server(app: &AppHandle, token: &str, launch: Option<PathBuf>) -> Result
         .map_err(|e| format!("no local address: {e}"))?
         .port();
     let dialogs = Arc::new(NativeDialogs(app.clone()));
-    let mut state = AppState::new(home(), Some(token.to_owned())).with_dialogs(dialogs);
+    let mut state =
+        AppState::new(None, Some(token.to_owned())).with_desktop(dialogs, key.to_owned());
+    // The same settings as `glitchrx serve` (library, export folder, and
+    // the folders other devices may browse, D-101), so both see them. Open
+    // browses home until a library is chosen.
+    if let (Some(file), Some(home)) = (
+        glitchrx_serve::settings::default_file(),
+        glitchrx_serve::settings::home_dir(),
+    ) {
+        let store = glitchrx_serve::settings::SettingsStore::open(file, &home)
+            .map_err(|e| format!("cannot read the settings: {e}"))?;
+        state = state.with_settings(store);
+    }
+    state = state.with_default_root(home());
     if let Some(path) = launch {
         state = state.with_launch_file(path);
     }
@@ -214,6 +241,9 @@ fn main() {
     // Other users on this machine can reach 127.0.0.1 too; the token keeps
     // them out. A new one each launch, so nothing to store or leak.
     let token = random_hex(16);
+    // The window's own key (D-101): with it, the server knows a request
+    // comes from this window rather than a page with only the token.
+    let key = random_hex(16);
     // The file to open, if the app was started with one.
     let launch = std::env::args_os()
         .nth(1)
@@ -225,11 +255,12 @@ fn main() {
         .manage(Opening::default())
         .setup(move |app| {
             let handle = app.handle().clone();
-            let started = start_server(&handle, &token, launch.clone());
+            let started = start_server(&handle, &token, &key, launch.clone());
             // The window first, at once: everything after happens in it.
             open_window(&handle, started.as_ref().ok().cloned())?;
             let opened = Instant::now();
             let token = token.clone();
+            let key = key.clone();
             // Off the UI thread, which the waits would freeze.
             std::thread::spawn(move || {
                 // Let the icon assemble: from when the page showed, or, if
@@ -247,7 +278,9 @@ fn main() {
                 };
                 let since = shown.unwrap_or(opened);
                 std::thread::sleep(OPENING_AT_LEAST.saturating_sub(since.elapsed()));
-                let url = format!("{origin}/?token={token}");
+                // `?token=` sets the cookie, `&desktop=` the window's key,
+                // and the server redirects to the clean URL.
+                let url = format!("{origin}/?token={token}&desktop={key}");
                 // Debug builds say where, so the same session can be
                 // opened in a browser with its developer tools.
                 if cfg!(debug_assertions) {

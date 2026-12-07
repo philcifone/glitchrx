@@ -96,7 +96,8 @@ export interface EncodingInfo {
 }
 
 export interface ServerConfig {
-  /** Running in the desktop app: native Open and Save dialogs. */
+  /** This page is the desktop app's own window: native Open, Save and
+   *  folder dialogs (D-101). */
   desktop: boolean;
   /** Saved presets are available on this server. */
   presets: boolean;
@@ -383,11 +384,20 @@ export interface FolderSettings {
   export: string | null;
   /** Set when --root decides what Open browses (its path, for display). */
   fixed_root?: string | null;
+  /** The desktop app's window only: folders beyond home other devices may
+   *  browse, in full (D-101). */
+  browse?: string[];
 }
 
-/** Folders inside a folder under home, for the folder picker. */
+/** Folders inside a folder in a place (home, or one in config's `browse`,
+ *  D-101), for the folder picker. Paths are relative to home ('' is home
+ *  itself), or in full in another place. */
 export interface FolderListing {
   path: string;
   parent: string | null;
+  /** The top of the place this folder is in ('' for home). */
+  root: string;
   dirs: { name: string; path: string }[];
+  /** Every place the picker may open, home first. */
+  places: { name: string; path: string }[];
 }

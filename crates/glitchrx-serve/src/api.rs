@@ -13,7 +13,7 @@ use axum::extract::{DefaultBodyLimit, Path, Query, Request, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{get, post};
+use axum::routing::{get, post, put};
 use axum::{Json, Router};
 use glitchrx_core::codec;
 use glitchrx_core::io::{
@@ -45,6 +45,8 @@ const MAX_DOCS: usize = 4;
 const MAX_STASH: usize = 4 << 20;
 /// Name of the cookie that carries the access token.
 const TOKEN_COOKIE: &str = "glitchrx_token";
+/// The desktop app's own window carries its key in this cookie (D-101).
+const DESKTOP_COOKIE: &str = "glitchrx_desktop";
 
 /// Shared server state.
 pub struct AppState {
@@ -65,6 +67,12 @@ pub struct AppState {
     pub preview_budget: Duration,
     /// Native file dialogs, when running inside the desktop app.
     pub dialogs: Option<Arc<dyn Dialogs>>,
+    /// The desktop app's own secret (D-101, from photoRx's D-76), new each
+    /// launch. Its window holds it as a cookie; a request with it comes
+    /// from the person at this computer, who may use the system dialogs,
+    /// choose any folder and change the folders other devices may browse.
+    /// A phone or browser with only the token may not.
+    desktop_key: Option<String>,
     /// Saved presets; off unless a directory is given (tests never touch
     /// the user's real one).
     pub presets: Option<Presets>,
@@ -87,6 +95,7 @@ impl AppState {
             token,
             preview_budget: PREVIEW_BUDGET,
             dialogs: None,
+            desktop_key: None,
             presets: None,
             launch: std::sync::Mutex::new(None),
             downloads: Downloads::default(),
@@ -126,10 +135,30 @@ impl AppState {
         *self.root.write().unwrap_or_else(|e| e.into_inner()) = root;
     }
 
-    /// Enable the native Open and Save dialogs (the desktop app).
-    pub fn with_dialogs(mut self, dialogs: Arc<dyn Dialogs>) -> AppState {
+    /// The desktop app: the system's dialogs, for its own window only,
+    /// which proves itself with `key` (see `desktop_key`). The window gets
+    /// the key as a cookie by opening `/?token=...&desktop=KEY` once.
+    pub fn with_desktop(mut self, dialogs: Arc<dyn Dialogs>, key: String) -> AppState {
         self.dialogs = Some(dialogs);
+        self.desktop_key = Some(key);
         self
+    }
+
+    /// Without a fixed root or a library chosen, Open browses `dir` (the
+    /// desktop app's home) until Settings chooses one.
+    pub fn with_default_root(self, dir: Option<PathBuf>) -> AppState {
+        if self.current_root().is_none() {
+            self.set_root(dir);
+        }
+        self
+    }
+
+    /// Does this request come from the desktop app's own window (D-101)?
+    pub fn from_app(&self, headers: &HeaderMap) -> bool {
+        match (&self.desktop_key, cookie(headers, DESKTOP_COOKIE)) {
+            (Some(key), Some(sent)) => same_secret(&sent, key),
+            _ => false,
+        }
     }
 }
 
@@ -162,6 +191,8 @@ pub fn router(state: AppState) -> Router {
         .route("/folders", get(folders).post(new_folder))
         .route("/desktop/open", post(desktop_open))
         .route("/desktop/launch", post(desktop_launch))
+        .route("/desktop/folder", post(desktop_folder))
+        .route("/places", put(put_places))
         .route("/presets", get(list_presets))
         .route(
             "/presets/{name}",
@@ -389,22 +420,31 @@ pub(crate) fn same_secret(a: &str, b: &str) -> bool {
 }
 
 fn cookie_token(headers: &HeaderMap) -> Option<String> {
+    cookie(headers, TOKEN_COOKIE)
+}
+
+/// The value of the cookie called `name`.
+fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
     headers
         .get_all(header::COOKIE)
         .iter()
         .filter_map(|v| v.to_str().ok())
         .flat_map(|v| v.split(';'))
         .filter_map(|kv| kv.trim().split_once('='))
-        .find(|(k, _)| *k == TOKEN_COOKIE)
+        .find(|(k, _)| *k == name)
         .map(|(_, v)| v.to_string())
 }
 
 fn query_token(req: &Request) -> Option<String> {
+    query_value(req, "token")
+}
+
+fn query_value(req: &Request, name: &str) -> Option<String> {
     req.uri()
         .query()?
         .split('&')
         .filter_map(|kv| kv.split_once('='))
-        .find(|(k, _)| *k == "token")
+        .find(|(k, _)| *k == name)
         .map(|(_, v)| v.to_string())
 }
 
@@ -528,6 +568,16 @@ async fn check_token(st: &Shared, req: Request, next: Next) -> Response {
                 if let Ok(v) = HeaderValue::from_str(&cookie) {
                     res.headers_mut().insert(header::SET_COOKIE, v);
                 }
+                // The desktop app's window also takes its key (D-101): a
+                // session cookie, gone when the app closes.
+                if let (Some(key), Some(sent)) = (&st.desktop_key, query_value(&req, "desktop"))
+                    && same_secret(&sent, key)
+                    && let Ok(v) = HeaderValue::from_str(&format!(
+                        "{DESKTOP_COOKIE}={key}; Path=/; HttpOnly; SameSite=Strict"
+                    ))
+                {
+                    res.headers_mut().append(header::SET_COOKIE, v);
+                }
                 return res;
             }
             if wants_html(&req) {
@@ -565,7 +615,8 @@ struct ConfigDto {
     max_preview_side: u32,
     /// Sample encodings for the encoding pickers.
     encodings: Vec<dto::EncodingDto>,
-    /// Running inside the desktop app: native Open and Save dialogs.
+    /// This page is the desktop app's own window: native Open, Save and
+    /// folder dialogs (D-101).
     desktop: bool,
     /// Saved presets are available.
     presets: bool,
@@ -577,7 +628,7 @@ struct ConfigDto {
     build: &'static str,
 }
 
-async fn config(State(st): State<Shared>) -> Json<ConfigDto> {
+async fn config(State(st): State<Shared>, headers: HeaderMap) -> Json<ConfigDto> {
     let root = st.current_root();
     Json(ConfigDto {
         version: env!("CARGO_PKG_VERSION"),
@@ -591,7 +642,7 @@ async fn config(State(st): State<Shared>) -> Json<ConfigDto> {
         }),
         max_preview_side: render::MAX_PREVIEW_SIDE,
         encodings: dto::encodings(),
-        desktop: st.dialogs.is_some(),
+        desktop: st.dialogs.is_some() && st.from_app(&headers),
         presets: st.presets.is_some(),
         settings: st.settings.is_some(),
     })
@@ -1551,9 +1602,13 @@ async fn save_over(
 // ---------------------------------------------------------------------------
 // Desktop app: native dialogs
 
-fn dialogs(st: &AppState) -> ApiResult<Arc<dyn Dialogs>> {
+/// The system's dialogs, for the desktop app's own window only: a phone
+/// or browser using the same server (D-102's Open to other devices) must
+/// not pop dialogs up on this computer.
+fn dialogs(st: &AppState, headers: &HeaderMap) -> ApiResult<Arc<dyn Dialogs>> {
     st.dialogs
         .clone()
+        .filter(|_| st.from_app(headers))
         .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "only in the desktop app"))
 }
 
@@ -1572,8 +1627,8 @@ fn pictures_dir() -> Option<PathBuf> {
 /// Show the native Open dialog and open the chosen photo. Unlike
 /// `/docs/open`, the path is not confined to `--root`: the user picked it
 /// on their own machine.
-async fn desktop_open(State(st): State<Shared>) -> ApiResult<Response> {
-    let dialogs = dialogs(&st)?;
+async fn desktop_open(State(st): State<Shared>, headers: HeaderMap) -> ApiResult<Response> {
+    let dialogs = dialogs(&st, &headers)?;
     let st2 = st.clone();
     blocking(move || {
         let Some(path) = dialogs.pick_photo(pictures_dir().as_deref()) else {
@@ -1593,7 +1648,12 @@ async fn desktop_open(State(st): State<Shared>) -> ApiResult<Response> {
 /// The file the desktop app was started with, opened once (204 when there
 /// is none, or it was already taken). Like the native Open dialog, the path
 /// is the user's own choice on their own machine, not confined to a root.
-async fn desktop_launch(State(st): State<Shared>) -> ApiResult<Response> {
+async fn desktop_launch(State(st): State<Shared>, headers: HeaderMap) -> ApiResult<Response> {
+    // Another device (D-102) never takes the window's file: to it there
+    // is none.
+    if st.desktop_key.is_some() && !st.from_app(&headers) {
+        return Ok(cancelled());
+    }
     let Some(path) = st.launch.lock().unwrap_or_else(|e| e.into_inner()).take() else {
         return Ok(cancelled());
     };
@@ -1606,6 +1666,50 @@ async fn desktop_launch(State(st): State<Shared>) -> ApiResult<Response> {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         Ok(Json(open_doc(&st2, name, Some(path), &bytes)?).into_response())
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct FolderDialogRequest {
+    /// The dialog's title.
+    title: String,
+    /// Where it opens: the folder chosen now, as the browser has it.
+    #[serde(default)]
+    start: Option<String>,
+}
+
+#[derive(Serialize)]
+struct FolderChosen {
+    /// The folder chosen, as the browser has it (relative to home, or in
+    /// full); null when cancelled.
+    path: Option<String>,
+}
+
+/// The system's folder dialog (D-101), which goes anywhere: for the
+/// library and export folders, and the folders other devices may browse.
+async fn desktop_folder(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<FolderDialogRequest>,
+) -> ApiResult<Json<FolderChosen>> {
+    let dialogs = dialogs(&st, &headers)?;
+    let store = settings(&st)?;
+    let start = req
+        .start
+        .as_deref()
+        .and_then(|p| store.folder(p, true).ok())
+        .or_else(|| Some(store.home().to_path_buf()));
+    let st2 = st.clone();
+    blocking(move || {
+        let chosen = dialogs
+            .pick_folder(&req.title, start.as_deref())
+            .and_then(|p| p.canonicalize().ok())
+            .filter(|p| p.is_dir());
+        let store = settings(&st2)?;
+        Ok(Json(FolderChosen {
+            path: chosen.map(|p| store.wire(&p)),
+        }))
     })
     .await
 }
@@ -1626,9 +1730,10 @@ struct SavedAs {
 async fn save_as(
     State(st): State<Shared>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     Json(req): Json<ExportRequest>,
 ) -> ApiResult<Response> {
-    let dialogs = dialogs(&st)?;
+    let dialogs = dialogs(&st, &headers)?;
     let doc = find(&st, &id)?;
     let recipe = req.recipe.to_recipe()?;
     let doc = developed(&st, doc, &recipe).await?;
@@ -1712,43 +1817,108 @@ struct SettingsDto {
     /// When `--root` decides what Open browses: its name, for display.
     #[serde(default, skip_deserializing)]
     fixed_root: Option<String>,
+    /// The desktop app's window only: the folders beyond home other
+    /// devices may browse (D-101), in full.
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    browse: Option<Vec<String>>,
 }
 
-fn settings_dto(st: &AppState, store: &SettingsStore) -> SettingsDto {
+fn settings_dto(st: &AppState, store: &SettingsStore, headers: &HeaderMap) -> SettingsDto {
     let v = store.get();
     SettingsDto {
-        library: v.library.as_deref().map(|p| store.relative(p)),
-        export: v.export.as_deref().map(|p| store.relative(p)),
+        library: v.library.as_deref().map(|p| store.wire(p)),
+        export: v.export.as_deref().map(|p| store.wire(p)),
         fixed_root: st
             .root_fixed
             .then(|| st.current_root().map(|r| r.display().to_string()))
             .flatten(),
+        browse: st.from_app(headers).then(|| {
+            v.browse
+                .iter()
+                .map(|p| p.to_string_lossy().into_owned())
+                .collect()
+        }),
     }
 }
 
-async fn get_settings(State(st): State<Shared>) -> ApiResult<Json<SettingsDto>> {
-    Ok(Json(settings_dto(&st, settings(&st)?)))
+async fn get_settings(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+) -> ApiResult<Json<SettingsDto>> {
+    Ok(Json(settings_dto(&st, settings(&st)?, &headers)))
+}
+
+#[derive(Deserialize)]
+struct PlacesRequest {
+    /// In full.
+    folders: Vec<String>,
+}
+
+/// Set the folders beyond home that the folder picker may open (config's
+/// `browse`, D-101). Only from the desktop app's own window: a page with
+/// the token alone may not widen its own reach.
+async fn put_places(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<PlacesRequest>,
+) -> ApiResult<Json<SettingsDto>> {
+    if !st.from_app(&headers) {
+        return Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "only the desktop app, or config.toml on the server, can change this",
+        ));
+    }
+    let store = settings(&st)?;
+    let mut browse: Vec<PathBuf> = Vec::new();
+    for f in &req.folders {
+        let p = store
+            .folder(f, true)
+            .map_err(|_| ApiError::bad(format!("{f}: not a folder")))?;
+        // The whole disk is not a place.
+        if p.parent().is_none() {
+            return Err(ApiError::bad("not the whole disk"));
+        }
+        if !browse.contains(&p) {
+            browse.push(p);
+        }
+    }
+    store
+        .set(Settings {
+            browse,
+            ..store.get()
+        })
+        .map_err(|e| ApiError::internal(format!("could not save the settings: {e}")))?;
+    Ok(Json(settings_dto(&st, store, &headers)))
 }
 
 /// Choose the folders. Each must exist inside home; the file is written
 /// and, unless `--root` is fixed, Open browses the new library at once.
 async fn put_settings(
     State(st): State<Shared>,
+    headers: HeaderMap,
     Json(req): Json<SettingsDto>,
 ) -> ApiResult<Json<SettingsDto>> {
     let store = settings(&st)?;
-    let pick = |rel: &Option<String>| -> ApiResult<Option<PathBuf>> {
+    let anywhere = st.from_app(&headers);
+    let current = store.get();
+    // A folder already chosen may stay, even outside the places (the
+    // desktop app may have chosen it); a new one must be allowed here.
+    let pick = |rel: &Option<String>, now: &Option<PathBuf>| -> ApiResult<Option<PathBuf>> {
         rel.as_deref()
             .map(|r| {
+                if let Some(p) = now.as_ref().filter(|p| store.wire(p) == r) {
+                    return Ok(p.clone());
+                }
                 store
-                    .folder(r)
-                    .map_err(|_| ApiError::bad(format!("{r}: not a folder in your home folder")))
+                    .folder(r, anywhere)
+                    .map_err(|_| ApiError::bad(format!("{r}: not a folder this server may open")))
             })
             .transpose()
     };
     let values = Settings {
-        library: pick(&req.library)?,
-        export: pick(&req.export)?,
+        library: pick(&req.library, &current.library)?,
+        export: pick(&req.export, &current.export)?,
+        browse: current.browse.clone(),
     };
     store
         .set(values.clone())
@@ -1756,35 +1926,24 @@ async fn put_settings(
     if !st.root_fixed {
         st.set_root(values.library);
     }
-    Ok(Json(settings_dto(&st, store)))
+    Ok(Json(settings_dto(&st, store, &headers)))
 }
 
-#[derive(Serialize)]
-struct Folders {
-    /// This folder, relative to home.
-    path: String,
-    parent: Option<String>,
-    dirs: Vec<browse::Entry>,
-}
-
-/// The folders inside a folder under home, for picking the library and
-/// export folders. Folders only; hidden ones are left out.
-async fn folders(State(st): State<Shared>, Query(q): Query<PathQuery>) -> ApiResult<Json<Folders>> {
-    let home = settings(&st)?.home().to_path_buf();
-    blocking(move || {
-        let l = browse::list(&home, &q.path)?;
-        Ok(Json(Folders {
-            path: l.path,
-            parent: l.parent,
-            dirs: l.dirs,
-        }))
-    })
-    .await
+/// The folders inside a folder in a place (home, or one in config's
+/// `browse`, D-101), for picking the library and export folders. Folders
+/// only; hidden ones are left out.
+async fn folders(
+    State(st): State<Shared>,
+    Query(q): Query<PathQuery>,
+) -> ApiResult<Json<browse::FolderListing>> {
+    let places = settings(&st)?.places();
+    blocking(move || Ok(Json(places.list(&q.path)?))).await
 }
 
 #[derive(Deserialize)]
 struct NewFolderRequest {
-    /// The folder to make it in, relative to home ("" is home itself).
+    /// The folder to make it in: relative to home ("" is home itself), or
+    /// in full in another place.
     path: String,
     /// The new folder's name: one path component, not hidden.
     name: String,
@@ -1796,8 +1955,8 @@ struct NewFolderRequest {
 async fn new_folder(
     State(st): State<Shared>,
     Json(req): Json<NewFolderRequest>,
-) -> ApiResult<Json<Folders>> {
-    let home = settings(&st)?.home().to_path_buf();
+) -> ApiResult<Json<browse::FolderListing>> {
+    let places = settings(&st)?.places();
     // The same rule as a Save As file name: what was typed must already be
     // a single, plain name, so nothing is quietly changed or escaped.
     let name = req.name.trim();
@@ -1809,8 +1968,8 @@ async fn new_folder(
     let name = name.to_owned();
     blocking(move || {
         // `resolve` canonicalizes, so `..` and symlinks leading out of
-        // home are refused before anything is made.
-        let parent = browse::resolve(&home, &req.path)?;
+        // the places are refused before anything is made.
+        let parent = places.resolve(&req.path)?;
         let dir = parent.join(&name);
         std::fs::create_dir(&dir).map_err(|e| match e.kind() {
             std::io::ErrorKind::AlreadyExists => {
@@ -1818,16 +1977,15 @@ async fn new_folder(
             }
             std::io::ErrorKind::PermissionDenied => ApiError::new(
                 StatusCode::FORBIDDEN,
-                format!("no permission to make a folder in ~/{}", req.path),
+                format!(
+                    "no permission to make a folder in {}",
+                    places.shown(&parent)
+                ),
             ),
             _ => ApiError::internal(format!("cannot make {name}: {e}")),
         })?;
-        let l = browse::list(&home, &browse::relative(&home, &dir))?;
-        Ok(Json(Folders {
-            path: l.path,
-            parent: l.parent,
-            dirs: l.dirs,
-        }))
+        let wire = places.wire(&dir).ok_or(BrowseError::NotFound)?;
+        Ok(Json(places.list(&wire)?))
     })
     .await
 }
@@ -2018,21 +2176,37 @@ fn free_name(dir: &std::path::Path, name: &str, with_recipe: bool) -> PathBuf {
         .expect("an unbounded search finds a free name")
 }
 
-/// Save As into a folder under home, with a name chosen in the browser.
+/// A folder to save into, from the browser: one in a place; the export
+/// folder in Settings, wherever it is (whoever chose it could); or, from
+/// the desktop app's own window, any folder (D-101).
+fn save_folder(
+    st: &AppState,
+    store: &SettingsStore,
+    headers: &HeaderMap,
+    path: &str,
+) -> ApiResult<PathBuf> {
+    if let Some(p) = store.get().export.filter(|p| store.wire(p) == path) {
+        return Ok(p);
+    }
+    store
+        .folder(path, st.from_app(headers))
+        .map_err(|_| ApiError::bad(format!("{path}: not a folder this server may open")))
+}
+
+/// Save As into a folder in a place, with a name chosen in the browser.
 /// A taken name is asked about (D-93): the 409 offers Replace and Keep
 /// both, or Keep both alone where Replace is never allowed (see
 /// [`clash`]). The original is never written.
 async fn save_to(
     State(st): State<Shared>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     Json(req): Json<SaveToRequest>,
 ) -> ApiResult<Response> {
     let store = settings(&st)?;
-    let home = store.home().to_path_buf();
+    let places = store.places();
     let doc = find(&st, &id)?;
-    let folder = store
-        .folder(&req.folder)
-        .map_err(|_| ApiError::bad(format!("{}: not a folder in your home folder", req.folder)))?;
+    let folder = save_folder(&st, store, &headers, &req.folder)?;
     let mut export = req.export;
     let out = folder.join(file_name(&req.name, export.ext())?);
     let recipe = export.recipe.to_recipe()?;
@@ -2045,7 +2219,7 @@ async fn save_to(
         export.taken = Some(Taken::Replace);
     }
     let source = doc.source.clone().unwrap_or_default();
-    let shown = move |p: &std::path::Path| format!("~/{}", browse::relative(&home, p));
+    let shown = move |p: &std::path::Path| places.shown(p);
     // Checked before the long render.
     let dest = match destination(&source, out, &export, with_recipe) {
         Ok(d) => d,
@@ -2103,6 +2277,7 @@ struct Suggested {
 async fn suggest_name(
     State(st): State<Shared>,
     Path(id): Path<String>,
+    headers: HeaderMap,
     Json(req): Json<SuggestRequest>,
 ) -> ApiResult<Json<Suggested>> {
     let doc = find(&st, &id)?;
@@ -2118,11 +2293,7 @@ async fn suggest_name(
     // The folder it would be saved in: the one asked about, or next to
     // the original.
     let dir = match &req.folder {
-        Some(f) => Some(
-            settings(&st)?
-                .folder(f)
-                .map_err(|_| ApiError::bad(format!("{f}: not a folder in your home folder")))?,
-        ),
+        Some(f) => Some(save_folder(&st, settings(&st)?, &headers, f)?),
         None => doc
             .source
             .as_deref()

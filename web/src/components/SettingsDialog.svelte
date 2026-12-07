@@ -5,6 +5,9 @@
   // device only).
   import Check from '@lucide/svelte/icons/check';
   import Folder from '@lucide/svelte/icons/folder';
+  import X from '@lucide/svelte/icons/x';
+  import * as api from '../lib/api';
+  import { shownFolder } from '../lib/folders';
   import { app, type NewPhotoChoice } from '../lib/app.svelte';
   import { setTheme, themeChoice, type ThemeChoice } from '../lib/theme';
   import FolderPicker from './FolderPicker.svelte';
@@ -42,7 +45,23 @@
     if (picked !== null) await app.setFolder(which, picked);
   }
 
-  const shown = (p: string | null | undefined) => (p === null || p === undefined ? 'Not chosen' : `~/${p}`);
+  const shown = (p: string | null | undefined) => shownFolder(p);
+
+  // The folders beyond home other devices may browse (D-101, from
+  // photoRx's D-76): the desktop app's window only, where the system's
+  // dialog picks them.
+  async function addPlace() {
+    const list = app.folderSettings?.browse;
+    if (!list) return;
+    const f = await api.desktopFolder('A folder other devices may browse', null).catch(() => null);
+    if (f === null || list.includes(f)) return;
+    await app.setPlaces([...list, f]);
+  }
+
+  async function removePlace(f: string) {
+    const list = app.folderSettings?.browse;
+    if (list) await app.setPlaces(list.filter((x) => x !== f));
+  }
   const fs = $derived(app.folderSettings);
 </script>
 
@@ -86,7 +105,35 @@
           </button>
         </div>
       </section>
-      <p class="dim small note">Folders inside the server's home folder, kept in ~/.config/glitchrx/config.toml for every device.</p>
+      <p class="dim small note">
+        {#if app.desktop}Any folder on this computer{:else}Folders the server may open{/if}, kept in ~/.config/glitchrx/config.toml for
+        every device.
+      </p>
+
+      {#if app.desktop && fs?.browse}
+        <h3 class="section-label">Other devices</h3>
+        <section class="group">
+          <div class="row">
+            <span class="text">
+              <span>Home folder</span>
+              <span class="dim small">Always</span>
+            </span>
+          </div>
+          {#each fs.browse as f (f)}
+            <div class="row">
+              <code class="small path">{f}</code>
+              <button class="icon" onclick={() => removePlace(f)} title="Remove" aria-label={`Remove ${f}`}><X size={18} strokeWidth={1.75} /></button>
+            </div>
+          {/each}
+          <div class="row">
+            <button class="plain pick" onclick={addPlace}>Add folder</button>
+          </div>
+        </section>
+        <p class="dim small note">
+          The folders a phone or browser can open when choosing a library or an export folder. Here in the app you can
+          choose any folder; only this app (or config.toml) changes this list.
+        </p>
+      {/if}
     {/if}
 
     <h3 class="section-label">When you open another photo</h3>
@@ -164,6 +211,11 @@
     color: var(--accent);
   }
 
+  /* A long path shortens; the icon keeps its size. */
+  .pick :global(svg) {
+    flex: none;
+  }
+
   .pick span,
   .fixed {
     overflow: hidden;
@@ -174,6 +226,13 @@
 
   .small {
     font-size: 0.8rem;
+  }
+
+  .path {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    min-width: 0;
   }
 
   .note {

@@ -6,12 +6,16 @@
 //! ```toml
 //! library = "/home/phil/Pictures"
 //! export = "/home/phil/Pictures/glitched"
+//! browse = ["/srv/photos"]
 //! ```
 //!
-//! Folders are picked in the GUI with a folder browser limited to the home
-//! directory, and only folders inside it are accepted. The browser sees
-//! them as paths relative to home (`Pictures/glitched`), never absolute
-//! ones. `--root` overrides the library for that run.
+//! Folders are picked in the GUI with a folder browser limited to the
+//! **places** (D-101, from photoRx's D-76): the home directory, plus the
+//! folders in `browse`, which only whoever runs the server, or the desktop
+//! app's own window, can change. The browser sees folders under home as
+//! paths relative to it (`Pictures/glitched`), and others in full. The
+//! desktop app's own window chooses with the system's folder dialog,
+//! which goes anywhere. `--root` overrides the library for that run.
 
 use std::fs;
 use std::io::{self, Write};
@@ -20,7 +24,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use crate::browse::{self, BrowseError};
+use crate::browse::{BrowseError, Places};
 
 /// The values in the file. Unknown keys are kept out of the way (ignored),
 /// so a newer build's file still loads.
@@ -31,6 +35,9 @@ pub struct Settings {
     pub library: Option<PathBuf>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub export: Option<PathBuf>,
+    /// Folders beyond home the folder browser may open, in full (D-101).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub browse: Vec<PathBuf>,
 }
 
 /// The settings file, and the home directory folders must lie in.
@@ -55,7 +62,9 @@ pub fn home_dir() -> Option<PathBuf> {
 
 impl SettingsStore {
     /// Load `file` (missing is fine: empty settings). Folders that no
-    /// longer exist, or lie outside `home`, are dropped with a warning.
+    /// longer exist are dropped with a warning. One outside the places is
+    /// kept: only the server's own user or the desktop app's window could
+    /// have put it there.
     pub fn open(file: PathBuf, home: &Path) -> io::Result<SettingsStore> {
         let home = home.canonicalize()?;
         let mut values = match fs::read_to_string(&file) {
@@ -72,10 +81,10 @@ impl SettingsStore {
         ] {
             if let Some(p) = slot.as_ref() {
                 match p.canonicalize() {
-                    Ok(c) if c.is_dir() && c.starts_with(&home) => *slot = Some(c),
+                    Ok(c) if c.is_dir() => *slot = Some(c),
                     _ => {
                         eprintln!(
-                            "glitchrx: {}: {key} folder {} is gone or outside your home folder; ignoring it",
+                            "glitchrx: {}: {key} folder {} is gone; ignoring it",
                             file.display(),
                             p.display()
                         );
@@ -102,10 +111,23 @@ impl SettingsStore {
             .clone()
     }
 
-    /// A folder from the browser (relative to home) as a canonical path
-    /// inside home. Missing, outside or not a folder: `NotFound`.
-    pub fn folder(&self, rel: &str) -> Result<PathBuf, BrowseError> {
-        let p = browse::resolve(&self.home, rel)?;
+    /// Where the folder browser may go: home and the `browse` list, as
+    /// they are now.
+    pub fn places(&self) -> Places {
+        Places::new(Some(self.home.clone()), &self.get().browse)
+    }
+
+    /// A folder from the browser as a canonical path: inside a place, or,
+    /// from the desktop app's own window (`anywhere`), any folder given in
+    /// full. Missing, outside or not a folder: `NotFound`.
+    pub fn folder(&self, path: &str, anywhere: bool) -> Result<PathBuf, BrowseError> {
+        let p = if anywhere && path.starts_with('/') {
+            Path::new(path)
+                .canonicalize()
+                .map_err(|_| BrowseError::NotFound)?
+        } else {
+            self.places().resolve(path)?
+        };
         if p.is_dir() {
             Ok(p)
         } else {
@@ -113,9 +135,12 @@ impl SettingsStore {
         }
     }
 
-    /// A canonical path inside home as the browser sees it.
-    pub fn relative(&self, path: &Path) -> String {
-        browse::relative(&self.home, path)
+    /// A canonical folder as the browser sees it: relative to home, or in
+    /// full (also outside every place, where only the desktop app put it).
+    pub fn wire(&self, path: &Path) -> String {
+        self.places()
+            .wire(path)
+            .unwrap_or_else(|| path.to_string_lossy().into_owned())
     }
 
     /// Replace the settings and write the file (atomically: a temporary
@@ -149,35 +174,50 @@ mod tests {
         let s = SettingsStore::open(file.clone(), &home).unwrap();
         assert_eq!(s.get(), Settings::default());
 
-        let pics = s.folder("Pictures").unwrap();
+        let pics = s.folder("Pictures", false).unwrap();
         s.set(Settings {
             library: Some(pics.clone()),
-            export: Some(s.folder("Pictures/out").unwrap()),
+            export: Some(s.folder("Pictures/out", false).unwrap()),
+            browse: Vec::new(),
         })
         .unwrap();
-        assert_eq!(s.relative(&pics), "Pictures");
+        assert_eq!(s.wire(&pics), "Pictures");
         let again = SettingsStore::open(file.clone(), &home).unwrap();
         assert_eq!(again.get().library, Some(pics));
 
-        // Outside home, or not there any more: dropped on load.
+        // Not there any more: dropped on load. Outside home: kept, since
+        // only the server's user or the desktop app could put it there.
+        let elsewhere = tmp.path().join("elsewhere").canonicalize().unwrap();
         fs::write(
             &file,
             format!(
                 "library = {:?}\nexport = {:?}\nfuture = 1\n",
-                tmp.path().join("elsewhere"),
+                elsewhere,
                 home.join("gone")
             ),
         )
         .unwrap();
+        let loaded = SettingsStore::open(file.clone(), &home).unwrap().get();
         assert_eq!(
-            SettingsStore::open(file, &home).unwrap().get(),
-            Settings::default()
+            (loaded.library, loaded.export),
+            (Some(elsewhere.clone()), None)
         );
 
-        // The folder picker never leaves home.
-        assert!(s.folder("..").is_err());
-        assert!(s.folder("../elsewhere").is_err());
-        assert!(s.folder("missing").is_err());
-        assert!(s.folder("").is_ok());
+        // The folder picker never leaves home, unless the folder is listed
+        // in `browse` or chosen in the desktop app.
+        let full = elsewhere.display().to_string();
+        assert!(s.folder("..", false).is_err());
+        assert!(s.folder("../elsewhere", false).is_err());
+        assert!(s.folder(&full, false).is_err());
+        assert!(s.folder("missing", false).is_err());
+        assert!(s.folder("", false).is_ok());
+        assert_eq!(s.folder(&full, true).unwrap(), elsewhere);
+        s.set(Settings {
+            browse: vec![elsewhere.clone()],
+            ..s.get()
+        })
+        .unwrap();
+        assert_eq!(s.folder(&full, false).unwrap(), elsewhere);
+        assert_eq!(s.wire(&elsewhere), full);
     }
 }

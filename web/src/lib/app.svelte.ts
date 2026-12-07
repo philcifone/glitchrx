@@ -2417,6 +2417,16 @@ export class App {
     }
   }
 
+  /** The desktop app only: the folders beyond home other devices may
+   *  browse (D-101). */
+  async setPlaces(folders: string[]): Promise<void> {
+    try {
+      this.folderSettings = await api.setPlaces(folders);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
   async downloadRecipe(): Promise<void> {
     try {
       const text = await api.recipeToToml(this.saved());

@@ -305,10 +305,18 @@ few cores.
 
 ### 8.3 Folders
 
-The folder pickers in Settings and Save As only reach folders **inside the
-home folder of the user running the server**, and refuse symlinks that lead
-out of it. So mount both datasets inside that home, under one parent,
-rather than at `/mnt` with a symlink:
+The folder pickers in Settings and Save As reach folders **inside the home
+folder of the user running the server**, plus any listed as `browse` in
+`~/.config/glitchrx/config.toml` (after 0.7.1), and refuse symlinks that
+lead out of them:
+
+    browse = ["/mnt/photography", "/mnt/glitch"]
+
+Only whoever runs the server can change that list (or the desktop app's
+own window, under Settings, Other devices); a page with the token cannot.
+Folders listed there appear as a choice above the picker's folders. The
+older way still works too: mount both datasets inside that home, under one
+parent:
 
     /home/phil/media/photography    bind mount, read-only
     /home/phil/media/glitch         bind mount, read-write

@@ -350,6 +350,24 @@ export async function putSettings(s: FolderSettings): Promise<FolderSettings> {
   return json<FolderSettings>(res);
 }
 
+/** Desktop app only: set the folders beyond home other devices may
+ *  browse, in full (D-101). */
+export async function setPlaces(folders: string[]): Promise<FolderSettings> {
+  const res = await fetch('/api/places', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folders }),
+  });
+  return json<FolderSettings>(res);
+}
+
+/** Desktop app only: the system's folder dialog, opening at `start` (a
+ *  folder as the picker has it). The folder chosen, or null if cancelled. */
+export async function desktopFolder(title: string, start: string | null): Promise<string | null> {
+  const res = await postJson('/api/desktop/folder', { title, start });
+  return (await json<{ path: string | null }>(res)).path;
+}
+
 export const folders = async (path: string) =>
   json<FolderListing>(await fetch(`/api/folders?path=${encodeURIComponent(path)}`));
 

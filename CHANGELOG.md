@@ -37,6 +37,19 @@ earlier version always open in a later one.
   failing to open.
 - With reduced motion, every one of these stands still.
 
+### Folders beyond home
+
+- The folder picker (the library, the export folder and Save As) can open
+  folders outside the server's home folder: list them as `browse` in
+  `~/.config/glitchrx/config.toml`, and they appear as a choice above the
+  picker's folders.
+- In the desktop app, Settings chooses folders with the system's folder
+  dialog, which goes anywhere, and a new Other devices list adds or
+  removes the folders a phone or browser may open. Only the app's own
+  window can change that list, never a page with only the token.
+- The desktop app now keeps the same settings as `glitchrx serve` (the
+  library and export folders), in the same file.
+
 ### Shared with photoRx
 
 - The waiting signals above are photoRx 0.14.0's (its D-80), copied:
@@ -47,6 +60,11 @@ earlier version always open in a later one.
   (a bundled page, at least 1.3 s from its first frame, the failure
   shown on it, and the second trip that carries the token's cookie),
   with glitchRx's icon and its own motion.
+- Folders beyond home come from photoRx 0.14.0 (its D-76): the `browse`
+  list, the places in the folder picker, the system folder dialog and the
+  Other devices list, with their wording. glitchRx's desktop key travels
+  as a second cookie rather than a script and a header, since its server
+  runs inside the app.
 
 - photoRx's copy of the crop tool (`CropTool.svelte`) can now draw over
   the crop frame (an optional `overlay`, for its Draw lines). glitchRx's

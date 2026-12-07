@@ -1,8 +1,8 @@
 <script lang="ts">
   // Export: download (or save on the server) at full resolution, and
   // save or load the recipe. The format and its settings are remembered
-  // on this device. Save As writes into a folder on the server, under its
-  // home folder, with a name of your choosing (SPEC 4c, 4d).
+  // on this device. Save As writes into a folder on the server, one it may open (D-101),
+  // with a name of your choosing (SPEC 4c, 4d).
   //
   // Or a project (.glrx, D-63) instead of the picture: the original, the
   // steps and a preview in one file, to open again on any device. A photo
@@ -19,6 +19,7 @@
   import Check from '@lucide/svelte/icons/check';
   import Download from '@lucide/svelte/icons/download';
   import Save from '@lucide/svelte/icons/save';
+  import { shownFolder } from '../lib/folders';
   import Folder from '@lucide/svelte/icons/folder';
   import { app } from '../lib/app.svelte';
   import * as api from '../lib/api';
@@ -360,7 +361,7 @@
           <span class="lbl">Folder</span>
           <button class="plain folder" onclick={changeFolder} title="Choose the folder">
             <Folder size={16} strokeWidth={1.75} />
-            <span class="path">~/{folder ?? ''}</span>
+            <span class="path">{shownFolder(folder ?? '')}</span>
           </button>
         </div>
         <div class="buttons">
@@ -372,7 +373,7 @@
             <Save size={18} strokeWidth={2} /> Save
           </button>
         </div>
-        <p class="dim small">With the name above, on the server, in its home folder. If the name is taken, you choose: replace it or keep both. The default folder is the export folder in Settings.</p>
+        <p class="dim small">With the name above, on the server, in a folder it may open. If the name is taken, you choose: replace it or keep both. The default folder is the export folder in Settings.</p>
       </section>
     {/if}
 
