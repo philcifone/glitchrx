@@ -8,6 +8,7 @@
 import * as api from './api';
 import { ApiError, TakenError, TooHeavyError } from './api';
 import { History } from './history';
+import { DELAY_MS } from './work.svelte';
 import { LatestOnly } from './latest';
 import { ResultCache } from './results';
 import {
@@ -251,6 +252,18 @@ export class App {
   busy = $state(false);
   /** A long-running action (opening a photo) in progress, for the UI to show. */
   working = $state<string | null>(null);
+  /**
+   * A picture of the photo being opened, shown until its first render
+   * arrives (sharpen-in, from photoRx 0.14.0's D-80): the file browser's
+   * thumbnail, or an uploaded JPEG or PNG itself. `local` ones are object
+   * URLs, revoked when done. None when the browser cannot draw the file
+   * (a raw from the device, a TIFF).
+   */
+  standIn = $state<{ url: string; local: boolean } | null>(null);
+  private standInAt = 0;
+  /** The render that took over from a stand-in shown long enough to go
+   *  soft (200 ms): it sharpens in rather than popping in. */
+  sharpenUrl = $state<string | null>(null);
   /** The export under way (D-85): what the pill at the top of the photo shows. */
   exportRun = $state<ExportRun | null>(null);
   /** How the last export ended ("Saved ..."), shown in the pill for a moment. */
@@ -498,11 +511,21 @@ export class App {
   // Opening photos
 
   async openFile(file: File): Promise<void> {
+    // The browser draws these itself, so the photo shows while it uploads.
+    const drawable = /^image\/(jpeg|png|webp|avif|gif)$/.test(file.type);
+    this.setStandIn(drawable ? { url: URL.createObjectURL(file), local: true } : null);
     await this.opening(file.name, () => api.uploadPhoto(file));
   }
 
   async openPath(path: string): Promise<void> {
+    this.setStandIn({ url: api.thumbUrl(path), local: false });
     await this.opening(path, () => api.openServerPhoto(path));
+  }
+
+  private setStandIn(s: { url: string; local: boolean } | null): void {
+    if (this.standIn?.local) URL.revokeObjectURL(this.standIn.url);
+    this.standIn = s;
+    if (s) this.standInAt = performance.now();
   }
 
   /** Desktop app: pick a photo with the system's Open dialog. */
@@ -554,6 +577,7 @@ export class App {
       this.error = null;
       this.render('full');
     } catch (e) {
+      this.setStandIn(null);
       this.fail(e);
     } finally {
       this.working = null;
@@ -2130,6 +2154,12 @@ export class App {
   private setImage(url: string | null): void {
     if (this.imageUrl) URL.revokeObjectURL(this.imageUrl);
     this.imageUrl = url;
+    // The photo's own render is here: the stand-in steps aside, and the
+    // render sharpens in if the stand-in had time to go soft.
+    if (url && this.standIn) {
+      this.sharpenUrl = performance.now() - this.standInAt >= DELAY_MS ? url : null;
+      this.setStandIn(null);
+    }
   }
 
   private setOriginal(url: string | null, key: string): void {

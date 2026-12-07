@@ -9,6 +9,7 @@
   import X from '@lucide/svelte/icons/x';
   import FolderPlus from '@lucide/svelte/icons/folder-plus';
   import DirList from './DirList.svelte';
+  import { working } from '../lib/work.svelte';
   import * as api from '../lib/api';
   import type { FolderListing } from '../lib/types';
 
@@ -34,7 +35,7 @@
   async function go(path: string, fallBack = false) {
     newName = null;
     try {
-      listing = await api.folders(path);
+      listing = await working(api.folders(path));
       error = null;
     } catch (e) {
       // A remembered folder that has gone: start from home instead.
@@ -50,14 +51,19 @@
     queueMicrotask(() => nameInput?.focus());
   }
 
+  let making = $state(false);
+
   async function makeFolder(e: SubmitEvent) {
     e.preventDefault();
-    if (!listing || !newName?.trim()) return;
+    if (!listing || !newName?.trim() || making) return;
+    making = true;
     try {
       listing = await api.newFolder(listing.path, newName.trim());
       newName = null;
     } catch (err) {
       newError = err instanceof Error ? err.message : String(err);
+    } finally {
+      making = false;
     }
   }
 
@@ -110,7 +116,7 @@
             onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), e.preventDefault(), (newName = null))}
           />
           <button type="button" class="icon" onclick={() => (newName = null)} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
-          <button type="submit" class="primary" disabled={!newName.trim()}>Make</button>
+          <button type="submit" class="primary" class:busy={making} disabled={!newName.trim() || making}>Make</button>
         </form>
         {#if newError}<p class="err small">{newError}</p>{/if}
       {/if}

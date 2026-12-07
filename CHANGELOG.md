@@ -16,7 +16,30 @@ earlier version always open in a later one.
   photoRx's new tools (Vignette, Grain, Lens, Retouch, and Draw lines for
   straightening) come with it but are not in glitchRx.
 
+### Waiting, calmer and clearer
+
+- The working line along the top of the photo now waits 200 ms before
+  it shows, so quick renders never flicker it, and once shown stays at
+  least 400 ms, so it never blinks. It also shows while the file
+  browser and folder picker list a folder.
+- Opening a photo from the file browser shows its thumbnail at once
+  (an uploaded JPEG or PNG shows itself), going slightly soft if the
+  photo takes a moment; the photo then sharpens in over it. Before, the
+  last photo stayed on screen until the new one arrived. Zoomed in, the
+  first sharp view after a zoom or a change sharpens in too.
+- In the file browser, a thumbnail still being made shows a slow sheen
+  instead of an empty box.
+- Saving a preset and making a new folder show a short moving line
+  along the button while they work.
+- With reduced motion, every one of these stands still.
+
 ### Shared with photoRx
+
+- The waiting signals above are photoRx 0.14.0's (its D-80), copied:
+  `lib/work.svelte.ts` and its tests, `WorkingLine.svelte` (placed on
+  the stage here, since glitchRx's top bar slides away in full view),
+  `lib/fade.ts`'s sheen (on the file browser here, its grid there),
+  sharpen-in and the busy buttons.
 
 - photoRx's copy of the crop tool (`CropTool.svelte`) can now draw over
   the crop frame (an optional `overlay`, for its Draw lines). glitchRx's
