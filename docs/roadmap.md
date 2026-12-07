@@ -136,14 +136,18 @@ in the wrong folder). So, before beta deploys itself:
   saved after an upgrade may be refused by the build rolled back to. The
   rollback note should say so.
 
-## With photoRx 0.14.0: which folders the browser may open
+## From photoRx 0.14.0, still to come
 
-Planned in photoRx's 0.14.0, as a joint brief for both apps (not
-started): a configurable list of folders the folder browser may open,
-where today both stop at the home folder, built the same way in both
-apps, alongside moving production to Phil's desktop. Read photoRx's
-roadmap and the joint brief before touching `browse.rs` or the library
-setting.
+Built on the `photorx-0.14` branch (D-100 to D-104): the waiting
+signals, folders beyond home, desktop downloads, the panel's width and the
+dimmed dialogs. Left for later:
+
+- **Keep running and Open to other devices** (photoRx's option round C):
+  with photoRx 0.15.0, built for both apps together.
+- **The Lighting step** (highlights, shadows, white and black point, from
+  photoRx's `rx-develop`; Phil, 2026-12-07: "I'd like to skip it for now
+  ... I'll probably add eventually"). Depend on `rx-develop` as on
+  `rx-raw` rather than copy `tone.rs`.
 
 ## Later, in no set order
 
