@@ -25,6 +25,11 @@ earlier version always open in a later one.
   address, a QR code that signs a phone in, and the token (Copy, or New
   to sign every other device out). As photoRx 0.15.0's.
 
+- `just mac-app` builds the desktop app on a Mac (Apple Silicon) as
+  `glitchrx.app` and a zip to send, with libjpeg-turbo built in, so it
+  needs nothing from Homebrew to run. Not yet tried on a Mac. As
+  photoRx's.
+
 ### Changed
 
 - glitchRx's default port is now **2323** (it was 7878). A server

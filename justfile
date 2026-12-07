@@ -84,3 +84,7 @@ install-desktop:
 
 uninstall-desktop:
     scripts/install-desktop.sh --remove
+
+# On a Mac: glitchrx.app and a zip of it (setup: docs/macos.md). As photoRx's.
+mac-app:
+    scripts/mac-app.sh

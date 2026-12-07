@@ -1916,6 +1916,16 @@ async fn reveal(
     }
     blocking(move || {
         use std::process::{Command, Stdio};
+        // A Mac's Finder selects the file itself (`open -R`).
+        if cfg!(target_os = "macos") {
+            let _ = Command::new("open")
+                .arg("-R")
+                .arg(&path)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+            return Ok(StatusCode::NO_CONTENT.into_response());
+        }
         let uri = format!("file://{}", percent_encode_path(&path));
         let shown = Command::new("dbus-send")
             .args([
