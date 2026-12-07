@@ -1,5 +1,113 @@
 <!doctype html>
-<!-- Tauri needs a bundled page; the app never shows it, since the window
-     opens the built-in server's URL directly (see src/main.rs). -->
-<html lang="en"><head><meta charset="utf-8"><title>glitchrx</title></head>
-<body style="background:#1d2021"></body></html>
+<!-- The desktop app's opening (from photoRx 0.14.0's D-80; motion
+     "Assemble", Phil, 2026-12-07): the window opens at once on this page,
+     bundled in the app, while glitchRx's server starts; then the app
+     sends the window to the server (src/main.rs) and this page is gone.
+     The app icon (web/public/icon.svg, a ring cut into ten strips) starts
+     scattered and its strips snap into place; if the wait runs on, they
+     scatter and assemble again. If the server cannot start, the app calls
+     glitchrxFailed() with what went wrong. With reduced motion, the icon
+     stands as drawn. The two fonts are copies of the app's own (OFL). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>glitchRx</title>
+<style>
+  @font-face { font-family: 'Young Serif'; src: url(fonts/young-serif.woff2) format('woff2'); }
+  @font-face { font-family: 'Outfit'; src: url(fonts/outfit.woff2) format('woff2'); font-weight: 100 900; }
+  :root { --bg: #1d2021; --fg: #ebdbb2; --dim: #a89984; --red: #fb4934; color-scheme: dark; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg); color: var(--fg);
+    font-family: 'Outfit', system-ui, sans-serif;
+    display: grid; place-items: center;
+    user-select: none; -webkit-user-select: none; cursor: default;
+  }
+  main { display: grid; justify-items: center; gap: 14px; padding: 24px; max-width: 640px; }
+  svg { width: 128px; height: 128px; overflow: visible; }
+  h1 { font-family: 'Young Serif', Georgia, serif; font-weight: 400; font-size: 1.6rem; margin: 6px 0 0; }
+  p { margin: 0; color: var(--dim); }
+  pre {
+    margin: 4px 0 0; padding: 12px 14px; max-width: 100%; max-height: 40vh; overflow: auto;
+    background: #282828; border-radius: 10px; color: var(--fg);
+    font: 0.8rem/1.45 ui-monospace, monospace; white-space: pre-wrap; user-select: text; -webkit-user-select: text;
+  }
+  .failed h1 { color: var(--red); }
+
+  /* Each strip at rest is the icon as drawn: --x shifts the ring, --g its
+     green ghost. --s is how far it starts scattered, fixed per strip so
+     the opening looks the same every time. */
+  .strip .cream { transform: translateX(var(--x)); }
+  .strip .ghost { transform: translateX(var(--g)); }
+  .strip.plain .ghost { opacity: 0; }
+
+  /* Assembling once, as the page appears: scattered to the icon. */
+  .strip .cream { animation: in 0.9s cubic-bezier(0.5, 0, 0.1, 1) both; }
+  .strip .ghost { animation: ghost-in 0.9s cubic-bezier(0.5, 0, 0.1, 1) both; }
+  @keyframes in { from { transform: translateX(calc(var(--x) + var(--s))); } }
+  @keyframes ghost-in { from { transform: translateX(calc(var(--g) + var(--s) * 1.15)); } }
+
+  /* A long wait: scatter and assemble again, every 2.6 s. */
+  .again .strip .cream { animation: again 2.6s cubic-bezier(0.5, 0, 0.1, 1) infinite; }
+  .again .strip .ghost { animation: ghost-again 2.6s cubic-bezier(0.5, 0, 0.1, 1) infinite; }
+  @keyframes again {
+    0%, 35%, 100% { transform: translateX(var(--x)); }
+    65% { transform: translateX(calc(var(--x) + var(--s))); }
+  }
+  @keyframes ghost-again {
+    0%, 35%, 100% { transform: translateX(var(--g)); }
+    65% { transform: translateX(calc(var(--g) + var(--s) * 1.15)); }
+  }
+
+  /* Failed: half scattered, and still. */
+  .failed .strip .cream, .failed .strip .ghost { animation: none; }
+  .failed .strip .cream { transform: translateX(calc(var(--x) + var(--s) * 0.4)); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .strip .cream, .strip .ghost, .again .strip .cream, .again .strip .ghost { animation: none; }
+  }
+</style>
+</head>
+<body>
+<main id="main">
+  <svg id="icon" viewBox="0 0 512 512" aria-hidden="true"></svg>
+  <h1 id="title">glitchRx</h1>
+  <p id="what">Starting</p>
+</main>
+<script>
+  // The icon's geometry, from web/public/icon.svg (scripts/icon.py): a
+  // ring cut into ten 30 px strips from y = 106; four strips are shifted
+  // at rest, each with a green ghost.
+  const RING = 'M106 256a150 150 0 1 0 300 0a150 150 0 1 0 -300 0zM142 249a124 124 0 1 0 248 0a124 124 0 1 0 -248 0z';
+  // Per strip: [ring shift, ghost shift or null, scatter].
+  const STRIPS = [
+    [0, null, -70], [0, null, 96], [0, null, -40], [-30, -18, 120], [44, 32, -110],
+    [0, null, 64], [-60, -48, -128], [20, 8, 84], [0, null, -92], [0, null, 52],
+  ];
+  let defs = '', body = '';
+  STRIPS.forEach(([x, g, s], i) => {
+    defs += `<clipPath id="s${i}"><rect x="-300" y="${106 + 30 * i}" width="1112" height="31"/></clipPath>`;
+    body += `<g class="strip${g === null ? ' plain' : ''}" style="--x:${x}px;--g:${g ?? 0}px;--s:${s}px" clip-path="url(#s${i})">`
+      + `<g class="ghost"><path d="${RING}" fill="#b8bb26" fill-rule="evenodd"/></g>`
+      + `<g class="cream"><path d="${RING}" fill="#ebdbb2" fill-rule="evenodd"/></g></g>`;
+  });
+  document.getElementById('icon').innerHTML = `<defs>${defs}</defs>${body}`;
+  // Still waiting once the icon has assembled and held: assemble again.
+  const again = setTimeout(() => document.getElementById('main').classList.add('again'), 2400);
+  // Called by the app when the server could not start.
+  window.glitchrxFailed = (message) => {
+    clearTimeout(again);
+    const main = document.getElementById('main');
+    main.classList.remove('again');
+    main.classList.add('failed');
+    document.getElementById('title').textContent = 'glitchRx could not start';
+    const what = document.getElementById('what');
+    what.textContent = 'What went wrong is below. Close this window to quit.';
+    const pre = document.createElement('pre');
+    pre.textContent = message;
+    what.after(pre);
+  };
+</script>
+</body>
+</html>

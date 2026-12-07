@@ -31,6 +31,10 @@ earlier version always open in a later one.
   instead of an empty box.
 - Saving a preset and making a new folder show a short moving line
   along the button while they work.
+- The desktop app opens its window at once: glitchRx's icon assembles
+  from scattered strips while the server starts, then the app appears.
+  If it cannot start, the window says why instead of the app quietly
+  failing to open.
 - With reduced motion, every one of these stands still.
 
 ### Shared with photoRx
@@ -39,7 +43,10 @@ earlier version always open in a later one.
   `lib/work.svelte.ts` and its tests, `WorkingLine.svelte` (placed on
   the stage here, since glitchRx's top bar slides away in full view),
   `lib/fade.ts`'s sheen (on the file browser here, its grid there),
-  sharpen-in and the busy buttons.
+  sharpen-in and the busy buttons. The desktop opening follows photoRx's
+  (a bundled page, at least 1.3 s from its first frame, the failure
+  shown on it, and the second trip that carries the token's cookie),
+  with glitchRx's icon and its own motion.
 
 - photoRx's copy of the crop tool (`CropTool.svelte`) can now draw over
   the crop frame (an optional `overlay`, for its Draw lines). glitchRx's
