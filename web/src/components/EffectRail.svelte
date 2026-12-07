@@ -341,9 +341,13 @@
     color: var(--accent);
   }
 
+  /* The effect's name in the heading face, as on its jam card (Phil,
+     2026-12-07, as photoRx's rail); the line under it and the group names
+     stay in Outfit. The rail is desktops only. */
   .nm {
-    font-size: 0.92rem;
-    font-weight: 500;
+    font-family: var(--font-head);
+    font-size: 0.95rem;
+    font-weight: 400;
   }
 
   .sm {

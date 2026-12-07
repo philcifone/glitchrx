@@ -65,6 +65,11 @@ earlier version always open in a later one.
 - While the jam list is being edited, the effect rail steps aside and
   the photo takes its space.
 
+### Type
+
+- The green Export (or Done) tab, and the effect names in the desktop
+  rail's menu, are in Young Serif, as the jam cards' names are.
+
 ### Fixed
 
 - On a desktop, the effect rail no longer covers the bottom edge of the
