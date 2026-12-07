@@ -58,6 +58,14 @@
     await app.setPlaces([...list, f]);
   }
 
+  // The desktop app's Downloads folder (D-102, photoRx's D-74).
+  async function chooseDownloads() {
+    const d = app.folderSettings?.downloads;
+    if (!d) return;
+    const f = await api.desktopFolder('Downloads folder', d.dir).catch(() => null);
+    if (f !== null) await app.setDownloads(f);
+  }
+
   async function removePlace(f: string) {
     const list = app.folderSettings?.browse;
     if (list) await app.setPlaces(list.filter((x) => x !== f));
@@ -109,6 +117,30 @@
         {#if app.desktop}Any folder on this computer{:else}Folders the server may open{/if}, kept in ~/.config/glitchrx/config.toml for
         every device.
       </p>
+
+      {#if app.desktop && fs?.downloads}
+        {@const d = fs.downloads}
+        <h3 class="section-label">Downloads</h3>
+        <section class="group">
+          <div class="row">
+            <span class="text grow">
+              <span>Downloads folder</span>
+              <code class="dim small path">{shown(d.dir)}</code>
+            </span>
+            <button class="plain pick" onclick={chooseDownloads}>Change</button>
+          </div>
+          {#if !d.default}
+            <div class="row">
+              <span class="dim small">The default is your Downloads folder.</span>
+              <button class="plain pick" onclick={() => app.setDownloads(null)}>Use default</button>
+            </div>
+          {/if}
+        </section>
+        <p class="dim small note">
+          Where the desktop app saves setlists and other downloads. A file with the same name already there is kept;
+          the new one gets -1.
+        </p>
+      {/if}
 
       {#if app.desktop && fs?.browse}
         <h3 class="section-label">Other devices</h3>
@@ -212,6 +244,12 @@
   }
 
   /* A long path shortens; the icon keeps its size. */
+  /* A text column that gives way, so a long path shortens. */
+  .text.grow {
+    flex: 1;
+    min-width: 0;
+  }
+
   .pick :global(svg) {
     flex: none;
   }

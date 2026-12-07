@@ -73,6 +73,9 @@ pub struct AppState {
     /// choose any folder and change the folders other devices may browse.
     /// A phone or browser with only the token may not.
     desktop_key: Option<String>,
+    /// Files the desktop app saved this session (D-102): the only ones
+    /// Show in folder will open.
+    saved: std::sync::Mutex<Vec<PathBuf>>,
     /// Saved presets; off unless a directory is given (tests never touch
     /// the user's real one).
     pub presets: Option<Presets>,
@@ -96,6 +99,7 @@ impl AppState {
             preview_budget: PREVIEW_BUDGET,
             dialogs: None,
             desktop_key: None,
+            saved: std::sync::Mutex::new(Vec::new()),
             presets: None,
             launch: std::sync::Mutex::new(None),
             downloads: Downloads::default(),
@@ -193,6 +197,9 @@ pub fn router(state: AppState) -> Router {
         .route("/desktop/launch", post(desktop_launch))
         .route("/desktop/folder", post(desktop_folder))
         .route("/places", put(put_places))
+        .route("/desktop/downloads", put(desktop_downloads))
+        .route("/desktop/save-download", post(save_download))
+        .route("/desktop/reveal", post(reveal))
         .route("/presets", get(list_presets))
         .route(
             "/presets/{name}",
@@ -1714,6 +1721,204 @@ async fn desktop_folder(
     .await
 }
 
+#[derive(Deserialize)]
+struct DownloadsRequest {
+    /// A folder from the folder dialog; null: the system's again.
+    folder: Option<String>,
+}
+
+/// Choose the desktop app's Downloads folder (D-102).
+async fn desktop_downloads(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<DownloadsRequest>,
+) -> ApiResult<Json<SettingsDto>> {
+    dialogs(&st, &headers)?;
+    let store = settings(&st)?;
+    let downloads = req
+        .folder
+        .as_deref()
+        .map(|f| store.folder(f, true))
+        .transpose()
+        .map_err(|_| ApiError::bad("not a folder"))?;
+    store
+        .set(Settings {
+            downloads,
+            ..store.get()
+        })
+        .map_err(|e| ApiError::internal(format!("could not save the settings: {e}")))?;
+    Ok(Json(settings_dto(&st, store, &headers)))
+}
+
+#[derive(Deserialize)]
+struct SaveDownload {
+    /// The link's url, as the page has it (`/api/downloads/ID/NAME`).
+    url: String,
+}
+
+#[derive(Serialize)]
+struct SavedFile {
+    path: String,
+    /// Its folder, as a person reads it.
+    dir: String,
+    name: String,
+}
+
+/// The desktop app's download (D-102, from photoRx's D-74): the web view
+/// has no download bar, so the file behind a link is saved into the
+/// Downloads folder under a free name, never replacing one.
+async fn save_download(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<SaveDownload>,
+) -> ApiResult<Json<SavedFile>> {
+    dialogs(&st, &headers)?;
+    let store = settings(&st)?;
+    let id = req
+        .url
+        .strip_prefix(DOWNLOAD_PREFIX)
+        .and_then(|rest| rest.split('/').next())
+        .ok_or_else(|| ApiError::bad("not a download link"))?;
+    let file = st
+        .downloads
+        .get(id)
+        .ok_or_else(|| ApiError::bad("the download has expired; export it again"))?;
+    let dir = store.downloads();
+    let chosen = store.get().downloads.is_some();
+    let places = store.places();
+    let st2 = st.clone();
+    blocking(move || {
+        // The system's folder may not exist yet; a chosen one must.
+        if !chosen {
+            std::fs::create_dir_all(&dir)
+                .map_err(|e| ApiError::internal(format!("cannot make {}: {e}", dir.display())))?;
+        }
+        // The link's name, kept to one plain file name.
+        let name = Some(sanitize_name(&file.name))
+            .filter(|n| !n.is_empty() && !n.starts_with('.'))
+            .unwrap_or_else(|| "download".into());
+        // Two saves at once could pick the same free name: the one that
+        // loses the race (AlreadyExists) tries the next.
+        let mut n = 0;
+        let path = loop {
+            let path = dir.join(numbered(&name, n));
+            n += 1;
+            let made = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&path)
+                .and_then(|mut f| std::io::Write::write_all(&mut f, &file.bytes));
+            match made {
+                Ok(()) => break path,
+                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && n < 10_000 => continue,
+                Err(e) => {
+                    return Err(ApiError::internal(format!(
+                        "cannot save into {}: {e}",
+                        dir.display()
+                    )));
+                }
+            }
+        };
+        {
+            let mut saved = st2.saved.lock().unwrap_or_else(|e| e.into_inner());
+            saved.push(path.clone());
+            let over = saved.len().saturating_sub(64);
+            saved.drain(..over);
+        }
+        Ok(Json(SavedFile {
+            name: path
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            dir: path.parent().map(|d| places.shown(d)).unwrap_or_default(),
+            path: path.to_string_lossy().into_owned(),
+        }))
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct Reveal {
+    path: String,
+}
+
+/// Show in folder (D-102, photoRx's D-74): the file manager on a file the
+/// desktop app just saved, with the file selected where the file manager
+/// can (freedesktop's `FileManager1.ShowItems`, which Dolphin, Nautilus
+/// and Nemo answer), else the folder. Only files saved this session.
+async fn reveal(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<Reveal>,
+) -> ApiResult<Response> {
+    dialogs(&st, &headers)?;
+    let path = PathBuf::from(&req.path);
+    if !st
+        .saved
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .contains(&path)
+    {
+        return Err(ApiError::bad("only a file glitchRx just saved"));
+    }
+    blocking(move || {
+        use std::process::{Command, Stdio};
+        let uri = format!("file://{}", percent_encode_path(&path));
+        let shown = Command::new("dbus-send")
+            .args([
+                "--session",
+                "--dest=org.freedesktop.FileManager1",
+                "--type=method_call",
+                "/org/freedesktop/FileManager1",
+                "org.freedesktop.FileManager1.ShowItems",
+                &format!("array:string:{uri}"),
+                "string:",
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|s| s.success());
+        if !shown && let Some(dir) = path.parent() {
+            let _ = Command::new("xdg-open")
+                .arg(dir)
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+        }
+        Ok(StatusCode::NO_CONTENT.into_response())
+    })
+    .await
+}
+
+/// `name` with `-n` before its extension (none for 0), keeping a recipe's
+/// two-part one whole: `a.setlist.toml` becomes `a-1.setlist.toml`.
+fn numbered(name: &str, n: u32) -> String {
+    if n == 0 {
+        return name.to_owned();
+    }
+    let split = name
+        .strip_suffix(".setlist.toml")
+        .map(|stem| (stem, ".setlist.toml"))
+        .or_else(|| name.rfind('.').filter(|&i| i > 0).map(|i| name.split_at(i)))
+        .unwrap_or((name, ""));
+    format!("{}-{n}{}", split.0, split.1)
+}
+
+/// A path as a `file://` URI's path: each byte outside the unreserved set
+/// and `/` written as `%XX`.
+fn percent_encode_path(p: &std::path::Path) -> String {
+    use std::os::unix::ffi::OsStrExt;
+    let mut out = String::new();
+    for &b in p.as_os_str().as_bytes() {
+        if b.is_ascii_alphanumeric() || b"-._~/".contains(&b) {
+            out.push(b as char);
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
 #[derive(Serialize)]
 struct SavedAs {
     /// Full paths of the files written.
@@ -1821,6 +2026,17 @@ struct SettingsDto {
     /// devices may browse (D-101), in full.
     #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
     browse: Option<Vec<String>>,
+    /// The desktop app's window only: where downloads are saved (D-102).
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    downloads: Option<DownloadsView>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct DownloadsView {
+    /// The folder, as the browser has folders.
+    dir: String,
+    /// The system's Downloads folder, not one chosen.
+    default: bool,
 }
 
 fn settings_dto(st: &AppState, store: &SettingsStore, headers: &HeaderMap) -> SettingsDto {
@@ -1837,6 +2053,10 @@ fn settings_dto(st: &AppState, store: &SettingsStore, headers: &HeaderMap) -> Se
                 .iter()
                 .map(|p| p.to_string_lossy().into_owned())
                 .collect()
+        }),
+        downloads: st.from_app(headers).then(|| DownloadsView {
+            dir: store.wire(&store.downloads()),
+            default: v.downloads.is_none(),
         }),
     }
 }
@@ -1919,6 +2139,7 @@ async fn put_settings(
         library: pick(&req.library, &current.library)?,
         export: pick(&req.export, &current.export)?,
         browse: current.browse.clone(),
+        downloads: current.downloads.clone(),
     };
     store
         .set(values.clone())

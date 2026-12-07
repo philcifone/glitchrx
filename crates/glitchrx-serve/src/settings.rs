@@ -38,6 +38,9 @@ pub struct Settings {
     /// Folders beyond home the folder browser may open, in full (D-101).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub browse: Vec<PathBuf>,
+    /// The desktop app's Downloads folder (D-102); none: the system's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub downloads: Option<PathBuf>,
 }
 
 /// The settings file, and the home directory folders must lie in.
@@ -78,6 +81,7 @@ impl SettingsStore {
         for (key, slot) in [
             ("library", &mut values.library),
             ("export", &mut values.export),
+            ("downloads", &mut values.downloads),
         ] {
             if let Some(p) = slot.as_ref() {
                 match p.canonicalize() {
@@ -109,6 +113,22 @@ impl SettingsStore {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .clone()
+    }
+
+    /// Where the desktop app saves downloads (D-102): the setting, or the
+    /// system's Downloads folder (`XDG_DOWNLOAD_DIR` in `user-dirs.dirs`,
+    /// else `~/Downloads`). From photoRx's D-74.
+    pub fn downloads(&self) -> PathBuf {
+        if let Some(d) = self.get().downloads {
+            return d;
+        }
+        let config = std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| self.home.join(".config"));
+        fs::read_to_string(config.join("user-dirs.dirs"))
+            .ok()
+            .and_then(|t| parse_download_dir(&t, &self.home))
+            .unwrap_or_else(|| self.home.join("Downloads"))
     }
 
     /// Where the folder browser may go: home and the `browse` list, as
@@ -158,9 +178,40 @@ impl SettingsStore {
     }
 }
 
+/// `XDG_DOWNLOAD_DIR` from a `user-dirs.dirs` file's text, as
+/// `xdg-user-dir` reads it (photoRx's, copied).
+fn parse_download_dir(text: &str, home: &Path) -> Option<PathBuf> {
+    let line = text
+        .lines()
+        .find_map(|l| l.trim().strip_prefix("XDG_DOWNLOAD_DIR="))?;
+    let value = line.trim().trim_matches('"');
+    let path = match value.strip_prefix("$HOME") {
+        Some(rest) => home.join(rest.trim_start_matches('/')),
+        None => PathBuf::from(value),
+    };
+    // `$HOME/` alone means "no Downloads folder": use the fallback.
+    (path != home && path.is_absolute()).then_some(path)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_system_downloads_folder() {
+        let home = Path::new("/home/a");
+        let read = |t: &str| parse_download_dir(t, home);
+        assert_eq!(
+            read("XDG_DOWNLOAD_DIR=\"$HOME/Dl\"\n"),
+            Some(home.join("Dl"))
+        );
+        assert_eq!(
+            read("# x\nXDG_DOWNLOAD_DIR=\"/data/dl\""),
+            Some(PathBuf::from("/data/dl"))
+        );
+        assert_eq!(read("XDG_DOWNLOAD_DIR=\"$HOME/\""), None);
+        assert_eq!(read("XDG_MUSIC_DIR=\"$HOME/M\""), None);
+    }
 
     #[test]
     fn loads_saves_and_drops_what_is_gone_or_outside() {
@@ -179,6 +230,7 @@ mod tests {
             library: Some(pics.clone()),
             export: Some(s.folder("Pictures/out", false).unwrap()),
             browse: Vec::new(),
+            downloads: None,
         })
         .unwrap();
         assert_eq!(s.wire(&pics), "Pictures");

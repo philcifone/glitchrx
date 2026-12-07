@@ -50,6 +50,13 @@ earlier version always open in a later one.
 - The desktop app now keeps the same settings as `glitchrx serve` (the
   library and export folders), in the same file.
 
+### Downloads in the desktop app
+
+- The desktop app saves downloads (a setlist, or a file from the viewer)
+  itself, into a Downloads folder you can change in Settings (the
+  system's by default), never over a file already there. A notice names
+  the file and folder, with Show in folder.
+
 ### Shared with photoRx
 
 - The waiting signals above are photoRx 0.14.0's (its D-80), copied:
@@ -65,6 +72,10 @@ earlier version always open in a later one.
   Other devices list, with their wording. glitchRx's desktop key travels
   as a second cookie rather than a script and a header, since its server
   runs inside the app.
+- The Downloads folder and the saved notice come from photoRx 0.14.0 (its
+  D-74), with its wording; glitchRx numbers a taken name from -1, as its
+  Save As always has. Keep running and Open to other devices wait for
+  photoRx 0.15.0, to be built for both apps together.
 
 - photoRx's copy of the crop tool (`CropTool.svelte`) can now draw over
   the crop frame (an optional `overlay`, for its Draw lines). glitchRx's

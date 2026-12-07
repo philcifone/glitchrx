@@ -8,6 +8,7 @@
 import * as api from './api';
 import { ApiError, TakenError, TooHeavyError } from './api';
 import { History } from './history';
+import { delivery } from './saved.svelte';
 import { DELAY_MS } from './work.svelte';
 import { LatestOnly } from './latest';
 import { ResultCache } from './results';
@@ -2262,6 +2263,8 @@ export class App {
         if (live()) this.ready = file;
       } else if (api.touch()) {
         this.ready = link;
+      } else if (this.desktop) {
+        await delivery.save(link);
       } else {
         api.follow(link);
         this.exported(`Downloaded ${link.name}`);
@@ -2417,6 +2420,16 @@ export class App {
     }
   }
 
+  /** The desktop app only: the Downloads folder; null for the system's
+   *  (D-102). */
+  async setDownloads(folder: string | null): Promise<void> {
+    try {
+      this.folderSettings = await api.setDownloads(folder);
+    } catch (e) {
+      this.fail(e);
+    }
+  }
+
   /** The desktop app only: the folders beyond home other devices may
    *  browse (D-101). */
   async setPlaces(folders: string[]): Promise<void> {
@@ -2491,7 +2504,10 @@ export class App {
     if (api.shareFiles(file)) {
       this.ready = file;
     } else {
-      api.follow(await api.linkFor(blob, name));
+      const link = await api.linkFor(blob, name);
+      // The desktop app saves it itself, and says where (D-102).
+      if (this.desktop) return delivery.save(link);
+      api.follow(link);
       this.flash(`Downloaded ${name}`);
     }
   }

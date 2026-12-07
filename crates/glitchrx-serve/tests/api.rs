@@ -2749,3 +2749,81 @@ async fn places_and_the_desktop_key() {
     let (_, _, b) = send(&app, as_app(tok(post_json("/api/desktop/folder", ask)))).await;
     assert_eq!(json_of(&b)["path"], Value::Null);
 }
+
+/// D-102 (from photoRx's D-74): in the desktop app, a download is saved
+/// into the Downloads folder under a free name, never over a file, and
+/// only the app's own window may do it or choose the folder.
+#[tokio::test]
+async fn desktop_downloads_save_into_the_downloads_folder() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().canonicalize().unwrap().join("home");
+    let dl = home.join("Saved");
+    fs::create_dir_all(&dl).unwrap();
+    fs::write(dl.join("a.setlist.toml"), b"keep me").unwrap();
+    let store = glitchrx_serve::settings::SettingsStore::open(
+        home.join(".config/glitchrx/config.toml"),
+        &home,
+    )
+    .unwrap();
+    let fake = std::sync::Arc::new(FakeDialogs {
+        pick: std::sync::Mutex::new(Vec::new()),
+        save: std::sync::Mutex::new(Vec::new()),
+        asked: std::sync::Mutex::new(Vec::new()),
+        folder: std::sync::Mutex::new(Vec::new()),
+    });
+    let app = router(
+        AppState::new(None, None)
+            .with_settings(store)
+            .with_desktop(fake, KEY.into()),
+    );
+
+    // Choose the folder: the window only.
+    let pick = json!({"folder": "Saved"});
+    let (s, _, _) = send(&app, put_json("/api/desktop/downloads", pick.clone())).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _, b) = send(&app, as_app(put_json("/api/desktop/downloads", pick))).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(
+        json_of(&b)["downloads"],
+        json!({"dir": "Saved", "default": false})
+    );
+
+    // A download: kept beside the file already there, never over it.
+    let (_, _, b) = send(
+        &app,
+        Request::post("/api/downloads?name=a.setlist.toml")
+            .body(Body::from("new"))
+            .unwrap(),
+    )
+    .await;
+    let url = json_of(&b)["url"].as_str().unwrap().to_string();
+    let save = json!({ "url": url });
+    let (s, _, _) = send(&app, post_json("/api/desktop/save-download", save.clone())).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _, b) = send(&app, as_app(post_json("/api/desktop/save-download", save))).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    let saved = json_of(&b);
+    assert_eq!(saved["name"], "a-1.setlist.toml");
+    assert_eq!(saved["dir"], "~/Saved");
+    assert_eq!(fs::read(dl.join("a.setlist.toml")).unwrap(), b"keep me");
+    assert_eq!(fs::read(dl.join("a-1.setlist.toml")).unwrap(), b"new");
+
+    // Show in folder takes only a file it just saved.
+    let (s, _, _) = send(
+        &app,
+        as_app(post_json(
+            "/api/desktop/reveal",
+            json!({"path": "/etc/passwd"}),
+        )),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Back to the system's folder.
+    let (_, _, b) = send(
+        &app,
+        as_app(put_json("/api/desktop/downloads", json!({"folder": null}))),
+    )
+    .await;
+    assert_eq!(json_of(&b)["downloads"]["default"], true);
+}

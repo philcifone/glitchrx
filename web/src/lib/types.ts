@@ -387,6 +387,9 @@ export interface FolderSettings {
   /** The desktop app's window only: folders beyond home other devices may
    *  browse, in full (D-101). */
   browse?: string[];
+  /** The desktop app's window only: where downloads are saved (D-102);
+   *  `default` when it is the system's Downloads folder. */
+  downloads?: { dir: string; default: boolean };
 }
 
 /** Folders inside a folder in a place (home, or one in config's `browse`,

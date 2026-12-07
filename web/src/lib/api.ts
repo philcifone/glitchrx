@@ -368,6 +368,35 @@ export async function desktopFolder(title: string, start: string | null): Promis
   return (await json<{ path: string | null }>(res)).path;
 }
 
+/** Desktop app only: choose the Downloads folder; null for the system's. */
+export async function setDownloads(folder: string | null): Promise<FolderSettings> {
+  const res = await fetch('/api/desktop/downloads', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ folder }),
+  });
+  return json<FolderSettings>(res);
+}
+
+/** A file the desktop app saved: its full path, folder (as a person reads
+ *  it) and name. */
+export interface SavedFile {
+  path: string;
+  dir: string;
+  name: string;
+}
+
+/** Desktop app only: save the file behind a download link into the
+ *  Downloads folder, under a free name (D-102). */
+export const saveDownload = async (link: DownloadLink) =>
+  json<SavedFile>(await postJson('/api/desktop/save-download', { url: link.url }));
+
+/** Desktop app only: open the file manager on a file just saved. */
+export async function reveal(path: string): Promise<void> {
+  const res = await postJson('/api/desktop/reveal', { path });
+  if (!res.ok) await fail(res);
+}
+
 export const folders = async (path: string) =>
   json<FolderListing>(await fetch(`/api/folders?path=${encodeURIComponent(path)}`));
 
