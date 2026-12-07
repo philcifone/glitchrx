@@ -409,6 +409,10 @@
 
   .bar.top {
     grid-area: top;
+    /* Above the effect rail (z-index 5, so its menu flies over the jam
+       panel): the Export tab hangs 4 px below the bar, over the rail's
+       top, and the rail hid that part of it. */
+    z-index: 6;
     /* Shrinking slides it up, off the top. */
     justify-content: flex-end;
   }

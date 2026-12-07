@@ -65,6 +65,11 @@ earlier version always open in a later one.
 - While the jam list is being edited, the effect rail steps aside and
   the photo takes its space.
 
+### Fixed
+
+- On a desktop, the effect rail no longer covers the bottom edge of the
+  Export tab.
+
 ### Shared with photoRx
 
 - The waiting signals above are photoRx 0.14.0's (its D-80), copied:
