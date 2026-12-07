@@ -59,12 +59,12 @@ For a handful of friends who you trust not to poke at it:
 2. **Run it as an unprivileged service,** bound to localhost only, so the
    tunnel is the only way in:
 
-       glitchrx serve --host 127.0.0.1 --port 7878 --root /srv/glitch-empty
+       glitchrx serve --host 127.0.0.1 --port 2323 --root /srv/glitch-empty
 
    `--root` on an empty folder fixes the library there; Settings cannot
    move it.
 3. **Cloudflare Tunnel** (`cloudflared`) inside the container, pointing a
-   hostname at `http://127.0.0.1:7878`. See section 4.
+   hostname at `http://127.0.0.1:2323`. See section 4.
 4. **Cloudflare Access in front** (Zero Trust, free for up to 50 users): a
    policy that lets in only your friends' email addresses, who sign in
    with a one-time code sent by email. Nobody else ever reaches the app,
@@ -152,7 +152,7 @@ Setup, inside the container:
     #   credentials-file: /etc/cloudflared/<id>.json
     #   ingress:
     #     - hostname: glitch.example.com
-    #       service: http://127.0.0.1:7878
+    #       service: http://127.0.0.1:2323
     #     - service: http_status:404
     cloudflared service install
 
@@ -215,7 +215,7 @@ section 8.4 instead: this one cannot see any home folder.
 - **A systemd unit with hardening** for glitchrx:
 
       [Service]
-      ExecStart=/usr/local/bin/glitchrx serve --host 127.0.0.1 --port 7878 --root /srv/glitch-empty
+      ExecStart=/usr/local/bin/glitchrx serve --host 127.0.0.1 --port 2323 --root /srv/glitch-empty
       DynamicUser=yes
       ProtectSystem=strict
       ProtectHome=yes
@@ -396,7 +396,7 @@ machine can read a process's arguments with `ps`.
     [Service]
     User=phil
     EnvironmentFile=/home/phil/.config/glitchrx/env
-    ExecStart=/home/phil/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 7878 --root /home/phil/media
+    ExecStart=/home/phil/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 2323 --root /home/phil/media
     Restart=on-failure
     NoNewPrivileges=yes
     PrivateTmp=yes
@@ -418,7 +418,7 @@ Then `sudo systemctl daemon-reload && sudo systemctl enable --now glitchrx`.
 `journalctl -u glitchrx` shows the URLs it printed, with the token masked as
 `?token=...` so it never lands in the journal; the token is the one in the
 env file (`cat ~/.config/glitchrx/env`). Open
-`http://CONTAINER-IP:7878/?token=YOUR-TOKEN` once on each device (and once
+`http://CONTAINER-IP:2323/?token=YOUR-TOKEN` once on each device (and once
 in the home-screen app); a cookie remembers it.
 
 To change the token, write a new env file (the `printf` line above) and
@@ -773,7 +773,7 @@ Everything here as root, in the container.
         [Service]
         User=glitch
         EnvironmentFile=/home/glitch/.config/glitchrx/env
-        ExecStart=/home/glitch/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 7878 --root /home/glitch/media
+        ExecStart=/home/glitch/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 2323 --root /home/glitch/media
         Restart=on-failure
         NoNewPrivileges=yes
         PrivateTmp=yes
@@ -804,7 +804,7 @@ Everything here as root, in the container.
         policy_out: ACCEPT
 
         [RULES]
-        IN ACCEPT -source HOST_IP -p tcp -dport 7878
+        IN ACCEPT -source HOST_IP -p tcp -dport 2323
         OUT ACCEPT -dest DNS_IP -p udp -dport 53
         OUT ACCEPT -dest DNS_IP -p tcp -dport 53
         OUT DROP -dest 10.0.0.0/8
@@ -821,8 +821,8 @@ Everything here as root, in the container.
 ### 10.5 Cloudflare
 
 1. **Tunnel:** a public hostname for the tester pointing at
-   `http://CONTAINER_IP:7878` (cloudflared on the host, as for the site in
-   section 9.3) or `http://127.0.0.1:7878` (cloudflared in the container,
+   `http://CONTAINER_IP:2323` (cloudflared on the host, as for the site in
+   section 9.3) or `http://127.0.0.1:2323` (cloudflared in the container,
    section 4).
 2. **Access:** an application on that hostname with a policy allowing
    only the tester's email, signing in with a one-time code (section 2).

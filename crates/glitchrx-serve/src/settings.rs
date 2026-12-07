@@ -7,6 +7,7 @@
 //! library = "/home/phil/Pictures"
 //! export = "/home/phil/Pictures/glitched"
 //! browse = ["/srv/photos"]
+//! open_to_other_devices = true
 //! ```
 //!
 //! Folders are picked in the GUI with a folder browser limited to the
@@ -41,6 +42,12 @@ pub struct Settings {
     /// The desktop app's Downloads folder (D-102); none: the system's.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub downloads: Option<PathBuf>,
+    /// The desktop app's server listens on the network, not only on this
+    /// computer (D-106, photoRx's D-83): Settings' Open to other devices,
+    /// set only from the app's own window. Read by the app and by
+    /// `glitchrx serve --desktop`.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub open_to_other_devices: bool,
 }
 
 /// The settings file, and the home directory folders must lie in.
@@ -231,6 +238,7 @@ mod tests {
             export: Some(s.folder("Pictures/out", false).unwrap()),
             browse: Vec::new(),
             downloads: None,
+            open_to_other_devices: false,
         })
         .unwrap();
         assert_eq!(s.wire(&pics), "Pictures");

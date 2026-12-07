@@ -8,6 +8,42 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- Each release on GitHub comes with Linux binaries (`glitchrx` and the
+  desktop app), the source and their checksums, built by GitHub Actions
+  in an Arch Linux container, as photoRx's are.
+- An AUR package for Arch Linux: `glitchrx` (the command line and the
+  server) and `glitchrx-desktop` (the window, its launcher entry and the
+  `.glrx` file type), built from one PKGBUILD, as photoRx's.
+- **Keep running**, in the desktop app's Settings (Linux): glitchRx's
+  server keeps serving with the window closed and starts at login, as a
+  systemd user service, so a phone can use it any time. The window joins
+  it when opened. As photoRx 0.15.0's.
+- **Open to other devices**, in the desktop app's Settings: one switch to
+  let phones and browsers on your network in, with this computer's
+  address, a QR code that signs a phone in, and the token (Copy, or New
+  to sign every other device out). As photoRx 0.15.0's.
+
+- `just mac-app` builds the desktop app on a Mac (Apple Silicon) as
+  `glitchrx.app` and a zip to send, with libjpeg-turbo built in, so it
+  needs nothing from Homebrew to run. Not yet tried on a Mac. As
+  photoRx's.
+
+### Changed
+
+- glitchRx's default port is now **2323** (it was 7878). A server
+  started with `--port` is unchanged; one started without it moves, so
+  update bookmarks and home screen icons.
+- The desktop app keeps its token, so a phone stays signed in from one
+  start to the next (it is in `~/.config/glitchrx/token`).
+- The desktop app's Open, Save As and folder dialogs are opened by the
+  window itself, so they work the same with Keep running on. Nothing
+  looks different.
+- The token's cookie is named for its port, so the desktop app and a
+  server on another port no longer sign each other out. Nobody is signed
+  out by the update.
+
 ## [0.8.0] - 2026-12-07
 
 ### Changed

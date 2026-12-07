@@ -1,91 +1,56 @@
 //! glitchrx desktop: the web GUI in a native window (SPEC phase 2e).
 //!
-//! The app is the same server as `glitchrx serve`, started inside this
-//! process on `127.0.0.1` at a free port with a fresh random token, and a
-//! native window (Tauri, on the system's web view) pointed at it. So the
-//! desktop app and the LAN GUI are one code path: previews, export and
-//! undo behave identically.
+//! The window shows the same server as `glitchrx serve`, so the desktop
+//! app and the LAN GUI are one code path: previews, export and undo behave
+//! identically. Since 0.9.0 (D-106, from photoRx's D-83) that server is on
+//! glitchRx's port (2323), with the token and the window's key kept in
+//! `~/.config/glitchrx` (`token`, `desktop-key`), so a phone stays signed
+//! in from one start to the next. It is either:
 //!
-//! What the desktop adds is native file dialogs. The server calls them
-//! through [`Dialogs`] from its blocking pool; the page itself gets no
-//! access to Tauri (no IPC), it only talks HTTP to its own server.
+//! - **in-process**: started inside this app on tokio, listening on
+//!   127.0.0.1, or on every address when Settings' Open to other devices
+//!   is on. Changing that (or making a new token) stops it and binds again
+//!   with what changed; or
+//! - **joined**: with Settings' Keep running on, the systemd user service
+//!   (`service.rs`, `glitchrx serve --desktop`) is the server, serving with
+//!   the window closed and from login, and the window joins it. The app
+//!   also joins any server on 2323 that answers to its secrets.
+//!
+//! If something else holds 2323, the app serves in-process on a free port,
+//! this computer only, and Keep running is not offered.
+//!
+//! The page talks HTTP to its server, and asks the app (Tauri's IPC) for
+//! the system's Open, Save and folder dialogs, then sends the server what
+//! was chosen. That way the joined service, which has no window, works as
+//! the in-process server does. Pages from the server's address may call
+//! the dialog plugin's `open` and `save` and this app's three commands,
+//! and nothing else.
 //!
 //! Started with a file (`glitchrx-desktop edit.glrx`, which is what a file
 //! manager runs on a double click once `.glrx` is registered), the page
-//! opens that file first.
+//! opens that file first (`launch_file`).
 
 // Release builds on Windows should not open a console; harmless elsewhere.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::net::{Ipv4Addr, TcpListener};
-use std::path::{Path, PathBuf};
+use std::io::Read;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
+use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use glitchrx_serve::dialogs::{Dialogs, PHOTO_EXTENSIONS};
-use glitchrx_serve::docs::random_hex;
-use glitchrx_serve::{AppState, router};
+mod service;
+
+use glitchrx_serve::serving::{self, DESKTOP_KEY_FILE, TOKEN_FILE};
+use glitchrx_serve::{AppState, DEFAULT_PORT, router, token_cookie};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 /// Label of the one window.
 const MAIN: &str = "main";
-
-/// The system's Open and Save dialogs, via Tauri's dialog plugin. The
-/// `blocking_*` calls hop to the UI thread and wait; the server calls them
-/// from its blocking pool, never from the UI thread itself.
-struct NativeDialogs(AppHandle);
-
-impl NativeDialogs {
-    /// A file dialog attached to the main window (so it is modal to it).
-    fn builder(&self, dir: Option<&Path>) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
-        let mut d = self.0.dialog().file();
-        if let Some(w) = self.0.get_webview_window(MAIN) {
-            d = d.set_parent(&w);
-        }
-        if let Some(dir) = dir {
-            d = d.set_directory(dir);
-        }
-        d
-    }
-}
-
-impl Dialogs for NativeDialogs {
-    fn pick_photo(&self, dir: Option<&Path>) -> Option<PathBuf> {
-        self.builder(dir)
-            .set_title("Open a photo or project")
-            .add_filter("Photos and projects", PHOTO_EXTENSIONS)
-            .blocking_pick_file()?
-            .into_path()
-            .ok()
-    }
-
-    fn save_as(&self, dir: Option<&Path>, name: &str) -> Option<PathBuf> {
-        // The system dialog asks before replacing a file (see `Dialogs`).
-        self.builder(dir)
-            .set_title("Save the bent photo")
-            .set_file_name(name)
-            .blocking_save_file()?
-            .into_path()
-            .ok()
-    }
-
-    fn pick_folder(&self, title: &str, dir: Option<&Path>) -> Option<PathBuf> {
-        self.builder(dir)
-            .set_title(title)
-            .set_can_create_directories(true)
-            .blocking_pick_folder()?
-            .into_path()
-            .ok()
-    }
-}
-
-/// The home folder, for the in-app browser (the "server's folders" tab).
-fn home() -> Option<PathBuf> {
-    let home = PathBuf::from(std::env::var_os("HOME")?);
-    home.canonicalize().ok().filter(|p| p.is_dir())
-}
+/// How long a joined server may take to answer before the app gives up.
+const READY_WITHIN: Duration = Duration::from_secs(30);
 
 /// The least time the opening page shows once it is on screen, so its
 /// icon has assembled before the app replaces it (it takes 0.9 s; the
@@ -100,66 +65,269 @@ const OPENING_WAIT_AT_MOST: Duration = Duration::from_secs(3);
 #[derive(Default)]
 struct Opening(Mutex<Option<Instant>>);
 
-/// The server, listening on `127.0.0.1` at a free port: its address.
-/// `key` is the window's own secret (D-101; see `AppState::with_desktop`).
-fn start_server(
-    app: &AppHandle,
-    token: &str,
-    key: &str,
-    launch: Option<PathBuf>,
-) -> Result<String, String> {
-    // Bound before the window leaves the opening page: the socket listens
-    // from here on, so the first page load queues instead of failing.
-    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-        .map_err(|e| format!("cannot listen on 127.0.0.1: {e}"))?;
-    listener
-        .set_nonblocking(true)
-        .map_err(|e| format!("cannot set up the listener: {e}"))?;
-    let port = listener
-        .local_addr()
-        .map_err(|e| format!("no local address: {e}"))?
-        .port();
-    let dialogs = Arc::new(NativeDialogs(app.clone()));
-    let mut state =
-        AppState::new(None, Some(token.to_owned())).with_desktop(dialogs, key.to_owned());
-    // The same settings as `glitchrx serve` (library, export folder, and
-    // the folders other devices may browse, D-101), so both see them. Open
-    // browses home until a library is chosen.
-    if let (Some(file), Some(home)) = (
-        glitchrx_serve::settings::default_file(),
-        glitchrx_serve::settings::home_dir(),
-    ) {
-        let store = glitchrx_serve::settings::SettingsStore::open(file, &home)
-            .map_err(|e| format!("cannot read the settings: {e}"))?;
-        state = state.with_settings(store);
-    }
-    state = state.with_default_root(home());
-    if let Some(path) = launch {
-        state = state.with_launch_file(path);
-    }
-    // The same presets as `glitchrx serve`, so both see them.
-    if let Some(dir) = glitchrx_serve::presets::default_dir() {
-        state = state.with_presets(dir);
-    }
-    let service = router(state);
-    // Tauri runs on tokio, so the server shares its runtime.
-    tauri::async_runtime::spawn(async move {
-        match tokio::net::TcpListener::from_std(listener) {
-            Ok(l) => {
-                if let Err(e) = axum::serve(l, service).await {
-                    eprintln!("glitchrx: server stopped: {e}");
-                }
-            }
-            Err(e) => eprintln!("glitchrx: cannot start the server: {e}"),
+/// Where the window's server comes from.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Source {
+    /// Inside this app.
+    InProcess,
+    /// A server already answers (the Keep running service); the window
+    /// joins it.
+    Join,
+}
+
+/// The address and secrets, settled before the window opens: the window's
+/// permission names the address. Kept in the app's state for the commands.
+#[derive(Clone)]
+struct Session {
+    port: u16,
+    token: String,
+    key: String,
+    /// Where the token is kept, read again at each in-process start.
+    token_file: PathBuf,
+    source: Source,
+    /// Keep running can be offered: on Linux with systemd, and glitchRx's
+    /// own port (the unit's).
+    keep_running: bool,
+}
+
+impl Session {
+    fn new() -> Result<Session, String> {
+        let dir = serving::dir().ok_or("no home folder for glitchRx's settings")?;
+        let token_file = dir.join(TOKEN_FILE);
+        let token = serving::secret_file(&token_file).map_err(|e| e.to_string())?;
+        let key = serving::secret_file(&dir.join(DESKTOP_KEY_FILE)).map_err(|e| e.to_string())?;
+        let systemd = cfg!(target_os = "linux") && service::available();
+        let session = |port, source, keep_running| Session {
+            port,
+            token: token.clone(),
+            key: key.clone(),
+            token_file: token_file.clone(),
+            source,
+            keep_running,
+        };
+        // With Keep running on, the service is the server: start it if it
+        // is not running yet, and join it.
+        if systemd && service::enabled() {
+            service::start()?;
+            return Ok(session(DEFAULT_PORT, Source::Join, true));
         }
-    });
-    Ok(format!("http://127.0.0.1:{port}"))
+        // Otherwise glitchRx's port: joined if a server with these secrets
+        // already answers there, else served here, unless something else
+        // holds it.
+        if answers(DEFAULT_PORT, &token, &key) {
+            return Ok(session(DEFAULT_PORT, Source::Join, systemd));
+        }
+        if TcpStream::connect((Ipv4Addr::LOCALHOST, DEFAULT_PORT)).is_err() {
+            return Ok(session(DEFAULT_PORT, Source::InProcess, systemd));
+        }
+        let free = TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+            .and_then(|l| l.local_addr())
+            .map_err(|e| format!("no free port: {e}"))?
+            .port();
+        Ok(session(free, Source::InProcess, false))
+    }
+
+    fn origin(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
+    }
+}
+
+/// Does a glitchRx server holding these secrets answer on `port`? Asks
+/// for Settings as the window would, by plain HTTP/1.0, and looks for the
+/// part only the window gets.
+fn answers(port: u16, token: &str, key: &str) -> bool {
+    use std::io::Write;
+    let Ok(mut s) = TcpStream::connect_timeout(
+        &(Ipv4Addr::LOCALHOST, port).into(),
+        Duration::from_millis(300),
+    ) else {
+        return false;
+    };
+    let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+    let ask = format!(
+        "GET /api/settings HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\n\
+         Cookie: {}={token}; glitchrx_desktop={key}\r\n\r\n",
+        token_cookie(port)
+    );
+    if s.write_all(ask.as_bytes()).is_err() {
+        return false;
+    }
+    let mut reply = String::new();
+    let _ = s.take(1 << 20).read_to_string(&mut reply);
+    reply.split_whitespace().nth(1) == Some("200") && reply.contains("\"serving\"")
+}
+
+/// The in-process server, while it runs: a signal that stops it, and its
+/// task.
+#[derive(Default)]
+struct Server(Mutex<Option<Running>>);
+
+struct Running {
+    stop: tokio::sync::oneshot::Sender<()>,
+    task: tauri::async_runtime::JoinHandle<()>,
+}
+
+impl Server {
+    /// Start serving on the session's port: on every address when Open to
+    /// other devices is on, else this computer only. Bound before it
+    /// returns, so a page load after it queues instead of failing.
+    fn start(&self, app: &AppHandle, session: &Session) -> Result<(), String> {
+        let store = match (
+            glitchrx_serve::settings::default_file(),
+            glitchrx_serve::settings::home_dir(),
+        ) {
+            (Some(file), Some(home)) => Some(
+                glitchrx_serve::settings::SettingsStore::open(file, &home)
+                    .map_err(|e| format!("cannot read the settings: {e}"))?,
+            ),
+            _ => None,
+        };
+        // A free port the app fell back to stays on this computer.
+        let open = session.port == DEFAULT_PORT
+            && store
+                .as_ref()
+                .is_some_and(|s| s.get().open_to_other_devices);
+        let host = if open {
+            IpAddr::V4(Ipv4Addr::UNSPECIFIED)
+        } else {
+            IpAddr::V4(Ipv4Addr::LOCALHOST)
+        };
+        let addr = SocketAddr::new(host, session.port);
+        let listener =
+            TcpListener::bind(addr).map_err(|e| format!("cannot listen on {addr}: {e}"))?;
+        listener
+            .set_nonblocking(true)
+            .map_err(|e| format!("cannot set up the listener: {e}"))?;
+        // The token as its file has it now (Settings' New token wrote it).
+        let token = serving::secret_file(&session.token_file).map_err(|e| e.to_string())?;
+        let restart = {
+            let app = app.clone();
+            Arc::new(move || {
+                // Off the server's own task, which the stop waits for.
+                let app = app.clone();
+                std::thread::spawn(move || {
+                    let session = app.state::<Session>().inner().clone();
+                    let server = app.state::<Server>();
+                    server.stop();
+                    if let Err(e) = server.start(&app, &session) {
+                        fail(&app, format!("glitchRx could not start again: {e}"));
+                    }
+                });
+            })
+        };
+        let mut state = AppState::new(None, Some(token))
+            .with_desktop(session.key.clone())
+            .with_serving(session.port, open)
+            .with_token_file(session.token_file.clone())
+            .with_restart(restart);
+        // The same settings as `glitchrx serve` (library, export folder, and
+        // the folders other devices may browse, D-101), so both see them.
+        // Open browses home until a library is chosen.
+        if let Some(store) = store {
+            state = state.with_settings(store);
+        }
+        state = state.with_default_root(home());
+        // The same presets as `glitchrx serve`, so both see them.
+        if let Some(dir) = glitchrx_serve::presets::default_dir() {
+            state = state.with_presets(dir);
+        }
+        let service = router(state);
+        let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
+        // Tauri runs on tokio, so the server shares its runtime.
+        let task = tauri::async_runtime::spawn(async move {
+            match tokio::net::TcpListener::from_std(listener) {
+                Ok(l) => {
+                    let served = axum::serve(l, service)
+                        .with_graceful_shutdown(async {
+                            let _ = stopped.await;
+                        })
+                        .await;
+                    if let Err(e) = served {
+                        eprintln!("glitchrx: server stopped: {e}");
+                    }
+                }
+                Err(e) => eprintln!("glitchrx: cannot start the server: {e}"),
+            }
+        });
+        *self.0.lock().unwrap() = Some(Running { stop, task });
+        if cfg!(debug_assertions) {
+            eprintln!("glitchrx desktop: serving on {addr}");
+        }
+        Ok(())
+    }
+
+    /// Stop it and wait until its port is free: requests under way finish
+    /// first, for at most two seconds.
+    fn stop(&self) {
+        let Some(Running { stop, task }) = self.0.lock().unwrap().take() else {
+            return;
+        };
+        let _ = stop.send(());
+        let until = Instant::now() + Duration::from_secs(2);
+        while !task.inner().is_finished() && Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        task.abort();
+        // An aborted task lets its listener go once it is dropped.
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// The home folder, for the in-app browser (the "server's folders" tab).
+fn home() -> Option<PathBuf> {
+    let home = PathBuf::from(std::env::var_os("HOME")?);
+    home.canonicalize().ok().filter(|p| p.is_dir())
+}
+
+/// The `glitchrx` program Keep running's service runs: beside this one
+/// (where the install script and the package put both), else on the
+/// `PATH`; `GLITCHRX_BIN` overrides.
+fn glitchrx_bin() -> PathBuf {
+    if let Some(p) = std::env::var_os("GLITCHRX_BIN") {
+        return p.into();
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|me| Some(me.parent()?.join("glitchrx")))
+        .filter(|p| p.is_file())
+        .unwrap_or_else(|| PathBuf::from("glitchrx"))
+}
+
+/// Wait until a server with the session's secrets answers on its port
+/// (the service just started).
+fn wait_joined(session: &Session) -> Result<(), String> {
+    let until = Instant::now() + READY_WITHIN;
+    while Instant::now() < until {
+        if answers(session.port, &session.token, &session.key) {
+            return Ok(());
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    Err(format!(
+        "glitchRx's service did not answer on port {}. What it said: \
+         journalctl --user -u {}",
+        session.port,
+        service::UNIT
+    ))
 }
 
 /// The window, at once, on the opening page bundled in the app
 /// (`loading/index.html`), whose icon assembles while the server starts
 /// (from photoRx 0.14.0, D-80).
-fn open_window(app: &AppHandle, origin: Option<String>) -> tauri::Result<()> {
+fn open_window(app: &AppHandle, session: &Session) -> tauri::Result<()> {
+    let origin = session.origin();
+    // The pages from this server, in this window, may open the system's
+    // file dialogs and call the app's own commands (and nothing else).
+    app.add_capability(
+        tauri::ipc::CapabilityBuilder::new("server-pages")
+            .remote(format!("{origin}/*"))
+            .window(MAIN)
+            .permission("dialog:allow-open")
+            .permission("dialog:allow-save")
+            .permission("allow-keep-running")
+            .permission("allow-set-keep-running")
+            .permission("allow-launch-file"),
+    )?;
     WebviewWindowBuilder::new(app, MAIN, WebviewUrl::App("index.html".into()))
         .title("glitchrx")
         .inner_size(1280.0, 840.0)
@@ -181,16 +349,13 @@ fn open_window(app: &AppHandle, origin: Option<String>) -> tauri::Result<()> {
             if load.event() != tauri::webview::PageLoadEvent::Finished {
                 return;
             }
-            let from_server = origin
-                .as_ref()
-                .is_some_and(|o| load.url().as_str().starts_with(&format!("{o}/")));
+            let from_server = load.url().as_str().starts_with(&format!("{origin}/"));
             if !from_server {
                 // The opening page is up.
                 let opening = w.state::<Opening>();
                 opening.0.lock().unwrap().get_or_insert_with(Instant::now);
             } else if AGAIN.swap(false, Ordering::SeqCst)
-                && let Some(o) = &origin
-                && let Ok(url) = format!("{o}/").parse()
+                && let Ok(url) = format!("{origin}/").parse()
             {
                 let _ = w.navigate(url);
             }
@@ -237,71 +402,177 @@ fn fail(app: &AppHandle, message: String) {
     }
 }
 
+/// Get the server going and send the window to it, off the UI thread: the
+/// waits would freeze it.
+fn launch(app: AppHandle, session: Session, opened: Instant) {
+    std::thread::spawn(move || {
+        let ready = match session.source {
+            Source::InProcess => app.state::<Server>().start(&app, &session),
+            Source::Join => wait_joined(&session),
+        };
+        if let Err(e) = ready {
+            return fail(&app, e);
+        }
+        // Let the icon assemble: from when the page showed, or, if it never
+        // says, from when the window opened.
+        let mut shown = None;
+        while shown.is_none() && opened.elapsed() < OPENING_WAIT_AT_MOST {
+            shown = *app.state::<Opening>().0.lock().unwrap();
+            if shown.is_none() {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+        }
+        let since = shown.unwrap_or(opened);
+        std::thread::sleep(OPENING_AT_LEAST.saturating_sub(since.elapsed()));
+        // `?token=` sets the cookie, `&desktop=` the window's key, and the
+        // server redirects to the clean URL.
+        let url = format!(
+            "{}/?token={}&desktop={}",
+            session.origin(),
+            session.token,
+            session.key
+        );
+        // Debug builds say where, so the same session can be opened in a
+        // browser with its developer tools.
+        if cfg!(debug_assertions) {
+            eprintln!("glitchrx desktop: serving {url}");
+        }
+        let sent = url
+            .parse()
+            .map_err(|e| format!("bad address: {e}"))
+            .and_then(|u| {
+                app.get_webview_window(MAIN)
+                    .ok_or_else(|| "the window is gone".to_owned())?
+                    .navigate(u)
+                    .map_err(|e| format!("cannot open glitchRx: {e}"))
+            });
+        if let Err(e) = sent {
+            fail(&app, e);
+        }
+    });
+}
+
+/// The file the app was started with, if any.
+#[derive(Default)]
+struct LaunchFile(Mutex<Option<PathBuf>>);
+
+/// The file the app was started with, in full, once: a reload starts as
+/// usual.
+#[tauri::command]
+fn launch_file(launch: tauri::State<'_, LaunchFile>) -> Option<String> {
+    launch
+        .0
+        .lock()
+        .unwrap()
+        .take()
+        .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// What Settings shows for Keep running (D-106).
+#[derive(serde::Serialize)]
+struct KeepRunning {
+    /// Offered here at all.
+    available: bool,
+    /// The service is enabled: it starts at login and runs with the window
+    /// closed.
+    on: bool,
+}
+
+/// Keep running's state, for the window's Settings.
+#[tauri::command]
+fn keep_running(session: tauri::State<'_, Session>) -> KeepRunning {
+    KeepRunning {
+        available: session.keep_running,
+        on: session.keep_running && service::enabled(),
+    }
+}
+
+/// Turn Keep running on or off (D-106). On: the app's own server stops and
+/// the service takes over, on the same port with the same secrets. Off:
+/// the service stops and the app serves again. The window reloads after.
+#[tauri::command]
+async fn set_keep_running(app: AppHandle, on: bool) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let session = app.state::<Session>().inner().clone();
+        if !session.keep_running {
+            return Err("Keep running is not available here".to_string());
+        }
+        let server = app.state::<Server>();
+        if on {
+            server.stop();
+            let joined = service::enable(&glitchrx_bin()).and_then(|()| wait_joined(&session));
+            if let Err(e) = joined {
+                // The service did not take over: take it back out of login
+                // and serve from the app again, so the window keeps working.
+                let _ = service::disable();
+                let _ = server.start(&app, &session);
+                return Err(e);
+            }
+            Ok(())
+        } else {
+            service::disable()?;
+            // The service lets the port go as it stops.
+            let until = Instant::now() + Duration::from_secs(5);
+            loop {
+                match server.start(&app, &session) {
+                    Ok(()) => return Ok(()),
+                    Err(_) if Instant::now() < until => {
+                        std::thread::sleep(Duration::from_millis(100))
+                    }
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 fn main() {
-    // Other users on this machine can reach 127.0.0.1 too; the token keeps
-    // them out. A new one each launch, so nothing to store or leak.
-    let token = random_hex(16);
-    // The window's own key (D-101): with it, the server knows a request
-    // comes from this window rather than a page with only the token.
-    let key = random_hex(16);
     // The file to open, if the app was started with one.
-    let launch = std::env::args_os()
+    let launch_path = std::env::args_os()
         .nth(1)
         .map(PathBuf::from)
-        .filter(|p| p.is_file());
+        .filter(|p| p.is_file())
+        .and_then(|p| p.canonicalize().ok());
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .invoke_handler(tauri::generate_handler![
+            keep_running,
+            set_keep_running,
+            launch_file
+        ])
+        .manage(Server::default())
         .manage(Opening::default())
+        .manage(LaunchFile(Mutex::new(launch_path)))
         .setup(move |app| {
             let handle = app.handle().clone();
-            let started = start_server(&handle, &token, &key, launch.clone());
-            // The window first, at once: everything after happens in it.
-            open_window(&handle, started.as_ref().ok().cloned())?;
-            let opened = Instant::now();
-            let token = token.clone();
-            let key = key.clone();
-            // Off the UI thread, which the waits would freeze.
-            std::thread::spawn(move || {
-                // Let the icon assemble: from when the page showed, or, if
-                // it never says, from when the window opened.
-                let mut shown = None;
-                while shown.is_none() && opened.elapsed() < OPENING_WAIT_AT_MOST {
-                    shown = *handle.state::<Opening>().0.lock().unwrap();
-                    if shown.is_none() {
-                        std::thread::sleep(Duration::from_millis(20));
-                    }
-                }
-                let origin = match started {
-                    Ok(o) => o,
-                    Err(e) => return fail(&handle, e),
-                };
-                let since = shown.unwrap_or(opened);
-                std::thread::sleep(OPENING_AT_LEAST.saturating_sub(since.elapsed()));
-                // `?token=` sets the cookie, `&desktop=` the window's key,
-                // and the server redirects to the clean URL.
-                let url = format!("{origin}/?token={token}&desktop={key}");
-                // Debug builds say where, so the same session can be
-                // opened in a browser with its developer tools.
-                if cfg!(debug_assertions) {
-                    eprintln!("glitchrx desktop: serving {url}");
-                }
-                let sent = url
-                    .parse()
-                    .map_err(|e| format!("bad address: {e}"))
-                    .and_then(|u| {
-                        handle
-                            .get_webview_window(MAIN)
-                            .ok_or_else(|| "the window is gone".to_owned())?
-                            .navigate(u)
-                            .map_err(|e| format!("cannot open glitchRx: {e}"))
-                    });
-                if let Err(e) = sent {
+            let session = match Session::new() {
+                Ok(s) => s,
+                Err(e) => {
                     fail(&handle, e);
+                    return Ok(());
                 }
-            });
+            };
+            handle.manage(session.clone());
+            // The window first, at once: everything after happens in it.
+            open_window(&handle, &session)?;
+            launch(handle, session, Instant::now());
             Ok(())
         })
         .run(tauri::generate_context!())
         .expect("glitchrx desktop failed to start");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_error_is_a_safe_javascript_string() {
+        assert_eq!(js_string("a \"b\"\n\\c"), r#""a \"b\"\n\\c""#);
+        assert_eq!(js_string("</script>"), r#""\u003c/script>""#);
+        assert_eq!(js_string("\t\u{2028}"), r#""\u0009\u2028""#);
+    }
 }

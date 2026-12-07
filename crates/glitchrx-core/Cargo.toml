@@ -42,6 +42,14 @@ same-file = { workspace = true, optional = true }
 rx-raw = { workspace = true, optional = true }
 moxcms = { workspace = true, optional = true }
 
+# On a Mac, libjpeg-turbo is always built from the source the crate
+# carries and linked in (the `vendored` feature's `cmake`; needs `brew
+# install cmake`), so the app runs on a Mac without Homebrew's jpeg-turbo.
+# Linux keeps the system's library through pkg-config, as the PKGBUILD
+# expects. As photoRx's (its crates/photorx/Cargo.toml).
+[target.'cfg(target_os = "macos")'.dependencies]
+turbojpeg-sys = { workspace = true, features = ["cmake"] }
+
 [dev-dependencies]
 proptest.workspace = true
 insta.workspace = true

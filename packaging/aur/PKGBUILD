@@ -1,0 +1,81 @@
+# Maintainer: Phil Cifone <phil at philcifone dot com>
+#
+# glitchRx for the AUR: one build, two packages (photoRx's 0.15.0 brief, 3A).
+#   glitchrx          the server and CLI (glitchrx), for any machine
+#   glitchrx-desktop  the window, its launcher entry and the .glrx file type
+# Kept the same as photoRx's (packaging/aur/PKGBUILD there); only the
+# app's name and its git dependency differ. `just aur` sets pkgver and the
+# checksum from a release and copies this to the AUR clone.
+
+pkgbase=glitchrx
+pkgname=(glitchrx glitchrx-desktop)
+pkgver=0.9.0
+pkgrel=1
+pkgdesc='Databend photos the way Audacity would, from the command line or any browser'
+arch=(x86_64)
+url='https://github.com/philcifone/glitchrx'
+license=('GPL-3.0-or-later')
+# cargo comes from rust or rustup; webkit2gtk-4.1 is for building the window.
+makedepends=(cargo nodejs npm libjpeg-turbo webkit2gtk-4.1)
+# No link-time optimization: makepkg's -flto makes the C inside (libwebp,
+# libjpeg-turbo's wrapper, any `cc` crate) into GCC's intermediate code,
+# which Rust's linker cannot read. Usual for Rust with C.
+options=(!lto)
+# The source tarball the release workflow makes with `git archive`.
+source=("$url/releases/download/v$pkgver/$pkgbase-$pkgver.tar.gz")
+# Set by `just aur` from the release's SHA256SUMS.
+sha256sums=('SKIP')
+
+# Fetching happens here, the one step allowed the network: the crates
+# (photoRx's rx-raw comes from its git tag) and the web page's packages.
+prepare() {
+  cd "$pkgbase-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+  cd web
+  npm ci --cache "$srcdir/npm-cache" --no-audit --no-fund
+}
+
+build() {
+  cd "$pkgbase-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  # The web page first: the server embeds it.
+  (cd web && npm run build)
+  cargo build --frozen --release -p glitchrx-cli -p glitchrx-desktop
+}
+
+check() {
+  cd "$pkgbase-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  export CARGO_TARGET_DIR=target
+  cargo test --frozen --release -p glitchrx-core -p glitchrx-serve -p glitchrx-cli
+}
+
+package_glitchrx() {
+  depends=(gcc-libs glibc libjpeg-turbo)
+  cd "$pkgbase-$pkgver"
+  install -Dm755 target/release/glitchrx "$pkgdir/usr/bin/glitchrx"
+  # The user service behind the desktop app's Keep running (D-106); the
+  # app enables it, or by hand: systemctl --user enable --now glitchrx
+  install -Dm644 packaging/systemd/glitchrx.service -t "$pkgdir/usr/lib/systemd/user"
+  install -Dm644 README.md CHANGELOG.md -t "$pkgdir/usr/share/doc/glitchrx"
+}
+
+package_glitchrx-desktop() {
+  pkgdesc='glitchRx in a window of its own, with its launcher entry'
+  depends=("glitchrx=$pkgver" gcc-libs glibc gtk3 webkit2gtk-4.1)
+  cd "$pkgbase-$pkgver"
+  install -Dm755 target/release/glitchrx-desktop "$pkgdir/usr/bin/glitchrx-desktop"
+  install -Dm644 packaging/glitchrx-desktop.desktop \
+    "$pkgdir/usr/share/applications/glitchrx-desktop.desktop"
+  # What a .glrx project is, so a double click opens it in the window.
+  install -Dm644 crates/glitchrx-desktop/mime/app.glitchrx.xml \
+    "$pkgdir/usr/share/mime/packages/app.glitchrx.xml"
+  # The icon at each size the app ships, named as the launcher entry says.
+  local icons=crates/glitchrx-desktop/icons
+  install -Dm644 $icons/32x32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/app.glitchrx.png"
+  install -Dm644 $icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/app.glitchrx.png"
+  install -Dm644 $icons/128x128@2x.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/app.glitchrx.png"
+  install -Dm644 $icons/icon.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/app.glitchrx.png"
+}

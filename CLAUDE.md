@@ -14,7 +14,7 @@ glitchRx is one of a family of photo apps that Phil develops in parallel (Phil, 
 - Before building something photoRx already has, read its version and reuse it, or say why not.
 - Shared practice stays the same in both: git, releases, the gate, hosting docs. A change to it here should be proposed for photoRx too.
 - Shared UI patterns live in `~/.claude/patterns/`: the family top bar (`top-bar.md`, with this app's `web/src/components/TopBar.svelte` and the site's `site/src/layouts/Base.astro` among its references) and the edge tab for add buttons (`edge-tab.md`). When a family decision changes here, update the pattern too.
-- photoRx's dev server uses port 7979 (and 5174 for its frontend). Do not touch it; glitchRx's is 7878.
+- photoRx's dev server uses port 7979 (and 5174 for its frontend). Do not touch it; glitchRx's dev server is 7878 (the app's own default is 2323, D-105).
 
 ## Gate
 
@@ -27,7 +27,7 @@ Run `just check` (or `scripts/check.sh` if `just` is not installed) before calli
 - `svelte-check` and `vitest` in `web/`, when `web/node_modules` exists (`just web` installs it)
 - `astro check` in `site/` (the docs and showcase site), when `site/node_modules` exists (`just site`)
 
-Report the real output. Never assume success.
+Report the real output. Never assume success. GitHub Actions runs the same gate on every push (`.github/workflows/check.yml`, an Arch Linux container, Rust from `rust-toolchain.toml`).
 
 ## Git
 
@@ -42,6 +42,8 @@ Report the real output. Never assume success.
   - take the version out of `docs/roadmap.md` and move `SPEC.md` section 10 on to the next one;
   - commit `chore(release): X.Y.Z`, and when Phil asks, merge as `Merge branch 'release-X.Y.Z': glitchRx X.Y.Z`;
   - the tag is `git tag -a vX.Y.Z -m "glitchRx X.Y.Z"` on that merge commit, made by Phil unless he asks.
+  - pushing the tag runs `.github/workflows/release.yml`, which publishes the GitHub Release (source, Linux binaries, checksums, the CHANGELOG section as notes). Run it by hand (Actions, release, Run workflow) to test a build without publishing.
+  - once the release is published, `just aur X.Y.Z` sets the PKGBUILD's version and checksum, copies it to the AUR clone (`~/aur/glitchrx`; clone it once with `git clone https://aur.archlinux.org/glitchrx.git ~/aur/glitchrx`) and prints the push line; Phil pushes. Commit the updated PKGBUILD here (`chore(aur): X.Y.Z`). Before trying the package with `makepkg -si`, run `just uninstall-desktop`: a `~/.local` launcher entry hides the package's.
 - At a release, or when a planned block of work ends, stop and summarize: what was built, test results, deviations from the spec, open questions, next step. Do not start the next release without Phil's go-ahead.
 
 ## Deploying (Phil runs these)
@@ -62,7 +64,7 @@ Report the real output. Never assume success.
 
 ## Dev servers
 
-- The LAN server: `./target/release/glitchrx serve --host 0.0.0.0` with a token, on port 7878. Check for a running one first. Rebuild and restart it after each finished piece of work, and give Phil the full LAN URL with the token.
+- The LAN server: `./target/release/glitchrx serve --host 0.0.0.0 --port 7878` with a token (the app's own default is 2323, D-105). Check for a running one first. Rebuild and restart it after each finished piece of work, and give Phil the full LAN URL with the token.
 - The site: `just site-dev` (port 4340, 0.0.0.0).
 - `samples/` holds Phil's own photos: never show or screenshot them.
 

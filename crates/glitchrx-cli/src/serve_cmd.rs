@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::Parser;
-use glitchrx_serve::{Config, DEFAULT_PORT, docs::random_hex, serve};
+use glitchrx_serve::{Config, DEFAULT_PORT, Desktop, docs::random_hex, serve};
 
 /// Start the glitchrx web GUI.
 #[derive(Debug, Parser)]
@@ -21,15 +21,17 @@ use glitchrx_serve::{Config, DEFAULT_PORT, docs::random_hex, serve};
              to this server and nowhere else.",
     after_help = "Examples:\n  glitchrx serve\n  glitchrx serve --root ~/Pictures\n  \
                   glitchrx serve --host 0.0.0.0 --token --root ~/Pictures\n  \
-                  GLITCHRX_TOKEN=SECRET glitchrx serve --host 0.0.0.0\n\n\
+                  GLITCHRX_TOKEN=SECRET glitchrx serve --host 0.0.0.0\n  \
+                  glitchrx serve --desktop   (as the desktop app's Keep running)\n\n\
                   Environment:\n  GLITCHRX_TOKEN  the access token, kept out of `ps` and the \
                   startup lines (a systemd EnvironmentFile is the usual place)"
 )]
 struct ServeCli {
-    /// Address to listen on. Default: this machine only. Use 0.0.0.0 (or a
-    /// LAN or WireGuard address) to reach it from a phone.
-    #[arg(long, default_value = "127.0.0.1")]
-    host: IpAddr,
+    /// Address to listen on. Default: this machine only (127.0.0.1), or with
+    /// --desktop, as Settings' Open to other devices says. Use 0.0.0.0 (or
+    /// a LAN or WireGuard address) to reach it from a phone.
+    #[arg(long)]
+    host: Option<IpAddr>,
 
     /// Port to listen on (0 picks a free one).
     #[arg(long, default_value_t = DEFAULT_PORT)]
@@ -61,6 +63,13 @@ struct ServeCli {
     /// Default: ~/.config/glitchrx/config.toml. --root overrides its library.
     #[arg(long, value_name = "FILE")]
     config: Option<PathBuf>,
+
+    /// Serve for the desktop app (D-106), as Keep running's service does:
+    /// the token and the app's key from files beside config.toml (made the
+    /// first time, readable by you alone), the address from Settings' Open
+    /// to other devices, and the app's own features for its window.
+    #[arg(long)]
+    desktop: bool,
 }
 
 /// The environment variable that carries the token (see [`resolve_token`]).
@@ -75,8 +84,24 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    // The desktop app's server keeps its token and the app's key in files
+    // (D-106); otherwise the token is as given.
+    let desktop = match cli.desktop.then(desktop_secrets).transpose() {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("glitchrx serve: {e}");
+            return ExitCode::from(1);
+        }
+    };
     let env = std::env::var(TOKEN_ENV).ok();
-    let token = match resolve_token(cli.token, from_file, env) {
+    let token = match (&desktop, &cli.token, &from_file) {
+        (Some((_, token)), None, None) => Ok(Some(Token {
+            secret: token.clone(),
+            source: Source::File,
+        })),
+        _ => resolve_token(cli.token, from_file, env),
+    };
+    let token = match token {
         Ok(t) => t,
         Err(e) => {
             eprintln!("glitchrx serve: {e}");
@@ -96,6 +121,7 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
         token: token.map(|t| t.secret),
         presets: cli.presets.or_else(glitchrx_serve::presets::default_dir),
         settings: cli.config.or_else(glitchrx_serve::settings::default_file),
+        desktop: desktop.map(|(d, _)| d),
     };
     match serve(config) {
         Ok(()) => ExitCode::SUCCESS,
@@ -104,6 +130,18 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
             ExitCode::from(1)
         }
     }
+}
+
+/// `--desktop`'s secrets (D-106): the app's key and the token, from their
+/// files in `~/.config/glitchrx`, made there the first time.
+fn desktop_secrets() -> Result<(Desktop, String), String> {
+    use glitchrx_serve::serving;
+    let dir = serving::dir().ok_or("no home folder for the desktop app's secrets")?;
+    let token_file = dir.join(serving::TOKEN_FILE);
+    let token = serving::secret_file(&token_file).map_err(|e| e.to_string())?;
+    let key =
+        serving::secret_file(&dir.join(serving::DESKTOP_KEY_FILE)).map_err(|e| e.to_string())?;
+    Ok((Desktop { key, token_file }, token))
 }
 
 /// Where the token came from.

@@ -5,6 +5,7 @@
 // here instead of mutating state themselves, so every edit goes through one
 // place that schedules a re-render and records history.
 
+import { inApp } from './desktop';
 import * as api from './api';
 import { ApiError, TakenError, TooHeavyError } from './api';
 import { History } from './history';
@@ -533,7 +534,7 @@ export class App {
   async openNative(): Promise<void> {
     let doc: DocInfo | null;
     try {
-      doc = await api.desktopOpen();
+      doc = await api.desktopOpen(this.config?.pictures ?? null);
     } catch (e) {
       this.fail(e);
       return;
@@ -541,9 +542,10 @@ export class App {
     if (doc) await this.opening(doc.name, async () => doc);
   }
 
-  /** Running inside the desktop app, with the system's file dialogs. */
+  /** Running inside the desktop app's window, with the system's file
+   *  dialogs (which the page opens through the app, D-106). */
   get desktop(): boolean {
-    return this.config?.desktop ?? false;
+    return (this.config?.desktop ?? false) && inApp();
   }
 
   private async opening(label: string, load: () => Promise<DocInfo>): Promise<void> {

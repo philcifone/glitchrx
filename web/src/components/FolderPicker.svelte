@@ -32,7 +32,7 @@
 
   /** Show the picker at `start` (or home). */
   export function pick(heading: string, start: string | null): Promise<string | null> {
-    if (app.desktop) return api.desktopFolder(heading, start).catch(() => null);
+    if (app.desktop) return api.desktopFolder(heading, start, app.config?.home ?? null).catch(() => null);
     title = heading;
     listing = null;
     dialog.showModal();

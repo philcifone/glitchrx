@@ -46,11 +46,16 @@ web-check:
 # Release binary with the web GUI embedded.
 build-all: web build
 
+# Update the AUR package to a released version (after the release workflow
+# has published it); prints the push line, never pushes. As photoRx's.
+aur version:
+    scripts/aur.sh {{version}}
+
 # Run the GUI for use from other machines (LAN/VPN), with an access token.
 serve root="samples/jpeg": build-all
-    target/release/glitchrx serve --host 0.0.0.0 --token --root {{root}}
+    target/release/glitchrx serve --host 0.0.0.0 --port 7878 --token --root {{root}}
 
-# Frontend hot-reload server on :5173 (0.0.0.0); needs `glitchrx serve` on :7878.
+# Frontend hot-reload server on :5173 (0.0.0.0); needs the development server (`just serve`, :7878).
 web-dev:
     cd web && npm run dev
 
@@ -79,3 +84,7 @@ install-desktop:
 
 uninstall-desktop:
     scripts/install-desktop.sh --remove
+
+# On a Mac: glitchrx.app and a zip of it (setup: docs/macos.md). As photoRx's.
+mac-app:
+    scripts/mac-app.sh

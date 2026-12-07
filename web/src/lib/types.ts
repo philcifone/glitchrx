@@ -99,6 +99,9 @@ export interface ServerConfig {
   /** This page is the desktop app's own window: native Open, Save and
    *  folder dialogs (D-101). */
   desktop: boolean;
+  /** The desktop app's window only: where its dialogs start, in full. */
+  home?: string;
+  pictures?: string;
   /** Saved presets are available on this server. */
   presets: boolean;
   /** The Settings sheet can choose library and export folders. */
@@ -390,6 +393,20 @@ export interface FolderSettings {
   /** The desktop app's window only: where downloads are saved (D-102);
    *  `default` when it is the system's Downloads folder. */
   downloads?: { dir: string; default: boolean };
+  /** The desktop app's window only: how other devices reach this server
+   *  (D-106). */
+  serving?: ServingView;
+}
+
+/** How other devices reach the desktop app's server (D-106). */
+export interface ServingView {
+  /** Listening on the network (Open to other devices). */
+  open: boolean;
+  port: number;
+  /** This computer's addresses for other devices, the LAN's first; empty
+   *  while not open. */
+  addresses: string[];
+  token: string | null;
 }
 
 /** Folders inside a folder in a place (home, or one in config's `browse`,
