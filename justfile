@@ -48,9 +48,9 @@ build-all: web build
 
 # Run the GUI for use from other machines (LAN/VPN), with an access token.
 serve root="samples/jpeg": build-all
-    target/release/glitchrx serve --host 0.0.0.0 --token --root {{root}}
+    target/release/glitchrx serve --host 0.0.0.0 --port 7878 --token --root {{root}}
 
-# Frontend hot-reload server on :5173 (0.0.0.0); needs `glitchrx serve` on :7878.
+# Frontend hot-reload server on :5173 (0.0.0.0); needs the development server (`just serve`, :7878).
 web-dev:
     cd web && npm run dev
 

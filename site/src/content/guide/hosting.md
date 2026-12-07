@@ -8,7 +8,7 @@ glitchRx is built for one artist, on their own computer and their own network. T
 glitchrx serve
 ```
 
-Open `http://127.0.0.1:7878`. Only this computer can reach it.
+Open `http://127.0.0.1:2323`. Only this computer can reach it.
 
 To browse a folder of photos from the app, choose a library folder in Settings, or fix one with `--root`:
 
@@ -58,7 +58,7 @@ Wants=network-online.target
 [Service]
 User=artist
 EnvironmentFile=/home/artist/.config/glitchrx/env
-ExecStart=/home/artist/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 7878 --root /home/artist/media
+ExecStart=/home/artist/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 2323 --root /home/artist/media
 Restart=on-failure
 NoNewPrivileges=yes
 PrivateTmp=yes
@@ -78,7 +78,7 @@ journalctl -u glitchrx -n 5      # the addresses it listens on (the token stays 
 
 `MemoryMax` has systemd restart the service rather than let the machine run out of memory.
 
-**5. Open it** at `http://SERVER-ADDRESS:7878/?token=YOUR-TOKEN` once on each device. `cat ~/.config/glitchrx/env` shows the token.
+**5. Open it** at `http://SERVER-ADDRESS:2323/?token=YOUR-TOKEN` once on each device. `cat ~/.config/glitchrx/env` shows the token.
 
 **Updating:**
 

@@ -8,6 +8,12 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Changed
+
+- glitchRx's default port is now **2323** (it was 7878). A server
+  started with `--port` is unchanged; one started without it moves, so
+  update bookmarks and home screen icons.
+
 ## [0.8.0] - 2026-12-07
 
 ### Changed

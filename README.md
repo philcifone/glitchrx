@@ -137,7 +137,7 @@ Setlists and projects made with an older version always open in a newer one.
 glitchrx serve
 ```
 
-Open `http://127.0.0.1:7878` in a browser, then:
+Open `http://127.0.0.1:2323` in a browser, then:
 
 1. **Open** a photo (from this device, or from a folder on the computer once you choose one in Settings).
 2. Pick an effect: on a computer, a group in the rail at the right edge, then the effect; on a phone, from behind the green tab on the right edge. Say **echo**. The preview updates as you move its sliders.
@@ -363,7 +363,7 @@ Every newer version opens older setlists and projects unchanged (and with the sa
 ## Running it on a server or for a phone
 
 ```
-glitchrx serve                                   # http://127.0.0.1:7878, this machine only
+glitchrx serve                                   # http://127.0.0.1:2323, this machine only
 glitchrx serve --root ~/Pictures                 # browse this folder, whatever Settings says
 glitchrx serve --host 0.0.0.0 --token --root ~/Pictures   # from a phone over LAN or WireGuard
 ```
@@ -422,7 +422,7 @@ The raster always keeps its length, so the image keeps its dimensions. The math 
 just check        # fmt, clippy (warnings denied), all tests, cargo audit if installed; or scripts/check.sh
 just web          # install web deps and build the GUI into web/dist
 just web-check    # svelte-check and vitest (also part of `just check` once web deps exist)
-just web-dev      # GUI with hot reload on :5173, proxying /api to `glitchrx serve` on :7878
+just web-dev      # GUI with hot reload on :5173, proxying /api to `glitchrx serve` on :2323
 just fixtures     # regenerate tests/fixtures (procedural, CC0)
 just sheets       # parameter-sweep contact sheets into out/sheets
 ```

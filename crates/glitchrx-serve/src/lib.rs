@@ -35,8 +35,9 @@ use std::path::PathBuf;
 
 pub use api::{AppState, router};
 
-/// Default port. Arbitrary, unprivileged, unlikely to clash.
-pub const DEFAULT_PORT: u16 = 7878;
+/// glitchRx's port unless `--port` says otherwise (D-105; Phil, 2026-12-07:
+/// 2323, was 7878). Development runs on 7878, given by hand (`just serve`).
+pub const DEFAULT_PORT: u16 = 2323;
 
 /// Server settings from the command line.
 #[derive(Debug, Clone)]

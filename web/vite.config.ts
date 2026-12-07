@@ -2,7 +2,7 @@
 //
 // `npm run build` writes dist/, which build.rs in crates/glitchrx-serve
 // embeds into the binary. `npm run dev` serves the UI with hot reload and
-// proxies /api to a running `glitchrx serve` (default port 7878).
+// proxies /api to the development server (`just serve`, port 7878).
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { defineConfig } from 'vite';

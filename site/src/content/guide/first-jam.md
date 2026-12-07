@@ -4,7 +4,7 @@ A **jam** is one effect on your photo, with its settings. Jams stack: each one w
 
 ## 1. Open a photo
 
-Start the app (`glitchrx serve`, then `http://127.0.0.1:7878`) and tap **Open**. **From Device** picks a photo from the phone or computer you are on. To browse a folder of photos on the computer running glitchRx, choose a library folder in Settings first.
+Start the app (`glitchrx serve`, then `http://127.0.0.1:2323`) and tap **Open**. **From Device** picks a photo from the phone or computer you are on. To browse a folder of photos on the computer running glitchRx, choose a library folder in Settings first.
 
 glitchRx reads JPEG, PNG and TIFF, and camera raws: Fujifilm RAF, Canon CR2 and DNG. Your original is never changed, whatever you do.
 

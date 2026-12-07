@@ -14,7 +14,7 @@ glitchRx is one of a family of photo apps that Phil develops in parallel (Phil, 
 - Before building something photoRx already has, read its version and reuse it, or say why not.
 - Shared practice stays the same in both: git, releases, the gate, hosting docs. A change to it here should be proposed for photoRx too.
 - Shared UI patterns live in `~/.claude/patterns/`: the family top bar (`top-bar.md`, with this app's `web/src/components/TopBar.svelte` and the site's `site/src/layouts/Base.astro` among its references) and the edge tab for add buttons (`edge-tab.md`). When a family decision changes here, update the pattern too.
-- photoRx's dev server uses port 7979 (and 5174 for its frontend). Do not touch it; glitchRx's is 7878.
+- photoRx's dev server uses port 7979 (and 5174 for its frontend). Do not touch it; glitchRx's dev server is 7878 (the app's own default is 2323, D-105).
 
 ## Gate
 
@@ -62,7 +62,7 @@ Report the real output. Never assume success.
 
 ## Dev servers
 
-- The LAN server: `./target/release/glitchrx serve --host 0.0.0.0` with a token, on port 7878. Check for a running one first. Rebuild and restart it after each finished piece of work, and give Phil the full LAN URL with the token.
+- The LAN server: `./target/release/glitchrx serve --host 0.0.0.0 --port 7878` with a token (the app's own default is 2323, D-105). Check for a running one first. Rebuild and restart it after each finished piece of work, and give Phil the full LAN URL with the token.
 - The site: `just site-dev` (port 4340, 0.0.0.0).
 - `samples/` holds Phil's own photos: never show or screenshot them.
 

@@ -49,7 +49,7 @@ The program is `target/release/glitchrx`. Copy it anywhere you like, for example
 glitchrx serve
 ```
 
-Then open `http://127.0.0.1:7878` in a browser. [Your first jam](/docs/first-jam/) takes it from there. To use it from your phone, see [Hosting](/docs/hosting/).
+Then open `http://127.0.0.1:2323` in a browser. [Your first jam](/docs/first-jam/) takes it from there. To use it from your phone, see [Hosting](/docs/hosting/).
 
 ## The desktop app (Linux)
 
