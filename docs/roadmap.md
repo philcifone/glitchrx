@@ -10,12 +10,14 @@ items are under [Reference](#reference). Updated 2026-12-04.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.7.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.8.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
 photoRx's rx-raw. 0.7.1 (2026-12-06): photoRx 0.10.0's rx-raw and its
-fixes, and the jam card's folding Toolbox. The speed work of 0.4.2 is written up in
+fixes, and the jam card's folding Toolbox. 0.8.0 (2026-12-07): photoRx
+0.14.0 taken up (waiting signals, folders beyond home, desktop downloads,
+the dimmed dialogs) and the panel's width by hand. The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. It
 runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 2026-11-29 the repository is public on GitHub, the site is live at
@@ -49,7 +51,7 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.8.0: groups of jams, and freezing
+## 0.9.0: groups of jams, and freezing
 
 - **Groups of jams:** a parent jam holding others, with its own on/off,
   mask and opacity. A file format change; full design first.
@@ -59,7 +61,7 @@ the first item below asks for: what was missing or unclear goes into it.
   reopening, at the cost of a full-size picture in the file. Designed
   together with groups.
 
-## 0.9.0: the .glrx format made official
+## 0.10.0: the .glrx format made official
 
 The published spec, checksums and `glitchrx verify`, the version that made
 the file, the README inside it; then registration (IANA,
@@ -138,7 +140,7 @@ in the wrong folder). So, before beta deploys itself:
 
 ## From photoRx 0.14.0, still to come
 
-Built on the `photorx-0.14` branch (D-100 to D-104): the waiting
+Released in 0.8.0 (D-100 to D-104): the waiting
 signals, folders beyond home, desktop downloads, the panel's width and the
 dimmed dialogs. Left for later:
 
