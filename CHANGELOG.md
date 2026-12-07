@@ -8,6 +8,12 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- Each release on GitHub comes with Linux binaries (`glitchrx` and the
+  desktop app), the source and their checksums, built by GitHub Actions
+  in an Arch Linux container, as photoRx's are.
+
 ### Changed
 
 - glitchRx's default port is now **2323** (it was 7878). A server

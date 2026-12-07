@@ -27,7 +27,7 @@ Run `just check` (or `scripts/check.sh` if `just` is not installed) before calli
 - `svelte-check` and `vitest` in `web/`, when `web/node_modules` exists (`just web` installs it)
 - `astro check` in `site/` (the docs and showcase site), when `site/node_modules` exists (`just site`)
 
-Report the real output. Never assume success.
+Report the real output. Never assume success. GitHub Actions runs the same gate on every push (`.github/workflows/check.yml`, an Arch Linux container, Rust from `rust-toolchain.toml`).
 
 ## Git
 
@@ -42,6 +42,7 @@ Report the real output. Never assume success.
   - take the version out of `docs/roadmap.md` and move `SPEC.md` section 10 on to the next one;
   - commit `chore(release): X.Y.Z`, and when Phil asks, merge as `Merge branch 'release-X.Y.Z': glitchRx X.Y.Z`;
   - the tag is `git tag -a vX.Y.Z -m "glitchRx X.Y.Z"` on that merge commit, made by Phil unless he asks.
+  - pushing the tag runs `.github/workflows/release.yml`, which publishes the GitHub Release (source, Linux binaries, checksums, the CHANGELOG section as notes). Run it by hand (Actions, release, Run workflow) to test a build without publishing.
 - At a release, or when a planned block of work ends, stop and summarize: what was built, test results, deviations from the spec, open questions, next step. Do not start the next release without Phil's go-ahead.
 
 ## Deploying (Phil runs these)
