@@ -26,7 +26,6 @@ use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
 
 use crate::browse::{self, BrowseError};
-use crate::dialogs::Dialogs;
 use crate::docs::{Doc, LastSave, Store, View, random_hex};
 use crate::downloads::Downloads;
 use crate::dto::{self, DocDto, RecipeDto};
@@ -43,8 +42,21 @@ const MAX_UPLOAD: usize = 256 << 20;
 const MAX_DOCS: usize = 4;
 /// Largest file the page itself may put behind a download link (a recipe).
 const MAX_STASH: usize = 4 << 20;
-/// Name of the cookie that carries the access token.
-const TOKEN_COOKIE: &str = "glitchrx_token";
+/// The token cookie's name before 0.9.0, still read so nobody is signed
+/// out by the update. Browsers keep cookies per host, not per port, so two
+/// glitchRx servers on one computer (the installed app and a development
+/// server) shared it and signed each other out.
+const OLD_TOKEN_COOKIE: &str = "glitchrx_token";
+
+/// The token cookie's name for a server on `port` (D-106, photoRx's D-83).
+pub fn token_cookie(port: u16) -> String {
+    format!("glitchrx_token_{port}")
+}
+
+/// Start the server again with what changed (D-106): the app binds again,
+/// `glitchrx serve --desktop` replaces itself. Called once the answer is
+/// on its way.
+pub type Restart = Arc<dyn Fn() + Send + Sync>;
 /// The desktop app's own window carries its key in this cookie (D-101).
 const DESKTOP_COOKIE: &str = "glitchrx_desktop";
 
@@ -65,23 +77,30 @@ pub struct AppState {
     pub token: Option<String>,
     /// Time limit for a live preview; an exact preview gets ten times this.
     pub preview_budget: Duration,
-    /// Native file dialogs, when running inside the desktop app.
-    pub dialogs: Option<Arc<dyn Dialogs>>,
-    /// The desktop app's own secret (D-101, from photoRx's D-76), new each
-    /// launch. Its window holds it as a cookie; a request with it comes
-    /// from the person at this computer, who may use the system dialogs,
-    /// choose any folder and change the folders other devices may browse.
+    /// The desktop app's own secret (D-101, from photoRx's D-76), kept in
+    /// `~/.config/glitchrx/desktop-key` (D-106). Its window holds it as a
+    /// cookie; a request with it comes from the person at this computer,
+    /// who may open and save any file (chosen in the system's dialogs,
+    /// which the window opens itself), choose any folder, change the
+    /// folders other devices may browse, and the server's own switches.
     /// A phone or browser with only the token may not.
     desktop_key: Option<String>,
+    /// The token cookie's name, which carries the port (D-106).
+    cookie: String,
+    /// The port, and whether it listens on the network (Open to other
+    /// devices, D-106): for the desktop app's Settings.
+    port: u16,
+    open: bool,
+    /// Where the token is kept (`serving::TOKEN_FILE`), for Settings' New.
+    token_file: Option<PathBuf>,
+    /// How to start again after Open to other devices or a new token.
+    restart: Option<Restart>,
     /// Files the desktop app saved this session (D-102): the only ones
     /// Show in folder will open.
     saved: std::sync::Mutex<Vec<PathBuf>>,
     /// Saved presets; off unless a directory is given (tests never touch
     /// the user's real one).
     pub presets: Option<Presets>,
-    /// The desktop app was started to open this file (a double-clicked
-    /// project or photo). The page opens it once, at startup.
-    launch: std::sync::Mutex<Option<PathBuf>>,
     /// Finished exports waiting behind a download link (see `downloads`).
     pub downloads: Downloads,
     /// Exports under way: their progress and cancel (see `jobs`, D-85).
@@ -97,21 +116,17 @@ impl AppState {
             settings: None,
             token,
             preview_budget: PREVIEW_BUDGET,
-            dialogs: None,
             desktop_key: None,
+            cookie: token_cookie(crate::DEFAULT_PORT),
+            port: crate::DEFAULT_PORT,
+            open: false,
+            token_file: None,
+            restart: None,
             saved: std::sync::Mutex::new(Vec::new()),
             presets: None,
-            launch: std::sync::Mutex::new(None),
             downloads: Downloads::default(),
             exports: Arc::default(),
         }
-    }
-
-    /// Open `path` when the page starts (the desktop app, started from a
-    /// file manager with a file).
-    pub fn with_launch_file(self, path: PathBuf) -> AppState {
-        *self.launch.lock().unwrap_or_else(|e| e.into_inner()) = Some(path);
-        self
     }
 
     /// Keep presets in `dir` (created on the first save).
@@ -139,12 +154,32 @@ impl AppState {
         *self.root.write().unwrap_or_else(|e| e.into_inner()) = root;
     }
 
-    /// The desktop app: the system's dialogs, for its own window only,
-    /// which proves itself with `key` (see `desktop_key`). The window gets
-    /// the key as a cookie by opening `/?token=...&desktop=KEY` once.
-    pub fn with_desktop(mut self, dialogs: Arc<dyn Dialogs>, key: String) -> AppState {
-        self.dialogs = Some(dialogs);
+    /// The desktop app's server: its window proves itself with `key` (see
+    /// `desktop_key`), which it gets as a cookie by opening
+    /// `/?token=...&desktop=KEY` once.
+    pub fn with_desktop(mut self, key: String) -> AppState {
         self.desktop_key = Some(key);
+        self
+    }
+
+    /// Where it listens (D-106): the port names the token cookie, and both
+    /// show in the desktop app's Settings.
+    pub fn with_serving(mut self, port: u16, open: bool) -> AppState {
+        self.cookie = token_cookie(port);
+        self.port = port;
+        self.open = open;
+        self
+    }
+
+    /// Settings' New token writes `file` (the token's), then restarts.
+    pub fn with_token_file(mut self, file: PathBuf) -> AppState {
+        self.token_file = Some(file);
+        self
+    }
+
+    /// How to start again with what changed (see [`Restart`]).
+    pub fn with_restart(mut self, restart: Restart) -> AppState {
+        self.restart = Some(restart);
         self
     }
 
@@ -183,6 +218,7 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/{id}/export", post(export))
         .route("/docs/{id}/save", post(save))
         .route("/docs/{id}/save-as", post(save_as))
+        .route("/docs/{id}/save-as/where", post(save_as_where))
         .route("/docs/{id}/save-to", post(save_to))
         .route("/docs/{id}/suggest", post(suggest_name))
         .route("/docs/{id}/last-save", get(last_save))
@@ -194,10 +230,12 @@ pub fn router(state: AppState) -> Router {
         .route("/settings", get(get_settings).put(put_settings))
         .route("/folders", get(folders).post(new_folder))
         .route("/desktop/open", post(desktop_open))
-        .route("/desktop/launch", post(desktop_launch))
         .route("/desktop/folder", post(desktop_folder))
         .route("/places", put(put_places))
         .route("/desktop/downloads", put(desktop_downloads))
+        .route("/desktop/other-devices", post(set_other_devices))
+        .route("/desktop/token", post(new_token))
+        .route("/desktop/qr", get(address_qr))
         .route("/desktop/save-download", post(save_download))
         .route("/desktop/reveal", post(reveal))
         .route("/presets", get(list_presets))
@@ -426,8 +464,21 @@ pub(crate) fn same_secret(a: &str, b: &str) -> bool {
             == 0
 }
 
-fn cookie_token(headers: &HeaderMap) -> Option<String> {
-    cookie(headers, TOKEN_COOKIE)
+/// The tokens the request's cookies carry for this server: its own
+/// cookie's, then the old shared name's.
+fn cookie_tokens<'a>(headers: &'a HeaderMap, name: &'a str) -> impl Iterator<Item = &'a str> {
+    let pairs = || {
+        headers
+            .get_all(header::COOKIE)
+            .iter()
+            .filter_map(|v| v.to_str().ok())
+            .flat_map(|v| v.split(';'))
+            .filter_map(|kv| kv.trim().split_once('='))
+    };
+    pairs()
+        .filter(move |(k, _)| *k == name)
+        .chain(pairs().filter(|(k, _)| *k == OLD_TOKEN_COOKIE))
+        .map(|(_, v)| v)
 }
 
 /// The value of the cookie called `name`.
@@ -554,7 +605,7 @@ async fn guard(State(st): State<Shared>, req: Request, next: Next) -> Response {
 
 async fn check_token(st: &Shared, req: Request, next: Next) -> Response {
     if let Some(token) = &st.token {
-        let from_cookie = cookie_token(req.headers()).is_some_and(|t| same_secret(&t, token));
+        let from_cookie = cookie_tokens(req.headers(), &st.cookie).any(|t| same_secret(t, token));
         // A download link carries its own secret (see `downloads`), so a
         // download manager that fetches it without the cookie still can.
         let link = req.method() == axum::http::Method::GET
@@ -563,7 +614,8 @@ async fn check_token(st: &Shared, req: Request, next: Next) -> Response {
         if !from_cookie && !public {
             if query_token(&req).is_some_and(|t| same_secret(&t, token)) {
                 let cookie = format!(
-                    "{TOKEN_COOKIE}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000"
+                    "{}={token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=31536000",
+                    st.cookie
                 );
                 let mut res = Response::new(Body::empty());
                 *res.status_mut() = StatusCode::SEE_OTHER;
@@ -622,9 +674,16 @@ struct ConfigDto {
     max_preview_side: u32,
     /// Sample encodings for the encoding pickers.
     encodings: Vec<dto::EncodingDto>,
-    /// This page is the desktop app's own window: native Open, Save and
-    /// folder dialogs (D-101).
+    /// This page is the desktop app's own window (D-101): it opens the
+    /// system's Open, Save and folder dialogs itself (D-106) and sends the
+    /// server what was chosen.
     desktop: bool,
+    /// The desktop app's window only: where its dialogs start, in full
+    /// (home, and Pictures if there is one, else home).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    home: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pictures: Option<String>,
     /// Saved presets are available.
     presets: bool,
     /// The Settings sheet can choose library and export folders.
@@ -649,7 +708,15 @@ async fn config(State(st): State<Shared>, headers: HeaderMap) -> Json<ConfigDto>
         }),
         max_preview_side: render::MAX_PREVIEW_SIDE,
         encodings: dto::encodings(),
-        desktop: st.dialogs.is_some() && st.from_app(&headers),
+        desktop: st.from_app(&headers),
+        home: st
+            .from_app(&headers)
+            .then(|| std::env::var("HOME").ok())
+            .flatten(),
+        pictures: st
+            .from_app(&headers)
+            .then(|| pictures_dir().map(|p| p.to_string_lossy().into_owned()))
+            .flatten(),
         presets: st.presets.is_some(),
         settings: st.settings.is_some(),
     })
@@ -1041,6 +1108,10 @@ async fn histogram(
 struct ExportRequest {
     recipe: RecipeDto,
     format: Format,
+    /// Save As in the desktop app: where, in full, as the system's Save
+    /// dialog gave it (D-106).
+    #[serde(default)]
+    path: Option<String>,
     /// JPEG, lossy WebP and AVIF quality, 1..=100 (default per format).
     #[serde(default)]
     quality: Option<u8>,
@@ -1559,6 +1630,7 @@ async fn save_over(
     let req = ExportRequest {
         recipe: body.recipe,
         format: last.format,
+        path: None,
         quality: last.quality,
         lossless: last.lossless,
         speed: last.speed,
@@ -1607,21 +1679,25 @@ async fn save_over(
 }
 
 // ---------------------------------------------------------------------------
-// Desktop app: native dialogs
+// Desktop app: files and folders the window chose (D-106)
+//
+// The window opens the system's dialogs itself, through the app (Tauri's
+// dialog plugin), and sends what was chosen here. So the same server works
+// inside the app and as Keep running's service, which has no window of its
+// own. Before 0.9.0 the server opened the dialogs (D-35, D-101).
 
-/// The system's dialogs, for the desktop app's own window only: a phone
-/// or browser using the same server (D-102's Open to other devices) must
-/// not pop dialogs up on this computer.
-fn dialogs(st: &AppState, headers: &HeaderMap) -> ApiResult<Arc<dyn Dialogs>> {
-    st.dialogs
-        .clone()
-        .filter(|_| st.from_app(headers))
-        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "only in the desktop app"))
-}
-
-/// The user closed a dialog without choosing: nothing to do.
-fn cancelled() -> Response {
-    StatusCode::NO_CONTENT.into_response()
+/// For the desktop app's own window only (D-101): a phone or browser using
+/// the same server (Open to other devices) may not open or write files
+/// outside its places, or change the server's switches.
+fn window_only(st: &AppState, headers: &HeaderMap) -> ApiResult<()> {
+    if st.from_app(headers) {
+        Ok(())
+    } else {
+        Err(ApiError::new(
+            StatusCode::FORBIDDEN,
+            "only the glitchRx app's own window can do this",
+        ))
+    }
 }
 
 /// Where dialogs start when there is no original to start next to.
@@ -1631,94 +1707,71 @@ fn pictures_dir() -> Option<PathBuf> {
     Some(if pictures.is_dir() { pictures } else { home })
 }
 
-/// Show the native Open dialog and open the chosen photo. Unlike
-/// `/docs/open`, the path is not confined to `--root`: the user picked it
-/// on their own machine.
-async fn desktop_open(State(st): State<Shared>, headers: HeaderMap) -> ApiResult<Response> {
-    let dialogs = dialogs(&st, &headers)?;
-    let st2 = st.clone();
-    blocking(move || {
-        let Some(path) = dialogs.pick_photo(pictures_dir().as_deref()) else {
-            return Ok(cancelled());
-        };
-        let bytes =
-            std::fs::read(&path).map_err(|e| ApiError::bad(format!("{}: {e}", path.display())))?;
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        Ok(Json(open_doc(&st2, name, Some(path), &bytes)?).into_response())
-    })
-    .await
-}
-
-/// The file the desktop app was started with, opened once (204 when there
-/// is none, or it was already taken). Like the native Open dialog, the path
-/// is the user's own choice on their own machine, not confined to a root.
-async fn desktop_launch(State(st): State<Shared>, headers: HeaderMap) -> ApiResult<Response> {
-    // Another device (D-102) never takes the window's file: to it there
-    // is none.
-    if st.desktop_key.is_some() && !st.from_app(&headers) {
-        return Ok(cancelled());
-    }
-    let Some(path) = st.launch.lock().unwrap_or_else(|e| e.into_inner()).take() else {
-        return Ok(cancelled());
-    };
-    let st2 = st.clone();
-    blocking(move || {
-        let bytes =
-            std::fs::read(&path).map_err(|e| ApiError::bad(format!("{}: {e}", path.display())))?;
-        let name = path
-            .file_name()
-            .map(|n| n.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        Ok(Json(open_doc(&st2, name, Some(path), &bytes)?).into_response())
-    })
-    .await
-}
-
 #[derive(Deserialize)]
-struct FolderDialogRequest {
-    /// The dialog's title.
-    title: String,
-    /// Where it opens: the folder chosen now, as the browser has it.
-    #[serde(default)]
-    start: Option<String>,
+struct PathRequest {
+    /// In full, as the system's dialog gave it.
+    path: String,
+}
+
+/// A full path from the window: absolute, or refused.
+fn chosen_path(path: &str) -> ApiResult<PathBuf> {
+    let p = PathBuf::from(path);
+    if p.is_absolute() {
+        Ok(p)
+    } else {
+        Err(ApiError::bad("not a full path"))
+    }
+}
+
+/// Open the photo or project at `path`, chosen in the system's Open
+/// dialog, or the file the app was started with (a double click on a
+/// `.glrx`). Unlike `/docs/open`, the path is not confined to `--root`:
+/// the person chose it on their own computer.
+async fn desktop_open(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<PathRequest>,
+) -> ApiResult<Response> {
+    window_only(&st, &headers)?;
+    let path = chosen_path(&req.path)?;
+    let st2 = st.clone();
+    blocking(move || {
+        let bytes =
+            std::fs::read(&path).map_err(|e| ApiError::bad(format!("{}: {e}", path.display())))?;
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        Ok(Json(open_doc(&st2, name, Some(path), &bytes)?).into_response())
+    })
+    .await
 }
 
 #[derive(Serialize)]
 struct FolderChosen {
     /// The folder chosen, as the browser has it (relative to home, or in
-    /// full); null when cancelled.
-    path: Option<String>,
+    /// full).
+    path: String,
 }
 
-/// The system's folder dialog (D-101), which goes anywhere: for the
-/// library and export folders, and the folders other devices may browse.
+/// A folder chosen in the system's folder dialog (D-101), which goes
+/// anywhere, as the browser has folders: for the library, export and
+/// Downloads folders, and the folders other devices may browse.
 async fn desktop_folder(
     State(st): State<Shared>,
     headers: HeaderMap,
-    Json(req): Json<FolderDialogRequest>,
+    Json(req): Json<PathRequest>,
 ) -> ApiResult<Json<FolderChosen>> {
-    let dialogs = dialogs(&st, &headers)?;
+    window_only(&st, &headers)?;
     let store = settings(&st)?;
-    let start = req
-        .start
-        .as_deref()
-        .and_then(|p| store.folder(p, true).ok())
-        .or_else(|| Some(store.home().to_path_buf()));
-    let st2 = st.clone();
-    blocking(move || {
-        let chosen = dialogs
-            .pick_folder(&req.title, start.as_deref())
-            .and_then(|p| p.canonicalize().ok())
-            .filter(|p| p.is_dir());
-        let store = settings(&st2)?;
-        Ok(Json(FolderChosen {
-            path: chosen.map(|p| store.wire(&p)),
-        }))
-    })
-    .await
+    let dir = chosen_path(&req.path)?
+        .canonicalize()
+        .ok()
+        .filter(|p| p.is_dir())
+        .ok_or_else(|| ApiError::bad("not a folder"))?;
+    Ok(Json(FolderChosen {
+        path: store.wire(&dir),
+    }))
 }
 
 #[derive(Deserialize)]
@@ -1733,7 +1786,7 @@ async fn desktop_downloads(
     headers: HeaderMap,
     Json(req): Json<DownloadsRequest>,
 ) -> ApiResult<Json<SettingsDto>> {
-    dialogs(&st, &headers)?;
+    window_only(&st, &headers)?;
     let store = settings(&st)?;
     let downloads = req
         .folder
@@ -1772,7 +1825,7 @@ async fn save_download(
     headers: HeaderMap,
     Json(req): Json<SaveDownload>,
 ) -> ApiResult<Json<SavedFile>> {
-    dialogs(&st, &headers)?;
+    window_only(&st, &headers)?;
     let store = settings(&st)?;
     let id = req
         .url
@@ -1851,7 +1904,7 @@ async fn reveal(
     headers: HeaderMap,
     Json(req): Json<Reveal>,
 ) -> ApiResult<Response> {
-    dialogs(&st, &headers)?;
+    window_only(&st, &headers)?;
     let path = PathBuf::from(&req.path);
     if !st
         .saved
@@ -1927,9 +1980,67 @@ struct SavedAs {
     skipped: Vec<String>,
 }
 
-/// Show the native Save dialog, suggesting the next free `-glitch` name
-/// next to the original, then render and write there. Replacing a file is
-/// allowed only because the dialog asked first; the original is never
+/// Where the system's Save dialog starts, and the name it suggests: the
+/// next free `-glitch` name next to the original (or the name it was last
+/// exported under, D-93), else in Pictures.
+fn save_as_start(doc: &Doc, project: bool, ext: &str) -> (Option<PathBuf>, String) {
+    match &doc.source {
+        Some(src) => {
+            let next = if doc.project.is_some() && !project {
+                Some(project_output(src, ext))
+            } else {
+                auto_output(src, ext).ok()
+            };
+            let suggested = doc
+                .export_name()
+                .map(|n| format!("{n}.{ext}"))
+                .or_else(|| {
+                    next.and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+                })
+                .unwrap_or_else(|| download_name(doc, project, ext));
+            (src.parent().map(|p| p.to_path_buf()), suggested)
+        }
+        None => (
+            pictures_dir(),
+            doc.export_name()
+                .map(|n| format!("{n}.{ext}"))
+                .unwrap_or_else(|| download_name(doc, project, ext)),
+        ),
+    }
+}
+
+#[derive(Serialize)]
+struct SaveAsStart {
+    /// The folder, in full, if there is one to start in.
+    dir: Option<String>,
+    name: String,
+}
+
+/// Where the window's Save dialog should start (D-106), for Save As in
+/// the desktop app.
+async fn save_as_where(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(req): Json<SuggestRequest>,
+) -> ApiResult<Json<SaveAsStart>> {
+    window_only(&st, &headers)?;
+    let doc = find(&st, &id)?;
+    let ext = if req.project {
+        project::EXTENSION
+    } else {
+        codec::Format::from(req.format).extension()
+    };
+    let (dir, name) = save_as_start(&doc, req.project, ext);
+    Ok(Json(SaveAsStart {
+        dir: dir.map(|d| d.to_string_lossy().into_owned()),
+        name,
+    }))
+}
+
+/// Save As in the desktop app: render and write to `path`, which the
+/// person chose in the system's Save dialog (D-106). Replacing a file is
+/// allowed only because that dialog asked first; the original is never
 /// written. The recipe, if wanted, goes beside the image and is never
 /// replaced, since the dialog asked about the image only.
 async fn save_as(
@@ -1938,41 +2049,18 @@ async fn save_as(
     headers: HeaderMap,
     Json(req): Json<ExportRequest>,
 ) -> ApiResult<Response> {
-    let dialogs = dialogs(&st, &headers)?;
+    window_only(&st, &headers)?;
+    let out = chosen_path(
+        req.path
+            .as_deref()
+            .ok_or_else(|| ApiError::bad("no path chosen"))?,
+    )?;
     let doc = find(&st, &id)?;
     let recipe = req.recipe.to_recipe()?;
     let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let job = req.track(&st)?;
     blocking(move || {
-        let ext = req.ext();
-        let (dir, name) = match &doc.source {
-            Some(src) => {
-                let next = if doc.project.is_some() && !req.project {
-                    Some(project_output(src, ext))
-                } else {
-                    auto_output(src, ext).ok()
-                };
-                // The name it was last exported under first (D-93).
-                let suggested = doc
-                    .export_name()
-                    .map(|n| format!("{n}.{ext}"))
-                    .or_else(|| {
-                        next.and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
-                    })
-                    .unwrap_or_else(|| download_name(&doc, req.project, ext));
-                (src.parent().map(|p| p.to_path_buf()), suggested)
-            }
-            None => (
-                pictures_dir(),
-                doc.export_name()
-                    .map(|n| format!("{n}.{ext}"))
-                    .unwrap_or_else(|| download_name(&doc, req.project, ext)),
-            ),
-        };
-        let Some(out) = dialogs.save_as(dir.as_deref(), &name) else {
-            return Ok(cancelled());
-        };
         // An uploaded photo has no file on disk; an empty path matches
         // nothing, so only the "never the input" check is skipped.
         let source = doc.source.clone().unwrap_or_default();
@@ -2005,6 +2093,107 @@ async fn save_as(
 }
 
 // ---------------------------------------------------------------------------
+// Desktop app: the server's own switches (D-106, photoRx's D-83)
+
+/// Answer, then start again with what changed. Without a way to (a plain
+/// `glitchrx serve`), the change waits for the next start.
+fn restart_soon(st: &AppState, why: &str) -> bool {
+    let Some(restart) = st.restart.clone() else {
+        eprintln!("glitchrx: {why}; applies at the next start");
+        return false;
+    };
+    eprintln!("glitchrx: {why}; starting again");
+    tokio::spawn(async move {
+        // Let the answer leave first.
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        restart();
+    });
+    true
+}
+
+#[derive(Deserialize)]
+struct SetOpen {
+    open: bool,
+}
+
+/// Settings' Open to other devices: listen on the network, or on this
+/// computer only. Saved, then the server starts again on the same port.
+async fn set_other_devices(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<SetOpen>,
+) -> ApiResult<Json<serde_json::Value>> {
+    window_only(&st, &headers)?;
+    let store = settings(&st)?;
+    store
+        .set(Settings {
+            open_to_other_devices: req.open,
+            ..store.get()
+        })
+        .map_err(|e| ApiError::internal(format!("could not save the settings: {e}")))?;
+    let restarting = req.open != st.open
+        && restart_soon(
+            &st,
+            if req.open {
+                "open to other devices"
+            } else {
+                "this computer only"
+            },
+        );
+    Ok(Json(serde_json::json!({ "restarting": restarting })))
+}
+
+/// A new token: every other device signs in again. The window gets it in
+/// the answer, to sign itself back in after the restart.
+async fn new_token(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+) -> ApiResult<Json<serde_json::Value>> {
+    window_only(&st, &headers)?;
+    let (Some(file), Some(_)) = (&st.token_file, &st.restart) else {
+        return Err(ApiError::new(
+            StatusCode::NOT_FOUND,
+            "this server's token is not kept in a file",
+        ));
+    };
+    let token = crate::serving::write_secret(file)
+        .map_err(|e| ApiError::internal(format!("could not write the token: {e}")))?;
+    restart_soon(&st, "a new token");
+    Ok(Json(serde_json::json!({ "token": token })))
+}
+
+#[derive(Deserialize)]
+struct QrQuery {
+    address: String,
+}
+
+/// A QR code of the address that signs a phone in (`?token=`), as SVG,
+/// for one of this computer's addresses.
+async fn address_qr(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+    Query(q): Query<QrQuery>,
+) -> ApiResult<Response> {
+    window_only(&st, &headers)?;
+    if !serving_view(&st).addresses.contains(&q.address) {
+        return Err(ApiError::bad("not one of this computer's addresses"));
+    }
+    let mut url = format!("http://{}:{}/", q.address, st.port);
+    if let Some(t) = &st.token {
+        url.push_str(&format!("?token={t}"));
+    }
+    let svg = crate::serving::qr_svg(&url).map_err(ApiError::internal)?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/svg+xml"),
+            (header::CACHE_CONTROL, "no-store"),
+        ],
+        svg,
+    )
+        .into_response())
+}
+
+// ---------------------------------------------------------------------------
 // Settings (SPEC 4c): the library and export folders, and Save As into a
 // folder. Folders travel as paths relative to the home directory.
 
@@ -2029,6 +2218,36 @@ struct SettingsDto {
     /// The desktop app's window only: where downloads are saved (D-102).
     #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
     downloads: Option<DownloadsView>,
+    /// The desktop app's window only: how other devices reach this server
+    /// (D-106).
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    serving: Option<ServingView>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct ServingView {
+    /// Listening on the network (Open to other devices).
+    open: bool,
+    port: u16,
+    /// This computer's addresses other devices can use (LAN, VPN), IPv4,
+    /// the LAN's first; empty while not open.
+    addresses: Vec<String>,
+    /// The token, for the window to show and copy (it is the person at
+    /// this computer asking).
+    token: Option<String>,
+}
+
+fn serving_view(st: &AppState) -> ServingView {
+    ServingView {
+        open: st.open,
+        port: st.port,
+        addresses: if st.open {
+            crate::serving::reachable_addresses()
+        } else {
+            Vec::new()
+        },
+        token: st.token.clone(),
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -2058,6 +2277,7 @@ fn settings_dto(st: &AppState, store: &SettingsStore, headers: &HeaderMap) -> Se
             dir: store.wire(&store.downloads()),
             default: v.downloads.is_none(),
         }),
+        serving: st.from_app(headers).then(|| serving_view(st)),
     }
 }
 
@@ -2138,8 +2358,8 @@ async fn put_settings(
     let values = Settings {
         library: pick(&req.library, &current.library)?,
         export: pick(&req.export, &current.export)?,
-        browse: current.browse.clone(),
         downloads: current.downloads.clone(),
+        ..current.clone()
     };
     store
         .set(values.clone())

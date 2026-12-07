@@ -13,13 +13,12 @@
 //! - [`render`]: preview decode/re-encode and full-resolution export
 //! - [`browse`]: listing photos under `--root`, confined to it
 //! - [`dto`]: the JSON shapes the frontend uses
-//! - [`dialogs`]: native file dialogs, supplied by the desktop app
+//! - [`serving`]: the desktop app's secrets and how other devices reach it
 //! - [`settings`]: the library and export folders, in `config.toml`
 
 pub mod api;
 mod assets;
 pub mod browse;
-pub mod dialogs;
 pub mod docs;
 pub mod downloads;
 pub mod dto;
@@ -27,13 +26,14 @@ pub mod jobs;
 pub mod presets;
 pub mod recipes;
 pub mod render;
+pub mod serving;
 pub mod settings;
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::path::PathBuf;
 
-pub use api::{AppState, router};
+pub use api::{AppState, Restart, router, token_cookie};
 
 /// glitchRx's port unless `--port` says otherwise (D-105; Phil, 2026-12-07:
 /// 2323, was 7878). Development runs on 7878, given by hand (`just serve`).
@@ -42,7 +42,9 @@ pub const DEFAULT_PORT: u16 = 2323;
 /// Server settings from the command line.
 #[derive(Debug, Clone)]
 pub struct Config {
-    pub host: IpAddr,
+    /// Where to listen. None: this computer only, or, with `desktop`, as
+    /// Settings' Open to other devices says (D-106).
+    pub host: Option<IpAddr>,
     pub port: u16,
     /// Directory the GUI may browse and save into.
     pub root: Option<PathBuf>,
@@ -57,6 +59,17 @@ pub struct Config {
     /// The settings file (library and export folders); none turns the
     /// Settings sheet's folders off.
     pub settings: Option<PathBuf>,
+    /// `glitchrx serve --desktop` (D-106): serving for the desktop app, as
+    /// Keep running's service does. Its window's key, and the token's file
+    /// for Settings' New token.
+    pub desktop: Option<Desktop>,
+}
+
+/// What `--desktop` adds (see [`Config::desktop`]).
+#[derive(Debug, Clone)]
+pub struct Desktop {
+    pub key: String,
+    pub token_file: PathBuf,
 }
 
 /// True when the frontend was built into this binary (not the placeholder).
@@ -85,19 +98,49 @@ pub fn serve(config: Config) -> io::Result<()> {
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?;
+    let store = match (&config.settings, settings::home_dir()) {
+        (Some(file), Some(home)) => Some(settings::SettingsStore::open(file.clone(), &home)?),
+        _ => None,
+    };
+    // Where to listen: as given; else, for the desktop app, as Settings
+    // says; else this computer only.
+    let open = config.desktop.is_some()
+        && store
+            .as_ref()
+            .is_some_and(|s| s.get().open_to_other_devices);
+    let host = config.host.unwrap_or(if open {
+        IpAddr::V4(std::net::Ipv4Addr::UNSPECIFIED)
+    } else {
+        IpAddr::V4(std::net::Ipv4Addr::LOCALHOST)
+    });
     runtime.block_on(async move {
-        let addr = SocketAddr::new(config.host, config.port);
+        let addr = SocketAddr::new(host, config.port);
         let listener = tokio::net::TcpListener::bind(addr)
             .await
             .map_err(|e| io::Error::new(e.kind(), format!("cannot listen on {addr}: {e}")))?;
         let port = listener.local_addr()?.port();
-        announce(&config, root.as_deref(), port);
-        let mut state = AppState::new(root.clone(), config.token.clone());
+        announce(&config, host, root.as_deref(), port);
+        let mut state = AppState::new(root.clone(), config.token.clone())
+            .with_serving(port, !host.is_loopback());
         if let Some(dir) = &config.presets {
             state = state.with_presets(dir.clone());
         }
-        if let (Some(file), Some(home)) = (&config.settings, settings::home_dir()) {
-            state = state.with_settings(settings::SettingsStore::open(file.clone(), &home)?);
+        if let Some(store) = store {
+            state = state.with_settings(store);
+        }
+        if let Some(d) = &config.desktop {
+            state = state
+                .with_desktop(d.key.clone())
+                .with_token_file(d.token_file.clone());
+            // Start again in place: this same program, with the same
+            // arguments, reading the changed settings and token.
+            #[cfg(unix)]
+            {
+                state = state.with_restart(std::sync::Arc::new(|| {
+                    let e = exec_self();
+                    eprintln!("glitchrx: could not start again ({e}); the change applies at the next start");
+                }));
+            }
         }
         if root.is_none()
             && let Some(lib) = state.current_root()
@@ -117,8 +160,24 @@ pub fn serve(config: Config) -> io::Result<()> {
     })
 }
 
+/// Replace this process with a fresh one, same program and arguments
+/// (D-106): Keep running's service after Open to other devices or a new
+/// token. Its listening socket closes on exec (Rust opens it so), so the
+/// new one can bind the same port. Returns only on failure.
+#[cfg(unix)]
+fn exec_self() -> io::Error {
+    use std::os::unix::process::CommandExt;
+    let exe = match std::env::current_exe() {
+        Ok(e) => e,
+        Err(e) => return e,
+    };
+    std::process::Command::new(exe)
+        .args(std::env::args_os().skip(1))
+        .exec()
+}
+
 /// Print where to point a browser, plus warnings about exposure.
-fn announce(config: &Config, root: Option<&std::path::Path>, port: u16) {
+fn announce(config: &Config, host: IpAddr, root: Option<&std::path::Path>, port: u16) {
     let suffix = match &config.token {
         None => String::new(),
         Some(t) if config.reveal_token => format!("/?token={t}"),
@@ -130,19 +189,19 @@ fn announce(config: &Config, root: Option<&std::path::Path>, port: u16) {
     };
 
     eprintln!("glitchrx serve {}", env!("CARGO_PKG_VERSION"));
-    if config.host.is_unspecified() {
+    if host.is_unspecified() {
         // Listening everywhere: list this machine's addresses (LAN, VPN).
         let mut addrs: Vec<IpAddr> = if_addrs::get_if_addrs()
             .map(|v| v.into_iter().map(|i| i.ip()).collect())
             .unwrap_or_default();
-        addrs.retain(|ip| ip.is_ipv4() || config.host.is_ipv6());
+        addrs.retain(|ip| ip.is_ipv4() || host.is_ipv6());
         addrs.sort_by_key(|ip| (ip.is_loopback(), *ip));
         addrs.dedup();
         for ip in addrs {
             eprintln!("  open {}", url(ip));
         }
     } else {
-        eprintln!("  open {}", url(config.host));
+        eprintln!("  open {}", url(host));
     }
     match root {
         Some(r) => eprintln!("  browsing and saving in {}", r.display()),
@@ -153,7 +212,7 @@ fn announce(config: &Config, root: Option<&std::path::Path>, port: u16) {
     if config.token.is_some() && !config.reveal_token {
         eprintln!("  (the token is the one you supplied; it is not printed)");
     }
-    if !config.host.is_loopback() && config.token.is_none() {
+    if !host.is_loopback() && config.token.is_none() {
         eprintln!(
             "  warning: reachable from other machines with no access token; \
              anyone who can reach this port can use it (set GLITCHRX_TOKEN or add --token)"

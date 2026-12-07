@@ -49,9 +49,11 @@ proptest = "1"
 insta = { version = "1", features = ["yaml"] }
 # Web GUI (glitchrx serve)
 axum = { version = "0.8", default-features = false, features = ["http1", "json", "query", "tokio"] }
-tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "signal"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "macros", "signal", "sync", "time"] }
 serde_json = "1"
 if-addrs = "0.15"
+# QR codes of the address that signs a phone in (D-106, as photoRx).
+qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 
