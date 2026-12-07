@@ -817,7 +817,7 @@ changing a byte of any output (golden hashes unchanged, no effect
   3e is not needed for now.
 
 Not in 0.4.2: freezing ("smushing") jams into one picture waits for
-groups of jams (0.8.0; was 0.5.3), and an adjustment zone waits for 3a's numbers.
+groups of jams (0.9.0; was 0.8.0, then 0.5.3), and an adjustment zone waits for 3a's numbers.
 
 Effort: large for a patch release. Phase 1 is small to medium; phase 2
 medium, most of it the options round; phase 3 medium to large, depending
