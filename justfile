@@ -46,6 +46,11 @@ web-check:
 # Release binary with the web GUI embedded.
 build-all: web build
 
+# Update the AUR package to a released version (after the release workflow
+# has published it); prints the push line, never pushes. As photoRx's.
+aur version:
+    scripts/aur.sh {{version}}
+
 # Run the GUI for use from other machines (LAN/VPN), with an access token.
 serve root="samples/jpeg": build-all
     target/release/glitchrx serve --host 0.0.0.0 --port 7878 --token --root {{root}}

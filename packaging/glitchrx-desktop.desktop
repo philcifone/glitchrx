@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=glitchrx
+GenericName=Photo databender
+Comment=Databend photos the way Audacity would
+Exec=glitchrx-desktop %f
+MimeType=application/vnd.glitchrx.project;application/vnd.glitcharaxia.project;
+Icon=app.glitchrx
+Terminal=false
+Categories=Graphics;2DGraphics;RasterGraphics;
+StartupWMClass=glitchrx-desktop

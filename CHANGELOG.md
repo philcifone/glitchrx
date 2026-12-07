@@ -13,6 +13,9 @@ earlier version always open in a later one.
 - Each release on GitHub comes with Linux binaries (`glitchrx` and the
   desktop app), the source and their checksums, built by GitHub Actions
   in an Arch Linux container, as photoRx's are.
+- An AUR package for Arch Linux: `glitchrx` (the command line and the
+  server) and `glitchrx-desktop` (the window, its launcher entry and the
+  `.glrx` file type), built from one PKGBUILD, as photoRx's.
 
 ### Changed
 

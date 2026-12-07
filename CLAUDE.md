@@ -43,6 +43,7 @@ Report the real output. Never assume success. GitHub Actions runs the same gate 
   - commit `chore(release): X.Y.Z`, and when Phil asks, merge as `Merge branch 'release-X.Y.Z': glitchRx X.Y.Z`;
   - the tag is `git tag -a vX.Y.Z -m "glitchRx X.Y.Z"` on that merge commit, made by Phil unless he asks.
   - pushing the tag runs `.github/workflows/release.yml`, which publishes the GitHub Release (source, Linux binaries, checksums, the CHANGELOG section as notes). Run it by hand (Actions, release, Run workflow) to test a build without publishing.
+  - once the release is published, `just aur X.Y.Z` sets the PKGBUILD's version and checksum, copies it to the AUR clone (`~/aur/glitchrx`; clone it once with `git clone https://aur.archlinux.org/glitchrx.git ~/aur/glitchrx`) and prints the push line; Phil pushes. Commit the updated PKGBUILD here (`chore(aur): X.Y.Z`). Before trying the package with `makepkg -si`, run `just uninstall-desktop`: a `~/.local` launcher entry hides the package's.
 - At a release, or when a planned block of work ends, stop and summarize: what was built, test results, deviations from the spec, open questions, next step. Do not start the next release without Phil's go-ahead.
 
 ## Deploying (Phil runs these)
