@@ -10,7 +10,7 @@ earlier version always open in a later one.
 
 ### Changed
 
-- Raw photos are developed by photoRx 0.13.0's rx-raw (from 0.10.0's).
+- Raw photos are developed by photoRx 0.14.0's rx-raw (from 0.10.0's).
   Nothing looks or saves differently: developed raws, raw and linear
   DNGs and glitched exports of them are byte for byte as in 0.7.1.
   photoRx's new tools (Vignette, Grain, Lens, Retouch, and Draw lines for
