@@ -129,13 +129,13 @@ Proper signing only matters for giving the app to other people:
 
 ## 6. Decisions and checks for that session
 
-- **The settings folder.** glitchRx keeps `config.toml`, its setlists and
-  the desktop app's secrets (`token`, `desktop-key`, D-106) in
-  `~/.config/glitchrx` (`$XDG_CONFIG_HOME`), on a Mac too. A Mac app would
-  usually keep them in `~/Library/Application Support/glitchRx`.
-  Changing the default there means existing Mac users (none yet) would
-  move their files; decide before the first Mac build, together with
-  photoRx's data folder. Phil's call.
+- **The settings folder** (decided, D-107). glitchRx keeps `config.toml`,
+  its setlists and the desktop app's secrets (`token`, `desktop-key`,
+  D-106) in `~/.config/glitchrx` on a Mac too, as photoRx keeps its data
+  folder in `~/.local/share/photorx`: the same as on Linux, not in
+  `~/Library/Application Support`. photoRx's Mac app already works this
+  way, so nothing moves, and one set of paths serves every system. The
+  folder is hidden in Finder (Cmd+Shift+. shows it).
 - **C libraries linked in.** libjpeg-turbo by the `cmake` feature on a Mac
   (`crates/glitchrx-core/Cargo.toml`), libwebp always from its bundled
   source, so the app can be handed to another Mac. Check on the first

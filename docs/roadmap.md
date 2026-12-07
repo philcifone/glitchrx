@@ -51,7 +51,14 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.9.0: groups of jams, and freezing
+## 0.9.0: photoRx 0.15.0 taken up (built, branch `photorx-0.15`)
+
+Port 2323 (D-105), the Rust toolchain pin, CI and GitHub releases, the
+AUR package, Keep running and Open to other devices with the dialogs on
+the page (D-106), and `just mac-app`. Waiting for Phil's tests in the
+desktop app (dialogs, Keep running), then the release.
+
+## 0.10.0: groups of jams, and freezing
 
 - **Groups of jams:** a parent jam holding others, with its own on/off,
   mask and opacity. A file format change; full design first.
@@ -61,7 +68,7 @@ the first item below asks for: what was missing or unclear goes into it.
   reopening, at the cost of a full-size picture in the file. Designed
   together with groups.
 
-## 0.10.0: the .glrx format made official
+## 0.11.0: the .glrx format made official
 
 The published spec, checksums and `glitchrx verify`, the version that made
 the file, the README inside it; then registration (IANA,
@@ -145,7 +152,7 @@ signals, folders beyond home, desktop downloads, the panel's width and the
 dimmed dialogs. Left for later:
 
 - **Keep running and Open to other devices** (photoRx's option round C):
-  built with photoRx 0.15.0's half (D-106), on the `photorx-0.15` branch.
+  built with photoRx 0.15.0's half (D-106), for 0.9.0.
 - **The Lighting step** (highlights, shadows, white and black point, from
   photoRx's `rx-develop`; Phil, 2026-12-07: "I'd like to skip it for now
   ... I'll probably add eventually"). Depend on `rx-develop` as on
