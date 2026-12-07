@@ -718,11 +718,31 @@ struct FakeDialogs {
     pick: std::sync::Mutex<Vec<Option<PathBuf>>>,
     save: std::sync::Mutex<Vec<Option<PathBuf>>>,
     asked: std::sync::Mutex<Vec<(Option<PathBuf>, String)>>,
+    folder: std::sync::Mutex<Vec<Option<PathBuf>>>,
+}
+
+/// The desktop app's key in these tests, and a request carrying it as the
+/// desktop window's cookie does (D-101).
+const KEY: &str = "0123456789abcdef0123456789abcdef";
+
+fn as_app(mut req: Request<Body>) -> Request<Body> {
+    req.headers_mut().append(
+        header::COOKIE,
+        format!("glitchrx_desktop={KEY}").parse().unwrap(),
+    );
+    req
 }
 
 impl glitchrx_serve::dialogs::Dialogs for FakeDialogs {
     fn pick_photo(&self, _dir: Option<&Path>) -> Option<PathBuf> {
         self.pick.lock().unwrap().remove(0)
+    }
+    fn pick_folder(&self, title: &str, dir: Option<&Path>) -> Option<PathBuf> {
+        self.asked
+            .lock()
+            .unwrap()
+            .push((dir.map(Path::to_path_buf), title.to_string()));
+        self.folder.lock().unwrap().remove(0)
     }
     fn save_as(&self, dir: Option<&Path>, name: &str) -> Option<PathBuf> {
         self.asked
@@ -748,26 +768,28 @@ async fn desktop_dialogs_open_and_save_as() {
         pick: std::sync::Mutex::new(vec![None, Some(photo.clone())]),
         save: std::sync::Mutex::new(vec![None, Some(taken.clone()), Some(photo.clone())]),
         asked: std::sync::Mutex::new(Vec::new()),
+        folder: std::sync::Mutex::new(Vec::new()),
     });
-    let app = router(AppState::new(None, None).with_dialogs(fake.clone()));
+    let app = router(AppState::new(None, None).with_desktop(fake.clone(), KEY.into()));
 
-    let (_, _, b) = send(
-        &app,
-        Request::get("/api/config").body(Body::empty()).unwrap(),
-    )
-    .await;
+    let (_, _, b) = send(&app, as_app(get("/api/config"))).await;
     assert_eq!(json_of(&b)["desktop"], true);
+    // Without the window's key (another device, D-101), no dialogs.
+    let (_, _, b) = send(&app, get("/api/config")).await;
+    assert_eq!(json_of(&b)["desktop"], false);
+    let (s, _, _) = send(&app, post_json("/api/desktop/open", json!({}))).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
 
     // Cancelled, then chosen.
-    let (s, _, _) = send(&app, post_json("/api/desktop/open", json!({}))).await;
+    let (s, _, _) = send(&app, as_app(post_json("/api/desktop/open", json!({})))).await;
     assert_eq!(s, StatusCode::NO_CONTENT);
-    let (s, _, b) = send(&app, post_json("/api/desktop/open", json!({}))).await;
+    let (s, _, b) = send(&app, as_app(post_json("/api/desktop/open", json!({})))).await;
     assert_eq!(s, StatusCode::OK);
     let id = json_of(&b)["id"].as_str().unwrap().to_string();
 
     let body = json!({"recipe": sample_recipe(), "format": "tiff", "with_recipe": true});
     let uri = format!("/api/docs/{id}/save-as");
-    let (s, _, _) = send(&app, post_json(&uri, body.clone())).await;
+    let (s, _, _) = send(&app, as_app(post_json(&uri, body.clone()))).await;
     assert_eq!(s, StatusCode::NO_CONTENT);
     // The dialog starts next to the original with the next free name.
     assert_eq!(
@@ -777,7 +799,7 @@ async fn desktop_dialogs_open_and_save_as() {
 
     // A file the user confirmed replacing in the dialog is replaced, with
     // exactly the CLI's bytes, and the recipe lands beside it.
-    let (s, _, b) = send(&app, post_json(&uri, body.clone())).await;
+    let (s, _, b) = send(&app, as_app(post_json(&uri, body.clone()))).await;
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
     assert_eq!(
         fs::read(&taken).unwrap(),
@@ -787,7 +809,7 @@ async fn desktop_dialogs_open_and_save_as() {
     assert_eq!(json_of(&b)["saved"].as_array().unwrap().len(), 2);
 
     // The original is never written, whatever the dialog says.
-    let (s, _, _) = send(&app, post_json(&uri, body)).await;
+    let (s, _, _) = send(&app, as_app(post_json(&uri, body))).await;
     assert_eq!(s, StatusCode::CONFLICT);
     assert_eq!(fs::read(&photo).unwrap(), original);
 }
@@ -1714,15 +1736,28 @@ async fn the_launch_file_opens_once() {
     let tmp = tempfile::tempdir().unwrap();
     let path = tmp.path().join("edit.glrx");
     fs::write(&path, fixture("project-v1.glrx")).unwrap();
-    let app = router(AppState::new(None, None).with_launch_file(path));
-    let (s, _, b) = send(&app, post_json("/api/desktop/launch", json!({}))).await;
+    let fake = std::sync::Arc::new(FakeDialogs {
+        pick: std::sync::Mutex::new(Vec::new()),
+        save: std::sync::Mutex::new(Vec::new()),
+        asked: std::sync::Mutex::new(Vec::new()),
+        folder: std::sync::Mutex::new(Vec::new()),
+    });
+    let app = router(
+        AppState::new(None, None)
+            .with_desktop(fake, KEY.into())
+            .with_launch_file(path),
+    );
+    // Another device does not take it (D-101).
+    let (s, _, _) = send(&app, post_json("/api/desktop/launch", json!({}))).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    let (s, _, b) = send(&app, as_app(post_json("/api/desktop/launch", json!({})))).await;
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
     let doc = json_of(&b);
     assert_eq!(doc["project"], "edit.glrx");
     assert_eq!(doc["name"], "orient-6.jpg");
     assert_eq!(doc["recipe"]["steps"].as_array().unwrap().len(), 2);
     // Taken: a reload starts as usual.
-    let (s, _, _) = send(&app, post_json("/api/desktop/launch", json!({}))).await;
+    let (s, _, _) = send(&app, as_app(post_json("/api/desktop/launch", json!({})))).await;
     assert_eq!(s, StatusCode::NO_CONTENT);
     // Without one, nothing.
     let plain = app_without_presets();
@@ -2596,4 +2631,199 @@ async fn any_photo_exports_as_dng() {
         codec::decode(&b).unwrap().raster,
         codec::decode(&tif).unwrap().raster
     );
+}
+
+/// D-101 (from photoRx's D-76): the folder picker reaches home and the
+/// folders in config's `browse`; only the desktop app's own window, with
+/// its key, may widen that list or choose a folder outside it.
+#[tokio::test]
+async fn places_and_the_desktop_key() {
+    let tmp = tempfile::tempdir().unwrap();
+    let base = tmp.path().canonicalize().unwrap();
+    let home = base.join("home");
+    let photos = base.join("srv/photos");
+    let other = base.join("other");
+    fs::create_dir_all(home.join("Pictures")).unwrap();
+    fs::create_dir_all(photos.join("2024")).unwrap();
+    fs::create_dir_all(&other).unwrap();
+    let full = |p: &Path| p.display().to_string();
+    let store = glitchrx_serve::settings::SettingsStore::open(
+        home.join(".config/glitchrx/config.toml"),
+        &home,
+    )
+    .unwrap();
+    let fake = std::sync::Arc::new(FakeDialogs {
+        pick: std::sync::Mutex::new(Vec::new()),
+        save: std::sync::Mutex::new(Vec::new()),
+        asked: std::sync::Mutex::new(Vec::new()),
+        folder: std::sync::Mutex::new(vec![Some(other.clone()), None]),
+    });
+    let app = router(
+        AppState::new(None, Some("tok".into()))
+            .with_settings(store)
+            .with_desktop(fake.clone(), KEY.into()),
+    );
+    let tok = |mut r: Request<Body>| {
+        r.headers_mut()
+            .append(header::COOKIE, "glitchrx_token=tok".parse().unwrap());
+        r
+    };
+
+    // The window takes its key with the token, as a second cookie; a
+    // wrong key gets none.
+    let (s, h, _) = send(&app, get(&format!("/?token=tok&desktop={KEY}"))).await;
+    assert_eq!(s, StatusCode::SEE_OTHER);
+    let cookies: Vec<_> = h.get_all(header::SET_COOKIE).iter().collect();
+    assert_eq!(cookies.len(), 2);
+    assert!(
+        cookies[1]
+            .to_str()
+            .unwrap()
+            .starts_with(&format!("glitchrx_desktop={KEY};"))
+    );
+    let (_, h, _) = send(&app, get("/?token=tok&desktop=nope")).await;
+    assert_eq!(h.get_all(header::SET_COOKIE).iter().count(), 1);
+
+    // Home only, at first; a page with the token alone cannot add a place,
+    // nor sees the list.
+    let (_, _, b) = send(&app, tok(get("/api/folders?path="))).await;
+    assert_eq!(json_of(&b)["places"].as_array().unwrap().len(), 1);
+    let (s, _, _) = send(
+        &app,
+        tok(get(&format!("/api/folders?path={}", full(&photos)))),
+    )
+    .await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (_, _, b) = send(&app, tok(get("/api/settings"))).await;
+    assert!(json_of(&b).get("browse").is_none());
+    let places = json!({ "folders": [full(&photos)] });
+    let (s, _, _) = send(&app, tok(put_json("/api/places", places.clone()))).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
+    // The window can; then every device may browse it.
+    let (s, _, b) = send(&app, as_app(tok(put_json("/api/places", places)))).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(json_of(&b)["browse"], json!([full(&photos)]));
+    let (s, _, _) = send(
+        &app,
+        as_app(tok(put_json("/api/places", json!({"folders": ["/"]})))),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (_, _, b) = send(
+        &app,
+        tok(get(&format!("/api/folders?path={}", full(&photos)))),
+    )
+    .await;
+    let l = json_of(&b);
+    assert_eq!(l["root"], full(&photos));
+    assert_eq!(l["dirs"][0]["path"], full(&photos.join("2024")));
+    assert_eq!(l["places"].as_array().unwrap().len(), 2);
+    let lib = json!({"library": full(&photos.join("2024")), "export": null});
+    let (s, _, _) = send(&app, tok(put_json("/api/settings", lib))).await;
+    assert_eq!(s, StatusCode::OK);
+
+    // A folder outside every place: the window only.
+    let out = json!({"library": null, "export": full(&other)});
+    let (s, _, _) = send(&app, tok(put_json("/api/settings", out.clone()))).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    let (s, _, b) = send(&app, as_app(tok(put_json("/api/settings", out)))).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(json_of(&b)["export"], full(&other));
+    // Once chosen, a phone may still save there and keep it.
+    let keep = json!({"library": "Pictures", "export": full(&other)});
+    let (s, _, _) = send(&app, tok(put_json("/api/settings", keep))).await;
+    assert_eq!(s, StatusCode::OK);
+
+    // The system's folder dialog: the window only; chosen, then cancelled.
+    let ask = json!({"title": "Export folder", "start": "Pictures"});
+    let (s, _, _) = send(&app, tok(post_json("/api/desktop/folder", ask.clone()))).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (_, _, b) = send(
+        &app,
+        as_app(tok(post_json("/api/desktop/folder", ask.clone()))),
+    )
+    .await;
+    assert_eq!(json_of(&b)["path"], full(&other));
+    assert_eq!(fake.asked.lock().unwrap()[0].0, Some(home.join("Pictures")));
+    let (_, _, b) = send(&app, as_app(tok(post_json("/api/desktop/folder", ask)))).await;
+    assert_eq!(json_of(&b)["path"], Value::Null);
+}
+
+/// D-102 (from photoRx's D-74): in the desktop app, a download is saved
+/// into the Downloads folder under a free name, never over a file, and
+/// only the app's own window may do it or choose the folder.
+#[tokio::test]
+async fn desktop_downloads_save_into_the_downloads_folder() {
+    let tmp = tempfile::tempdir().unwrap();
+    let home = tmp.path().canonicalize().unwrap().join("home");
+    let dl = home.join("Saved");
+    fs::create_dir_all(&dl).unwrap();
+    fs::write(dl.join("a.setlist.toml"), b"keep me").unwrap();
+    let store = glitchrx_serve::settings::SettingsStore::open(
+        home.join(".config/glitchrx/config.toml"),
+        &home,
+    )
+    .unwrap();
+    let fake = std::sync::Arc::new(FakeDialogs {
+        pick: std::sync::Mutex::new(Vec::new()),
+        save: std::sync::Mutex::new(Vec::new()),
+        asked: std::sync::Mutex::new(Vec::new()),
+        folder: std::sync::Mutex::new(Vec::new()),
+    });
+    let app = router(
+        AppState::new(None, None)
+            .with_settings(store)
+            .with_desktop(fake, KEY.into()),
+    );
+
+    // Choose the folder: the window only.
+    let pick = json!({"folder": "Saved"});
+    let (s, _, _) = send(&app, put_json("/api/desktop/downloads", pick.clone())).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _, b) = send(&app, as_app(put_json("/api/desktop/downloads", pick))).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(
+        json_of(&b)["downloads"],
+        json!({"dir": "Saved", "default": false})
+    );
+
+    // A download: kept beside the file already there, never over it.
+    let (_, _, b) = send(
+        &app,
+        Request::post("/api/downloads?name=a.setlist.toml")
+            .body(Body::from("new"))
+            .unwrap(),
+    )
+    .await;
+    let url = json_of(&b)["url"].as_str().unwrap().to_string();
+    let save = json!({ "url": url });
+    let (s, _, _) = send(&app, post_json("/api/desktop/save-download", save.clone())).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    let (s, _, b) = send(&app, as_app(post_json("/api/desktop/save-download", save))).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    let saved = json_of(&b);
+    assert_eq!(saved["name"], "a-1.setlist.toml");
+    assert_eq!(saved["dir"], "~/Saved");
+    assert_eq!(fs::read(dl.join("a.setlist.toml")).unwrap(), b"keep me");
+    assert_eq!(fs::read(dl.join("a-1.setlist.toml")).unwrap(), b"new");
+
+    // Show in folder takes only a file it just saved.
+    let (s, _, _) = send(
+        &app,
+        as_app(post_json(
+            "/api/desktop/reveal",
+            json!({"path": "/etc/passwd"}),
+        )),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // Back to the system's folder.
+    let (_, _, b) = send(
+        &app,
+        as_app(put_json("/api/desktop/downloads", json!({"folder": null}))),
+    )
+    .await;
+    assert_eq!(json_of(&b)["downloads"]["default"], true);
 }

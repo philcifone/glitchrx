@@ -10,13 +10,99 @@ earlier version always open in a later one.
 
 ### Changed
 
-- Raw photos are developed by photoRx 0.13.0's rx-raw (from 0.10.0's).
+- Raw photos are developed by photoRx 0.14.0's rx-raw (from 0.10.0's).
   Nothing looks or saves differently: developed raws, raw and linear
   DNGs and glitched exports of them are byte for byte as in 0.7.1.
   photoRx's new tools (Vignette, Grain, Lens, Retouch, and Draw lines for
   straightening) come with it but are not in glitchRx.
 
+### Waiting, calmer and clearer
+
+- The working line along the top of the photo now waits 200 ms before
+  it shows, so quick renders never flicker it, and once shown stays at
+  least 400 ms, so it never blinks. It also shows while the file
+  browser and folder picker list a folder.
+- Opening a photo from the file browser shows its thumbnail at once
+  (an uploaded JPEG or PNG shows itself), going slightly soft if the
+  photo takes a moment; the photo then sharpens in over it. Before, the
+  last photo stayed on screen until the new one arrived. Zoomed in, the
+  first sharp view after a zoom or a change sharpens in too.
+- In the file browser, a thumbnail still being made shows a slow sheen
+  instead of an empty box.
+- Saving a preset and making a new folder show a short moving line
+  along the button while they work.
+- The desktop app opens its window at once: glitchRx's icon assembles
+  from scattered strips while the server starts, then the app appears.
+  If it cannot start, the window says why instead of the app quietly
+  failing to open.
+- With reduced motion, every one of these stands still.
+
+### Folders beyond home
+
+- The folder picker (the library, the export folder and Save As) can open
+  folders outside the server's home folder: list them as `browse` in
+  `~/.config/glitchrx/config.toml`, and they appear as a choice above the
+  picker's folders.
+- In the desktop app, Settings chooses folders with the system's folder
+  dialog, which goes anywhere, and a new Other devices list adds or
+  removes the folders a phone or browser may open. Only the app's own
+  window can change that list, never a page with only the token.
+- The desktop app now keeps the same settings as `glitchrx serve` (the
+  library and export folders), in the same file.
+
+### Downloads in the desktop app
+
+- The desktop app saves downloads (a setlist, or a file from the viewer)
+  itself, into a Downloads folder you can change in Settings (the
+  system's by default), never over a file already there. A notice names
+  the file and folder, with Show in folder.
+
+### A panel as wide as you like
+
+- On a desktop, drag the jam panel's left edge to make it wider or
+  narrower (the arrow keys work on it too; double-click to reset). Each
+  device remembers its own width.
+- While the jam list is being edited, the effect rail steps aside and
+  the photo takes its space.
+
+### Dialogs
+
+- Dialogs dim the page behind them without blurring it, as iOS does.
+
+### Type
+
+- The green Export (or Done) tab, and the effect names in the desktop
+  rail's menu, are in Young Serif, as the jam cards' names are.
+
+### Fixed
+
+- On a desktop, the effect rail no longer covers the bottom edge of the
+  Export tab.
+
 ### Shared with photoRx
+
+- The waiting signals above are photoRx 0.14.0's (its D-80), copied:
+  `lib/work.svelte.ts` and its tests, `WorkingLine.svelte` (placed on
+  the stage here, since glitchRx's top bar slides away in full view),
+  `lib/fade.ts`'s sheen (on the file browser here, its grid there),
+  sharpen-in and the busy buttons. The desktop opening follows photoRx's
+  (a bundled page, at least 1.3 s from its first frame, the failure
+  shown on it, and the second trip that carries the token's cookie),
+  with glitchRx's icon and its own motion.
+- Folders beyond home come from photoRx 0.14.0 (its D-76): the `browse`
+  list, the places in the folder picker, the system folder dialog and the
+  Other devices list, with their wording. glitchRx's desktop key travels
+  as a second cookie rather than a script and a header, since its server
+  runs inside the app.
+- The Downloads folder and the saved notice come from photoRx 0.14.0 (its
+  D-74), with its wording; glitchRx numbers a taken name from -1, as its
+  Save As always has. Keep running and Open to other devices wait for
+  photoRx 0.15.0, to be built for both apps together.
+- The rail stepping aside in Edit mode follows photoRx 0.14.0's (its
+  editor's `rail-away`), but gives the room to the photo rather than the
+  panel, now that the panel's width is the user's to choose. The
+  draggable width is new here, for photoRx to take.
+- The dimmed dialog backdrop is photoRx 0.14.0's (0.45 black, no blur).
 
 - photoRx's copy of the crop tool (`CropTool.svelte`) can now draw over
   the crop frame (an optional `overlay`, for its Draw lines). glitchRx's

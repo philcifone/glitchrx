@@ -13,6 +13,7 @@
   import Download from '@lucide/svelte/icons/download';
   import { app } from '../lib/app.svelte';
   import * as api from '../lib/api';
+  import { delivery } from '../lib/saved.svelte';
 
   let dialog: HTMLDialogElement;
   /** Loading, shown, or why not: too much for the browser, or expired. */
@@ -85,7 +86,7 @@
         <p class="hint">Press and hold the picture to save it to Photos.</p>
       {/if}
       {#if status !== 'expired'}
-        <button onclick={() => api.follow(link)}>
+        <button onclick={() => (app.desktop ? delivery.save(link) : api.follow(link))}>
           <Download size={18} strokeWidth={1.75} />
           Download file
         </button>

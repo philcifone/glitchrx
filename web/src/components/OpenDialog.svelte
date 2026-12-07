@@ -9,6 +9,8 @@
   import * as api from '../lib/api';
   import { rawKind } from '../lib/raw';
   import type { Listing } from '../lib/types';
+  import { fadeIn } from '../lib/fade';
+  import { working } from '../lib/work.svelte';
 
   let dialog: HTMLDialogElement;
   let fileInput: HTMLInputElement;
@@ -30,7 +32,7 @@
 
   async function go(path: string) {
     try {
-      listing = await api.browse(path);
+      listing = await working(api.browse(path));
       browseError = null;
     } catch (e) {
       browseError = e instanceof Error ? e.message : String(e);
@@ -106,7 +108,8 @@
               {#each listing.files as f (f.path)}
                 <li>
                   <button onclick={() => openPath(f.path)} title="{f.name}, {mb(f.size)}">
-                    <img src={api.thumbUrl(f.path)} alt="" loading="lazy" decoding="async" />
+                    <!-- A thumbnail still being made gets a sheen (lib/fade.ts). -->
+                    <span class="thumb"><img src={api.thumbUrl(f.path)} alt="" loading="lazy" decoding="async" use:fadeIn /></span>
                     {#if isProject(f.name)}<span class="badge">Project</span>{:else if rawKind(f.name)}<span class="badge">{rawKind(f.name)}</span>{/if}
                     <span>{f.name}</span>
                   </button>
@@ -220,13 +223,48 @@
     filter: brightness(0.9);
   }
 
-  .files img {
+  .files .thumb {
+    position: relative;
+    display: block;
     width: 100%;
+    max-width: none;
     aspect-ratio: 4 / 3;
-    object-fit: cover;
     border-radius: 10px;
     background: var(--fill);
+    overflow: hidden;
+  }
+
+  .files img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
     display: block;
+  }
+
+  /* A thumbnail still being made (lib/fade.ts): a soft band of light
+     sweeps across it every 1.6 s. With reduced motion, a still, faint
+     fill instead. From photoRx 0.14.0's grid (D-80). */
+  .thumb:global(.coming)::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, rgb(255 255 255 / 0.14) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: sheen 1.6s ease-in-out infinite;
+  }
+
+  @keyframes sheen {
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .thumb:global(.coming)::after {
+      animation: none;
+      transform: none;
+      background: rgb(255 255 255 / 0.05);
+    }
   }
 
   .files span {

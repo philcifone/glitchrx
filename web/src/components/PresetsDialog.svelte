@@ -16,9 +16,16 @@
     dialog.showModal();
   }
 
+  let saving = $state(false);
+
   async function save(e: SubmitEvent) {
     e.preventDefault();
-    if (await app.savePreset(name)) name = '';
+    saving = true;
+    try {
+      if (await app.savePreset(name)) name = '';
+    } finally {
+      saving = false;
+    }
   }
 
   function use(preset: string, append: boolean) {
@@ -56,7 +63,7 @@
         spellcheck="false"
         aria-label="Setlist name"
       />
-      <button class="primary" type="submit" disabled={!canSave} title="Save" aria-label="Save"><Save size={20} strokeWidth={1.75} /></button>
+      <button class="primary" class:busy={saving} type="submit" disabled={!canSave || saving} title="Save" aria-label="Save"><Save size={20} strokeWidth={1.75} /></button>
     </form>
     <p class="dim small note">
       Jams, settings, seeds and masks, saved on this glitchrx server, so every device using it sees them.

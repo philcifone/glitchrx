@@ -3922,13 +3922,13 @@ dependencies = [
 
 [[package]]
 name = "rx-develop"
-version = "0.13.0"
-source = "git+https://github.com/philcifone/photorx.git?tag=v0.13.0#aee90d98885583cbcc1cdbcca55721e5ce2828f6"
+version = "0.14.0"
+source = "git+https://github.com/philcifone/photorx.git?tag=v0.14.0#24205674220533e518b5cfc1352f831e9d046c46"
 
 [[package]]
 name = "rx-raw"
-version = "0.13.0"
-source = "git+https://github.com/philcifone/photorx.git?tag=v0.13.0#aee90d98885583cbcc1cdbcca55721e5ce2828f6"
+version = "0.14.0"
+source = "git+https://github.com/philcifone/photorx.git?tag=v0.14.0#24205674220533e518b5cfc1352f831e9d046c46"
 dependencies = [
  "image",
  "rawler",

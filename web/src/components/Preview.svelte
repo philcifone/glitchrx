@@ -34,6 +34,8 @@
   import { pan, pinch, placement, spread, wheelZoom, type Point, type Spread, type View } from '../lib/view';
   import MaskPainter from './MaskPainter.svelte';
   import PullPainter from './PullPainter.svelte';
+  import WorkingLine from './WorkingLine.svelte';
+  import { work } from '../lib/work.svelte';
 
   let { onopen }: { onopen: () => void } = $props();
   let box: HTMLDivElement;
@@ -88,6 +90,24 @@
           ? app.crop
           : null,
   );
+  // The working line (WorkingLine.svelte) shows while a render or an
+  // opening is under way, by its own timing rules.
+  $effect(() => {
+    if (app.busy || app.working) return work.begin();
+  });
+
+  // Sharpen-in (from photoRx 0.14.0, D-80): the first sharp patch after
+  // zooming in, or after a change, comes into focus out of the soft
+  // picture under it instead of popping in. Later ones, while panning,
+  // just replace each other.
+  let lastPatchUrl: string | null = null;
+  let freshPatch = $state<string | null>(null);
+  $effect(() => {
+    const url = patch?.url ?? null;
+    if (url && !lastPatchUrl) freshPatch = url;
+    lastPatchUrl = url;
+  });
+
   /** Past 100%, photo pixels show as squares rather than blurred. */
   const pixelated = $derived(!!g && app.view.z > g.z100 * 1.01);
 
@@ -295,9 +315,15 @@
   oncontextmenu={(e) => e.preventDefault()}
   role="presentation"
 >
-  {#if shown}
+  {#if app.standIn}
+    <!-- The photo being opened, from its thumbnail (or the file itself),
+         until its first render arrives: it goes soft after 200 ms, and the
+         render sharpens in over it. Placed as the photo will be at fit. -->
+    <img class="standin" src={app.standIn.url} alt="" draggable="false" />
+  {:else if shown}
     <img
       class="photo"
+      class:sharpen={shown === app.sharpenUrl}
       src={shown}
       alt={app.comparing ? 'Original photo' : 'Glitched preview'}
       draggable="false"
@@ -312,6 +338,7 @@
       <img
         class="photo patch"
         class:pixelated
+        class:sharpen={patch.url === freshPatch}
         src={patch.url}
         alt=""
         draggable="false"
@@ -358,9 +385,7 @@
     </div>
   {/if}
 
-  {#if app.busy || app.working}
-    <div class="progress" aria-hidden="true"></div>
-  {/if}
+  <WorkingLine />
   <!-- The export bar (D-85): the step, a progress line along the bottom
        and an X to cancel; then, on a phone, the file ready to save; then
        how it ended, for a moment. -->
@@ -506,31 +531,51 @@
     margin-inline: auto;
   }
 
-  /* An indeterminate bar along the top edge while rendering. */
-  .progress {
+  /* Sharpen-in (from photoRx 0.14.0, D-80). The stand-in fills the stage
+     as the photo will at fit, and goes slightly soft after 200 ms (a CSS
+     delay), so a quick open never blurs; the render that follows comes
+     into focus. With reduced motion: soft while waiting, sharp at once. */
+  .standin {
     position: absolute;
-    top: 0;
-    left: 0;
-    height: 2px;
-    width: 30%;
-    background: var(--accent);
-    animation: slide 0.9s linear infinite;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    animation: soften 0.3s ease-out 0.2s both;
   }
 
-  @keyframes slide {
+  @keyframes soften {
     from {
-      transform: translateX(-100%);
+      filter: blur(0);
     }
     to {
-      transform: translateX(340%);
+      filter: blur(3px);
+    }
+  }
+
+  .photo.sharpen {
+    animation: sharpen 0.35s ease-out both;
+  }
+
+  @keyframes sharpen {
+    from {
+      filter: blur(3px);
+    }
+    to {
+      filter: blur(0);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .progress {
+    .standin {
       animation: none;
-      width: 100%;
-      opacity: 0.6;
+      filter: blur(3px);
+    }
+
+    .photo.sharpen {
+      animation: none;
     }
   }
 

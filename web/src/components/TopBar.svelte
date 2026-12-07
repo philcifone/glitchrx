@@ -267,6 +267,13 @@
     --fill: var(--accent);
   }
 
+  /* Its word in the heading face, regular weight (Young Serif has one;
+     Phil, 2026-12-07). */
+  .end .label {
+    font-family: var(--font-head);
+    font-weight: 400;
+  }
+
   .end::before {
     inset: 0 0 0 var(--flare);
   }
