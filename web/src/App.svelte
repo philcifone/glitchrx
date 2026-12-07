@@ -19,6 +19,7 @@
   import SavedNotice from './components/SavedNotice.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import { stepSize } from './lib/pull';
+  import { clampWidth, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, saveWidth, savedWidth } from './lib/panelwidth';
 
   let openDialog: OpenDialog;
 
@@ -213,16 +214,54 @@
     const file = e.dataTransfer?.files[0];
     if (file) void app.openFile(file);
   }
+
+  // The jam panel's width on a desktop: drag its left edge (or use the
+  // arrow keys on it), double-click to reset (Phil, 2026-12-07).
+  let panelW = $state(clampWidth(savedWidth(), innerWidth));
+  let resizing = $state<{ x: number; w: number } | null>(null);
+
+  function setPanel(w: number) {
+    panelW = clampWidth(w, innerWidth);
+  }
+
+  function resizeDown(e: PointerEvent) {
+    if (e.button !== 0) return;
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    resizing = { x: e.clientX, w: panelW };
+  }
+
+  function resizeMove(e: PointerEvent) {
+    // Dragging left widens the panel.
+    if (resizing) setPanel(resizing.w + resizing.x - e.clientX);
+  }
+
+  function resizeUp() {
+    if (!resizing) return;
+    resizing = null;
+    saveWidth(panelW);
+  }
+
+  function resizeKey(e: KeyboardEvent) {
+    const step = e.shiftKey ? 64 : 16;
+    if (e.key === 'ArrowLeft') setPanel(panelW + step);
+    else if (e.key === 'ArrowRight') setPanel(panelW - step);
+    else if (e.key === 'Home') setPanel(DEFAULT_WIDTH);
+    else return;
+    e.preventDefault();
+    saveWidth(panelW);
+  }
 </script>
 
-<svelte:window onkeydown={onKey} onkeyup={onKeyUp} />
+<!-- A smaller window keeps the panel inside its limits. -->
+<svelte:window onkeydown={onKey} onkeyup={onKeyUp} onresize={() => setPanel(panelW)} />
 
 <div
   class="app"
   class:expanded={sheetExpanded}
   class:full
   class:rail-away={app.editingSteps}
-  class:grabbing={dragShare !== null}
+  class:grabbing={dragShare !== null || resizing !== null}
+  style:--panel-w={`${panelW}px`}
   style:--top-h={topH ? `${topH}px` : undefined}
   style:--status-h={statusH ? `${statusH}px` : undefined}
   style:grid-template-rows={dragRows}
@@ -248,6 +287,31 @@
     <Preview onopen={open} />
   </main>
   <aside class="sheet" aria-label="Jams">
+    <!-- Desktops: drag to make the panel wider or narrower. A focusable
+         separator with a value is ARIA's resizable splitter, which the
+         checker does not count as interactive. -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+    <div
+      class="resizer"
+      class:on={resizing !== null}
+      role="separator"
+      aria-orientation="vertical"
+      aria-label="Panel width"
+      aria-valuenow={panelW}
+      aria-valuemin={MIN_WIDTH}
+      aria-valuemax={MAX_WIDTH}
+      tabindex="0"
+      title="Drag to resize; double-click to reset"
+      onpointerdown={resizeDown}
+      onpointermove={resizeMove}
+      onpointerup={resizeUp}
+      onpointercancel={resizeUp}
+      ondblclick={() => {
+        setPanel(DEFAULT_WIDTH);
+        saveWidth(panelW);
+      }}
+      onkeydown={resizeKey}
+    ></div>
     <button
       class="handle"
       aria-label={full ? 'Show the jam panel' : sheetExpanded ? 'Shrink the jam panel' : 'Expand the jam panel'}
@@ -301,7 +365,7 @@
     display: grid;
     height: 100dvh;
     /* The photo, the jam panel, and the effect rail at the right edge. */
-    grid-template-columns: minmax(0, 1fr) 380px 72px;
+    grid-template-columns: minmax(0, 1fr) var(--panel-w, 380px) 72px;
     grid-template-rows: var(--top-h, auto) minmax(0, 1fr) var(--status-h, auto);
     grid-template-areas:
       'top top top'
@@ -365,6 +429,7 @@
   }
 
   .sheet {
+    position: relative;
     grid-area: sheet;
     min-height: 0;
     min-width: 0;
@@ -377,6 +442,48 @@
 
   .handle {
     display: none;
+  }
+
+  /* The panel's left edge: a wide grab area over the hairline, a green
+     line while held or focused. */
+  .resizer {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 7px;
+    z-index: 5;
+    cursor: col-resize;
+    touch-action: none;
+  }
+
+  .resizer::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 2px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+
+  .resizer.on::after,
+  .resizer:focus-visible::after {
+    opacity: 1;
+  }
+
+  @media (hover: hover) {
+    .resizer:hover::after {
+      opacity: 0.5;
+    }
+  }
+
+  @media (max-width: 760px) {
+    .resizer {
+      display: none;
+    }
   }
 
   .sheet-body {
@@ -393,12 +500,12 @@
   }
 
   /* Edit mode on a desktop: the rail steps aside (nothing to add then),
-     and the panel widens into its column rather than leaving it empty,
-     sliding over as the columns change (from photoRx 0.14.0; Phil,
-     2026-12-07). A phone has one column; full view comes after and wins. */
+     and the photo takes its column; the panel keeps the width chosen
+     (Phil, 2026-12-07; photoRx 0.14.0 gives it to the panel). A phone has
+     one column; full view comes after and wins. */
   @media (min-width: 761px) {
     .app.rail-away {
-      grid-template-columns: minmax(0, 1fr) 452px 0px;
+      grid-template-columns: minmax(0, 1fr) var(--panel-w, 380px) 0px;
     }
   }
 
