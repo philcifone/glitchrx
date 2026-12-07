@@ -1,6 +1,7 @@
 // Thin fetch wrappers around the glitchrx serve API. Same origin only, so the
 // access-token cookie (if any) rides along automatically.
 
+import * as desktop from './desktop';
 import type {
   DocInfo,
   EffectInfo,
@@ -362,10 +363,14 @@ export async function setPlaces(folders: string[]): Promise<FolderSettings> {
 }
 
 /** Desktop app only: the system's folder dialog, opening at `start` (a
- *  folder as the picker has it). The folder chosen, or null if cancelled. */
-export async function desktopFolder(title: string, start: string | null): Promise<string | null> {
-  const res = await postJson('/api/desktop/folder', { title, start });
-  return (await json<{ path: string | null }>(res)).path;
+ *  folder as the picker has it: relative to `home`, or in full). The folder
+ *  chosen, as the picker has folders, or null if cancelled. */
+export async function desktopFolder(title: string, start: string | null, home: string | null): Promise<string | null> {
+  const full = start === null ? home : start.startsWith('/') ? start : home ? `${home}/${start}` : null;
+  const chosen = await desktop.pickFolder(title, full);
+  if (chosen === null) return null;
+  const res = await postJson('/api/desktop/folder', { path: chosen });
+  return (await json<{ path: string }>(res)).path;
 }
 
 /** Desktop app only: choose the Downloads folder; null for the system's. */
@@ -376,6 +381,39 @@ export async function setDownloads(folder: string | null): Promise<FolderSetting
     body: JSON.stringify({ folder }),
   });
   return json<FolderSettings>(res);
+}
+
+/** Open to other devices, on or off (D-106). The server starts again on
+ *  the network, or on this computer only, when it changes (`restarting`). */
+export const setOtherDevices = async (open: boolean) =>
+  json<{ restarting: boolean }>(await postJson('/api/desktop/other-devices', { open }));
+
+/** A new token: other devices sign in again. The server starts again. */
+export const newToken = async () => json<{ token: string }>(await postJson('/api/desktop/token', {}));
+
+/** The QR code that signs a phone in at `address`, as an object URL for an
+ *  image (fetched, as the request needs the window's key). */
+export async function addressQr(address: string): Promise<string> {
+  const res = await fetch(`/api/desktop/qr?address=${encodeURIComponent(address)}`);
+  if (!res.ok) await fail(res);
+  return URL.createObjectURL(await res.blob());
+}
+
+/** After a restart: wait until the server answers again (or give up). */
+export async function waitForServer(giveUpMs = 30_000): Promise<boolean> {
+  const until = Date.now() + giveUpMs;
+  await new Promise((ok) => setTimeout(ok, 600)); // let it stop first
+  while (Date.now() < until) {
+    try {
+      // Unauthenticated, so any answer means it is back.
+      const res = await fetch('/favicon.svg', { cache: 'no-store' });
+      if (res.ok) return true;
+    } catch {
+      // Not answering yet: it is starting.
+    }
+    await new Promise((ok) => setTimeout(ok, 400));
+  }
+  return false;
 }
 
 /** A file the desktop app saved: its full path, folder (as a person reads
@@ -410,21 +448,24 @@ export interface SavedAs {
   skipped: string[];
 }
 
-/** Desktop app: the native Open dialog. `null` if the user cancelled. */
-export async function desktopOpen(): Promise<DocInfo | null> {
-  const res = await postJson('/api/desktop/open', {});
-  if (res.status === 204) return null;
-  return json<DocInfo>(res);
+/** Desktop app: open the file at `path` (in full), chosen in the app. */
+const openPath = async (path: string) => json<DocInfo>(await postJson('/api/desktop/open', { path }));
+
+/** Desktop app: the system's Open dialog (starting in `start`, in full),
+ *  then open the file. `null` if the user cancelled. */
+export async function desktopOpen(start: string | null): Promise<DocInfo | null> {
+  const path = await desktop.pickPhoto(start);
+  return path === null ? null : openPath(path);
 }
 
 /** Desktop app: the file it was started with (a double-clicked project), once; else null. */
 export async function desktopLaunch(): Promise<DocInfo | null> {
-  const res = await postJson('/api/desktop/launch', {});
-  if (res.status === 204) return null;
-  return json<DocInfo>(res);
+  const path = await desktop.launchFile();
+  return path === null ? null : openPath(path);
 }
 
-/** Desktop app: the native Save dialog, then render and write. */
+/** Desktop app: the system's Save dialog, starting where the server
+ *  suggests, then render and write there. `null` if the user cancelled. */
 export async function saveAs(
   docId: string,
   recipe: RecipeDto,
@@ -432,8 +473,12 @@ export async function saveAs(
   withRecipe: boolean,
   job?: string,
 ): Promise<SavedAs | null> {
-  const res = await postJson(`/api/docs/${docId}/save-as`, { recipe, ...opts, with_recipe: withRecipe, job });
-  if (res.status === 204) return null;
+  const where = await json<{ dir: string | null; name: string }>(
+    await postJson(`/api/docs/${docId}/save-as/where`, { format: opts.format, project: !!opts.project }),
+  );
+  const path = await desktop.pickSaveTarget(where.dir, where.name);
+  if (path === null) return null;
+  const res = await postJson(`/api/docs/${docId}/save-as`, { recipe, ...opts, with_recipe: withRecipe, job, path });
   return json<SavedAs>(res);
 }
 
