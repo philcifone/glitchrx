@@ -524,9 +524,11 @@ dialog {
   max-height: calc(100dvh - 32px);
 }
 
+/* Dimmed, not blurred (from photoRx 0.14.0, Phil, 2026-12-06): on a
+   phone the top bar shows above a sheet, and blurred it read as a
+   rendering fault. iOS dims. */
 dialog::backdrop {
-  background: rgb(0 0 0 / 0.35);
-  backdrop-filter: blur(4px);
+  background: rgb(0 0 0 / 0.45);
 }
 
 @media (pointer: coarse) {

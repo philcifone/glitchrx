@@ -65,6 +65,10 @@ earlier version always open in a later one.
 - While the jam list is being edited, the effect rail steps aside and
   the photo takes its space.
 
+### Dialogs
+
+- Dialogs dim the page behind them without blurring it, as iOS does.
+
 ### Type
 
 - The green Export (or Done) tab, and the effect names in the desktop
@@ -98,6 +102,7 @@ earlier version always open in a later one.
   editor's `rail-away`), but gives the room to the photo rather than the
   panel, now that the panel's width is the user's to choose. The
   draggable width is new here, for photoRx to take.
+- The dimmed dialog backdrop is photoRx 0.14.0's (0.45 black, no blur).
 
 - photoRx's copy of the crop tool (`CropTool.svelte`) can now draw over
   the crop frame (an optional `overlay`, for its Draw lines). glitchRx's
