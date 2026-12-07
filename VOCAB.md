@@ -123,7 +123,13 @@ Background, mostly from the archived JPEG byte engine (`archive/jpeg-bytes`). JP
 - **Debounce vs minimum display time.** Waiting before showing a signal (200 ms) keeps quick work from flickering it; holding it once shown (400 ms) keeps it from blinking. Both together are what makes a loading signal feel calm.
 - **Opening page (desktop).** The page bundled inside the desktop app that the window shows at once, while the server starts: glitchRx's icon assembling from its strips.
 - **Place (folder picker).** A folder tree the picker may open: the server user's home, or one listed as `browse` in config.toml (D-101). Phil's "allowed folders".
-- **Desktop key.** A second secret the desktop app makes each launch; its own window holds it as a cookie, so the server can tell the person at the computer from a phone that has only the token.
+- **Desktop key.** A second secret, kept in `~/.config/glitchrx/desktop-key` since 0.9.0 (made each launch before); the app's own window holds it as a cookie, so the server can tell the person at the computer from a phone that has only the token.
+- **Keep running** (D-106). The desktop app's switch that hands its server to a **systemd user service** (`glitchrx.service`: a background program systemd starts for you at login, without root), so phones can use glitchRx with the window closed. The window then **joins** that server instead of starting its own. **Linger** (`loginctl enable-linger`) keeps user services running after you log out.
+- **Open to other devices** (D-106). The desktop app's switch between listening on 127.0.0.1 (this computer only, **loopback**) and on 0.0.0.0 (every network address: the LAN, a VPN). Phil's "LAN mode".
+- **In-process vs joined server.** The desktop app's server runs inside the app (in-process, on its tokio runtime) or is a separate program the window talks to (joined: Keep running's service).
+- **Restart in place, exec.** `glitchrx serve --desktop` restarts by replacing its own program with a fresh copy (`exec`): same process id, so systemd sees nothing. The in-process server instead stops its task and binds again.
+- **Cookie per port.** Browsers keep cookies per host, not per port, so the token's cookie is named `glitchrx_token_PORT`; two glitchRx servers on one computer (the app on 2323, a dev server on 7878) no longer sign each other out.
+- **IPC (Tauri), capability.** Inter-process communication: how the page asks the app for something (a file dialog, Keep running). A capability lists exactly which calls pages from a given address may make; everything else is refused.
 - **Session cookie vs persistent cookie.** A cookie without `Max-Age` or `Expires` lives until the browser (here, the app) closes; the token's cookie has a year's `Max-Age` and survives restarts.
 - **Downloads folder (desktop).** Where the desktop app saves downloads itself, since its web view has no download bar (D-102). **Show in folder** asks the file manager, over D-Bus (the desktop's message bus), to open the folder with the file selected.
 - **Resizer, splitter.** The grab strip on the jam panel's edge that sets its width (D-103). Phil's "manual slider" for the sidebar. In ARIA it is a focusable *separator* with a value.
@@ -326,6 +332,9 @@ Terms from Phase 1 and 2a, when effects edited the compressed data inside a JPEG
 - **proptest.** Property-based testing: it throws hundreds of random inputs at a rule (such as "an effect writes only inside its windows") and shrinks any failure to the smallest example.
 - **Svelte.** The frontend framework for the web GUI (Phase 2). It compiles to small plain JavaScript.
 - **Tauri.** A toolkit for wrapping a web UI in a native desktop window (optional, Phase 2e).
+- **AUR, PKGBUILD, makepkg.** The Arch User Repository holds build recipes (PKGBUILDs) that `makepkg` turns into Arch packages. glitchRx's builds two from one recipe: `glitchrx` and `glitchrx-desktop`. **LTO** (link-time optimization), which makepkg turns on by default, is switched off (`options=(!lto)`) because it breaks linking Rust with C.
+- **GitHub Actions, CI, workflow.** GitHub's machines run `check.yml` (the gate) on every push and `release.yml` (build and publish) on every version tag: continuous integration.
+- **rust-toolchain.toml.** Pins the Rust version (1.91.0) so rustup, here and in CI, checks with the same clippy; a newer one's lints arrive when chosen.
 - **Content-Security-Policy (CSP).** A response header telling the browser where a page may load things from. `glitchrx serve` allows only itself, which enforces "no external requests" in the browser.
 - **Embedding.** Building the compiled web GUI into the `glitchrx` binary (`build.rs` + `include_bytes!`), so it runs with nothing on disk.
 - **Lucide.** The open-source icon set used in the GUI. Where it lacks an "off" icon (apple-off, venetian-mask-off), `Slashed.svelte` strikes one through.

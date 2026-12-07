@@ -145,7 +145,7 @@ signals, folders beyond home, desktop downloads, the panel's width and the
 dimmed dialogs. Left for later:
 
 - **Keep running and Open to other devices** (photoRx's option round C):
-  with photoRx 0.15.0, built for both apps together.
+  built with photoRx 0.15.0's half (D-106), on the `photorx-0.15` branch.
 - **The Lighting step** (highlights, shadows, white and black point, from
   photoRx's `rx-develop`; Phil, 2026-12-07: "I'd like to skip it for now
   ... I'll probably add eventually"). Depend on `rx-develop` as on
