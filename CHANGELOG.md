@@ -57,6 +57,11 @@ earlier version always open in a later one.
   system's by default), never over a file already there. A notice names
   the file and folder, with Show in folder.
 
+### Edit mode on a desktop
+
+- While the jam list is being edited, the panel widens into the effect
+  rail's space instead of leaving it empty; the photo keeps its size.
+
 ### Shared with photoRx
 
 - The waiting signals above are photoRx 0.14.0's (its D-80), copied:
@@ -76,6 +81,8 @@ earlier version always open in a later one.
   D-74), with its wording; glitchRx numbers a taken name from -1, as its
   Save As always has. Keep running and Open to other devices wait for
   photoRx 0.15.0, to be built for both apps together.
+- The panel widening in Edit mode is photoRx 0.14.0's (its editor's
+  `rail-away`), at glitchRx's widths (380 px and the 72 px rail).
 
 - photoRx's copy of the crop tool (`CropTool.svelte`) can now draw over
   the crop frame (an optional `overlay`, for its Draw lines). glitchRx's

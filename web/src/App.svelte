@@ -221,6 +221,7 @@
   class="app"
   class:expanded={sheetExpanded}
   class:full
+  class:rail-away={app.editingSteps}
   class:grabbing={dragShare !== null}
   style:--top-h={topH ? `${topH}px` : undefined}
   style:--status-h={statusH ? `${statusH}px` : undefined}
@@ -389,6 +390,16 @@
   .app.full .sheet-body {
     opacity: 0;
     pointer-events: none;
+  }
+
+  /* Edit mode on a desktop: the rail steps aside (nothing to add then),
+     and the panel widens into its column rather than leaving it empty,
+     sliding over as the columns change (from photoRx 0.14.0; Phil,
+     2026-12-07). A phone has one column; full view comes after and wins. */
+  @media (min-width: 761px) {
+    .app.rail-away {
+      grid-template-columns: minmax(0, 1fr) 452px 0px;
+    }
   }
 
   /* Full view: the bars and the panel shrink away; only the stage stays. */
