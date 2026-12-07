@@ -8,6 +8,7 @@
 #
 # Installs:
 #   ~/.local/bin/glitchrx-desktop
+#   ~/.local/bin/glitchrx            (the server Keep running's service runs)
 #   ~/.local/share/applications/glitchrx-desktop.desktop
 #   ~/.local/share/icons/hicolor/{32x32,128x128,256x256,512x512}/apps/app.glitchrx.png
 #   ~/.local/share/mime/packages/app.glitchrx.xml   (what a .glrx is)
@@ -28,6 +29,7 @@ ID=app.glitchrx
 OLD_ID=org.glitcharaxia.glitchrx
 ENTRY=glitchrx-desktop.desktop
 BIN="$HOME/.local/bin/glitchrx-desktop"
+CLI="$HOME/.local/bin/glitchrx"
 APPS="$HOME/.local/share/applications"
 ICONS="$HOME/.local/share/icons/hicolor"
 MIME="$HOME/.local/share/mime"
@@ -46,7 +48,14 @@ rm -f "$MIME/packages/$OLD_ID.xml"
 for s in "${SIZES[@]}"; do rm -f "$ICONS/$s/apps/$OLD_ID.png"; done
 
 if [[ "${1:-}" == "--remove" ]]; then
-  rm -f "$BIN" "$APPS/$ENTRY" "$MIME/packages/$ID.xml"
+  # Keep running's service, if the app wrote one here (D-106).
+  UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/glitchrx.service"
+  if [[ -f "$UNIT" ]]; then
+    systemctl --user disable --now glitchrx.service 2>/dev/null || true
+    rm -f "$UNIT"
+    systemctl --user daemon-reload 2>/dev/null || true
+  fi
+  rm -f "$BIN" "$CLI" "$APPS/$ENTRY" "$MIME/packages/$ID.xml"
   for s in "${SIZES[@]}"; do rm -f "$ICONS/$s/apps/$ID.png"; done
   refresh
   echo "glitchrx desktop removed"
@@ -55,9 +64,10 @@ fi
 
 # The GUI is embedded at build time, so build it first.
 (cd web && { [[ -d node_modules ]] || npm ci; } && npm run build)
-cargo build --release -p glitchrx-desktop
+cargo build --release -p glitchrx-desktop -p glitchrx-cli
 
 install -Dm755 target/release/glitchrx-desktop "$BIN"
+install -Dm755 target/release/glitchrx "$CLI"
 for i in "${!SIZES[@]}"; do
   install -Dm644 "crates/glitchrx-desktop/icons/${SOURCES[$i]}" "$ICONS/${SIZES[$i]}/apps/$ID.png"
 done

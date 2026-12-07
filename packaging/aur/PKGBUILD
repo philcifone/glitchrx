@@ -56,6 +56,9 @@ package_glitchrx() {
   depends=(gcc-libs glibc libjpeg-turbo)
   cd "$pkgbase-$pkgver"
   install -Dm755 target/release/glitchrx "$pkgdir/usr/bin/glitchrx"
+  # The user service behind the desktop app's Keep running (D-106); the
+  # app enables it, or by hand: systemctl --user enable --now glitchrx
+  install -Dm644 packaging/systemd/glitchrx.service -t "$pkgdir/usr/lib/systemd/user"
   install -Dm644 README.md CHANGELOG.md -t "$pkgdir/usr/share/doc/glitchrx"
 }
 

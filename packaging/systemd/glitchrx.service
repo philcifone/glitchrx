@@ -1,0 +1,23 @@
+# glitchRx's server as a systemd user service: Settings' Keep running in
+# the desktop app (D-106, as photoRx's). The app enables it with
+#   systemctl --user enable --now glitchrx.service
+# and its window then joins it. It runs while you are logged in; to keep
+# it running after you log out, as a server would: loginctl enable-linger
+#
+# The token and the app's key are beside the settings
+# (~/.config/glitchrx/token, desktop-key), and whether it listens on the
+# network is Settings' Open to other devices (config.toml).
+
+[Unit]
+Description=glitchRx, serving the glitch GUI
+Documentation=https://github.com/philcifone/glitchrx
+
+[Service]
+ExecStart=/usr/bin/glitchrx serve --desktop
+# glitchRx starts itself again in place (the same process) when Open to
+# other devices or the token changes; systemd sees no restart.
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

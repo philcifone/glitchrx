@@ -89,7 +89,7 @@ jobs:
           install -m755 target/release/glitchrx target/release/glitchrx-desktop "$bin/"
           install -m644 LICENSE README.md CHANGELOG.md "$bin/"
           install -m644 crates/glitchrx-desktop/icons/icon.png "$bin/app.glitchrx.png"
-          # packaging/systemd/glitchrx.service joins it with Keep running (slice 5).
+          install -m644 packaging/systemd/glitchrx.service "$bin/"
           tar -czf "$out/$bin.tar.gz" --owner=0 --group=0 "$bin"
           (cd "$out" && sha256sum *.tar.gz > SHA256SUMS && cat SHA256SUMS)
           # The release notes: this version's section of the CHANGELOG.
