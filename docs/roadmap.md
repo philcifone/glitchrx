@@ -6,18 +6,21 @@ section saying what goes in it; the next one or two are specified in
 version ships it leaves this file: what changed is in `CHANGELOG.md`, and
 why in the decision log. Ideas without a version wait under
 [Later](#later-in-no-set-order), and the longer write-ups behind several
-items are under [Reference](#reference). Updated 2026-12-04.
+items are under [Reference](#reference). Updated 2026-12-09.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.8.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.9.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
 photoRx's rx-raw. 0.7.1 (2026-12-06): photoRx 0.10.0's rx-raw and its
 fixes, and the jam card's folding Toolbox. 0.8.0 (2026-12-07): photoRx
 0.14.0 taken up (waiting signals, folders beyond home, desktop downloads,
-the dimmed dialogs) and the panel's width by hand. The speed work of 0.4.2 is written up in
+the dimmed dialogs) and the panel's width by hand. 0.9.0 (2026-12-09):
+photoRx 0.15.0 taken up (port 2323, CI and GitHub releases, the AUR
+package, Keep running and Open to other devices), the first Mac app, and
+the peek at a default (D-108). The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. It
 runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 2026-11-29 the repository is public on GitHub, the site is live at
@@ -50,16 +53,6 @@ the first item below asks for: what was missing or unclear goes into it.
 - **The site's about, contributing and licensing pages.**
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
-
-## 0.9.0: photoRx 0.15.0 taken up, and the Mac app (built)
-
-Port 2323 (D-105), the Rust toolchain pin, CI and GitHub releases, the
-AUR package, Keep running and Open to other devices with the dialogs on
-the page (D-106), and `just mac-app` (merged from `photorx-0.15`). Then,
-on branch `mac-build`: the first Mac build (2026-12-09), `.glrx` opened
-from Finder, the Mac icon on Apple's grid, the peek at a default
-(D-108), and the rail and Edit mode fixes. Keep running on Linux is
-tested after the release; a fault there goes into 0.9.1.
 
 ## 0.10.0: groups of jams, and freezing
 
