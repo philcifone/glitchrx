@@ -156,6 +156,16 @@ dimmed dialogs. Left for later:
 
 ## Later, in no set order
 
+- **Camera info and an Include location switch in Export** (Phil,
+  2026-12-09, from photoRx's D-87: "I like having options, and I like
+  giving the user options"). glitchRx's exports carry no metadata (D-93).
+  photoRx 0.15.2 writes a fresh EXIF block into JPEG, PNG and TIFF exports
+  (camera, lens, date, exposure; `crates/photorx/src/exif_out.rs`) and
+  adds the location only when the sheet's **Include location** switch is
+  on, off by default and remembered per device. glitchRx would take the
+  same, and the same switch; glitchRx's projects remove location as the
+  original goes in (its SPEC 8), so the switch would cover exports only.
+  A candidate for the shared crate rather than a second copy.
 - **The name tab's menu** (from 0.4.2, Phil, 2026-12-01: "I don't think we
   have the options really to utilize it well"). A tap on "glitchRx" opens
   a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
