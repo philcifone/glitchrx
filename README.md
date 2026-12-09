@@ -38,7 +38,7 @@ Everything runs locally. No image is ever uploaded anywhere besides the server o
 **Status: beta (0.8.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
-- **A desktop app** (Linux today; macOS planned) with the same GUI in its own window.
+- **A desktop app** (Linux and macOS) with the same GUI in its own window.
 - **A command-line tool** (`glitchrx`) for scripts and batches.
 
 It reads JPEG, PNG and TIFF photos, camera raws (Fujifilm RAF, Canon CR2, DNG) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF and DNG. There are 20 effects: 14 audio and data effects that read the pixels as sound, pixel sorting, a hand-drawn pull, and four photo adjustments.
@@ -97,7 +97,8 @@ There are no ready-made downloads yet: you build it from source. It takes a few 
 | Arch Linux | `sudo pacman -S --needed base-devel git rust nodejs npm libjpeg-turbo just` |
 | Debian, Ubuntu | `sudo apt install build-essential git pkg-config nodejs npm libturbojpeg0-dev`, then rustup from rustup.rs |
 | Fedora | `sudo dnf install gcc git pkgconf nodejs npm turbojpeg-devel`, then rustup |
-| macOS, Windows | rustup and Node.js; build with `--features glitchrx-core/vendored` (below), which builds libjpeg-turbo itself and needs cmake and nasm |
+| macOS (Apple Silicon) | `xcode-select --install`, then [Homebrew](https://brew.sh) and `brew install node just cmake`, then rustup. libjpeg-turbo is built from source and linked in on its own |
+| Windows | rustup and Node.js; build with `--features glitchrx-core/vendored` (below), which builds libjpeg-turbo itself and needs cmake and nasm |
 
 Distribution Node.js packages are sometimes old; if the GUI build complains, install a current LTS from nodejs.org or with a version manager.
 
@@ -119,7 +120,7 @@ cargo build --release -p glitchrx-cli
 
 The program is `target/release/glitchrx`. The GUI is built into it, so it runs anywhere you copy it (with libjpeg-turbo installed). If you build without Node.js, `glitchrx serve` shows a page explaining how to add the GUI.
 
-On macOS or Windows without a system libjpeg-turbo, add `--features glitchrx-core/vendored` to the cargo command.
+On Windows, add `--features glitchrx-core/vendored` to the cargo command. A Mac needs nothing extra: libjpeg-turbo is always built in there.
 
 ### Update
 
@@ -379,7 +380,7 @@ glitchrx serve --host 0.0.0.0 --token --root ~/Pictures   # from a phone over LA
 
 ## Desktop app
 
-The same GUI in a native window, for working on one computer. It runs its own copy of the server on `127.0.0.1` (a free port, a new token each launch), so everything behaves as in the browser, except that **Open** and **Export** use the system's file dialogs, and double-clicking a project opens it.
+The same GUI in a native window, for working on one computer. It runs its own copy of the server on port 2323, on this computer only unless **Open to other devices** is on in Settings, with a token it keeps between launches, so everything behaves as in the browser, except that **Open** and **Export** use the system's file dialogs, and double-clicking a project opens it.
 
 Linux (needs `webkit2gtk-4.1`; on Arch: `pacman -S webkit2gtk-4.1`):
 
@@ -388,7 +389,15 @@ scripts/install-desktop.sh            # or: just install-desktop
 scripts/install-desktop.sh --remove   # or: just uninstall-desktop
 ```
 
-This builds the app and installs it for your user only: `~/.local/bin/glitchrx-desktop`, a launcher entry, icons and the project file type under `~/.local/share`. macOS is planned; the build steps are in `docs/macos.md`.
+This builds the app and installs it for your user only: `~/.local/bin/glitchrx-desktop`, a launcher entry, icons and the project file type under `~/.local/share`.
+
+macOS (Apple Silicon), after the requirements above and Tauri's CLI (`cargo install tauri-cli --version "^2" --locked`):
+
+```
+just mac-app
+```
+
+This builds `glitchrx.app` (drag it into Applications) and a zip of it to send to another Mac. An app you built yourself opens as is; one that arrived from elsewhere is quarantined by macOS until you allow it once. `docs/macos.md` has the details, including Gatekeeper and signing. Keep running is Linux-only for now.
 
 ## How it works
 

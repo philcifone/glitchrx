@@ -50,7 +50,7 @@ Up to 200 megapixels. Larger pictures are refused before they are decoded, so a 
 
 ## Does it run on macOS or Windows?
 
-The web app runs in any current browser, on any device. The program itself is built and tested on Linux; macOS and Windows builds are possible from source (see [Install](/docs/install/)), and a ready-made macOS app is planned.
+The web app runs in any current browser, on any device. The program and the desktop app build from source on Linux and on Apple Silicon Macs (see [Install](/docs/install/)); a Windows build is possible from source but untested. There are no ready-made Mac downloads yet.
 
 ## Is it free?
 
