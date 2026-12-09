@@ -245,6 +245,9 @@ export class App {
   originalUrl = $state<string | null>(null);
   /** Showing the original (before/after). */
   comparing = $state(false);
+  /** A setting shown at its default while its name is held (a peek);
+   *  the value it had waits here, outside the recipe and its history. */
+  peek = $state<{ uid: string; name: string; value: string } | null>(null);
   /**
    * The photo on the whole screen: the bars and the step panel hidden.
    * Not while masking or cropping, which need the top bar.
@@ -878,6 +881,35 @@ export class App {
       s.params[name] = value.trim();
     }
     this.changed(commit);
+  }
+
+  /**
+   * Show one setting at its default while its name is held, without
+   * touching the history: the picture renders as for any change, and
+   * letting go puts the value back. Back is instant once the picture had
+   * settled, as the exact render of the value is remembered. A setting
+   * already at its default has nothing to show.
+   */
+  peekDefault(uid: string, name: string): void {
+    this.endPeek();
+    const s = this.step(uid);
+    const value = s?.params[name];
+    if (!s || value === undefined) return;
+    this.peek = { uid, name, value };
+    delete s.params[name];
+    this.changed(false);
+  }
+
+  /** Let go of a peek: the setting's own value again. */
+  endPeek(): void {
+    const p = this.peek;
+    if (!p) return;
+    this.peek = null;
+    // The step may have gone meanwhile (undo from the keyboard).
+    const s = this.step(p.uid);
+    if (!s || s.params[p.name] !== undefined) return;
+    s.params[p.name] = p.value;
+    this.changed(false);
   }
 
   /** New settings for a step's own parameters; see shake.ts. */
