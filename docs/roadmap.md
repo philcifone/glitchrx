@@ -51,12 +51,15 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.9.0: photoRx 0.15.0 taken up (built, branch `photorx-0.15`)
+## 0.9.0: photoRx 0.15.0 taken up, and the Mac app (built)
 
 Port 2323 (D-105), the Rust toolchain pin, CI and GitHub releases, the
 AUR package, Keep running and Open to other devices with the dialogs on
-the page (D-106), and `just mac-app`. Waiting for Phil's tests in the
-desktop app (dialogs, Keep running), then the release.
+the page (D-106), and `just mac-app` (merged from `photorx-0.15`). Then,
+on branch `mac-build`: the first Mac build (2026-12-09), `.glrx` opened
+from Finder, the Mac icon on Apple's grid, the peek at a default
+(D-108), and the rail and Edit mode fixes. Keep running on Linux is
+tested after the release; a fault there goes into 0.9.1.
 
 ## 0.10.0: groups of jams, and freezing
 

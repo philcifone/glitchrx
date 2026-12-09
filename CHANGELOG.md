@@ -24,11 +24,16 @@ earlier version always open in a later one.
   let phones and browsers on your network in, with this computer's
   address, a QR code that signs a phone in, and the token (Copy, or New
   to sign every other device out). As photoRx 0.15.0's.
-
-- `just mac-app` builds the desktop app on a Mac (Apple Silicon) as
+- **The desktop app on a Mac** (Apple Silicon). `just mac-app` builds
   `glitchrx.app` and a zip to send, with libjpeg-turbo built in, so it
-  needs nothing from Homebrew to run. Not yet tried on a Mac. As
-  photoRx's.
+  needs nothing from Homebrew to run. Projects open with a double click
+  in Finder, whether the app is running or not, and the icon sits on
+  Apple's grid like its neighbors in the Dock. Pictures come out byte for
+  byte as on Linux. Keep running is Linux-only for now. Build steps in
+  the README and `docs/macos.md`.
+- **Peek at a default:** hold a setting's name to see the picture with
+  that setting at its default, and let go to see your value again.
+  Nothing is changed, so there is nothing to undo.
 
 ### Changed
 
@@ -43,6 +48,14 @@ earlier version always open in a later one.
 - The token's cookie is named for its port, so the desktop app and a
   server on another port no longer sign each other out. Nobody is signed
   out by the update.
+- The desktop app's loading screen says "Glitching".
+
+### Fixed
+
+- The effect rail's groups scroll when the window is too short to show
+  them all, as on a laptop, instead of being cut off.
+- Holding a jam to start Edit mode brings that jam into view, where the
+  shorter rows could leave it off screen.
 
 ## [0.8.0] - 2026-12-07
 

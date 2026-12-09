@@ -2,9 +2,10 @@
 
 Building and running glitchRx on a Mac (Apple Silicon), and the decisions
 still open. Kept in step with photoRx's `docs/macos.md`, section by
-section (Phil, 2026-12-07: "make sure they're the same"). Not yet built
-on a Mac; this comes from photoRx's first Mac build (2026-12-07) and from
-reading the code. Nothing in glitchRx is Linux-only but the install
+section (Phil, 2026-12-07: "make sure they're the same"). First built
+and run on a Mac (Apple Silicon) on 2026-12-09: the gate passes there,
+golden hashes included, `just mac-app` makes a working app, and a `.glrx`
+double-clicked in Finder opens in it. Nothing in glitchRx is Linux-only but the install
 script, Keep running (systemd) and Show in folder's D-Bus call, which on a
 Mac asks Finder instead. The system web view is WebKit (WKWebView), which
 ships with macOS, so there is no `webkit2gtk`.
@@ -58,23 +59,28 @@ written when someone runs glitchRx this way.
     just check          # the gate, desktop crate included
     just desktop        # runs a debug build in a window
 
+`threads_give_the_same_bytes_as_one_core` runs every effect twice on a
+large picture in a debug build, so cargo reports it as running for over
+60 seconds; it passes, it is only slow.
+
 glitchRx's server runs inside the app, so it stops with it everywhere;
 photoRx's runs as a separate program and needs a guard for that on a Mac.
 
 ## 3. Icon
 
-macOS wants one `icon.icns` holding every size. Tauri's CLI makes it from
-the 512 px tile, then add `icons/icon.icns` to `bundle.icon` in
-`crates/glitchrx-desktop/tauri.conf.json`:
+`crates/glitchrx-desktop/icons/icon.icns` is committed, and listed in
+`bundle.icon`, so there is nothing to do. It is drawn on Apple's icon
+grid: the tile 824 px on a 1024 px canvas (80 %), unlike the Linux tile,
+which fills about 95 % of its canvas. The first Mac build used Tauri's
+`.icns` made from the Linux PNGs, and macOS showed it on a grey plate (a
+thick border), as it does for any icon off the grid.
 
-    cd crates/glitchrx-desktop
-    cargo tauri icon icons/icon.png --output icons
-
-That command also rewrites the PNGs and adds Windows sizes; keep only
-`icon.icns` (`git checkout icons/*.png`, delete the rest). Apple's own
-icons sit inside a rounded square at about 80 % of the canvas with a soft
-shadow; ours is a plain rounded tile, which Phil is happy with
-(2026-11-23).
+`scripts/icons.sh` makes it with the other icons, on any system:
+`rsvg-convert` renders the sizes and `scripts/icns.py` packs them, so
+Apple's `iconutil` is not needed. A plain rounded tile without Apple's
+soft shadow, which Phil is happy with (2026-11-23, 2026-12-09). If a
+future macOS wants more (an Icon Composer `.icon`), that step needs a
+Mac.
 
 ## 4. Build the app
 
@@ -145,6 +151,9 @@ Proper signing only matters for giving the app to other people:
 - **Intel Macs.** Only if someone needs it: `rustup target add
   x86_64-apple-darwin` and `--target universal-apple-darwin`, with a
   libjpeg-turbo for both architectures.
+- **Bundle category.** Tauri's Mac bundler takes only its own list:
+  `GraphicsAndDesign` (the Linux menu name `Graphics` stopped the first
+  build). photoRx's is `Photography`.
 - **Keep running and Open to other devices (D-106).** On Linux, Keep
   running is a systemd user unit. On a Mac it would be a launchd
   LaunchAgent the app writes and loads (`launchctl bootstrap gui/$UID`);
@@ -154,18 +163,19 @@ Proper signing only matters for giving the app to other people:
   bar. Tauri can overlay the traffic-light buttons onto the page
   (`titleBarStyle: "Overlay"`) for a more native look; the name tab
   would then need a left inset for them.
-- **Menus and shortcuts.** Tauri gives a Mac app the standard menu bar
-  (Quit, Edit with copy and paste). The GUI already takes Cmd as well as
-  Ctrl for undo; check that the Edit menu's own Undo does not swallow
-  Cmd+Z before the page sees it.
-- **Folders.** Dialogs start in `~/Pictures`, which exists on every Mac.
-  The first Open may trigger macOS's "allow access to Pictures" prompt.
-- **Downloads.** The desktop app saves to `~/Downloads` (D-102), which
-  every Mac has; Show in folder asks Finder (`open -R`).
-- **Opening projects with a double click.** `tauri.conf.json` already
-  declares the `.glrx` file type, which the bundler writes into the app's
-  `Info.plist`. But macOS hands the file to a running app as an event
-  (`tauri::RunEvent::Opened { urls }`), not as a command-line argument as
-  Linux does, so `main.rs` needs to catch that event, put the path where
-  the `launch_file` command finds it, and tell a window already open to
-  ask.
+- **Not yet checked on a Mac:**
+  - Menus and shortcuts. Tauri gives a Mac app the standard menu bar
+    (Quit, Edit with copy and paste). The GUI already takes Cmd as well
+    as Ctrl for undo; check that the Edit menu's own Undo does not
+    swallow Cmd+Z before the page sees it.
+  - Folders. Dialogs start in `~/Pictures`, which exists on every Mac.
+    The first Open may trigger macOS's "allow access to Pictures" prompt.
+  - Downloads. The desktop app saves to `~/Downloads` (D-102), which
+    every Mac has; Show in folder asks Finder (`open -R`).
+- **Opening projects with a double click** (done, 2026-12-09).
+  `tauri.conf.json` declares the `.glrx` file type, which the bundler
+  writes into the app's `Info.plist`. macOS hands the file to the app as
+  an event (`tauri::RunEvent::Opened { urls }`), at launch or while it
+  runs, not as a command-line argument as Linux does. `main.rs` catches
+  it, puts the path where the `launch_file` command finds it, and tells a
+  page already open to ask (a `glitchrx-launch` event on its window).

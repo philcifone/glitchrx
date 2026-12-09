@@ -56,7 +56,10 @@
     const item = rail?.querySelector<HTMLElement>(`[data-group="${id}"]`);
     const first = menu?.querySelector<HTMLElement>('[role="menuitem"]');
     if (item && menu && rail) {
-      top = menuTop(item.offsetTop, first?.offsetTop ?? 0, menu.offsetHeight, rail.clientHeight);
+      // offsetTop counts from the top of the groups' content; take off
+      // how far the column is scrolled to get the rail's pixels.
+      const scrolled = item.parentElement?.scrollTop ?? 0;
+      top = menuTop(item.offsetTop - scrolled, first?.offsetTop ?? 0, menu.offsetHeight, rail.clientHeight);
     }
     if (byKey) first?.focus();
   }
@@ -190,7 +193,13 @@
     position: relative;
     z-index: 1;
     height: 100%;
-    overflow: hidden; /* in full view its column shrinks to nothing */
+    /* Across: hidden, as in full view its column shrinks to nothing. Down:
+       it scrolls when the window is too short for every group (a laptop),
+       without a bar, which would crowd a column this narrow. */
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
     padding: 10px 7px;
     border-left: var(--hairline);
     background: var(--bg);

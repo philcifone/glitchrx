@@ -18,7 +18,7 @@
       "deb",
       "appimage"
     ],
-    "category": "Graphics",
+    "category": "GraphicsAndDesign",
     "shortDescription": "Databend photos the way Audacity would",
     "longDescription": "Bends the raw pixels of a photo with audio effects (echo, reverb, phaser and more), the way importing it into Audacity as raw data would, and saves a normal image.",
     "license": "GPL-3.0-or-later",
@@ -26,7 +26,8 @@
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
-      "icons/icon.png"
+      "icons/icon.png",
+      "icons/icon.icns"
     ],
     "fileAssociations": [
       {

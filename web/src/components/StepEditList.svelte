@@ -78,6 +78,9 @@
     if (!first) return;
     const id = requestAnimationFrame(() => {
       if (!isSel(first)) selected = [...live, first];
+      // The list's rows are shorter than the cards were, so the held jam
+      // may now be out of sight: bring it to the middle of the panel.
+      document.querySelector(`[data-uid="${first}"]`)?.scrollIntoView({ block: 'center' });
     });
     return () => cancelAnimationFrame(id);
   });
@@ -178,6 +181,7 @@
     class:off={!step.enabled}
     class:sel={isSel(step.uid)}
     class:lifted={drag?.kind === 'step' && drag.id === step.uid}
+    data-uid={step.uid}
     {@attach hold(() => app.stopEditingSteps(), { ignore: '.grip, .rename, .rename-field' })}
   >
     <button class="pick" onclick={() => toggle(step.uid)} role="checkbox" aria-checked={isSel(step.uid)} aria-label="Select {name(step)}">
