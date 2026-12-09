@@ -162,8 +162,11 @@ dimmed dialogs. Left for later:
   a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
   jam, Settings. Worth it once there is more to put there (several
   pictures, project commands). Mock-ups first.
-- **Speed on small machines** (after 0.4.2's speed work; measuring only,
-  nothing changes). Run the speed benchmark limited to 1, 2, 3, 4 and 8
+- **Speed, always welcome** (Phil, 2026-12-06: glitchRx is "pretty
+  quick" on a 3-core container already; any speed-up we can find is
+  still wanted). The candidates are this entry and the two after it.
+- **Speed on small machines, measured** (after 0.4.2's speed work;
+  measuring only, nothing changes). Run the speed benchmark limited to 1, 2, 3, 4 and 8
   threads on the desktop (`RAYON_NUM_THREADS`, plus `taskset` to pin the
   cores), for a curve of time against cores; check that glitchRx sees a
   container's CPU limit (a cgroup quota as well as a core list) and sizes
@@ -238,6 +241,14 @@ dimmed dialogs. Left for later:
 - **The low-priority Audacity effects** and the second-priority ones not
   yet built (vocoder, which waits for several pictures). See [More
   Audacity effects](#more-audacity-effects).
+- **Photo tools from photoRx, maybe, much later** (Phil, 2026-12-06:
+  glitchRx stays slim on photo effects; the tone equalizer (Zone EQ) and
+  the other EQ steps perhaps someday). Not Vignette, Grain, Lens,
+  Retouch or Draw lines. The Lighting step is the exception noted above.
+- **A bigger project preview for desktop pickers** (Phil, 2026-12-02):
+  `preview.jpg` (1024 px) looks fine on a phone but could be a little
+  bigger for desktop use, where photoRx's grid shows `.glrx` files by it.
+  photoRx reads it by its exact entry name, so keep the name.
 - **Smaller ideas.** See [Smaller ideas](#smaller-ideas).
 
 ## With public mode
@@ -506,9 +517,9 @@ Filters palette group.
    stripes and moire. (A Nyquist plug-in in Audacity, not built in.)
 3. **Flanger and Chorus.** (Done in 0.4.0, D-89.) Short delays that sway: wavy, doubled ghosts,
    a cousin of phaser. (Plug-ins in Audacity.)
-4. **Sliding Stretch.** Speed or pitch that changes along the window: a
+4. **Sliding Stretch.** (Done in 0.5.0, `slide`.) Speed or pitch that changes along the window: a
    gradient from intact to smeared, which masks only approximate today.
-5. **Change Tempo.** Stretch without changing pitch, inside a window.
+5. **Change Tempo.** (Done in 0.5.0, `tempo`.) Stretch without changing pitch, inside a window.
    Close to Paulstretch at small amounts; try both and keep one if they
    look alike.
 6. **Generate Noise, mixed in.** (Done in 0.4.0, D-89.) Grain in the data domain (white, pink,
@@ -556,6 +567,23 @@ or the most used ones first. Mock it up with Phil before building.
 projects, byte for byte. So "sunset" means hidden from the palette (and
 `--list`, perhaps behind a flag), not removed from the engine. Decide the
 details before the first one goes.
+
+### photoRx: cull, then edit (Phil's notes, 2026-12-01 and 02)
+
+Kept from the old `photorx-direction` branch, with where each stands now.
+photoRx became a culling app followed by a photo editor (photoRx D-40);
+glitchRx stays its own app, growing in step with photoRx rather than
+merged into it.
+
+- **The Adjust group as shared code** (Phil: "definitely wanted"): done.
+  photoRx's edit mode runs on `glitchrx-core`, so a recipe renders the
+  same in both.
+- **Opening `.phrx` in glitchRx, and an "Open in glitchRx" link** (Phil,
+  2026-12-02 and 06: wanted): overtaken by photoRx D-65 (Phil,
+  2026-12-05: "each file should only open in its own app"). The
+  workflow is to export from photoRx (a DNG or 16-bit TIFF) and glitch
+  that export in glitchRx.
+- **The project preview's size:** under Later, above.
 
 ### Smaller ideas
 
