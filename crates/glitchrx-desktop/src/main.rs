@@ -28,7 +28,9 @@
 //!
 //! Started with a file (`glitchrx-desktop edit.glrx`, which is what a file
 //! manager runs on a double click once `.glrx` is registered), the page
-//! opens that file first (`launch_file`).
+//! opens that file first (`launch_file`). macOS passes no argument: it
+//! sends the app an "open these files" event instead, at startup or while
+//! it runs (`RunEvent::Opened`), which lands in the same place.
 
 // Release builds on Windows should not open a console; harmless elsewhere.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -561,8 +563,36 @@ fn main() {
             launch(handle, session, Instant::now());
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("glitchrx desktop failed to start");
+        .build(tauri::generate_context!())
+        .expect("glitchrx desktop failed to start")
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Opened { urls } = _event {
+                opened(_app, urls);
+            }
+        });
+}
+
+/// macOS: a `.glrx` double-clicked in Finder (or dropped on the Dock
+/// icon). The first file becomes the launch file, as an argument would on
+/// Linux. A page already open is told to ask for it; a page still on its
+/// way asks anyway as it starts (`launch_file` hands it out only once, so
+/// the two cannot both open it).
+#[cfg(target_os = "macos")]
+fn opened(app: &AppHandle, urls: Vec<tauri::Url>) {
+    let Some(path) = urls
+        .iter()
+        .filter_map(|u| u.to_file_path().ok())
+        .find(|p| p.is_file())
+        .and_then(|p| p.canonicalize().ok())
+    else {
+        return;
+    };
+    *app.state::<LaunchFile>().0.lock().unwrap() = Some(path);
+    if let Some(w) = app.get_webview_window(MAIN) {
+        // Only the app's page listens; on the loading page this does nothing.
+        let _ = w.eval("window.dispatchEvent(new Event('glitchrx-launch'))");
+    }
 }
 
 #[cfg(test)]

@@ -443,14 +443,11 @@ export class App {
       }
     }
     // The desktop app started with a file (a double-clicked project): that
-    // comes first.
+    // comes first. On a Mac the file can also arrive later, while the app
+    // runs (Finder sends it as an event); the app then tells the page.
     if (this.desktop) {
-      try {
-        const launched = await api.desktopLaunch();
-        if (launched) return this.opening(launched.project ?? launched.name, async () => launched);
-      } catch (e) {
-        this.fail(e);
-      }
+      window.addEventListener('glitchrx-launch', () => void this.openLaunched());
+      if (await this.openLaunched()) return;
     }
     const docId = storageGet(DOC_KEY);
     if (docId && !this.doc) {
@@ -460,6 +457,20 @@ export class App {
       } catch {
         // Closed or the server restarted: start empty.
       }
+    }
+  }
+
+  /** Desktop app: open the file it was started with, if there is one
+   *  still waiting; whether there was. */
+  private async openLaunched(): Promise<boolean> {
+    try {
+      const launched = await api.desktopLaunch();
+      if (!launched) return false;
+      await this.opening(launched.project ?? launched.name, async () => launched);
+      return true;
+    } catch (e) {
+      this.fail(e);
+      return false;
     }
   }
 
