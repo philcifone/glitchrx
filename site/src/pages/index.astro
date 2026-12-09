@@ -55,10 +55,11 @@ const rooms = photos
   })
   .filter((r) => r.versions.length > 0);
 
-// The pictures behind the name and behind "Host it yourself": the first
-// version of two of them (any photo will do if those are gone).
+// The pictures behind the name and behind "Host it yourself" (Understory,
+// since 2026-12-09): the first version of two of them (any photo will do
+// if those are gone).
 const band = picture('penn-6433', '1') ?? rooms[0]?.versions[0]?.image;
-const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
+const end = picture('penn-6384', '1') ?? rooms.at(-1)?.versions[0]?.image;
 ---
 
 <Base>
@@ -156,12 +157,16 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
   .band {
     position: relative;
     margin-top: var(--bar);
-    height: clamp(220px, 40svh, 420px);
   }
 
+  /* The photo at its own shape (3:2), the whole of it where the window
+     allows; past 85% of the window's height it crops top and bottom, so
+     the intro stays in reach below it (option B, 2026-12-09). On phones
+     its own shape is already short, so it shows whole. */
   .band img {
     width: 100%;
-    height: 100%;
+    height: auto;
+    max-height: 85svh;
     object-fit: cover;
   }
 
@@ -245,9 +250,12 @@ const end = picture('night-6586', '1') ?? rooms.at(-1)?.versions[0]?.image;
     position: relative;
   }
 
+  /* As the photo at the top: its own shape, cropped past 85% of the
+     window's height. */
   .end img {
     width: 100%;
-    height: clamp(200px, 36svh, 380px);
+    height: auto;
+    max-height: 85svh;
     object-fit: cover;
   }
 
