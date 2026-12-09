@@ -10,7 +10,7 @@ items are under [Reference](#reference). Updated 2026-12-09.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.9.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.9.1. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
@@ -20,7 +20,8 @@ fixes, and the jam card's folding Toolbox. 0.8.0 (2026-12-07): photoRx
 the dimmed dialogs) and the panel's width by hand. 0.9.0 (2026-12-09):
 photoRx 0.15.0 taken up (port 2323, CI and GitHub releases, the AUR
 package, Keep running and Open to other devices), the first Mac app, and
-the peek at a default (D-108). The speed work of 0.4.2 is written up in
+the peek at a default (D-108). 0.9.1 (2026-12-09): camera info in
+exports and the Include location switch, as photoRx 0.15.2 (D-109). The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. It
 runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 2026-11-29 the repository is public on GitHub, the site is live at
