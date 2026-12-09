@@ -397,12 +397,19 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
         // anything else as the finished picture, a linear DNG with the
         // raw's camera metadata if it came from one (D-98).
         if image.format.is_raw() && raw::leaves_as_is(recipe) {
-            raw::raw_dng(&original, &name)?
+            raw::raw_dng(&original, &name, cli.include_location)?
         } else {
-            raw::linear_dng(&picture, image.icc.as_deref(), Some(&original))?
+            raw::linear_dng(
+                &picture,
+                image.icc.as_deref(),
+                Some(&original),
+                cli.include_location,
+            )?
         }
     } else {
-        picture.encode_with(format, image.icc.as_deref(), &settings)?
+        // The camera info goes in, the location only when asked (D-109).
+        let encoded = picture.encode_with(format, image.icc.as_deref(), &settings)?;
+        glitchrx_core::exif::carry(encoded, format, &original, cli.include_location)
     };
     if format == Format::Avif
         && !glitchrx_core::avif::keeps_profile(image.icc.as_deref())
@@ -446,7 +453,13 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
             None => output.with_extension(project::EXTENSION),
         };
         let preview = project::preview(&picture.to_8(), image.icc.as_deref())?;
-        let p = Project::new(recipe.clone(), &name, &original, Some(preview))?;
+        let p = Project::with_location(
+            recipe.clone(),
+            &name,
+            &original,
+            Some(preview),
+            cli.include_location,
+        )?;
         write_project(input, &path, &p.to_bytes()?, cli.force)?;
         extra.push(format!("project {}", path.display()));
     }

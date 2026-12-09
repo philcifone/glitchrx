@@ -140,9 +140,15 @@ pub struct Cli {
 
     /// Also write a project: the original, the setlist and a preview, to open
     /// again anywhere [default: OUTPUT-STEM.glrx]. The photo's location is
-    /// left out.
+    /// left out, unless --include-location.
     #[arg(long, value_name = "FILE", num_args = 0..=1, require_equals = true)]
     pub project: Option<Option<PathBuf>>,
+
+    /// Keep where the photo was taken (its GPS) in what is written: the
+    /// picture (JPEG, PNG, TIFF, DNG) and a project's original. Off by
+    /// default. The camera, lens, date and exposure always go in.
+    #[arg(long)]
+    pub include_location: bool,
 
     /// Output format when no output file is named [default: tiff].
     /// A named output's extension decides its format.

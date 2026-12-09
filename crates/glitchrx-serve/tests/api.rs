@@ -2527,7 +2527,7 @@ async fn raws_open_develop_and_export_as_dng() {
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
     assert_eq!(
         b,
-        glitchrx_core::raw::raw_dng(&original, "IMG_1.CR2").unwrap()
+        glitchrx_core::raw::raw_dng(&original, "IMG_1.CR2", false).unwrap()
     );
 
     // Brighter through [develop]: the doc is developed anew, and a TIFF
@@ -2897,4 +2897,67 @@ async fn a_cookie_per_port_and_the_windows_switches() {
     // The restarts come after the answers.
     tokio::time::sleep(std::time::Duration::from_millis(500)).await;
     assert_eq!(restarts.load(std::sync::atomic::Ordering::SeqCst), 2);
+}
+
+/// Camera info always goes into an export; the location only with
+/// Include location, for pictures and projects alike (D-109).
+#[tokio::test]
+async fn exports_carry_the_camera_and_the_location_when_asked() {
+    use glitchrx_core::exif::{self, Camera, Gps};
+    use glitchrx_core::project::Project;
+    let camera = Camera {
+        make: Some("FUJIFILM".into()),
+        model: Some("X100V".into()),
+        iso: Some(320),
+        exposure: Some((1, 250)),
+        taken: Some("2026:04:12 14:42:31".into()),
+        ..Camera::default()
+    };
+    let gps = Gps {
+        lat_ref: b'N',
+        lat: [(38, 1), (53, 1), (2340, 100)],
+        lon_ref: b'W',
+        lon: [(77, 1), (2, 1), (1230, 100)],
+        alt: None,
+    };
+    let original = exif::embed(
+        fixture("baseline-420.jpg"),
+        Format::Jpeg,
+        &camera,
+        Some(&gps),
+    );
+    let app = app(None, None);
+    let doc = upload(&app, "photo.jpg", original.clone()).await;
+    let id = doc["id"].as_str().unwrap();
+    let export = |body: Value| {
+        let app = app.clone();
+        let uri = format!("/api/docs/{id}/export");
+        async move {
+            let (s, _, b) = send(&app, post_json(&uri, body)).await;
+            assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+            b
+        }
+    };
+
+    for format in ["jpeg", "png", "tiff"] {
+        let off = exif::read(&export(json!({"recipe": sample_recipe(), "format": format})).await);
+        assert_eq!(off.camera, camera, "{format}");
+        assert_eq!(off.gps, None, "{format}");
+        let on = exif::read(
+            &export(json!({"recipe": sample_recipe(), "format": format, "location": true})).await,
+        );
+        assert_eq!(on.gps.as_ref(), Some(&gps), "{format}");
+    }
+    // WebP carries nothing yet, whatever is asked.
+    let webp = export(json!({"recipe": sample_recipe(), "format": "webp", "location": true})).await;
+    assert_eq!(exif::read(&webp), exif::Found::default());
+
+    // A project's original keeps its location only when asked.
+    for (location, kept) in [(false, None), (true, Some(&gps))] {
+        let b = export(json!({"recipe": sample_recipe(), "format": "tiff", "project": true, "location": location})).await;
+        let p = Project::from_bytes(&b).unwrap();
+        let found = exif::read(&p.original);
+        assert_eq!(found.camera, camera);
+        assert_eq!(found.gps.as_ref(), kept, "location {location}");
+    }
 }
