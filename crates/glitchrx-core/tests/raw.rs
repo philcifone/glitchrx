@@ -172,7 +172,7 @@ fn thumbnails_of_raws_are_small() {
 #[test]
 fn linear_dngs_come_back_as_they_went_out() {
     let picture = ramp(96, 64);
-    let dng = raw::linear_dng(&picture, None, None).unwrap();
+    let dng = raw::linear_dng(&picture, None, None, false).unwrap();
     assert_eq!(Format::sniff(&dng), Some(Format::Dng));
     let back = codec::decode(&dng).unwrap();
     let Picture::Sixteen(sent) = &picture else {
@@ -204,7 +204,10 @@ fn linear_dngs_come_back_as_they_went_out() {
     let via_codec = eight
         .encode_with(Format::Dng, None, &Default::default())
         .unwrap();
-    assert_eq!(via_codec, raw::linear_dng(&eight, None, None).unwrap());
+    assert_eq!(
+        via_codec,
+        raw::linear_dng(&eight, None, None, false).unwrap()
+    );
     assert_eq!(codec::decode(&via_codec).unwrap().raster, sent.to_8());
 }
 
@@ -217,14 +220,18 @@ fn dngs_of_raws_keep_the_camera_and_lose_the_location() {
         };
         let img = codec::decode(&bytes).unwrap();
         let picture = Picture::Sixteen(img.wide.clone().unwrap());
-        let linear = raw::linear_dng(&picture, None, Some(&bytes)).unwrap();
-        let converted = raw::raw_dng(&bytes, name).unwrap();
+        let linear = raw::linear_dng(&picture, None, Some(&bytes), false).unwrap();
+        let converted = raw::raw_dng(&bytes, name, false).unwrap();
         // The same bytes every time, across a change of second (rawler
         // stamps the time of a conversion; glitchRx blanks it).
         std::thread::sleep(std::time::Duration::from_millis(1100));
-        assert_eq!(raw::raw_dng(&bytes, name).unwrap(), converted, "{name}");
         assert_eq!(
-            raw::linear_dng(&picture, None, Some(&bytes)).unwrap(),
+            raw::raw_dng(&bytes, name, false).unwrap(),
+            converted,
+            "{name}"
+        );
+        assert_eq!(
+            raw::linear_dng(&picture, None, Some(&bytes), false).unwrap(),
             linear,
             "{name}"
         );
@@ -246,12 +253,12 @@ fn dngs_of_raws_keep_the_camera_and_lose_the_location() {
     // A DNG goes out as itself (less any location).
     if let Some(bytes) = raw_fixture(DNG) {
         assert_eq!(
-            raw::raw_dng(&bytes, DNG).unwrap(),
+            raw::raw_dng(&bytes, DNG, false).unwrap(),
             meta::remove_location(&bytes).unwrap()
         );
     }
     // A JPEG has no sensor data to convert.
-    assert!(raw::raw_dng(b"\xFF\xD8\xFF\xE0", "a.jpg").is_err());
+    assert!(raw::raw_dng(b"\xFF\xD8\xFF\xE0", "a.jpg", false).is_err());
 }
 
 #[test]

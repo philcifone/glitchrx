@@ -486,7 +486,7 @@ pub fn encode_with<S: Sample>(
                 Some(wide) => crate::raster::Picture::Sixteen(wide.clone()),
                 None => crate::raster::Picture::Eight(S::narrow(raster).into_owned()),
             };
-            return crate::raw::linear_dng(&picture, icc, None);
+            return crate::raw::linear_dng(&picture, icc, None, false);
         }
         #[cfg(not(feature = "raw"))]
         Format::Dng => {
@@ -622,7 +622,7 @@ fn encode_png(raster: &Raster, icc: Option<&[u8]>) -> Result<Vec<u8>> {
 // means "unknown".
 
 /// Marker segments before the first scan: (marker, payload).
-fn jpeg_segments(b: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
+pub(crate) fn jpeg_segments(b: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
     let mut i = 2; // after SOI
     std::iter::from_fn(move || {
         loop {
@@ -649,7 +649,7 @@ fn jpeg_segments(b: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
 }
 
 /// Width and height from the SOF segment.
-fn jpeg_size(b: &[u8]) -> Option<(usize, usize)> {
+pub(crate) fn jpeg_size(b: &[u8]) -> Option<(usize, usize)> {
     jpeg_segments(b)
         .find(|(m, p)| matches!(m, 0xC0..=0xCF) && !matches!(m, 0xC4 | 0xC8 | 0xCC) && p.len() >= 5)
         .map(|(_, p)| {

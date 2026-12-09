@@ -13,6 +13,7 @@ pub mod codec;
 pub mod dsp;
 pub mod effects;
 pub mod error;
+pub mod exif;
 pub mod fft;
 pub mod fill;
 pub mod mask;

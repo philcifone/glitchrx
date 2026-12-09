@@ -144,12 +144,12 @@ const XMP_TAG: u16 = 700;
 const IPTC_TAG: u16 = 33723;
 
 /// Reads a TIFF-structured buffer in its own byte order.
-struct Tiff {
+pub(crate) struct Tiff {
     le: bool,
 }
 
 impl Tiff {
-    fn of(t: &[u8]) -> Option<Tiff> {
+    pub(crate) fn of(t: &[u8]) -> Option<Tiff> {
         match t.get(..4)? {
             b"II*\0" => Some(Tiff { le: true }),
             b"MM\0*" => Some(Tiff { le: false }),
@@ -157,7 +157,7 @@ impl Tiff {
         }
     }
 
-    fn u16(&self, t: &[u8], i: usize) -> Option<u16> {
+    pub(crate) fn u16(&self, t: &[u8], i: usize) -> Option<u16> {
         let b = t.get(i..i + 2)?;
         Some(if self.le {
             u16::from_le_bytes([b[0], b[1]])
@@ -166,7 +166,7 @@ impl Tiff {
         })
     }
 
-    fn u32(&self, t: &[u8], i: usize) -> Option<u32> {
+    pub(crate) fn u32(&self, t: &[u8], i: usize) -> Option<u32> {
         let b = t.get(i..i + 4)?;
         let a = [b[0], b[1], b[2], b[3]];
         Some(if self.le {
@@ -186,14 +186,14 @@ impl Tiff {
     }
 
     /// The directory at `ifd`: its entry count, checked to fit.
-    fn count(&self, t: &[u8], ifd: usize) -> Option<usize> {
+    pub(crate) fn count(&self, t: &[u8], ifd: usize) -> Option<usize> {
         let n = self.u16(t, ifd)? as usize;
         (ifd + 2 + n * 12 + 4 <= t.len()).then_some(n)
     }
 
     /// Where an entry's value lives and how long it is: inside the entry
     /// when it fits in 4 bytes, else at the offset the entry holds.
-    fn value(&self, t: &[u8], entry: usize) -> Option<(usize, usize)> {
+    pub(crate) fn value(&self, t: &[u8], entry: usize) -> Option<(usize, usize)> {
         let kind = self.u16(t, entry + 2)?;
         let size = match kind {
             1 | 2 | 6 | 7 => 1,
