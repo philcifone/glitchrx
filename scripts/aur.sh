@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Update the AUR package to a released version, ready for Phil to push.
+# Update the local package build (~/aur/glitchrx) to a released version.
 # Kept the same as photoRx's (scripts/aur.sh there); only APP differs.
 #
 #   scripts/aur.sh 0.15.0      (or: just aur 0.15.0)
@@ -9,7 +9,7 @@
 #    packaging/aur/PKGBUILD.
 # 2. Copies the PKGBUILD into the AUR clone (~/aur/glitchrx, or $AUR_DIR)
 #    and writes .SRCINFO there with makepkg.
-# 3. Prints what to check and the push line. It never pushes or commits.
+# 3. Prints the install line. It never pushes or commits.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -38,28 +38,25 @@ sed -i \
 
 if [[ ! -d "$AUR_DIR/.git" ]]; then
   cat >&2 <<MSG
-No AUR clone at $AUR_DIR. Make it once (an empty repository the first
-time; the first push creates the package):
+No package build folder at $AUR_DIR. Make it once (an empty repository;
+anonymous, no account needed):
 
-  git clone ssh://aur@aur.archlinux.org/$APP.git $AUR_DIR
+  git clone https://aur.archlinux.org/$APP.git $AUR_DIR
 
 then run this again. $PKGBUILD is updated meanwhile.
 MSG
   exit 1
 fi
 
+# Nothing is pushed to the AUR: new-account registration is closed, so
+# $AUR_DIR is a local package build folder (pacman installs from it).
 cp "$PKGBUILD" "$AUR_DIR/PKGBUILD"
 (cd "$AUR_DIR" && makepkg --printsrcinfo > .SRCINFO)
 
 cat <<MSG
-$APP $VERSION is ready in $AUR_DIR. Check, then push:
+$APP $VERSION is ready in $AUR_DIR. Build and install it with pacman:
 
-  cd $AUR_DIR
-  git diff
-  makepkg -si              # optional: build and install it here first
-  git add PKGBUILD .SRCINFO
-  git commit -m "$APP $VERSION"
-  git push
+  cd $AUR_DIR && makepkg -si
 
 And commit the updated $PKGBUILD here (chore(aur): $VERSION).
 MSG
