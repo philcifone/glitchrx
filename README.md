@@ -11,7 +11,7 @@
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-d79921?style=flat-square&labelColor=1d2021">
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-458588?style=flat-square&labelColor=1d2021"></a>
   <img alt="Rust 1.88 or newer" src="https://img.shields.io/badge/rust-1.88%2B-a89984?style=flat-square&labelColor=1d2021&logo=rust&logoColor=d5c4a1">
-  <img alt="Runs on Linux, and in the browser on any device" src="https://img.shields.io/badge/runs%20on-Linux%20%C2%B7%20any%20browser-a89984?style=flat-square&labelColor=1d2021">
+  <img alt="Runs on Linux and macOS, and in the browser on any device" src="https://img.shields.io/badge/runs%20on-Linux%20%C2%B7%20macOS%20%C2%B7%20any%20browser-a89984?style=flat-square&labelColor=1d2021">
   <a href="https://glitchrx.app"><img alt="Website: glitchrx.app" src="https://img.shields.io/badge/website-glitchrx.app-79740e?style=flat-square&labelColor=1d2021"></a>
   <a href="#beta-testers-wanted"><img alt="Beta testers wanted" src="https://img.shields.io/badge/beta%20testers-wanted-cc241d?style=flat-square&labelColor=1d2021"></a>
 </p>
@@ -35,7 +35,7 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.8.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
+**Status: beta (0.9.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux and macOS) with the same GUI in its own window.
