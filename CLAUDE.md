@@ -68,6 +68,22 @@ Report the real output. Never assume success. GitHub Actions runs the same gate 
 - The site: `just site-dev` (port 4340, 0.0.0.0).
 - `samples/` holds Phil's own photos: never show or screenshot them.
 
+## Status and the vault
+
+- **`STATUS.md`** says where things stand: released, waiting on Phil, in
+  progress, next up. Update it at the end of every block of work, before
+  the summary (Phil, 2026-12-09: "I just want to know what the status is
+  at all times").
+- **The docs are synced two-way with Phil's Obsidian vault** by Unison
+  (`~/.unison/docs-*.prf`, a systemd user timer, every minute): STATUS,
+  README, CLAUDE, SPEC, VOCAB, CHANGELOG, the roadmap and `docs/`. Phil
+  may edit them on his phone; his edits land here as uncommitted changes.
+  Before committing, check `git status` for doc changes you did not make,
+  and commit those on their own (`docs: Phil's edits from the vault`),
+  never swept into other work. A file changed on both sides at once is
+  skipped by the sync and reported, never merged; backups of anything it
+  replaces are in `~/.local/share/unison-backups/`.
+
 ## Style
 
 - No emojis in any file, including markdown.
