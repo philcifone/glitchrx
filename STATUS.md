@@ -8,35 +8,99 @@ Updated 2026-12-09.
 
 ## Released
 
-- **0.9.1** (2026-12-09), merged on `main`, **not tagged or pushed**:
-  camera info in exports and the **Include location** switch (D-109), as
-  photoRx 0.15.2. A patch number although it adds a feature: 0.10.0 is
-  already the roadmap's groups-and-freezing release, and photoRx shipped
-  the same as 0.15.2.
-- **0.9.0** (2026-12-09), tagged and pushed: photoRx 0.15.0 taken up,
-  the first Mac app, the peek at a default (D-108).
+- **0.9.1** (2026-12-09), tagged and pushed; the GitHub Release is up.
+  Camera info in JPEG, PNG, TIFF and DNG exports, and one **Include
+  location** switch for every kind of export, off by default (D-109), as
+  photoRx 0.15.2.
+- **Your desktop (prod) has 0.9.1 installed**, with pacman from
+  `~/aur/glitchrx` on 2026-12-09 (`glitchrx` and `glitchrx-desktop`). The
+  old `~/.local` copy is removed. The package's Keep running service
+  (`glitchrx.service`) is installed but not turned on.
+- The old Arch LXC runs an older version and is retiring.
 
 ## Waiting on Phil
 
-- **Push `main` and tag 0.9.1:** `git push`, then
-  `git tag -a v0.9.1 -m "glitchRx 0.9.1"` on the merge commit and
-  `git push origin v0.9.1`. The release workflow publishes it.
-- **Local package build (desktop prod)**, once the 0.9.1 release is up:
-  `git clone https://aur.archlinux.org/glitchrx.git ~/aur/glitchrx` (once;
-  the folder does not exist yet), `just aur 0.9.1`, `just
-  uninstall-desktop`, then `cd ~/aur/glitchrx && makepkg -si`. Nothing
-  goes to the AUR.
-- **Branch `aur-local-build`:** `aur.sh` and CLAUDE.md no longer talk of
-  pushing to the AUR (as photoRx's already say). Safe to merge.
+- **Turn on Keep running and Open to other devices**, if the desktop is
+  to serve your phone: open glitchRx from the app menu, then Settings,
+  Other devices. Or from a terminal:
+
+  ```bash
+  # Same as the Keep running switch: serves from login, window or not.
+  systemctl --user enable --now glitchrx.service
+  ```
+
+- **On the Mac:**
+
+  ```bash
+  # Get the 0.9.1 code.
+  cd ~/coding/glitcharaxia
+  git pull
+
+  # Check it builds there (the Mac-only code could not be checked from
+  # Linux; see Next up), then build glitchrx.app and its zip.
+  just check
+  just mac-app
+  ```
 
 ## In progress
 
-- Nothing.
+- Nothing on a branch.
 
-## Next up
+## Next up (no order)
 
 - See `docs/roadmap.md`: 0.10.0, groups of jams and freezing. From
   photoRx: several photos in one window (with a single-instance plugin)
   for both apps.
+- The Mac check from Linux (`cargo check --target aarch64-apple-darwin
+  -p glitchrx-desktop`) fails in turbojpeg-sys and libwebp-sys: the
+  desktop crate links glitchrx-core in-process, and those C libraries
+  need a macOS SDK (photoRx's desktop runs its server as a separate
+  binary, so its check passes). Decide: osxcross SDK, or check on the Mac only.
+- `/home` was full (16K free) on 2026-12-09: 139G of `target/debug` build
+  cache was cleared (now 86% used). Worth watching; old build caches in
+  other projects may be the same.
+- exiftool's `-validate` gives located TIFF exports one warning (no
+  GPSProcessingMethod tag); photoRx's are the same.
 - photoRx could use `glitchrx_core::exif` in place of its own
   `exif_out.rs` at its next glitchrx-core bump (a photoRx session's call).
+
+## Open questions
+
+- Versioning rule: 0.9.1 added a feature as a patch (0.10.0 was already
+  planned for groups). Phil leaned toward patch for tweaks and small
+  features, minor for big features and any format change. Not yet written
+  into either CLAUDE.md.
+
+## Release runbook (desktop package)
+
+After you push a tag and the GitHub Release is up. Nothing goes to the
+AUR: new-account registration is closed, so `~/aur/glitchrx` is a local
+package build folder that pacman installs from.
+
+```bash
+# Once, ever: if an old ~/.local install exists, remove it (its launcher
+# hides the package's). Lists nothing = skip this.
+ls ~/.local/bin/glitchrx-desktop
+cd ~/coding/glitcharaxia
+just uninstall-desktop
+
+# Every release.
+cd ~/coding/glitcharaxia
+
+# Update the PKGBUILD and copy it to ~/aur/glitchrx.
+just aur X.Y.Z
+
+cd ~/aur/glitchrx
+
+# Build and install with pacman.
+makepkg -si
+
+# Run the new server under Keep running, then quit and reopen the app.
+systemctl --user restart glitchrx.service
+
+cd ~/coding/glitcharaxia
+
+# Commit the updated PKGBUILD.
+git add packaging/aur/PKGBUILD
+git commit -m "chore(aur): X.Y.Z"
+```
