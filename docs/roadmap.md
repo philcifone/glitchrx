@@ -166,8 +166,9 @@ dimmed dialogs. Left for later:
   covers every kind of export: JPEG, PNG and TIFF get a fresh EXIF block
   (camera, lens, date, exposure; `crates/photorx/src/exif_out.rs`) with
   the GPS only when on; DNG and projects are cleared of location with
-  glitchRx's own `meta::remove_location` when off. Save over keeps what a
-  file already holds unless it was saved with the switch off. glitchRx
+  glitchRx's own `meta::remove_location` when off. Off by default for
+  everything, Save over included (Phil: "make the default off for
+  everyone"). glitchRx
   would take the same: camera info in its exports, and the same switch
   for pictures, DNG and projects (off is today's behavior for projects).
   WebP and AVIF carry no metadata in either app yet. A candidate for the
