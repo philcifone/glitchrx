@@ -23,7 +23,7 @@
   import Folder from '@lucide/svelte/icons/folder';
   import { app } from '../lib/app.svelte';
   import * as api from '../lib/api';
-  import { WEBP_MAX_SIDE, cleanPrefs, isLossy, optionsOf, type ExportPrefs } from '../lib/exportprefs';
+  import { WEBP_MAX_SIDE, carriesLocation, cleanPrefs, isLossy, optionsOf, type ExportPrefs } from '../lib/exportprefs';
   import { isRawFormat } from '../lib/raw';
   import { storageGet, storageSet } from '../lib/storage';
   import type { ExportFormat, LastSave } from '../lib/types';
@@ -215,7 +215,7 @@
 
   <div class="body">
     {#if last}
-      <button class="group over" onclick={() => run(() => app.saveOver(last!))} disabled={!doc}>
+      <button class="group over" onclick={() => run(() => app.saveOver(last!, prefs.location))} disabled={!doc}>
         <Save size={22} strokeWidth={1.75} />
         <span class="what">
           <span class="verb">Save over</span>
@@ -250,7 +250,7 @@
       <p class="small">
         The original photo, every jam and a preview, in one .glrx file: open it again on any device and carry on, as with a .psd.
       </p>
-      <p class="dim small">The photo goes in as it is, except for where it was taken, which is left out.</p>
+      <p class="dim small">The photo goes in as it is, where it was taken only if Include location is on.</p>
       <div class="buttons">
         {#if app.desktop}
           <button class="primary" onclick={() => run(() => app.saveAs(opts, false))} disabled={!doc}>
@@ -353,6 +353,27 @@
       {/if}
     </section>
     {/if}
+
+    <!-- D-109, as photoRx's D-87: one switch for every kind of export,
+         Download, Save and Save over alike. The camera's info always goes
+         in; where the photo was taken only when asked. -->
+    <label class="opt" class:off={!carriesLocation(prefs)}>
+      <span>Include location</span>
+      <input
+        class="switch"
+        type="checkbox"
+        checked={prefs.location && carriesLocation(prefs)}
+        disabled={!carriesLocation(prefs)}
+        onchange={(e) => set({ location: e.currentTarget.checked })}
+      />
+    </label>
+    <p class="dim small note">
+      {#if carriesLocation(prefs)}
+        GPS from the camera or phone. Off for photos you post. The camera, lens, date and exposure always go in.
+      {:else}
+        WebP and AVIF carry no metadata yet: no location, no camera info.
+      {/if}
+    </p>
 
     {#if saveAsHere}
       <h3 class="section-label">Save as</h3>
@@ -507,6 +528,17 @@
     border-radius: 12px;
     padding: 12px 14px;
     cursor: pointer;
+  }
+
+  /* A switch that does not apply to the chosen format. */
+  .opt.off {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  /* The switch's note, under it rather than a full gap away. */
+  .note {
+    margin: -6px 14px 0;
   }
 
   .slider {

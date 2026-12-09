@@ -369,6 +369,8 @@ export interface ExportOptions {
    * without the extension. Left out, the server picks the automatic name.
    */
   file_name?: string;
+  /** Include location (D-109): the photo's GPS goes in with its camera info. */
+  location?: boolean;
 }
 
 /** Where a photo was last saved on the server, for Save over (D-96). */

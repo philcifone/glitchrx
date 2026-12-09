@@ -333,10 +333,11 @@ export const lastSave = async (docId: string) => json<LastSave | null>(await fet
 
 /**
  * Save over the file this photo was last saved to (D-96), in the format
- * and settings it was saved with; returns the paths written.
+ * and settings it was saved with; returns the paths written. `location`
+ * is the sheet's Include location as it is now, as for every export (D-109).
  */
-export async function saveOver(docId: string, recipe: RecipeDto, job?: string): Promise<string[]> {
-  const res = await postJson(`/api/docs/${docId}/save-over`, { recipe, job });
+export async function saveOver(docId: string, recipe: RecipeDto, location: boolean, job?: string): Promise<string[]> {
+  const res = await postJson(`/api/docs/${docId}/save-over`, { recipe, job, location });
   return (await json<{ saved: string[] }>(res)).saved;
 }
 
