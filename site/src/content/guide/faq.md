@@ -18,7 +18,7 @@ No. glitchRx runs on your own computer and makes no outgoing connections, ever. 
 
 ## What about the information inside my photos?
 
-Exported pictures carry no EXIF: no location, camera serial or date. The color profile is kept, so colors match. Projects keep the photo's information except its location, which is removed. See [The .glrx format](/docs/glrx/).
+Exported pictures carry the camera, lens, date and exposure (JPEG, PNG, TIFF and DNG), never a camera serial. Where the photo was taken goes in only if you turn on **Include location** in Export; it is off by default. The color profile is kept, so colors match. Projects keep the photo's information except its location, which is removed unless Include location is on. See [The .glrx format](/docs/glrx/).
 
 ## Can I use it on my phone?
 

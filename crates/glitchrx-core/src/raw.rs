@@ -231,9 +231,10 @@ fn software() -> String {
 
 /// A raw rewritten as a raw DNG (D-98 (3)): a RAF's or CR2's sensor data,
 /// lossless, with the camera's metadata; a DNG as its own bytes. The
-/// location is removed either way (D-98 (4)).
+/// location is removed unless `location` (Include location, D-109; before
+/// it, always, D-98 (4)).
 #[cfg(feature = "raw")]
-pub fn raw_dng(bytes: &[u8], file_name: &str) -> Result<Vec<u8>> {
+pub fn raw_dng(bytes: &[u8], file_name: &str, location: bool) -> Result<Vec<u8>> {
     let dng = match crate::codec::Format::sniff(bytes) {
         Some(Format::Dng) => bytes.to_vec(),
         Some(Format::Raf | Format::Cr2) => {
@@ -249,17 +250,28 @@ pub fn raw_dng(bytes: &[u8], file_name: &str) -> Result<Vec<u8>> {
             ));
         }
     };
-    crate::meta::remove_location(&dng)
+    if location {
+        Ok(dng)
+    } else {
+        crate::meta::remove_location(&dng)
+    }
 }
 
 /// A finished picture as a linear DNG (D-98 (3)): 16 bits (an 8-bit one
 /// widened), its sRGB curve undone, in sRGB, so Lightroom or darktable
 /// can take it further. A picture in another color space (`icc`) is
-/// converted to sRGB first. With `source`, the raw it came from, the
-/// camera, lens and date are copied from it; the location never is (D-98
-/// (4)).
+/// converted to sRGB first. With `source`, the photo it came from, the
+/// camera, lens and date go in: a raw's metadata copied by rx-raw, any
+/// other photo's as [`crate::exif`] writes it for a TIFF (D-109). The
+/// location goes in only with `location` (Include location; before D-109,
+/// never, D-98 (4)).
 #[cfg(feature = "raw")]
-pub fn linear_dng(picture: &Picture, icc: Option<&[u8]>, source: Option<&[u8]>) -> Result<Vec<u8>> {
+pub fn linear_dng(
+    picture: &Picture,
+    icc: Option<&[u8]>,
+    source: Option<&[u8]>,
+    location: bool,
+) -> Result<Vec<u8>> {
     let (width, height) = picture.size();
     let mut samples: Vec<u16> = match picture {
         Picture::Eight(r) => r.bytes.iter().map(|&v| v as u16 * 257).collect(),
@@ -273,10 +285,20 @@ pub fn linear_dng(picture: &Picture, icc: Option<&[u8]>, source: Option<&[u8]>) 
         height,
         samples,
     };
-    // Only a raw lends its metadata: rx-raw reads it as a raw.
-    let source = source.filter(|s| sniff(s).is_some());
-    let dng = rx_raw::dng::linear(&p, source, &software()).map_err(err)?;
-    crate::meta::remove_location(&dng)
+    // A raw lends its metadata to rx-raw, which reads it as a raw.
+    let raw_source = source.filter(|s| sniff(s).is_some());
+    let dng = rx_raw::dng::linear(&p, raw_source, &software()).map_err(err)?;
+    let dng = if location {
+        dng
+    } else {
+        crate::meta::remove_location(&dng)?
+    };
+    // Any other photo's camera info, written fresh (a DNG that already
+    // names its camera, from a raw, is left as it is).
+    Ok(match source {
+        Some(s) => crate::exif::carry(dng, Format::Dng, s, location),
+        None => dng,
+    })
 }
 
 /// 16-bit RGB in the color space of an ICC profile, converted to sRGB in

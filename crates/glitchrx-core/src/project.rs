@@ -132,14 +132,27 @@ fn original_entry(f: Format) -> &'static str {
 }
 
 impl Project {
-    /// A new project from the original file's bytes. Its location is
-    /// removed here, so every way of making a project removes it. The
-    /// recipe's `source` becomes the original's name.
+    /// A new project from the original file's bytes, its location removed
+    /// (see [`Project::with_location`]). The recipe's `source` becomes the
+    /// original's name.
     pub fn new(
+        recipe: Recipe,
+        name: &str,
+        original: &[u8],
+        preview: Option<Vec<u8>>,
+    ) -> Result<Project> {
+        Project::with_location(recipe, name, original, preview, false)
+    }
+
+    /// A new project whose original keeps its location when `location`
+    /// is true (Include location, D-109). Otherwise the location is removed
+    /// here, so every way of making a project removes it unless asked.
+    pub fn with_location(
         mut recipe: Recipe,
         name: &str,
         original: &[u8],
         preview: Option<Vec<u8>>,
+        location: bool,
     ) -> Result<Project> {
         match Format::sniff(original) {
             Some(f) if f.readable() => {}
@@ -149,7 +162,11 @@ impl Project {
         Ok(Project {
             recipe,
             name: name.to_string(),
-            original: meta::remove_location(original)?,
+            original: if location {
+                original.to_vec()
+            } else {
+                meta::remove_location(original)?
+            },
             preview,
             writer: None,
         })
@@ -394,7 +411,7 @@ mod tests {
         #[cfg(feature = "raw")]
         {
             let small = crate::raster::Picture::Eight(Raster::new(8, 6, vec![90; 8 * 6 * 3]));
-            let dng = crate::raw::linear_dng(&small, None, None).unwrap();
+            let dng = crate::raw::linear_dng(&small, None, None, false).unwrap();
             let p = Project::new(recipe(), "a.dng", &dng, None).unwrap();
             let m = text(&p);
             assert!(

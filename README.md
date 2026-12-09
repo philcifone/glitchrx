@@ -237,7 +237,7 @@ Strokes are saved in the setlist as positions on the photo, so they replay exact
 A project (`.glrx`, said "glerks") is to glitchRx what a `.psd` is to Photoshop: the original photo, every jam and a preview in one file, to open again on any device and carry on. Choose **Project** in Export; open one with **Open .glrx** in Open, or from the library, where projects show their preview.
 
 - It is an ordinary zip file: anyone can unzip it and find the photo, the setlist and a JPEG preview.
-- The photo's **location is removed** as it goes in (the GPS data, as a phone does when sharing); camera, date, orientation and color profile stay. The image data itself is untouched, so the setlist replays to the same bytes.
+- The photo's **location is removed** as it goes in (the GPS data, as a phone does when sharing), unless **Include location** is on in Export; camera, date, orientation and color profile stay. The image data itself is untouched, so the setlist replays to the same bytes.
 - A project you opened from the library can be saved over (after a confirmation) or saved as a new one. Save As onto an existing project's name offers to update it. Photos are never written over. A picture exported from a project takes the project's name.
 - From the command line: `glitchrx edit.glrx out.png` renders a project with its own jams, and `--project` writes one beside a picture.
 
@@ -280,7 +280,7 @@ Re-run with `--seed` to reproduce a result you liked. `--save-setlist` keeps the
 
 The output is TIFF by default: uncompressed RGB, ready for masking in Photoshop. A 16-bit TIFF or PNG keeps its 16 bits per channel through the photo adjustments and into TIFF and PNG outputs (the glitches look the same either way); JPEG, WebP and AVIF are 8-bit. The color profile of the original is written into every output, so colors match. AVIF is the exception: it can only mark sRGB and Display P3 (most phone photos are one of the two), and warns when it drops another profile. The same input, setlist, seed and settings give the same file every time, on every machine.
 
-**Raw photos.** A RAF, CR2 or DNG is developed from its sensor data at full size and 16 bits, as shot, by photoRx's shared crate `rx-raw`, then glitched like any 16-bit photo. A setlist's `[develop]` table (from photoRx) changes how it is developed. `-o NAME.dng` writes a DNG: a raw that nothing changes as a raw DNG of its sensor data, anything else as a 16-bit linear DNG of the picture. A DNG keeps the camera, lens and date, never the location.
+**Raw photos.** A RAF, CR2 or DNG is developed from its sensor data at full size and 16 bits, as shot, by photoRx's shared crate `rx-raw`, then glitched like any 16-bit photo. A setlist's `[develop]` table (from photoRx) changes how it is developed. `-o NAME.dng` writes a DNG: a raw that nothing changes as a raw DNG of its sensor data, anything else as a 16-bit linear DNG of the picture. A DNG keeps the camera, lens and date, and the location only with `--include-location`.
 
 ## Encodings
 
@@ -420,8 +420,8 @@ The raster always keeps its length, so the image keeps its dimensions. The math 
 
 - glitchRx makes **no outgoing network connections**, ever. `glitchrx serve` only answers the browsers that connect to it.
 - Every font, script and icon of the GUI is built into the program (Young Serif, Outfit and Courier Prime), and a Content-Security-Policy stops the page from loading anything from elsewhere. No analytics, no tracking.
-- **Exports carry no EXIF:** no GPS position, camera serial or date leaves with a picture. The color profile is kept.
-- **Projects** keep the photo's metadata except its location, which is removed.
+- **Exports carry the camera, not the place.** A JPEG, PNG, TIFF or DNG gets the camera, lens, date and exposure, in a small EXIF block written fresh (no camera serial, no maker notes). Where the photo was taken goes in only with **Include location** in Export (off by default; `--include-location` on the command line). WebP and AVIF carry no metadata yet. The color profile is kept.
+- **Projects** keep the photo's metadata except its location, which is removed unless Include location is on.
 - Photos opened from a phone live in the server's memory only, unless you save them.
 - Test images in this repository are generated procedurally. Personal sample photos belong in `samples/`, which git ignores.
 

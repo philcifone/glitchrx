@@ -2410,13 +2410,14 @@ export class App {
   /**
    * Save over the file this photo was last saved to (D-96), with the
    * current jams, in the format and settings it was saved with. No
-   * question: the button names the file.
+   * question: the button names the file. `location` is the sheet's
+   * Include location (D-109), as for every other export.
    */
-  async saveOver(last: LastSave): Promise<void> {
+  async saveOver(last: LastSave, location: boolean): Promise<void> {
     const doc = this.doc;
     if (!doc || !(await this.current())) return;
     await this.exporting({ format: last.format, project: last.project }, async (job, live) => {
-      const saved = await api.saveOver(doc.id, this.saved(), job);
+      const saved = await api.saveOver(doc.id, this.saved(), location, job);
       if (live()) this.exported(`Saved ${saved.join(', ')}`);
     });
   }

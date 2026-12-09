@@ -1157,6 +1157,11 @@ struct ExportRequest {
     /// (D-85); none for callers that only wait.
     #[serde(default)]
     job: Option<String>,
+    /// Include location (D-109): the photo's GPS goes into the picture
+    /// (JPEG, PNG, TIFF, DNG) or stays in a project's original. Off unless
+    /// asked; the camera info goes in either way.
+    #[serde(default)]
+    location: bool,
 }
 
 /// The answer to "photo-glitch.tif already exists" (D-93).
@@ -1270,7 +1275,7 @@ fn output_bytes(
         if let Some(j) = job {
             j.encoding();
         }
-        return Ok(raw::raw_dng(&doc.file, &doc.name)?);
+        return Ok(raw::raw_dng(&doc.file, &doc.name, req.location)?);
     }
     let progress = |done: usize, total: usize| {
         if let Some(j) = job {
@@ -1289,13 +1294,28 @@ fn output_bytes(
     };
     let bytes = if req.project {
         let preview = project::preview(&picture.to_8(), doc.image.icc.as_deref())?;
-        Project::new(recipe.clone(), &doc.name, &doc.file, Some(preview))?.to_bytes()?
+        Project::with_location(
+            recipe.clone(),
+            &doc.name,
+            &doc.file,
+            Some(preview),
+            req.location,
+        )?
+        .to_bytes()?
     } else if dng {
-        // The finished picture, with the raw's camera metadata if it came
-        // from one; never the location (D-98).
-        raw::linear_dng(&picture, doc.image.icc.as_deref(), Some(&doc.file))?
+        // The finished picture, with the photo's camera metadata; the
+        // location only when asked (D-98, D-109).
+        raw::linear_dng(
+            &picture,
+            doc.image.icc.as_deref(),
+            Some(&doc.file),
+            req.location,
+        )?
     } else {
-        picture.encode_with(req.format.into(), doc.image.icc.as_deref(), settings)?
+        // The camera info goes in, the location only when asked (D-109).
+        let format = req.format.into();
+        let encoded = picture.encode_with(format, doc.image.icc.as_deref(), settings)?;
+        glitchrx_core::exif::carry(encoded, format, &doc.file, req.location)
     };
     // An encode cannot be stopped part way (AVIF's encoder has no way to):
     // one cancelled while it ran is thrown away here, unwritten.
@@ -1608,6 +1628,10 @@ struct SaveOverRequest {
     recipe: RecipeDto,
     #[serde(default)]
     job: Option<String>,
+    /// The Export sheet's Include location, as for every export (D-109):
+    /// Save over follows the switch as it is now, not as it was.
+    #[serde(default)]
+    location: bool,
 }
 
 /// Save over the file this photo was last saved to (D-96): the same path,
@@ -1642,6 +1666,7 @@ async fn save_over(
         file_name: None,
         link: false,
         job: body.job,
+        location: body.location,
     };
     let recipe = req.recipe.to_recipe()?;
     let doc = developed(&st, doc, &recipe).await?;
