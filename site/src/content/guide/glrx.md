@@ -22,7 +22,7 @@ A `.glrx` is an ordinary zip file. Rename it to `.zip`, or open it with any unzi
 
 ## Your photo inside it
 
-- **Its location is removed** as it goes in: the GPS data, as a phone does when sharing a photo. Camera, date, orientation and color profile stay.
+- **Its location is removed** as it goes in: the GPS data, as a phone does when sharing a photo, unless **Include location** is on in Export. Camera, date, orientation and color profile stay.
 - **The image data itself is untouched,** so the setlist replays to exactly the same picture.
 - Your original photo file is never changed; the project holds a copy.
 

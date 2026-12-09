@@ -8,6 +8,23 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- **Camera info in exports.** A JPEG, PNG, TIFF or DNG now carries the
+  camera, lens, capture date and exposure of the photo it was made from,
+  so a photo app or a site shows them. Written fresh, without the
+  camera's serial or maker notes. As photoRx 0.15.2.
+- **Include location**, a switch in Export for every kind of export
+  (pictures, DNG and projects, Download, Save and Save over alike): off by
+  default and remembered on the device. On, where the photo was taken goes
+  in too; off, it is left out, as before. On the command line,
+  `--include-location`. WebP and AVIF carry no metadata yet.
+
+### Changed
+
+- Projects and DNGs keep the photo's location when Include location is on;
+  before, it was always removed.
+
 ## [0.9.0] - 2026-12-09
 
 ### Added
