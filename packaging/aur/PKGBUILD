@@ -24,7 +24,7 @@ options=(!lto)
 # The source tarball the release workflow makes with `git archive`.
 source=("$url/releases/download/v$pkgver/$pkgbase-$pkgver.tar.gz")
 # Set by `just aur` from the release's SHA256SUMS.
-sha256sums=('SKIP')
+sha256sums=('13eb16a63231639c62d71638f8969a1c2fbc35a01c0780af41b511278fcec2e6')
 
 # Fetching happens here, the one step allowed the network: the crates
 # (photoRx's rx-raw comes from its git tag) and the web page's packages.
