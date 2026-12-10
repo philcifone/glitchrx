@@ -18,6 +18,13 @@
 //! The limiter is the same machine with an endless ratio (nothing passes
 //! above the limit), an instant attack, and a `hold` before the release.
 //!
+//! Both can look ahead, as Audacity's do: the envelope hears each sample
+//! `lookahead` before it is let through, so the gain is already coming
+//! down when a loud area arrives. In the picture, the flattening starts
+//! before a bright or dark area as well as trailing after it. In audio a
+//! lookahead delays the sound; here that delay is made up for
+//! ([`Filter::latency`]), so nothing moves.
+//!
 //! The gain for a level is a log-domain curve with a soft knee (Giannoulis,
 //! Massberg and Reiss, 2012). Working it out per sample would cost a `ln`
 //! and an `exp` each, so it is worked out once per step for 65,537 evenly
@@ -43,7 +50,9 @@ pub static COMPRESSOR: EffectInfo = EffectInfo {
               `makeup` (dB) then raises the whole result. A long release trails flattened \
               contrast to the right of bright and dark areas; a long attack lets the leading \
               edge of each one through before the gain comes down, a fringe. With makeup, the \
-              quiet midtones rise and their texture with them, a gritty local-contrast look.",
+              quiet midtones rise and their texture with them, a gritty local-contrast look. \
+              A `lookahead` brings the gain down that much before each loud area, so the \
+              flattening reaches ahead of it too.",
     params: &[
         ParamSpec {
             name: "threshold",
@@ -85,6 +94,12 @@ pub static COMPRESSOR: EffectInfo = EffectInfo {
             help: "how slowly the gain recovers after it: the length of the trail (rows, px, % or bytes)",
         },
         ParamSpec {
+            name: "lookahead",
+            kind: Kind::Size,
+            default: "1px",
+            help: "how far ahead the gain looks: it comes down this early before a loud area (rows, px, % or bytes)",
+        },
+        ParamSpec {
             name: "makeup",
             kind: Kind::Float {
                 min: 0.0,
@@ -119,7 +134,8 @@ pub static LIMITER: EffectInfo = EffectInfo {
               `hold`, then recovers over `release`. With `makeup=on` the result is raised by the \
               limit, so the limited extremes reach full scale again and everything quieter gains \
               contrast. Where the hold and release run on past a bright or dark area, the \
-              midtones after it stay flat, a trail to the right.",
+              midtones after it stay flat, a trail to the right. A `lookahead` starts the \
+              limiting that much early, flattening a band before each area as well.",
     params: &[
         ParamSpec {
             name: "limit",
@@ -150,6 +166,12 @@ pub static LIMITER: EffectInfo = EffectInfo {
             kind: Kind::Size,
             default: "20px",
             help: "how slowly the gain recovers: the length of the trail (rows, px, % or bytes)",
+        },
+        ParamSpec {
+            name: "lookahead",
+            kind: Kind::Size,
+            default: "1px",
+            help: "how far ahead the gain looks: it comes down this early before a loud area (rows, px, % or bytes)",
         },
         ParamSpec {
             name: "makeup",
@@ -186,6 +208,7 @@ fn build_compressor(p: &Params) -> Result<Box<dyn Effect>> {
         attack: Some(p.size("attack")),
         hold: None,
         release: p.size("release"),
+        lookahead: p.size("lookahead"),
     }))
 }
 
@@ -209,6 +232,7 @@ fn build_limiter(p: &Params) -> Result<Box<dyn Effect>> {
         attack: None,
         hold: Some(p.size("hold")),
         release: p.size("release"),
+        lookahead: p.size("lookahead"),
     }))
 }
 
@@ -262,7 +286,12 @@ struct Dynamics {
     /// Only the limiter's.
     hold: Option<Bound>,
     release: Bound,
+    lookahead: Bound,
 }
+
+/// The longest lookahead, in samples per channel: 4 Mi, 32 MB of delay
+/// line. A 24 MP photo's row is about 18,000 samples in mono.
+const MAX_AHEAD: usize = 1 << 22;
 
 /// A size as samples per channel in this window (fractional, at least 0).
 fn samples(w: &Window<'_>, size: Bound) -> f64 {
@@ -282,6 +311,11 @@ impl Effect for Dynamics {
         // the picture as in the export.
         let attack = self.attack.map_or(0.0, |a| coefficient(samples(w, a)));
         let release = coefficient(samples(w, self.release));
+        // Never longer than the window (the delay line is flushed at its
+        // end), nor than the cap.
+        let ahead = (samples(w, self.lookahead).round() as usize)
+            .min(w.frames())
+            .min(MAX_AHEAD);
         let hold = self.hold.map_or(0, |h| samples(w, h).round() as usize);
         let table = &self.table;
         w.filter(|_| Follower {
@@ -291,6 +325,10 @@ impl Effect for Dynamics {
             hold,
             env: 0.0,
             held: 0,
+            ahead,
+            delay: std::collections::VecDeque::with_capacity(ahead + 1),
+            peaks: std::collections::VecDeque::new(),
+            n: 0,
         })
     }
 }
@@ -305,6 +343,17 @@ struct Follower<'a> {
     env: f64,
     /// Samples left before the release starts.
     held: usize,
+    /// The lookahead, in samples: how long a sample waits in `delay`
+    /// while the envelope already follows it.
+    ahead: usize,
+    delay: std::collections::VecDeque<f64>,
+    /// The loudest level among the samples in the delay line, kept as a
+    /// monotonic queue (sample number, level), each level lower than the
+    /// one before: the front is the loudest. Pushing pops the quieter ones
+    /// off the back, so it costs one push and pop per sample on average.
+    peaks: std::collections::VecDeque<(usize, f64)>,
+    /// Samples seen so far.
+    n: usize,
 }
 
 impl Follower<'_> {
@@ -317,21 +366,80 @@ impl Follower<'_> {
     }
 }
 
+impl Follower<'_> {
+    /// Take in one more sample's level. With a lookahead the envelope
+    /// follows the loudest of the samples still waiting to be let through,
+    /// so it stays up until each loud one has passed: following only the
+    /// newest, it could recover (a quieter peak under a louder one never
+    /// restarts the hold) while a peak was still in the line, and a limiter
+    /// would let that peak through.
+    fn take(&mut self, level: f64) {
+        if self.ahead == 0 {
+            return self.follow(level);
+        }
+        while self.peaks.back().is_some_and(|&(_, l)| l <= level) {
+            self.peaks.pop_back();
+        }
+        self.peaks.push_back((self.n, level));
+        // The line holds samples n - ahead to n.
+        while self
+            .peaks
+            .front()
+            .is_some_and(|&(i, _)| i + self.ahead < self.n)
+        {
+            self.peaks.pop_front();
+        }
+        self.n += 1;
+        let loudest = self.peaks.front().map_or(level, |&(_, l)| l);
+        self.follow(loudest);
+    }
+
+    /// Move the envelope one sample towards `level`.
+    fn follow(&mut self, level: f64) {
+        if level >= self.env {
+            // Rising: towards the new level over the attack, and the hold
+            // starts again from here.
+            self.env = self.attack * self.env + (1.0 - self.attack) * level;
+            self.held = self.hold;
+        } else if self.held > 0 {
+            self.held -= 1;
+        } else {
+            self.env = self.release * self.env + (1.0 - self.release) * level;
+        }
+    }
+}
+
 impl Filter for Follower<'_> {
     fn process(&mut self, x: &mut [f64]) {
         for v in x {
-            let level = v.abs();
-            if level >= self.env {
-                // Rising: towards the new level over the attack, and the
-                // hold starts again from here.
-                self.env = self.attack * self.env + (1.0 - self.attack) * level;
-                self.held = self.hold;
-            } else if self.held > 0 {
-                self.held -= 1;
+            self.take(v.abs());
+            // The sample let through now is the one `ahead` samples back
+            // (before the first `ahead`, nothing: Window::filter drops
+            // those outputs).
+            let out = if self.ahead == 0 {
+                *v
             } else {
-                self.env = self.release * self.env + (1.0 - self.release) * level;
-            }
-            *v *= self.gain(self.env);
+                self.delay.push_back(*v);
+                if self.delay.len() > self.ahead {
+                    self.delay.pop_front().unwrap_or(0.0)
+                } else {
+                    0.0
+                }
+            };
+            *v = out * self.gain(self.env);
+        }
+    }
+
+    fn latency(&self) -> usize {
+        self.ahead
+    }
+
+    /// The samples still in the delay line, as the envelope falls back
+    /// over silence past the end.
+    fn flush(&mut self, out: &mut [f64]) {
+        for o in out {
+            self.take(0.0);
+            *o = self.delay.pop_front().unwrap_or(0.0) * self.gain(self.env);
         }
     }
 }
@@ -421,6 +529,46 @@ mod tests {
         let mut b = noise(30_000, 7);
         run(e.as_ref(), &mut b, 100, Encoding::U8);
         assert!(b.iter().any(|&v| v <= 2) && b.iter().any(|&v| v >= 253));
+        // A long lookahead keeps the limit too.
+        let e = make(&LIMITER, "limit=-6.0206,knee=0,makeup=off,lookahead=40");
+        let mut b = noise(30_000, 7);
+        run(e.as_ref(), &mut b, 100, Encoding::U8);
+        assert!(b.iter().all(|&v| (63..=193).contains(&v)));
+    }
+
+    #[test]
+    fn lookahead_brings_the_gain_down_before_a_loud_area() {
+        // Mid-grey texture, then a loud block from sample 600: with a
+        // lookahead of 200 the texture just before the block is flattened,
+        // without it untouched; nothing is moved (the block starts where
+        // it did).
+        let mut src: Vec<u8> = (0..1200)
+            .map(|i| if i % 2 == 0 { 120 } else { 136 })
+            .collect();
+        for v in &mut src[600..800] {
+            *v = 250;
+        }
+        let limit = |ahead: &str| {
+            let e = make(
+                &LIMITER,
+                &format!("limit=-12,hold=1,release=1,lookahead={ahead},makeup=off"),
+            );
+            let mut b = src.clone();
+            run(e.as_ref(), &mut b, 100, Encoding::U8);
+            b
+        };
+        let without = limit("1");
+        let with = limit("200");
+        assert!(swing(&with[450..590]) < swing(&without[450..590]) * 0.7);
+        assert_eq!(&with[100..300], &without[100..300]);
+        // Nothing moved: the block starts where it did, and the end of
+        // the picture came through the delay line.
+        assert!(with[600] >= 150 && with[599] < 140, "{:?}", &with[596..604]);
+        assert!(
+            with[600..800].iter().all(|&v| v <= 161),
+            "held under the limit"
+        );
+        assert!(with[1199] != 0 && with[1198] != 0);
     }
 
     #[test]

@@ -531,7 +531,7 @@ glitchrx --distort curve=fold,drive=18 photo.jpg
 
 Turn the shadows and highlights down where they run long, leaving smeared contrast along the rows.
 
-A sample's loudness is its distance from mid-grey, followed by an envelope that rises over `attack` and falls over `release`. Above `threshold` (dB) the level is reduced by `ratio` (4 turns every 4 dB over into 1), eased in over `knee` dB; `makeup` (dB) then raises the whole result. A long release trails flattened contrast to the right of bright and dark areas; a long attack lets the leading edge of each one through before the gain comes down, a fringe. With makeup, the quiet midtones rise and their texture with them, a gritty local-contrast look.
+A sample's loudness is its distance from mid-grey, followed by an envelope that rises over `attack` and falls over `release`. Above `threshold` (dB) the level is reduced by `ratio` (4 turns every 4 dB over into 1), eased in over `knee` dB; `makeup` (dB) then raises the whole result. A long release trails flattened contrast to the right of bright and dark areas; a long attack lets the leading edge of each one through before the gain comes down, a fringe. With makeup, the quiet midtones rise and their texture with them, a gritty local-contrast look. A `lookahead` brings the gain down that much before each loud area, so the flattening reaches ahead of it too.
 
 Follows Audacity's Compressor. Version: 1.
 
@@ -544,6 +544,7 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 | `knee` | `6` | width in dB over which the compression eases in around the threshold |
 | `attack` | `2px` | how quickly the gain comes down at a loud area (rows, px, % or bytes) |
 | `release` | `60px` | how slowly the gain recovers after it: the length of the trail (rows, px, % or bytes) |
+| `lookahead` | `1px` | how far ahead the gain looks: it comes down this early before a loud area (rows, px, % or bytes) |
 | `makeup` | `12` | gain added after compressing, in dB |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
@@ -559,7 +560,7 @@ glitchrx --compressor threshold=-24,ratio=10,release=2rows photo.jpg
 
 Hold the shadows and highlights under a limit, and lift everything below it.
 
-A compressor with no way past the limit: the gain drops at once to keep every sample within `limit` (dB) of mid-grey, eased in over `knee` dB around it, stays down for `hold`, then recovers over `release`. With `makeup=on` the result is raised by the limit, so the limited extremes reach full scale again and everything quieter gains contrast. Where the hold and release run on past a bright or dark area, the midtones after it stay flat, a trail to the right.
+A compressor with no way past the limit: the gain drops at once to keep every sample within `limit` (dB) of mid-grey, eased in over `knee` dB around it, stays down for `hold`, then recovers over `release`. With `makeup=on` the result is raised by the limit, so the limited extremes reach full scale again and everything quieter gains contrast. Where the hold and release run on past a bright or dark area, the midtones after it stay flat, a trail to the right. A `lookahead` starts the limiting that much early, flattening a band before each area as well.
 
 Follows Audacity's Limiter. Version: 1.
 
@@ -571,6 +572,7 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 | `knee` | `2` | width in dB over which the limiting eases in around the limit |
 | `hold` | `1px` | how long the gain stays down after a peak before it recovers (rows, px, % or bytes) |
 | `release` | `20px` | how slowly the gain recovers: the length of the trail (rows, px, % or bytes) |
+| `lookahead` | `1px` | how far ahead the gain looks: it comes down this early before a loud area (rows, px, % or bytes) |
 | `makeup` | `on` | raise the result by the limit, so the loudest samples reach full scale |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |

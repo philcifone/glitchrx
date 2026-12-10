@@ -115,6 +115,17 @@ pub trait Effect: Send + Sync {
 /// channel, so state (delay lines) never leaks between them.
 pub trait Filter {
     fn process(&mut self, x: &mut [f64]);
+
+    /// How many samples late the output comes (a lookahead's delay, 0.10.0).
+    /// [`Window::filter`] makes up for it, as a DAW does for a plugin's
+    /// latency: output `j` is written at sample `j - latency`, and
+    /// [`Filter::flush`] gives the last `latency` samples. So nothing moves.
+    fn latency(&self) -> usize {
+        0
+    }
+
+    /// The `out.len()` (= latency) samples still held when the input ends.
+    fn flush(&mut self, _out: &mut [f64]) {}
 }
 
 /// One window of the raster, as an effect sees it: bytes, or for a photo
@@ -189,8 +200,11 @@ impl Window<'_> {
         let cancel = self.cancel;
         if self.channels == 1 {
             // In place, block by block: each block is read before it is
-            // written.
+            // written. With a latency, outputs land up to `latency` samples
+            // back, which were read already.
             let mut f = make(0);
+            let lat = f.latency();
+            let mut j: usize = 0; // outputs so far
             let mut x = Vec::with_capacity(BLOCK.min(frames));
             let mut start = 0;
             while start < frames {
@@ -203,10 +217,23 @@ impl Window<'_> {
                     x.push(enc.read(&self.bytes[i * width..(i + 1) * width]));
                 }
                 f.process(&mut x);
-                for (i, &v) in (start..end).zip(&x) {
-                    enc.write(v, &mut self.bytes[i * width..(i + 1) * width]);
+                for &v in &x {
+                    if let Some(i) = j.checked_sub(lat) {
+                        enc.write(v, &mut self.bytes[i * width..(i + 1) * width]);
+                    }
+                    j += 1;
                 }
                 start = end;
+            }
+            if lat > 0 {
+                let mut tail = vec![0.0; lat];
+                f.flush(&mut tail);
+                for &v in &tail {
+                    if let Some(i) = j.checked_sub(lat) {
+                        enc.write(v, &mut self.bytes[i * width..(i + 1) * width]);
+                    }
+                    j += 1;
+                }
             }
             return Ok(());
         }
@@ -214,6 +241,8 @@ impl Window<'_> {
         // same blocks, reads and writes as in mono.
         let one = |src: &[u8], ch: usize| -> Result<Vec<u8>> {
             let mut f = make(ch);
+            let lat = f.latency();
+            let mut j: usize = 0; // outputs so far; see the mono case
             let mut out = vec![0u8; frames * width];
             let mut x = Vec::with_capacity(BLOCK.min(frames));
             let mut start = 0;
@@ -228,10 +257,23 @@ impl Window<'_> {
                     x.push(enc.read(&src[at..at + width]));
                 }
                 f.process(&mut x);
-                for (i, &v) in (start..end).zip(&x) {
-                    enc.write(v, &mut out[i * width..(i + 1) * width]);
+                for &v in &x {
+                    if let Some(i) = j.checked_sub(lat) {
+                        enc.write(v, &mut out[i * width..(i + 1) * width]);
+                    }
+                    j += 1;
                 }
                 start = end;
+            }
+            if lat > 0 {
+                let mut tail = vec![0.0; lat];
+                f.flush(&mut tail);
+                for &v in &tail {
+                    if let Some(i) = j.checked_sub(lat) {
+                        enc.write(v, &mut out[i * width..(i + 1) * width]);
+                    }
+                    j += 1;
+                }
             }
             Ok(out)
         };
