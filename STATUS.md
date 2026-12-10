@@ -44,7 +44,10 @@ Updated 2026-12-09.
 
 ## In progress
 
-- Nothing on a branch.
+- **0.10.0** on branch `0.10.0` (scope in `docs/roadmap.md`).
+  Compressor and Limiter are built, in the Distortion group, waiting on
+  Phil's review on the 7878 dev server. The vocoder's options round is
+  waiting on Phil. Then groups of jams.
 
 ## Next up (no order)
 

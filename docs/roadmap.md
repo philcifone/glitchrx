@@ -54,15 +54,28 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.10.0: groups of jams, and freezing
+## 0.10.0: new effects, groups of jams, and freezing
 
+In this order (Phil, 2026-12-09):
+
+- **Compressor and Limiter** (built on branch `0.10.0`, for Phil to
+  try): two effects in the Distortion group, one engine
+  (`effects/dynamics.rs`). Settings as sliders for now; a drawn
+  transfer curve (level in against level out) is a possible later card.
+- **Vocoder, with a second picture.** Options round first: how the second
+  picture is picked (in the step's settings is Phil's first idea) and
+  where it is kept in a `.glrx`. Related, perhaps in this release:
+  opening a second picture should not throw away the one already open,
+  and later, tabs to move between open pictures.
 - **Groups of jams:** a parent jam holding others, with its own on/off,
   mask and opacity. A file format change; full design first.
 - **Freezing** ("smushing", Phil, 2026-11-28): a group rendered into one
   picture and worked on top of, with its jams kept in the setlist so it
   can be unfrozen. Stored in a `.glrx` it saves re-rendering after
   reopening, at the cost of a full-size picture in the file. Designed
-  together with groups.
+  together with groups. Kept simple: a smush may well be one-way, the
+  artist's choice; settle it with the groups design, since the file
+  format has to allow for whichever it is.
 
 ## 0.11.0: the .glrx format made official
 
@@ -508,7 +521,7 @@ Filters palette group.
 
 **Second priority: recommended, less common in the community**
 
-1. **Vocoder, with a second picture.** One photo's texture carried by
+1. **Vocoder, with a second picture.** (Planned for 0.10.0.) One photo's texture carried by
    another's shapes. The first two-input effect: it needs a way to pick
    the second picture (a recipe path, a project asset) and a home for it
    in `.glrx` projects.
@@ -528,7 +541,7 @@ Filters palette group.
 
 **Low priority: rarely wanted results, listed for completeness**
 
-- **Compressor and Limiter.** Mostly move contrast, which levels and
+- **Compressor and Limiter.** (Building in 0.10.0.) Mostly move contrast, which levels and
   curves do with more control; the compressor's attack and release give a
   smeared contrast along the rows that levels cannot.
 - **Normalize and Loudness Normalization.** Stretch contrast to the full
