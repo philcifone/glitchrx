@@ -229,6 +229,7 @@ pub fn router(state: AppState) -> Router {
         .route("/docs", post(upload))
         .route("/docs/open", post(open))
         .route("/docs/{id}", get(doc_info))
+        .route("/docs/{id}/thumb", get(doc_thumb))
         .route("/docs/{id}/preview", post(preview))
         .route("/docs/{id}/mask", post(mask_view))
         .route("/docs/{id}/histogram", post(histogram))
@@ -2993,6 +2994,25 @@ async fn open_picture(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         Ok(Json(st.pictures.add(&name, bytes)?))
+    })
+    .await
+}
+
+/// A small JPEG of an open photo, untouched: the vocoder card shows it
+/// beside its picture.
+async fn doc_thumb(State(st): State<Shared>, Path(id): Path<String>) -> ApiResult<Response> {
+    let doc = find(&st, &id)?;
+    blocking(move || {
+        let small = doc.original(192, 192);
+        let jpeg = render::preview_jpeg(&small, 80).map_err(ApiError::internal)?;
+        Ok((
+            [
+                (header::CONTENT_TYPE, "image/jpeg"),
+                (header::CACHE_CONTROL, "private, max-age=3600"),
+            ],
+            jpeg,
+        )
+            .into_response())
     })
     .await
 }

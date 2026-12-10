@@ -2990,6 +2990,16 @@ async fn pictures_render_travel_in_projects_and_come_back() {
     .await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(h[header::CONTENT_TYPE], "image/jpeg");
+    // The photo's own thumbnail, for the vocoder card.
+    let (s, h, _) = send(
+        &app,
+        Request::get(format!("/api/docs/{id}/thumb"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(h[header::CONTENT_TYPE], "image/jpeg");
 
     let recipe = json!({
         "pictures": {pid.clone(): "texture.png"},

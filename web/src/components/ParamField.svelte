@@ -21,6 +21,7 @@
   import { percentScale, pxScale, rowsScale, sliderScale } from '../lib/slider';
   import type { ParamInfo } from '../lib/types';
   import DualRange from './DualRange.svelte';
+  import VocoderRoles from './VocoderRoles.svelte';
   import RangeInput from './RangeInput.svelte';
   import CurveField from './CurveField.svelte';
   import SetField from './SetField.svelte';
@@ -132,9 +133,16 @@
     app.commit();
     app.hideRegion();
   }
+
+  /** Which of the photo and the jam's picture plays which part (the
+   *  vocoder's `shapes`): shown as the two pictures, with a swap. */
+  const roles = $derived(spec.kind === 'choice' && (spec.choices ?? []).join('|') === 'photo|picture');
 </script>
 
 <div class="field">
+  {#if roles}
+    <VocoderRoles {uid} {spec} {value} />
+  {:else}
   <div class="top">
     <!-- Hold the name to see the picture with this setting at its
          default; let go for the value again (a peek, not a change). -->
@@ -303,6 +311,7 @@
         autocomplete="off"
       />
     </div>
+  {/if}
   {/if}
 </div>
 
