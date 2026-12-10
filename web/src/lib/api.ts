@@ -10,6 +10,7 @@ import type {
   FolderListing,
   FolderSettings,
   Listing,
+  PictureInfo,
   PresetInfo,
   RecipeDto,
   SavedRecipe,
@@ -109,6 +110,30 @@ export async function browse(path: string): Promise<Listing> {
 
 export const thumbUrl = (path: string) => `/api/thumb?path=${encodeURIComponent(path)}`;
 
+/** Add a picture from this device to the setlists' pictures (0.10.0). */
+export async function uploadPicture(file: File): Promise<PictureInfo> {
+  const res = await fetch(`/api/pictures?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  return json<PictureInfo>(res);
+}
+
+/** Add a picture from the server's library. */
+export async function openServerPicture(path: string): Promise<PictureInfo> {
+  return json<PictureInfo>(await postJson('/api/pictures/open', { path }));
+}
+
+/** What the server holds of a picture; null when it is missing. */
+export async function getPicture(id: string): Promise<PictureInfo | null> {
+  const res = await fetch(`/api/pictures/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  return json<PictureInfo>(res);
+}
+
+export const pictureThumbUrl = (id: string) => `/api/pictures/${encodeURIComponent(id)}/thumb`;
+
 export interface PreviewResult {
   blob: Blob;
   width: number;
@@ -116,6 +141,8 @@ export interface PreviewResult {
   ms: number;
   /** For a crop: the full-resolution pixels it shows (x, y, w, h). */
   crop: { x: number; y: number; w: number; h: number } | null;
+  /** Pictures the jams use that the server does not hold (passed through). */
+  missing: string[];
 }
 
 /**
@@ -167,6 +194,7 @@ export async function preview(
     height: Number(h.get('x-height') ?? 0),
     ms: Number(h.get('x-render-ms') ?? 0),
     crop: parseCrop(h.get('x-crop')),
+    missing: (h.get('x-missing-pictures') ?? '').split(' ').filter(Boolean),
   };
 }
 

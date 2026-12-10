@@ -1,6 +1,6 @@
 // Shapes shared with the server (see crates/glitchrx-serve/src/dto.rs).
 
-export type ParamKind = 'int' | 'float' | 'size' | 'region' | 'choice' | 'set' | 'curve' | 'eq-curve';
+export type ParamKind = 'int' | 'float' | 'size' | 'region' | 'choice' | 'set' | 'curve' | 'eq-curve' | 'picture';
 
 export interface ParamInfo {
   name: string;
@@ -239,7 +239,23 @@ export interface RecipeDto {
   depth?: 16;
   /** How a raw is developed (D-98): absent for as shot. Kept from a loaded setlist or project; no controls. */
   develop?: Develop;
+  /**
+   * The setlist's pictures (0.10.0): fingerprint to file name. Jams name a
+   * picture by its fingerprint; the server holds the pixels.
+   */
+  pictures?: Record<string, string>;
   steps: StepDto[];
+}
+
+/** A picture the server holds, as `/api/pictures` describes it. */
+export interface PictureInfo {
+  /** Its fingerprint (`blake3:...`). */
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  /** The file's size in bytes. */
+  size: number;
 }
 
 /**
@@ -312,6 +328,8 @@ export interface RecipeState {
   crop_result?: boolean;
   /** See RecipeDto. Belongs to the photo it came with, as a crop does. */
   develop?: Develop;
+  /** See RecipeDto. The Pictures card's; undo covers adding and removing. */
+  pictures?: Record<string, string>;
   steps: StepState[];
   /** Preset groups; UI only, never sent to the server or saved in recipes. */
   groups?: PresetGroup[];

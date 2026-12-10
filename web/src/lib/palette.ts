@@ -41,7 +41,7 @@ const GROUPS: { id: Shelf; label: string; about: string }[] = [
   { id: 'tempo', label: 'Tempo', about: 'Detail moved in time: faster, slower, higher, lower, stretched' },
   { id: 'eq', label: 'EQ', about: 'Boost or cut detail by its size: bass and treble, or a curve you draw' },
   { id: 'filter', label: 'Filters', about: 'Keep or remove detail by its size: low, high, band and notch' },
-  { id: 'spectral', label: 'Spectral', about: 'Taken apart into frequencies and rebuilt: gated, shifted, frozen, crossed' },
+  { id: 'spectral', label: 'Spectral', about: 'Taken apart into frequencies and rebuilt: gated, shifted, frozen, crossed, vocoded' },
   { id: 'data', label: 'Data', about: 'The bytes as data: reversed, moved around, or made anew' },
   { id: 'pixel', label: 'Pixel', about: 'Whole pixels and whole rows, in two dimensions' },
   { id: 'adjust', label: 'Photo', about: 'Photo tools: levels, curves, hue and saturation, color balance, invert' },
@@ -78,6 +78,7 @@ const SHELF: Record<string, Shelf> = {
   freqshift: 'spectral',
   freeze: 'spectral',
   crossrow: 'spectral',
+  vocoder: 'spectral',
   // Delays with feedback, beside echo and delay.
   pluck: 'audio',
   drag: 'audio',
@@ -96,7 +97,7 @@ const ORDER = [
   'lowpass', 'highpass', 'bandpass', 'notch',
   // Paulstretch in the middle: its long name crowded the row's open end.
   'speed', 'tempo', 'paulstretch', 'pitch', 'slide',
-  'denoise', 'freqshift', 'freeze', 'crossrow',
+  'denoise', 'freqshift', 'freeze', 'crossrow', 'vocoder',
   'pixelsort', 'pull', 'stutter',
   'levels', 'curves', 'hsl', 'balance', 'invert',
 ];

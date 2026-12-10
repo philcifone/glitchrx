@@ -8,6 +8,7 @@
   import CropIcon from '@lucide/svelte/icons/crop';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
+  import Images from '@lucide/svelte/icons/images';
   import { app } from '../lib/app.svelte';
   import { WORK_SIZES } from '../lib/canvas';
   import { percent } from '../lib/view';
@@ -47,6 +48,25 @@
       <span>{percent(app.view, g)}%</span>
     {:else}
       <ZoomIn size={18} strokeWidth={1.75} />
+    {/if}
+  </button>
+  <!-- The Pictures card (0.10.0) opens out of this button, under the row;
+       the count is how many pictures the setlist holds. -->
+  <button
+    class="tool pictures"
+    id="pictures-button"
+    class:on={app.picturesOpen}
+    onclick={() => app.togglePictures()}
+    aria-expanded={app.picturesOpen}
+    aria-controls="pictures-card"
+    title="Pictures: the other pictures jams such as the vocoder use"
+    aria-label="Pictures"
+  >
+    <Images size={18} strokeWidth={1.75} />
+    {#if app.pictures.length}
+      {#key app.picturesPop}
+        <span class="count" class:pop={app.picturesPop > 0}>{app.pictures.length}</span>
+      {/key}
     {/if}
   </button>
   </div>
@@ -126,6 +146,44 @@
 
   .work {
     display: flex;
+  }
+
+  .pictures {
+    position: relative;
+  }
+
+  /* The count of pictures, on the button's shoulder. */
+  .count {
+    position: absolute;
+    top: -3px;
+    right: -4px;
+    min-width: 16px;
+    height: 16px;
+    border-radius: 8px;
+    padding: 0 4px;
+    background: var(--accent);
+    color: var(--accent-fg);
+    font-size: 10.5px;
+    line-height: 16px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  /* A picture added while the card is folded: a small pop. */
+  .count.pop {
+    animation: pop 0.36s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  @keyframes pop {
+    40% {
+      transform: scale(1.35);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .count.pop {
+      animation: none;
+    }
   }
 
   .work button {

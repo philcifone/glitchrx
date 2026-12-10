@@ -59,6 +59,7 @@ import type {
   PullMark,
   PullPin,
   PullStroke,
+  PictureInfo,
   RecipeDto,
   RecipeState,
   ServerConfig,
@@ -87,6 +88,7 @@ const DISCRETE_IDLE_MS = 120;
 /** A zoomed view that holds still this long asks for its sharp patch. */
 const VIEW_SETTLE_MS = 150;
 const RECIPE_KEY = 'glitchrx.recipe';
+const PICTURES_OPEN_KEY = 'glitchrx.picturesOpen';
 
 /** An export under way (D-85), as the server last reported it. */
 export interface ExportRun {
@@ -167,8 +169,19 @@ function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo |
     ...(validCrop(r.crop) ? { crop: { ...r.crop } } : {}),
     ...(validCrop(r.crop) && r.crop_result === true ? { crop_result: true } : {}),
     ...(cleanDevelop(r.develop) ? { develop: cleanDevelop(r.develop) } : {}),
+    ...(cleanPictures(r.pictures) ? { pictures: cleanPictures(r.pictures) } : {}),
     ...groups.tidy(steps, groups.cleanGroups(r.groups)),
   };
+}
+
+/** A recipe's pictures, fingerprint to name, or nothing when it has none. */
+function cleanPictures(p: unknown): Record<string, string> | undefined {
+  if (!p || typeof p !== 'object') return undefined;
+  const out: Record<string, string> = {};
+  for (const [id, name] of Object.entries(p as Record<string, unknown>)) {
+    if (id.startsWith('blake3:') && typeof name === 'string') out[id] = name;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /**
@@ -290,6 +303,24 @@ export class App {
   regionHint = $state<{ s: number; e: number } | null>(null);
   error = $state<string | null>(null);
   notice = $state<string | null>(null);
+  /**
+   * What the server holds of each picture the setlist names (0.10.0):
+   * null when it does not hold it (missing), absent until asked.
+   */
+  pictureInfo = $state<Record<string, PictureInfo | null>>({});
+  /** The Pictures card is open (under the Encoding and Canvas cards);
+   *  remembered on this device. */
+  picturesOpen = $state(storageGet(PICTURES_OPEN_KEY) === '1');
+  /** Bumped when a picture is added while the card is folded: the
+   *  button's count gives a small pop. */
+  picturesPop = $state(0);
+  /**
+   * Asking for a picture to add (the Open dialog in its Add Picture form);
+   * `forStep` is the jam that gets it, when asked from a jam's picker.
+   */
+  pictureAsk = $state<{ forStep?: string } | null>(null);
+  /** Pictures being added right now, for the card's placeholders. */
+  picturesAdding = $state(0);
   /**
    * A finished export waiting for a tap to open the share sheet. Sharing
    * must start from a tap, and a full-resolution render outlasts the one
@@ -441,6 +472,7 @@ export class App {
       try {
         this.recipe = normalize(JSON.parse(saved), (e) => this.effect(e));
         this.history = new History(this.snapshot());
+        void this.checkPictures();
       } catch {
         // A stale or corrupt saved recipe is simply ignored.
       }
@@ -521,6 +553,109 @@ export class App {
    */
   get needsExact(): boolean {
     return this.recipe.steps.some((s) => s.enabled);
+  }
+
+  // -------------------------------------------------------------------------
+  // Pictures (0.10.0): the setlist's other pictures, for jams such as the
+  // vocoder. The setlist names them by fingerprint; the server holds them.
+
+  /** The setlist's pictures, in the order they were added. */
+  get pictures(): { id: string; name: string }[] {
+    return Object.entries(this.recipe.pictures ?? {}).map(([id, name]) => ({ id, name }));
+  }
+
+  /** Whether the server does not hold this picture (known missing). */
+  pictureMissing(id: string): boolean {
+    return this.pictureInfo[id] === null;
+  }
+
+  /** The jams using a picture, by name ("vocoder, vocoder-2"), or '' when none does. */
+  pictureUsers(id: string): string {
+    const steps = this.recipe.steps;
+    return steps
+      .filter((s) => this.effect(s.effect)?.params.some((p) => p.kind === 'picture' && s.params[p.name] === id))
+      .map((s) => stepName(s, steps))
+      .join(', ');
+  }
+
+  togglePictures(open = !this.picturesOpen): void {
+    this.picturesOpen = open;
+    storageSet(PICTURES_OPEN_KEY, open ? '1' : '0');
+  }
+
+  /** Open the Add Picture dialog; from a jam's picker, that jam gets it. */
+  askForPicture(forStep?: string): void {
+    this.pictureAsk = forStep ? { forStep } : {};
+  }
+
+  /** Add a picture from this device (Add Picture's From Device). */
+  async addPictureFile(file: File, forStep?: string): Promise<void> {
+    await this.addingPicture(() => api.uploadPicture(file), forStep);
+  }
+
+  /** Add a picture from the server's library. */
+  async addPicturePath(path: string, forStep?: string): Promise<void> {
+    await this.addingPicture(() => api.openServerPicture(path), forStep);
+  }
+
+  private async addingPicture(load: () => Promise<PictureInfo>, forStep?: string): Promise<void> {
+    this.picturesAdding++;
+    try {
+      const info = await load();
+      this.pictureInfo[info.id] = info;
+      // The same picture twice is one entry, under its first name.
+      if (!this.recipe.pictures?.[info.id]) {
+        this.recipe.pictures = { ...(this.recipe.pictures ?? {}), [info.id]: info.name };
+        if (!this.picturesOpen) this.picturesPop++;
+      }
+      const step = forStep ? this.step(forStep) : undefined;
+      const spec = step && this.effect(step.effect)?.params.find((p) => p.kind === 'picture');
+      if (step && spec) step.params[spec.name] = info.id;
+      this.changed();
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.picturesAdding--;
+    }
+  }
+
+  /**
+   * Take a picture off the card. Not while a jam uses it: the jam would
+   * have nothing to work with. Undo brings it back.
+   */
+  removePicture(id: string): void {
+    if (this.pictureUsers(id) || !this.recipe.pictures?.[id]) return;
+    const { [id]: _gone, ...rest } = this.recipe.pictures;
+    if (Object.keys(rest).length) this.recipe.pictures = rest;
+    else delete this.recipe.pictures;
+    this.changed();
+  }
+
+  /**
+   * Ask the server about every picture the setlist names that it has not
+   * been asked about: it may have it from earlier, or from the project
+   * just opened. The rest are missing.
+   */
+  async checkPictures(): Promise<void> {
+    const ids = new Set(Object.keys(this.recipe.pictures ?? {}));
+    for (const s of this.recipe.steps) {
+      for (const p of this.effect(s.effect)?.params ?? []) {
+        if (p.kind === 'picture' && s.params[p.name]) ids.add(s.params[p.name]);
+      }
+    }
+    for (const id of ids) {
+      if (id in this.pictureInfo) continue;
+      try {
+        this.pictureInfo[id] = await api.getPicture(id);
+      } catch {
+        // Unreachable server: ask again next time.
+      }
+    }
+  }
+
+  /** A render said these pictures are missing (the server was restarted, say). */
+  private notePictures(missing: string[]): void {
+    for (const id of missing) if (this.pictureInfo[id] !== null) this.pictureInfo[id] = null;
   }
 
   // -------------------------------------------------------------------------
@@ -659,6 +794,7 @@ export class App {
       // A raw's settings, kept from a loaded setlist or project (D-98);
       // other photos have no use for them.
       ...(r.develop && isRawFormat(this.doc?.format) ? { develop: { ...r.develop } } : {}),
+      ...(r.pictures && Object.keys(r.pictures).length ? { pictures: { ...r.pictures } } : {}),
       steps: r.steps
         .filter((s) => s.enabled)
         .map(({ effect, effect_version, seed, name, params, mask, pull }) => ({
@@ -1525,6 +1661,7 @@ export class App {
         crop: dto.crop,
         crop_result: dto.crop_result,
         develop: dto.develop,
+        pictures: dto.pictures,
         steps: dto.steps.map((s) => ({
           ...s,
           params: { ...s.params },
@@ -1537,6 +1674,7 @@ export class App {
       (e) => this.effect(e), // the server already checked and upgraded them
     );
     this.changed();
+    void this.checkPictures();
   }
 
   /** Add a recipe's steps after the current ones; from a preset, as a group. */
@@ -1553,7 +1691,11 @@ export class App {
       });
     }
     if (group) this.recipe.groups = [...(this.recipe.groups ?? []), group];
+    // Its pictures join the card (the same picture is one entry).
+    const brought = cleanPictures(dto.pictures);
+    if (brought) this.recipe.pictures = { ...brought, ...(this.recipe.pictures ?? {}) };
     this.changed();
+    void this.checkPictures();
   }
 
   // -------------------------------------------------------------------------
@@ -2128,7 +2270,10 @@ export class App {
       if (!res || this.doc?.id !== docId) return; // superseded or switched photo
       // A newer picture is already showing (one remembered, below).
       if (rev < this.imageRevision) return;
-      if (quality === 'exact' || whole) this.results.put(this.resultKey(docId, recipe), res.blob);
+      // A render without some picture is not the setlist's picture: not
+      // kept, so it never stands in once the picture is back.
+      this.notePictures(res.missing);
+      if ((quality === 'exact' || whole) && !res.missing.length) this.results.put(this.resultKey(docId, recipe), res.blob);
       const url = URL.createObjectURL(res.blob);
       await preload(url);
       this.setImage(url);

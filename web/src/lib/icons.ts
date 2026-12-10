@@ -6,6 +6,7 @@
 // is a shell (Phil, 2026-11-22), for its spiralling warp.
 
 import Mountain from '@lucide/svelte/icons/mountain';
+import MicVocal from '@lucide/svelte/icons/mic-vocal';
 import Copy from '@lucide/svelte/icons/copy';
 import IterationCw from '@lucide/svelte/icons/iteration-cw';
 import Megaphone from '@lucide/svelte/icons/megaphone';
@@ -119,6 +120,7 @@ const ICONS: Record<string, IconComponent> = {
   // a guitar for the plucked string.
   freeze: Snowflake,
   crossrow: BetweenHorizontalStart,
+  vocoder: MicVocal, // provisional (0.10.0)
   pluck: Guitar,
   // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
   // radio's carrier for ring modulation, wind for the flanger's whoosh,

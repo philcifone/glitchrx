@@ -9,8 +9,13 @@
   //   region       one two-handle slider while both ends are percents, + text;
   //                dragging draws the band on the preview
   //   curve        a curve editor (CurveField) + text
+  //   picture      the setlist's pictures as thumbnails to pick from, and a +
+  //                that adds one (the Open dialog as Add Picture, 0.10.0)
   // Sliders update the preview live and record one history entry on release.
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import Plus from '@lucide/svelte/icons/plus';
+  import * as api from '../lib/api';
+  import { fadeIn } from '../lib/fade';
   import { app } from '../lib/app.svelte';
   import { hold } from '../lib/hold';
   import { percentScale, pxScale, rowsScale, sliderScale } from '../lib/slider';
@@ -160,7 +165,7 @@
         class="icon reset"
         onclick={() => set(null)}
         disabled={!overridden}
-        title="Back to the default ({spec.default})"
+        title={spec.kind === 'picture' ? 'No picture' : `Back to the default (${spec.default})`}
         aria-label="Reset {spec.name}"
       >
         <RotateCcw size={14} strokeWidth={2} />
@@ -248,6 +253,33 @@
       autocomplete="off"
       aria-label="{spec.name} as text"
     />
+  {:else if spec.kind === 'picture'}
+    <div class="pick" role="radiogroup" aria-label={spec.name}>
+      {#each app.pictures as p (p.id)}
+        <button
+          role="radio"
+          aria-checked={text === p.id}
+          class:on={text === p.id}
+          onclick={() => set(p.id)}
+          title={p.name}
+          aria-label={p.name}
+        >
+          {#if !app.pictureMissing(p.id)}
+            <img src={api.pictureThumbUrl(p.id)} alt="" decoding="async" use:fadeIn />
+          {/if}
+        </button>
+      {/each}
+      <button class="add" onclick={() => app.askForPicture(uid)} title="Add a picture for this jam" aria-label="Add a picture">
+        <Plus size={20} strokeWidth={1.75} />
+      </button>
+    </div>
+    {#if !text}
+      <p class="warn">Choose a picture. Until then this jam changes nothing.</p>
+    {:else if app.pictureMissing(text)}
+      <p class="warn">
+        Picture missing: {app.recipe.pictures?.[text] ?? text.slice(7, 19)}. Add it again to restore this jam exactly.
+      </p>
+    {/if}
   {:else if spec.kind === 'region'}
     <div class="ctl">
       {#if region}
@@ -275,6 +307,53 @@
 </div>
 
 <style>
+  /* The picture picker: the setlist's pictures, then a + to add one. */
+  .pick {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .pick button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 9px;
+    background: var(--fill);
+    overflow: hidden;
+    flex: none;
+  }
+
+  .pick button.on {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    overflow: visible;
+  }
+
+  .pick img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 9px;
+    display: block;
+  }
+
+  .pick .add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1.5px dashed var(--line);
+    color: var(--accent);
+  }
+
+  .warn {
+    margin: 2px 0 0;
+    color: var(--warn);
+    font-size: 0.85rem;
+  }
+
   /* A wave drawing in a tab: Lucide's stroke, the text's color. */
   .wave {
     display: block;

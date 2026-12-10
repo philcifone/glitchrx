@@ -20,6 +20,7 @@
   import StepCard from './StepCard.svelte';
   import StepEditList from './StepEditList.svelte';
   import PhotoTools from './PhotoTools.svelte';
+  import PicturesCard from './PicturesCard.svelte';
   import MoreInfo from './MoreInfo.svelte';
 
   const encodings = $derived(app.config?.encodings ?? []);
@@ -110,6 +111,9 @@
       <PhotoTools />
     {/if}
   </div>
+  {#if app.doc}
+    <PicturesCard />
+  {/if}
 
   {/if}
 

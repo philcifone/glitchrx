@@ -1,6 +1,11 @@
 <script lang="ts">
   // Open a photo or a project: upload from this device, or browse the
   // server's library (the folder chosen in Settings, or --root).
+  //
+  // The same dialog adds a picture to the Pictures card (0.10.0), titled
+  // Add Picture: no Open .glrx, projects and raws greyed out, and picking
+  // adds a picture rather than replacing the open photo. It opens when
+  // something asks for a picture (app.pictureAsk).
   import X from '@lucide/svelte/icons/x';
   import Upload from '@lucide/svelte/icons/upload';
   import FileArchive from '@lucide/svelte/icons/file-archive';
@@ -21,8 +26,26 @@
   /** The library the listing came from; a new one (Settings) starts over. */
   let listedRoot: string | null = null;
 
-  export function show(): void {
+  /** Adding a picture (and for which jam, if one asked) rather than opening. */
+  let picture = $state<{ forStep?: string } | null>(null);
+
+  $effect(() => {
+    const ask = app.pictureAsk;
+    if (!ask) return;
+    picture = ask;
+    app.pictureAsk = null;
+    if (dialog.open) return;
     dialog.showModal();
+    list();
+  });
+
+  export function show(): void {
+    picture = null;
+    dialog.showModal();
+    list();
+  }
+
+  function list(): void {
     const root = app.config?.root_name ?? null;
     if (app.config?.browse && (!listing || listedRoot !== root)) {
       listedRoot = root;
@@ -43,7 +66,8 @@
     const f = input.files?.[0];
     if (!f) return;
     dialog.close();
-    void app.openFile(f);
+    if (picture) void app.addPictureFile(f, picture.forStep);
+    else void app.openFile(f);
     input.value = '';
   }
 
@@ -51,8 +75,12 @@
 
   function openPath(path: string) {
     dialog.close();
-    void app.openPath(path);
+    if (picture) void app.addPicturePath(path, picture.forStep);
+    else void app.openPath(path);
   }
+
+  /** What cannot be a picture: projects, and raws (not developed for pictures). */
+  const notPicture = (name: string) => isProject(name) || !!rawKind(name);
 
   const crumbs = $derived.by(() => {
     if (!listing) return [];
@@ -65,29 +93,35 @@
 
 <dialog bind:this={dialog} aria-labelledby="open-title">
   <div class="head">
-    <h2 id="open-title">Open</h2>
+    <h2 id="open-title">{picture ? 'Add Picture' : 'Open'}</h2>
     <button class="icon" onclick={() => dialog.close()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
   </div>
 
   <div class="body">
     <section>
-      <input bind:this={fileInput} type="file" accept="image/jpeg,image/png,image/tiff,image/x-adobe-dng,image/x-fuji-raf,image/x-canon-cr2,.jpg,.jpeg,.png,.tif,.tiff,.raf,.cr2,.dng" class="visually-hidden" onchange={() => pickFile(fileInput)} tabindex="-1" />
+      <input bind:this={fileInput} type="file" accept={picture ? 'image/jpeg,image/png,image/tiff,.jpg,.jpeg,.png,.tif,.tiff' : 'image/jpeg,image/png,image/tiff,image/x-adobe-dng,image/x-fuji-raf,image/x-canon-cr2,.jpg,.jpeg,.png,.tif,.tiff,.raf,.cr2,.dng'} class="visually-hidden" onchange={() => pickFile(fileInput)} tabindex="-1" />
       <!-- No accept filter: iOS knows no file type for .glrx and would grey
            projects out. The photo button keeps its filter, which is what
            makes iOS hand over a JPEG for a HEIC photo. The server checks
            what is picked. -->
       <input bind:this={projectInput} type="file" class="visually-hidden" onchange={() => pickFile(projectInput)} tabindex="-1" />
-      <div class="pick">
+      <div class="pick" class:one={!!picture}>
         <!-- Two equal buttons, neither the obvious default (Phil, 2026-11-25):
              a project picked under the photo button is greyed out by iOS. -->
         <button onclick={() => fileInput.click()} title="A photo from this device: JPEG, PNG, TIFF, or a raw (RAF, CR2, DNG)">
           <Upload size={18} strokeWidth={1.75} /> From Device
         </button>
-        <button onclick={() => projectInput.click()} title="A .glrx project: the original, its jams and a preview">
-          <FileArchive size={18} strokeWidth={1.75} /> Open .glrx
-        </button>
+        {#if !picture}
+          <button onclick={() => projectInput.click()} title="A .glrx project: the original, its jams and a preview">
+            <FileArchive size={18} strokeWidth={1.75} /> Open .glrx
+          </button>
+        {/if}
       </div>
-      <p class="dim small">Sent to this glitchrx server only. A photo (JPEG, PNG, TIFF, or a raw: RAF, CR2, DNG), or a .glrx project to carry on with.</p>
+      {#if picture}
+        <p class="dim small">Sent to this glitchrx server only. A JPEG, PNG or TIFF for jams that use a second picture; the open photo stays as it is.</p>
+      {:else}
+        <p class="dim small">Sent to this glitchrx server only. A photo (JPEG, PNG, TIFF, or a raw: RAF, CR2, DNG), or a .glrx project to carry on with.</p>
+      {/if}
     </section>
 
     {#if app.config?.browse}
@@ -107,7 +141,11 @@
             <ul class="files">
               {#each listing.files as f (f.path)}
                 <li>
-                  <button onclick={() => openPath(f.path)} title="{f.name}, {mb(f.size)}">
+                  <button
+                    onclick={() => openPath(f.path)}
+                    title="{f.name}, {mb(f.size)}"
+                    disabled={!!picture && notPicture(f.name)}
+                  >
                     <!-- A thumbnail still being made gets a sheen (lib/fade.ts). -->
                     <span class="thumb"><img src={api.thumbUrl(f.path)} alt="" loading="lazy" decoding="async" use:fadeIn /></span>
                     {#if isProject(f.name)}<span class="badge">Project</span>{:else if rawKind(f.name)}<span class="badge">{rawKind(f.name)}</span>{/if}
