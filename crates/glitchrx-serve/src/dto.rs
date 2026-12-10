@@ -48,6 +48,9 @@ pub struct RecipeDto {
     /// setlist or project brought, and sends it back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub develop: Option<Develop>,
+    /// The setlist's pictures (`Recipe::pictures`): fingerprint to name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pictures: BTreeMap<String, String>,
     #[serde(default)]
     pub steps: Vec<StepDto>,
 }
@@ -78,6 +81,7 @@ impl Default for RecipeDto {
             crop_result: false,
             depth: Depth::Eight,
             develop: None,
+            pictures: BTreeMap::new(),
             steps: Vec::new(),
         }
     }
@@ -186,6 +190,12 @@ impl RecipeDto {
             crop_result: self.crop_result,
             depth: self.depth,
             develop: raw::read(self.develop)?,
+            // Names only, as for the source.
+            pictures: self
+                .pictures
+                .iter()
+                .map(|(id, n)| (id.clone(), source_name(n)))
+                .collect(),
             steps,
             ..Recipe::default()
         };
@@ -204,6 +214,7 @@ impl RecipeDto {
             crop_result: r.crop_result,
             depth: r.depth,
             develop: r.develop,
+            pictures: r.pictures.clone(),
             steps: r
                 .steps
                 .iter()

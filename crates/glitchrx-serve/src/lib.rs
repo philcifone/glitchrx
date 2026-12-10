@@ -23,6 +23,7 @@ pub mod docs;
 pub mod downloads;
 pub mod dto;
 pub mod jobs;
+pub mod pictures;
 pub mod presets;
 pub mod recipes;
 pub mod render;

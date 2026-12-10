@@ -53,6 +53,9 @@ const MAX_WHOLE_SIDE: usize = 8192;
 /// A 4096-pixel preview is about 50 MB, a phone-sized one about 5 MB.
 const STEP_CACHE_BYTES: usize = 96 << 20;
 
+/// A project's picture files, by fingerprint (0.10.0).
+pub type PictureFiles = std::collections::BTreeMap<String, Vec<u8>>;
+
 /// One open photo.
 pub struct Doc {
     pub id: String,
@@ -332,15 +335,19 @@ impl Doc {
         file_name: String,
         source: Option<PathBuf>,
         bytes: &[u8],
-    ) -> Result<(Doc, Option<Recipe>)> {
+    ) -> Result<(Doc, Option<Recipe>, PictureFiles)> {
         if !project::is_project(bytes) {
-            return Ok((Doc::new(id, file_name, source, bytes)?, None));
+            return Ok((
+                Doc::new(id, file_name, source, bytes)?,
+                None,
+                Default::default(),
+            ));
         }
         let p = Project::from_bytes(bytes)?;
         let settings = p.recipe.develop_settings();
         let mut doc = Doc::developed(id, p.name, source, &p.original, &settings)?;
         doc.project = Some(file_name);
-        Ok((doc, Some(p.recipe)))
+        Ok((doc, Some(p.recipe), p.pictures))
     }
 
     /// Whether `recipe` asks for this raw developed otherwise than it is
@@ -795,7 +802,17 @@ fn step_keys(recipe: &Recipe, prepared: &[Prepared]) -> Vec<StepKey> {
         .steps
         .iter()
         .zip(prepared)
-        .map(|(s, p)| (s.clone(), p.encoding, p.channels))
+        .map(|(s, p)| {
+            let mut s = s.clone();
+            // A jam whose picture is missing gives other bytes than with
+            // it: marked so, the cache never mixes the two.
+            if let Some((id, _)) = p.effect.picture()
+                && !p.pictures.contains(id)
+            {
+                s.params.insert("\u{0}missing".into(), id.to_string());
+            }
+            (s, p.encoding, p.channels)
+        })
         .collect()
 }
 

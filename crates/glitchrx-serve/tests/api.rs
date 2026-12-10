@@ -2961,3 +2961,96 @@ async fn exports_carry_the_camera_and_the_location_when_asked() {
         assert_eq!(found.gps.as_ref(), kept, "location {location}");
     }
 }
+
+/// Pictures (0.10.0): added, used by a vocoder, carried inside a project
+/// and held again when the project is opened on a server that never saw
+/// them.
+#[tokio::test]
+async fn pictures_render_travel_in_projects_and_come_back() {
+    let app = app(None, None);
+    let doc = upload(&app, "baseline-420.jpg", fixture("baseline-420.jpg")).await;
+    let id = doc["id"].as_str().unwrap().to_string();
+    let (s, _, b) = send(
+        &app,
+        Request::post("/api/pictures?name=texture.png")
+            .body(Body::from(fixture("rgb8.png")))
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    let pic = json_of(&b);
+    let pid = pic["id"].as_str().unwrap().to_string();
+    assert_eq!(pic["name"], "texture.png");
+    let (s, h, _) = send(
+        &app,
+        Request::get(format!("/api/pictures/{pid}/thumb"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(h[header::CONTENT_TYPE], "image/jpeg");
+
+    let recipe = json!({
+        "pictures": {pid.clone(): "texture.png"},
+        "steps": [{"effect": "vocoder", "seed": "1", "params": {"picture": pid, "frame": "256"}}]
+    });
+    // Held: nothing missing.
+    let (s, h, _) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/preview"),
+            json!({"recipe": recipe, "max_w": 200, "max_h": 200}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(!h.contains_key("x-missing-pictures"));
+
+    // A project carries the picture.
+    let (s, _, project) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/export"),
+            json!({"recipe": recipe, "format": "png", "project": true}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&project));
+    let p = glitchrx_core::project::Project::from_bytes(&project).unwrap();
+    assert!(p.pictures.contains_key(&pid));
+
+    // A fresh server: the picture is missing until the project is opened.
+    let fresh = router(AppState::new(None, None));
+    let doc2 = upload(&fresh, "baseline-420.jpg", fixture("baseline-420.jpg")).await;
+    let id2 = doc2["id"].as_str().unwrap().to_string();
+    let (s, h, _) = send(
+        &fresh,
+        post_json(
+            &format!("/api/docs/{id2}/preview"),
+            json!({"recipe": recipe, "max_w": 200, "max_h": 200}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(h["x-missing-pictures"].to_str().unwrap(), pid);
+    let (s, _, b) = send(
+        &fresh,
+        post_json(
+            &format!("/api/docs/{id2}/export"),
+            json!({"recipe": recipe, "format": "png"}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert!(String::from_utf8_lossy(&b).contains("picture missing"));
+    upload(&fresh, "edit.glrx", project).await;
+    let (s, _, _) = send(
+        &fresh,
+        Request::get(format!("/api/pictures/{pid}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK);
+}
