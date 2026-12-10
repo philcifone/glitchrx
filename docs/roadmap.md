@@ -60,23 +60,38 @@ In this order (Phil, 2026-12-09):
 
 - **Compressor and Limiter** (built on branch `0.10.0`, for Phil to
   try): two effects in the Distortion group, one engine
-  (`effects/dynamics.rs`). Settings as sliders for now; a drawn
-  transfer curve (level in against level out) is a possible later card.
+  (`effects/dynamics.rs`), with a lookahead. Settings as sliders for now;
+  a drawn transfer curve (level in against level out) is a possible
+  later card. More ideas under More Audacity effects below.
 - **Vocoder, with a second picture** (built on branch `0.10.0`, for Phil
   to try): the Spectral group, and the project-wide Pictures card it
-  picks from (SPEC 8.3). Later, other jams may use the same pictures (a
+  picks from (SPEC 8.3); Shapes and Texture shown as the two pictures,
+  with a swap. Later, other jams may use the same pictures (a
   Picture jam, a mask from a picture). Still open: opening a second
   photo should not throw away the one already open, and later, tabs to
   move between open photos.
+- **File types, and BMP** (after the effects; talk it through first). A
+  beta tester asked how file types change the result: in Audacity
+  databending, BMPs come out duller and washed out but more versatile,
+  TIFFs oversaturated. glitchRx bends the decoded pixels, so today the
+  file type changes nothing (but 16 bits); what the tester describes
+  comes from how each format lays out its bytes. The BMP layout note
+  under Reference is one answer; opening and exporting `.bmp` is
+  another, smaller piece.
 - **Groups of jams:** a parent jam holding others, with its own on/off,
-  mask and opacity. A file format change; full design first.
+  mask and opacity. A file format change; full design first. Phil's
+  picture (2026-12-10): in the edit pane, select several jams, then a
+  Group button at the top of the pane; the group switches on and off as
+  one, with more settings to work out. Saved setlists already add their
+  jams as a group (preset groups, SPEC 4e): build on that.
 - **Freezing** ("smushing", Phil, 2026-11-28): a group rendered into one
   picture and worked on top of, with its jams kept in the setlist so it
   can be unfrozen. Stored in a `.glrx` it saves re-rendering after
   reopening, at the cost of a full-size picture in the file. Designed
   together with groups. Kept simple: a smush may well be one-way, the
   artist's choice; settle it with the groups design, since the file
-  format has to allow for whichever it is.
+  format has to allow for whichever it is. Not before the BMP talk; may
+  move to a later release.
 
 ## 0.11.0: the .glrx format made official
 
@@ -542,9 +557,23 @@ Filters palette group.
 
 **Low priority: rarely wanted results, listed for completeness**
 
-- **Compressor and Limiter.** (Building in 0.10.0.) Mostly move contrast, which levels and
+- **Compressor and Limiter.** (Built in 0.10.0, with a lookahead.) Mostly move contrast, which levels and
   curves do with more control; the compressor's attack and release give a
-  smeared contrast along the rows that levels cannot.
+  smeared contrast along the rows that levels cannot. The useful window is
+  narrow: loudness is distance from mid-grey, so only deep shadows and
+  bright highlights reach the threshold, and the timings are short beside a
+  whole row. Ideas for later, each a real compressor control:
+  - *Sidechain from a picture:* a picture from the Pictures card decides
+    where the photo is turned down (ducking, the classic pumping). Likely
+    the most visible; the most work.
+  - *Channel link:* in RGB each color is already compressed on its own
+    (unlinked); a link setting would add one gain for all three.
+  - *Peak or RMS detection:* RMS follows the average level, so it
+    squashes in smoother, broader bands.
+  - *Timings as a share of the row,* so the same setting looks alike at
+    any size.
+  - *A gain-reduction overlay* on the photo, like the mask overlay, showing
+    where it acts.
 - **Normalize and Loudness Normalization.** Stretch contrast to the full
   range; close to auto levels.
 - **Fade In, Fade Out, Adjustable Fade.** A brightness ramp, mostly
