@@ -152,12 +152,20 @@
   }
 
   /* The tiles settle in, each 45 ms after the one before. */
+  /* A column: the global button style is a row (inline-flex), which put
+     the name beside the thumbnail and squeezed it. */
   .tile {
     flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
     width: 58px;
+    min-height: 0;
     padding: 0;
     background: none;
     border: 0;
+    border-radius: 10px;
     text-align: center;
     color: inherit;
     opacity: 0;
@@ -176,6 +184,7 @@
   }
 
   .thumb {
+    flex: none;
     position: relative;
     display: flex;
     align-items: center;
@@ -191,6 +200,11 @@
     height: 100%;
     object-fit: cover;
     border-radius: 10px;
+  }
+
+  /* No filled hover from the global button: the thumbnail is the button. */
+  .tile:hover:not(:disabled) {
+    background: none;
   }
 
   .tile.on .thumb {
