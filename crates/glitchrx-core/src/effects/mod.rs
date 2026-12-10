@@ -62,6 +62,7 @@ mod slide;
 mod speed;
 mod stutter;
 mod tempo;
+mod vocoder;
 mod wahwah;
 
 /// Samples processed per block by [`Window::filter`]; also how often a
@@ -86,6 +87,21 @@ pub trait Effect: Send + Sync {
     /// picture rounded to 8 bits (D-97).
     fn sixteen(&self) -> bool {
         false
+    }
+
+    /// The picture this jam uses beside the photo (0.10.0): its
+    /// fingerprint and how it fits the canvas. `None` for effects without
+    /// one, and for a jam whose picture is not chosen yet.
+    fn picture(&self) -> Option<(&str, crate::picture::Fit)> {
+        None
+    }
+
+    /// Process one window with the jam's picture: `picture` holds the
+    /// picture's bytes, fitted to the canvas, at the same places as
+    /// `w.bytes`. Called instead of [`Effect::run`] when the effect names a
+    /// picture and it is loaded.
+    fn run_with(&self, w: &mut Window<'_>, _picture: &[u8], rng: &mut Rng) -> Result<()> {
+        self.run(w, rng)
     }
 
     /// Process one window of 16-bit samples, laid out as the 8-bit bytes
@@ -431,6 +447,7 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &drag::INFO,
     &freeze::INFO,
     &crossrow::INFO,
+    &vocoder::INFO,
     &pluck::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,

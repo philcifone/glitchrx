@@ -1008,6 +1008,35 @@ Example:
 glitchrx --crossrow up=40rows,take=magnitudes photo.jpg
 ```
 
+## vocoder
+
+One picture's texture carried by another's shapes: the photo and one of the setlist's pictures.
+
+`picture` is one of the setlist's pictures (on the command line, its file), fitted to the canvas by `fit`: `fill` covers it and crops the rest evenly, `fit` shows all of it on mid-grey, `stretch` ignores its proportions. `shapes` says which of the two gives the shapes; the other gives the texture. Along the rows, each frame of the texture is split into `bands` bands, and each band is set to the shapes' strength in it, with the shapes' broad brightness. Few bands give blocky, posterized shapes; many follow them closely. `frame` is the FFT's frame length in samples: longer frames hold longer shapes. Until a picture is chosen, the jam changes nothing.
+
+Follows Audacity's Vocoder. Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `picture` | `` | the second picture, one of the setlist's pictures (on the command line, its file) |
+| `shapes` | `photo` | which one gives the shapes; the other gives the texture |
+| `bands` | `16` | frequency bands: few are blocky, many follow the shapes closely |
+| `fit` | `fill` | how a picture of another shape fits: cover and crop, fit on grey, or stretch |
+| `frame` | `1024` | FFT frame length in samples: longer holds longer shapes |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --vocoder picture=texture.jpg,shapes=photo,bands=12 photo.jpg
+```
+
 ## pluck
 
 Each edge plucks a string that rings after it in fading, softening repeats.

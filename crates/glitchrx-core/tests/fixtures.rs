@@ -172,7 +172,23 @@ fn lively(effect: &str) -> &'static str {
 }
 
 fn recipe(effect: &str, params: &str, seed: u64, encoding: Encoding) -> Recipe {
-    let params = [lively(effect), params]
+    // Effects with a second picture get one: another fixture, which the
+    // fit makes the canvas's size whatever the photo.
+    let mut loaded = glitchrx_core::picture::Pictures::new();
+    let picture = REGISTRY
+        .iter()
+        .find(|e| e.id == effect)
+        .and_then(|e| {
+            e.params
+                .iter()
+                .find(|p| matches!(p.kind, glitchrx_core::params::Kind::Picture))
+        })
+        .map(|p| {
+            let id = loaded.add(decode("rgb8.png").raster);
+            format!("{}={id}", p.name)
+        })
+        .unwrap_or_default();
+    let params = [lively(effect), &picture, params]
         .into_iter()
         .filter(|p| !p.is_empty())
         .collect::<Vec<_>>()
@@ -180,6 +196,7 @@ fn recipe(effect: &str, params: &str, seed: u64, encoding: Encoding) -> Recipe {
     Recipe {
         encoding,
         steps: vec![Step::new(effect, &params, seed).unwrap()],
+        loaded,
         ..Recipe::default()
     }
 }

@@ -150,7 +150,7 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 12;
+pub const VERSION: u32 = 13;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
@@ -194,6 +194,23 @@ fn check_name(n: &str) -> Result<()> {
         return Err(Error::Recipe(
             "a jam's name cannot hold line breaks or control characters".into(),
         ));
+    }
+    Ok(())
+}
+
+/// A picture's file name in `[pictures]`: a plain name, found beside the
+/// setlist, never a path that could reach elsewhere.
+fn check_picture_name(n: &str) -> Result<()> {
+    let bad = n.trim().is_empty()
+        || n.len() > 255
+        || n.contains(['/', '\\'])
+        || n == "."
+        || n == ".."
+        || n.chars().any(char::is_control);
+    if bad {
+        return Err(Error::Recipe(format!(
+            "[pictures]: `{n}` is not a plain file name"
+        )));
     }
     Ok(())
 }
@@ -371,6 +388,7 @@ impl Step {
             // A mask switched off is kept in the recipe but not used.
             mask: self.mask.clone().filter(|m| !m.off),
             pull,
+            pictures: crate::picture::Pictures::default(),
         })
     }
 }
@@ -388,6 +406,9 @@ pub struct Prepared {
     pub mask: Option<Mask>,
     /// A pull step's strokes, ready to run on the whole raster.
     pub pull: Option<crate::pull::Pull>,
+    /// The pictures this step may use (the setlist's, see
+    /// [`Recipe::loaded`]); empty for a step prepared on its own.
+    pub pictures: crate::picture::Pictures,
 }
 
 impl Prepared {
@@ -529,12 +550,21 @@ impl Prepared {
             units.width,
             units.height
         );
+        // A second picture (0.10.0), fitted to this canvas: each window
+        // sees the same stretch of it as of the canvas. A jam whose picture
+        // is not loaded runs without it, which leaves its windows as they
+        // are (see `Recipe::missing_pictures`).
+        let picture = self
+            .effect
+            .picture()
+            .and_then(|(id, how)| self.pictures.fitted(id, units.width, units.height, how));
         let windows = self.placement.windows(units, self.frame(), self.seed);
         for (h, w) in windows.into_iter().enumerate() {
             if cancel() {
                 return Err(Error::Cancelled);
             }
             let start = w.start;
+            let other = picture.as_ref().map(|p| &p[w.clone()]);
             let mut win = Window {
                 bytes: &mut bytes[w],
                 start,
@@ -543,7 +573,11 @@ impl Prepared {
                 units,
                 cancel,
             };
-            self.effect.run(&mut win, &mut hit_rng(self.seed, h))?;
+            let rng = &mut hit_rng(self.seed, h);
+            match other {
+                Some(p) => self.effect.run_with(&mut win, p, rng)?,
+                None => self.effect.run(&mut win, rng)?,
+            }
         }
         Ok(())
     }
@@ -594,6 +628,17 @@ pub struct Recipe {
     #[cfg(feature = "raw")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub develop: Option<crate::raw::Develop>,
+    /// The setlist's pictures (0.10.0, version 13): fingerprint to file
+    /// name, `[pictures]`. Jams name a picture by its fingerprint; the name
+    /// is where the command line looks for it, beside the setlist, and
+    /// what the app shows. A picture may be here with no jam using it yet.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pictures: BTreeMap<String, String>,
+    /// The pictures themselves, decoded, for rendering: filled by whoever
+    /// loads the setlist (the command line from files, the server from
+    /// uploads and projects). Not part of the file.
+    #[serde(skip)]
+    pub loaded: crate::picture::Pictures,
     /// Written `[[jam]]`; `[[step]]` (before 0.4.0) still reads.
     #[serde(rename = "jam", alias = "step", default)]
     pub steps: Vec<Step>,
@@ -684,6 +729,8 @@ impl Default for Recipe {
             crop_result: false,
             #[cfg(feature = "raw")]
             develop: None,
+            pictures: BTreeMap::new(),
+            loaded: crate::picture::Pictures::default(),
             steps: Vec::new(),
         }
     }
@@ -718,7 +765,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=12) => {}
+            Some(2..=13) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -765,9 +812,11 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16` and version 12's `[develop]` raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures raise it.
     pub fn needed_version(&self) -> u32 {
-        if self.has_develop() {
+        if !self.pictures.is_empty() || !self.picture_ids().is_empty() {
+            13
+        } else if self.has_develop() {
             12
         } else if !self.depth.is_eight() {
             11
@@ -828,6 +877,14 @@ impl Recipe {
         if let Some(d) = &self.develop {
             d.check()
                 .map_err(|e| Error::Recipe(format!("[develop]: {e}")))?;
+        }
+        for (id, name) in &self.pictures {
+            if !crate::picture::is_id(id) {
+                return Err(Error::Recipe(format!(
+                    "[pictures]: `{id}` is not a picture's fingerprint"
+                )));
+            }
+            check_picture_name(name)?;
         }
         self.prepare_all().map(|_| ())
     }
@@ -954,8 +1011,59 @@ impl Recipe {
         }
         self.steps
             .iter()
-            .map(|s| s.prepare(self.encoding, self.channels))
+            .map(|s| {
+                let mut p = s.prepare(self.encoding, self.channels)?;
+                p.pictures = self.loaded.clone();
+                Ok(p)
+            })
             .collect()
+    }
+
+    /// The fingerprints of the pictures the jams use, in jam order without
+    /// repeats.
+    pub fn picture_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = Vec::new();
+        for s in &self.steps {
+            let Ok(info) = effects::lookup(&s.effect) else {
+                continue;
+            };
+            for p in info.params {
+                if matches!(p.kind, crate::params::Kind::Picture)
+                    && let Some(id) = s.params.get(p.name)
+                    && !id.is_empty()
+                    && !ids.contains(id)
+                {
+                    ids.push(id.clone());
+                }
+            }
+        }
+        ids
+    }
+
+    /// The pictures the jams use that are not loaded: a render passes
+    /// those jams' pictures through unchanged, so the command line and
+    /// exports refuse to render while any is missing.
+    pub fn missing_pictures(&self) -> Vec<String> {
+        self.picture_ids()
+            .into_iter()
+            .filter(|id| !self.loaded.contains(id))
+            .collect()
+    }
+
+    /// A message naming the missing pictures, for refusing a render.
+    pub fn missing_message(&self) -> Option<String> {
+        let missing = self.missing_pictures();
+        if missing.is_empty() {
+            return None;
+        }
+        let named: Vec<String> = missing
+            .iter()
+            .map(|id| match self.pictures.get(id) {
+                Some(name) => format!("{name} ({id})"),
+                None => id.clone(),
+            })
+            .collect();
+        Some(format!("picture missing: {}", named.join(", ")))
     }
 
     /// How masks drawn on a `w` x `h` photo land on this recipe's canvas
@@ -1495,7 +1603,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 13")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 14")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.
@@ -1760,5 +1868,45 @@ mod tests {
         assert_eq!(r.steps[0].params["red"], "12");
         assert_eq!(r.steps[0].params["blue"], "5");
         assert!(!r.steps[0].params.contains_key("green"));
+    }
+
+    #[test]
+    fn pictures_travel_by_fingerprint() {
+        // A picture and a photo, 64 x 32.
+        let photo = Raster::new(64, 32, (0..64 * 32 * 3).map(|i| (i * 13) as u8).collect());
+        let picture = Raster::new(
+            40,
+            40,
+            (0..40 * 40 * 3).map(|i| (i * 7 + i / 50) as u8).collect(),
+        );
+        let mut r = Recipe::default();
+        let id = r.loaded.add(picture);
+        r.pictures.insert(id.clone(), "texture.png".into());
+        r.steps
+            .push(Step::new("vocoder", &format!("picture={id},frame=256"), 3).unwrap());
+        assert_eq!(r.missing_pictures(), Vec::<String>::new());
+        let with = r.render(&photo).unwrap();
+        assert_ne!(with.bytes, photo.bytes);
+        assert_eq!(with.bytes, r.render(&photo).unwrap().bytes);
+
+        // The table and the jam's fingerprint survive the file, which is
+        // marked version 13; the pictures themselves do not.
+        let text = r.to_toml();
+        assert!(
+            text.contains("version = 13") && text.contains("[pictures]"),
+            "{text}"
+        );
+        let back = Recipe::from_toml(&text).unwrap();
+        assert_eq!(back.pictures, r.pictures);
+        assert_eq!(back.picture_ids(), vec![id.clone()]);
+        // Not loaded: named as missing, and the jam passes the photo through.
+        assert_eq!(back.missing_pictures(), vec![id.clone()]);
+        assert!(back.missing_message().unwrap().contains("texture.png"));
+        assert_eq!(back.render(&photo).unwrap().bytes, photo.bytes);
+
+        // A name that is a path is refused.
+        let mut bad = r.clone();
+        bad.pictures.insert(id, "../texture.png".into());
+        assert!(Recipe::from_toml(&bad.to_toml()).is_err());
     }
 }

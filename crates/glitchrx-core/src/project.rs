@@ -14,6 +14,9 @@
 //! original.jpg    the original photo (or .png, .tif, or a raw: .raf, .cr2,
 //!                 .dng), its location removed
 //! preview.jpg     the finished picture, 1024 px on the longer side
+//! pictures/       the setlist's pictures (0.10.0), each as its file
+//!                 (`pictures/HEX.jpg`, named by its fingerprint), its
+//!                 location removed
 //! ```
 //!
 //! Reading takes only these entries, by exact name, into memory: nothing is
@@ -51,8 +54,9 @@ const OLD_FORMAT: &str = "glitcharaxia-project";
 /// may hold a raw original (`original.raf`, `.cr2` or `.dng`, as photoRx's
 /// projects do); every other project is still written as version 1, so
 /// glitchRx 0.6 opens it, and refuses a version 2 one with its
-/// newer-project message rather than failing on the raw inside.
-pub const VERSION: u32 = 2;
+/// newer-project message rather than failing on the raw inside. Version 3
+/// (0.10.0) holds pictures; only a project with pictures is written as 3.
+pub const VERSION: u32 = 3;
 
 /// The entry names an original may have.
 const ORIGINALS: &[&str] = &[
@@ -68,8 +72,11 @@ const ORIGINALS: &[&str] = &[
 const MAX_ORIGINAL: u64 = 256 << 20; // the server's upload limit
 const MAX_TEXT: u64 = 1 << 20;
 const MAX_PREVIEW: u64 = 8 << 20;
-/// A project has five entries; a zip with far more is not one of ours.
+/// A project has five entries and its pictures; a zip with far more is
+/// not one of ours.
 const MAX_ENTRIES: usize = 64;
+/// The most pictures a project holds.
+pub const MAX_PICTURES: usize = 32;
 
 /// The longer side of the preview inside a project.
 pub const PREVIEW_SIDE: usize = 1024;
@@ -100,6 +107,10 @@ pub struct Project {
     pub preview: Option<Vec<u8>>,
     /// What wrote it (`glitchrx 0.1.0`), when read from a file.
     pub writer: Option<String>,
+    /// The setlist's pictures as files, by fingerprint, their location
+    /// removed (see [`Project::with_pictures`]). Decoded with
+    /// [`Project::load_pictures`].
+    pub pictures: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
 /// `project.toml`.
@@ -113,6 +124,9 @@ struct Manifest {
     name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     writer: Option<String>,
+    /// The entries holding the pictures (`pictures/HEX.jpg`), version 3.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pictures: Vec<String>,
 }
 
 fn bad(msg: impl Into<String>) -> Error {
@@ -169,19 +183,84 @@ impl Project {
             },
             preview,
             writer: None,
+            pictures: Default::default(),
         })
+    }
+
+    /// The project with these pictures (file bytes by fingerprint), each
+    /// with its location removed unless `location` (Include location,
+    /// D-109). Every one must be a photo glitchrx reads.
+    pub fn with_pictures(
+        mut self,
+        pictures: impl IntoIterator<Item = (String, Vec<u8>)>,
+        location: bool,
+    ) -> Result<Project> {
+        for (id, bytes) in pictures {
+            if !crate::picture::is_id(&id) {
+                return Err(bad(format!("`{id}` is not a picture's fingerprint")));
+            }
+            match Format::sniff(&bytes) {
+                Some(f) if f.readable() && !f.is_raw() => {}
+                _ => return Err(Error::UnknownFormat),
+            }
+            let bytes = if location {
+                bytes
+            } else {
+                meta::remove_location(&bytes)?
+            };
+            self.pictures.insert(id, bytes);
+        }
+        if self.pictures.len() > MAX_PICTURES {
+            return Err(bad(format!("at most {MAX_PICTURES} pictures")));
+        }
+        Ok(self)
+    }
+
+    /// The pictures decoded, each checked against its fingerprint. One
+    /// that does not decode, or decodes to other pixels, is left out, so
+    /// the jams that use it show it as missing.
+    pub fn load_pictures(&self) -> crate::picture::Pictures {
+        let mut out = crate::picture::Pictures::new();
+        for (id, bytes) in &self.pictures {
+            if let Ok((found, raster)) = crate::picture::decode(bytes)
+                && &found == id
+            {
+                out.insert(found, std::sync::Arc::new(raster));
+            }
+        }
+        out
     }
 
     /// The `.glrx` file's bytes.
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
         let format = Format::sniff(&self.original).ok_or(Error::UnknownFormat)?;
         let entry = original_entry(format);
+        // Each picture's entry, from its fingerprint and format.
+        let mut pictures = Vec::new();
+        for (id, bytes) in &self.pictures {
+            let hex = crate::picture::hex(id)
+                .ok_or_else(|| bad(format!("`{id}` is not a picture's fingerprint")))?;
+            let ext = match Format::sniff(bytes) {
+                Some(Format::Png) => "png",
+                Some(Format::Tiff) => "tif",
+                _ => "jpg",
+            };
+            pictures.push((format!("pictures/{hex}.{ext}"), bytes));
+        }
+        let version = if !pictures.is_empty() {
+            3
+        } else if format.is_raw() {
+            2
+        } else {
+            1
+        };
         let manifest = Manifest {
             format: FORMAT.into(),
-            version: if format.is_raw() { 2 } else { 1 },
+            version,
             original: entry.into(),
             name: self.name.clone(),
             writer: Some(format!("glitchrx {}", env!("CARGO_PKG_VERSION"))),
+            pictures: pictures.iter().map(|(e, _)| e.clone()).collect(),
         };
         let manifest = toml::to_string(&manifest).expect("manifest serialization cannot fail");
 
@@ -206,6 +285,10 @@ impl Project {
         if let Some(p) = &self.preview {
             z.start_file("preview.jpg", stored).map_err(zip_err)?;
             z.write_all(p).map_err(io_err)?;
+        }
+        for (name, bytes) in &pictures {
+            z.start_file(name.as_str(), stored).map_err(zip_err)?;
+            z.write_all(bytes).map_err(io_err)?;
         }
         Ok(z.finish().map_err(zip_err)?.into_inner())
     }
@@ -255,12 +338,33 @@ impl Project {
         } else {
             None
         };
+        // Pictures by the names the manifest gives, which must be ours
+        // (`pictures/HEX.ext`): the fingerprint comes from the name and is
+        // checked when the picture is decoded (`load_pictures`).
+        if m.pictures.len() > MAX_PICTURES {
+            return Err(bad(format!("at most {MAX_PICTURES} pictures")));
+        }
+        let mut pictures = std::collections::BTreeMap::new();
+        for name in &m.pictures {
+            let id = name
+                .strip_prefix("pictures/")
+                .and_then(|f| f.split_once('.'))
+                .map(|(hex, _)| format!("{}{hex}", crate::picture::PREFIX))
+                .filter(|id| crate::picture::is_id(id))
+                .ok_or_else(|| bad(format!("unexpected picture entry `{name}`")))?;
+            // A missing entry is a missing picture, not an unreadable
+            // project: the jams that use it say so.
+            if z.index_for_name(name).is_some() {
+                pictures.insert(id, entry(&mut z, name, MAX_ORIGINAL)?);
+            }
+        }
         Ok(Project {
             recipe,
             name: m.name,
             original,
             preview,
             writer: m.writer,
+            pictures,
         })
     }
 }
@@ -322,6 +426,40 @@ mod tests {
             "format = \"glitcharaxia-recipe\"\nversion = 4\n[[step]]\neffect = \"echo\"\neffect_version = 1\nseed = 7\n",
         )
         .unwrap()
+    }
+
+    #[test]
+    fn pictures_go_inside_and_come_back() {
+        let pic = photo(Format::Png);
+        let (id, _) = crate::picture::decode(&pic).unwrap();
+        let mut r = recipe();
+        r.pictures.insert(id.clone(), "texture.png".into());
+        let p = Project::new(r, "IMG_1.jpg", &photo(Format::Jpeg), None)
+            .unwrap()
+            .with_pictures([(id.clone(), pic.clone())], false)
+            .unwrap();
+        let bytes = p.to_bytes().unwrap();
+        let back = Project::from_bytes(&bytes).unwrap();
+        assert_eq!(back.pictures.get(&id), Some(&pic));
+        assert!(back.load_pictures().contains(&id));
+        // A project without pictures is still written as version 1.
+        let plain = Project::new(recipe(), "IMG_1.jpg", &photo(Format::Jpeg), None).unwrap();
+        let text = |b: &[u8]| {
+            let mut z = ZipArchive::new(Cursor::new(b)).unwrap();
+            let mut m = String::new();
+            z.by_name("project.toml")
+                .unwrap()
+                .read_to_string(&mut m)
+                .unwrap();
+            m
+        };
+        assert!(text(&bytes).contains("version = 3"));
+        assert!(text(&plain.to_bytes().unwrap()).contains("version = 1"));
+        // A picture under the wrong fingerprint is left out when loaded.
+        let wrong = format!("{}{}", crate::picture::PREFIX, "a".repeat(32));
+        let mut p = back.clone();
+        p.pictures = [(wrong.clone(), pic)].into();
+        assert!(!p.load_pictures().contains(&wrong));
     }
 
     #[test]
@@ -429,7 +567,7 @@ mod tests {
         let jpg = photo(Format::Jpeg);
         let z = zip_of(&[
             ("mimetype", MIMETYPE.as_bytes()),
-            ("project.toml", manifest(3, "original.jpg").as_bytes()),
+            ("project.toml", manifest(4, "original.jpg").as_bytes()),
             ("recipe.toml", r.as_bytes()),
             ("original.jpg", &jpg),
         ]);

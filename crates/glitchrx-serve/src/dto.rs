@@ -330,6 +330,7 @@ pub fn effects() -> Vec<EffectDto> {
                             Kind::Set(c) => ("set", None, None, Some(c)),
                             Kind::Curve => ("curve", None, None, None),
                             Kind::EqCurve => ("eq-curve", None, None, None),
+                            Kind::Picture => ("picture", None, None, None),
                         };
                         ParamDto {
                             name: p.name,

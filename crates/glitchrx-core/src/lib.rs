@@ -19,6 +19,7 @@ pub mod fill;
 pub mod mask;
 pub mod meta;
 pub mod params;
+pub mod picture;
 pub mod placement;
 pub mod project;
 pub mod pull;
