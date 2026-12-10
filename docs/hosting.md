@@ -460,6 +460,10 @@ line again.
   `presets/` before 0.4.0 and is renamed on first start). Include the
   container's root in snapshots or backups, or move setlists onto the
   glitch dataset with `--setlists /home/phil/media/glitch/setlists`.
+- The setlists' pictures (0.10.0) live in `~/.local/share/glitchrx/pictures`
+  (`$XDG_DATA_HOME` moves it), one file per picture, named by its
+  fingerprint. Back it up with the setlists: a setlist without its
+  pictures opens with those jams marked "Picture missing".
 
 Checklist:
 

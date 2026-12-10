@@ -133,6 +133,12 @@ impl AppState {
     }
 
     /// Keep presets in `dir` (created on the first save).
+    /// Keep the setlists' pictures in `dir`, so they outlast a restart.
+    pub fn with_picture_dir(mut self, dir: PathBuf) -> AppState {
+        self.pictures = crate::pictures::PictureStore::in_dir(dir);
+        self
+    }
+
     pub fn with_presets(mut self, dir: PathBuf) -> AppState {
         self.presets = Some(Presets::new(dir));
         self
