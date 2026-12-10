@@ -4,7 +4,7 @@
 //! of the raster at a time, in one of two ways:
 //!
 //! - **Filters** (echo, delay, reverb, amplify, invert, bitcrush, phaser,
-//!   wahwah, distort, the filters of `filters.rs`, the modulation effects
+//!   wahwah, distort, compressor, limiter, the filters of `filters.rs`, the modulation effects
 //!   of `modulation.rs` and the generators of `generate.rs`) read the
 //!   window's bytes as audio samples in the step's encoding, process them as
 //!   floating point, and clip them back to bytes ([`Window::filter`]). They
@@ -39,6 +39,7 @@ mod delay;
 mod denoise;
 mod distort;
 mod drag;
+mod dynamics;
 mod echo;
 mod eq;
 mod filters;
@@ -412,6 +413,8 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &modulation::FLANGER,
     &modulation::CHORUS,
     &distort::INFO,
+    &dynamics::COMPRESSOR,
+    &dynamics::LIMITER,
     &speed::INFO,
     &filters::LOWPASS,
     &filters::HIGHPASS,

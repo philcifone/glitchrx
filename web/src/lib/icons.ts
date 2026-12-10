@@ -55,6 +55,8 @@ import Wind from '@lucide/svelte/icons/wind';
 import Users from '@lucide/svelte/icons/users';
 import TvMinimal from '@lucide/svelte/icons/tv-minimal';
 import BellRing from '@lucide/svelte/icons/bell-ring';
+import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
+import ArrowUpToLine from '@lucide/svelte/icons/arrow-up-to-line';
 
 export type IconComponent = typeof Mountain;
 
@@ -74,6 +76,10 @@ const ICONS: Record<string, IconComponent> = {
   phaser: Tornado,
   wahwah: Footprints,
   distort: Shell,
+  // 0.10.0, provisional: squeezed together for the compressor, a ceiling
+  // for the limiter.
+  compressor: ChevronsDownUp,
+  limiter: ArrowUpToLine,
   speed: Rabbit,
   // Phase 3: the sort glyph, wide to narrow, as pixels settle by brightness.
   pixelsort: ArrowDownWideNarrow,
