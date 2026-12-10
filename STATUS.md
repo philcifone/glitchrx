@@ -32,8 +32,8 @@ Updated 2026-12-09.
 - **On the Mac:**
 
   ```bash
-  # Get the 0.9.1 code.
-  cd ~/coding/glitcharaxia
+  # Get the 0.9.1 code. (DONE 2026-12-10 00:23)
+  cd ~/coding/glitchrx # repo name
   git pull
 
   # Check it builds there (the Mac-only code could not be checked from
@@ -64,6 +64,15 @@ Updated 2026-12-09.
   other projects may be the same.
 - exiftool's `-validate` gives located TIFF exports one warning (no
   GPSProcessingMethod tag); photoRx's are the same.
+- The version in `systemctl --user status glitchrx`, from the next release
+  on (no branch yet; photoRx's STATUS has the same item). Way: the
+  server sends systemd a status line, `STATUS=glitchRx 0.9.2, serving`
+  (sd_notify, `Type=notify` in the unit), which shows as a `Status:`
+  line and is the running process's own version. Not the unit's
+  Description: that is the installed package, wrong when the server
+  was not restarted after an upgrade. Until then, by hand:
+  `glitchrx --version`, and `ls -l /proc/<pid>/exe` showing `(deleted)`
+  means the running server predates the upgrade.
 - photoRx could use `glitchrx_core::exif` in place of its own
   `exif_out.rs` at its next glitchrx-core bump (a photoRx session's call).
 
