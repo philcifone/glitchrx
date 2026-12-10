@@ -62,11 +62,12 @@ In this order (Phil, 2026-12-09):
   try): two effects in the Distortion group, one engine
   (`effects/dynamics.rs`). Settings as sliders for now; a drawn
   transfer curve (level in against level out) is a possible later card.
-- **Vocoder, with a second picture.** Options round first: how the second
-  picture is picked (in the step's settings is Phil's first idea) and
-  where it is kept in a `.glrx`. Related, perhaps in this release:
-  opening a second picture should not throw away the one already open,
-  and later, tabs to move between open pictures.
+- **Vocoder, with a second picture** (built on branch `0.10.0`, for Phil
+  to try): the Spectral group, and the project-wide Pictures card it
+  picks from (SPEC 8.3). Later, other jams may use the same pictures (a
+  Picture jam, a mask from a picture). Still open: opening a second
+  photo should not throw away the one already open, and later, tabs to
+  move between open photos.
 - **Groups of jams:** a parent jam holding others, with its own on/off,
   mask and opacity. A file format change; full design first.
 - **Freezing** ("smushing", Phil, 2026-11-28): a group rendered into one

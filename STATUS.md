@@ -45,9 +45,12 @@ Updated 2026-12-09.
 ## In progress
 
 - **0.10.0** on branch `0.10.0` (scope in `docs/roadmap.md`).
-  Compressor and Limiter are built, in the Distortion group, waiting on
-  Phil's review on the 7878 dev server. The vocoder's options round is
-  waiting on Phil. Then groups of jams.
+  Compressor and Limiter are built (Distortion group). The vocoder and
+  the Pictures card are built (SPEC 8.3), waiting on Phil's review on
+  the 7878 dev server. Then groups of jams. For the CHANGELOG's "For
+  code using glitchrx-core": `Recipe` gained `pictures` and `loaded`,
+  `Project` gained `pictures`, `Effect` gained `picture()` and
+  `run_with()`, and `Kind::Picture` / `Value::Picture` are new.
 
 ## Next up (no order)
 
