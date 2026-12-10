@@ -1,17 +1,42 @@
 #!/usr/bin/env bash
 # The gate: formatting, lints (warnings are errors), and the full test suite.
 # Must pass before any work is called done.
+#
+# Quiet by default: one line per step, and the full output only of a step
+# that fails (it keeps an agent's context, and the terminal, short).
+# VERBOSE=1 prints everything as it runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-echo "==> cargo fmt --check"
-cargo fmt --all --check
+# step NAME CMD...: run CMD, print "ok" or its captured output on failure.
+step() {
+    local name=$1
+    shift
+    if [ -n "${VERBOSE:-}" ]; then
+        echo "==> $name"
+        "$@"
+        return
+    fi
+    printf '==> %s ... ' "$name"
+    local out
+    if out=$("$@" 2>&1); then
+        echo ok
+        LAST_OUT=$out
+    else
+        echo FAILED
+        echo "$out"
+        exit 1
+    fi
+}
+LAST_OUT=
 
-echo "==> cargo clippy"
-cargo clippy --workspace --all-targets -- -D warnings
-
-echo "==> cargo test"
-cargo test --workspace
+step "cargo fmt --check" cargo fmt --all --check
+step "cargo clippy" cargo clippy --workspace --all-targets -- -D warnings
+step "cargo test" cargo test --workspace
+# The total of passed tests, summed over every test binary.
+if [ -z "${VERBOSE:-}" ]; then
+    echo "    $(echo "$LAST_OUT" | awk '/^test result:/ {n += $4} END {print n}') tests passed"
+fi
 
 # Dependencies with published security advisories (RustSec), when
 # cargo-audit is installed (`sudo pacman -S cargo-audit`, or `cargo install
@@ -20,8 +45,7 @@ cargo test --workspace
 # advisory database, so it needs the network: a development check only,
 # the app itself still makes no network calls.
 if cargo audit --version >/dev/null 2>&1; then
-    echo "==> cargo audit"
-    cargo audit
+    step "cargo audit" cargo audit
 else
     echo "==> cargo audit: skipped (install it with \`sudo pacman -S cargo-audit\`)"
 fi
@@ -30,18 +54,15 @@ fi
 # A Rust-only checkout still passes the gate: the server then embeds a
 # placeholder page instead of the GUI.
 if [ -d web/node_modules ]; then
-    echo "==> web: svelte-check"
-    (cd web && npm run --silent check)
-    echo "==> web: unit tests"
-    (cd web && npm test --silent)
+    step "web: svelte-check" bash -c 'cd web && npm run --silent check'
+    step "web: unit tests" bash -c 'cd web && npm test --silent'
 else
     echo "==> web: skipped (run \`just web\` to install and build the GUI)"
 fi
 
 # The docs and showcase site, likewise when installed (`just site`).
 if [ -d site/node_modules ]; then
-    echo "==> site: astro check"
-    (cd site && npx --no-install astro check)
+    step "site: astro check" bash -c 'cd site && npx --no-install astro check'
 else
     echo "==> site: skipped (run \`just site\` to install and build it)"
 fi
