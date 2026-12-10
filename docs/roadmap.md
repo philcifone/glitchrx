@@ -1,10 +1,9 @@
 # Roadmap
 
 Where glitcharaxia is going, release by release. Each coming version has a
-section saying what goes in it; the next one or two are specified in
-`SPEC.md` section 10, and their decisions go in its decision log. Once a
-version ships it leaves this file: what changed is in `CHANGELOG.md`, and
-why in the decision log. Ideas without a version wait under
+section saying what goes in it, and that section is the plan it is built
+from. Once a version ships it leaves this file: what changed is in
+`CHANGELOG.md`, and `SPEC.md` is updated to match. Ideas without a version wait under
 [Later](#later-in-no-set-order), and the longer write-ups behind several
 items are under [Reference](#reference). Updated 2026-12-09.
 
@@ -201,10 +200,10 @@ dimmed dialogs. Left for later:
   decided.
 - **Previews that match the export for the filters in Mono and Stereo**:
   done in 0.5.0 for Bass and Treble, the four pass filters and the EQ
-  (`SPEC.md` section 10, parts 5 and 5b).
+  (`docs/archive/build-plans.md`, parts 5 and 5b).
 - **Original effects** (Phil, 2026-12-02: "I think you could create
   something really unique"). All eight ideas were built; five shipped in
-  0.5.0 (`SPEC.md` section 10, "0.5.1"). Phase Crush (phases rounded to a
+  0.5.0 (`docs/archive/build-plans.md`, "0.5.1"). Phase Crush (phases rounded to a
   few angles) and Keep the Loudest were dropped as not outstanding; Row
   resonance became Plucked String at `size=1rows`. More ideas can join
   here.
@@ -343,7 +342,7 @@ code (Phil, 2026-11-27). Built 2026-11-29:
 ### 16-bit pictures
 
 **Shipped in 0.6.0** (2026-12-04, D-97). Kept for the background; the
-release itself is in `CHANGELOG.md` and `SPEC.md` section 10.
+release itself is in `CHANGELOG.md` and `docs/archive/build-plans.md`.
 
 **What it is.** Today every picture is 8 bits per color channel (256
 levels) inside the tool. 16-bit TIFFs and PNGs already open, but they are

@@ -449,7 +449,7 @@ Layout:
 
 The website ([glitchrx.app](https://glitchrx.app)) is built from `site/`; see `site/README.md`.
 
-`SPEC.md` describes how everything behaves and why, with every design decision dated; `VOCAB.md` defines the terms. Plans and ideas are in `docs/roadmap.md`.
+`SPEC.md` describes how everything behaves (its history, the decision log and build plans, is in `docs/archive/`); `VOCAB.md` defines the terms. Plans and ideas are in `docs/roadmap.md`.
 
 ## License
 
