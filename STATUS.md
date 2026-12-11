@@ -36,12 +36,11 @@ Updated 2026-12-10.
   Pictures card (SPEC 8.3); Sounds (SPEC 8.4): a Sounds card in the
   Canvas card, the vocoder's Picture | Sound switch, Reach and Start;
   pixel layout (SPEC 5.1: normal, BMP with 8-bit and padding, planar,
-  setlist-wide with a per-jam override); BMP files in and out. Waiting
-  on Phil's review on the 7878 dev server, and three calls: whether to
-  offer the unsorted 8-bit palette too (sheet sent), the Canvas card's
-  four buttons on a narrow phone (they wrap for now), and the export
-  dialog's seven formats (two rows of four for now). Next: groups of
-  jams. Later, maybe: keep sounds as FLAC to halve project size.
+  setlist-wide with a per-jam override, as tabs in the Toolbox too);
+  BMP files in and out; Shake beside a jam's More info. Waiting on
+  Phil: the options round for groups of jams and smushing (shared with
+  photoRx, in its repo: `docs/options/2026-12-11-groups-and-smush.html`),
+  and whether to offer the unsorted 8-bit palette too (sheet sent).
   For the CHANGELOG's "For code using glitchrx-core": `Recipe` gained
   `pictures`, `loaded`, `sounds`, `loaded_sounds` and `layout`;
   `Project` gained `pictures`, `sounds`, `with_sounds` and
