@@ -69,6 +69,7 @@ const ORIGINALS: &[&str] = &[
     "original.raf",
     "original.cr2",
     "original.dng",
+    "original.bmp",
 ];
 
 /// Size caps for reading.
@@ -298,7 +299,9 @@ impl Project {
                 .ok_or_else(|| bad(format!("`{id}` is not a sound's fingerprint")))?;
             sounds.push((format!("sounds/{hex}.wav"), bytes));
         }
-        let version = if !pictures.is_empty() || !sounds.is_empty() {
+        // A BMP original (0.10.0) is version 3 too: an older glitchRx then
+        // says the project is newer instead of naming an odd entry.
+        let version = if !pictures.is_empty() || !sounds.is_empty() || format == Format::Bmp {
             3
         } else if format.is_raw() {
             2
@@ -563,7 +566,7 @@ mod tests {
 
     #[test]
     fn round_trip_for_each_format() {
-        for f in [Format::Jpeg, Format::Png, Format::Tiff] {
+        for f in [Format::Jpeg, Format::Png, Format::Tiff, Format::Bmp] {
             let original = photo(f);
             let p =
                 Project::new(recipe(), "IMG_1.x", &original, Some(photo(Format::Jpeg))).unwrap();
