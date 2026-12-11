@@ -23,12 +23,10 @@
   import PicturesCard from './PicturesCard.svelte';
   import SoundsCard from './SoundsCard.svelte';
   import MoreInfo from './MoreInfo.svelte';
-  import { LAYOUT_CHOICES, layoutName, parseLayout } from '../lib/layout';
+  import LayoutPicker from './LayoutPicker.svelte';
 
   const encodings = $derived(app.config?.encodings ?? []);
   const current = $derived(encodings.find((e) => e.id === app.recipe.encoding));
-  /** The setlist's pixel layout (0.10.0), in its parts. */
-  const lay = $derived(parseLayout(app.recipe.layout));
   /** Encoding descriptions come from the server in lower case. */
   const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 
@@ -106,43 +104,7 @@
       <!-- Pixel layout (0.10.0): the order the bytes are read in, as
            another file format holds them. BMP has two options of its own. -->
       <span class="sub" id="layout-label">Pixel layout</span>
-      <div class="segmented" role="radiogroup" aria-labelledby="layout-label">
-        {#each LAYOUT_CHOICES as [b, name, title] (b)}
-          <button
-            role="radio"
-            aria-checked={lay.base === b}
-            class:on={lay.base === b}
-            onclick={() => app.setLayout(layoutName({ ...lay, base: b }))}
-            {title}
-          >
-            {name}
-          </button>
-        {/each}
-      </div>
-      {#if lay.base === 'bmp'}
-        <div class="bmp" role="group" aria-label="BMP options">
-          <button
-            class="chip"
-            class:on={lay.palette}
-            aria-pressed={lay.palette}
-            onclick={() => app.setLayout(layoutName({ ...lay, palette: !lay.palette }))}
-            title="8-bit: the picture in 256 colors, one byte a pixel; bending changes which color a pixel points to"
-            aria-label="8-bit palette"
-          >
-            8-bit
-          </button>
-          <button
-            class="chip"
-            class:on={lay.padding}
-            aria-pressed={lay.padding}
-            onclick={() => app.setLayout(layoutName({ ...lay, padding: !lay.padding }))}
-            title="Row padding: each row filled out to a multiple of 4 bytes, as BMP files have it; the colors drift from row to row"
-            aria-label="Row padding"
-          >
-            Padding
-          </button>
-        </div>
-      {/if}
+      <LayoutPicker value={app.recipe.layout ?? 'normal'} label="layout-label" onchange={(l) => app.setLayout(l ?? 'normal')} />
       {#if current}
         <MoreInfo>
           {cap(current.describe)}. {ORIGIN[current.id] ?? ''} The encoding decides which bytes make one audio sample and
@@ -334,31 +296,6 @@
     margin: 2px 2px -4px;
     font-size: 0.75rem;
     color: var(--fg-dim);
-  }
-
-  /* BMP's two options: pills that light up when on. */
-  .bmp {
-    display: flex;
-    gap: 6px;
-  }
-
-  .chip {
-    flex: 1;
-    min-width: 0;
-    min-height: 32px;
-    padding: 4px 8px;
-    border-radius: 999px;
-    font-size: 0.82rem;
-    font-weight: 400;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .chip.on,
-  .chip.on:hover:not(:disabled) {
-    background: var(--accent-soft);
-    color: var(--accent);
   }
 
   .para {

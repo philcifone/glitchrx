@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One step of the recipe: header (icon, name, on/off, shake, re-roll)
+  // One step of the recipe: header (icon, name, on/off)
   // and, when open, its parameters, sample settings, placement (always
   // shown: it is where most of the variety comes from), seed and
   // arrangement buttons.
@@ -10,7 +10,8 @@
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { app, CHANNELS_KEY, ENCODING_KEY, LAYOUT_KEY } from '../lib/app.svelte';
-  import { LAYOUTS, layoutLabel } from '../lib/layout';
+  import { layoutLabel } from '../lib/layout';
+  import LayoutPicker from './LayoutPicker.svelte';
   import { iconFor } from '../lib/icons';
   import { hold, tip } from '../lib/hold';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
@@ -95,6 +96,13 @@
 <!-- Text with `backticked` names set as code (the effects' write-ups). -->
 {#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
 
+<!-- Random settings for this jam (placement stays). -->
+{#snippet shake()}
+  <button class="plain shake" onclick={() => app.shake(step.uid)} title="Random settings for this jam (placement stays)" aria-label="Shake settings">
+    <Shuffle size={16} strokeWidth={1.75} /> Shake
+  </button>
+{/snippet}
+
 <article class:off={!step.enabled}>
   <!-- Held (not on the switch): Edit mode for the whole list. -->
   <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
@@ -127,14 +135,6 @@
     <div class="body">
       {#if info}
         <section class="group">
-          <!-- Inside the card, not on its header, where it was easy to bump.
-               No "Settings" heading (Phil, 2026-12-05, in photoRx: "it's
-               obvious what these are"); Shake sits alone at the right. -->
-          {#if own.length && shakes(info) && !drawn}<div class="shake-row">
-            <button class="plain" onclick={() => app.shake(step.uid)} title="Random settings for this jam (placement stays)" aria-label="Shake settings">
-              <Shuffle size={16} strokeWidth={1.75} /> Shake
-            </button>
-          </div>{/if}
           {#if input}<SecondInput uid={step.uid} />{/if}
           {#each fields as spec (spec.name)}
             <ParamField uid={step.uid} {spec} value={step.params[spec.name]} bare={!!input && (spec.kind === 'picture' || spec.kind === 'sound')} />
@@ -144,7 +144,9 @@
           {/if}
           <!-- What the effect does and how its settings play (2026-11-27):
                the same write-up as docs/effects.md, folded away. -->
-          <MoreInfo>
+          <!-- Shake shares More info's line, at the right, under the
+               settings it changes (Phil, 2026-12-11). -->
+          <MoreInfo aside={own.length && shakes(info) && !drawn ? shake : undefined}>
             {@render coded(`${info.summary} ${info.details}`)}
             <!-- The picked mode's own note, on its own line (Phil, 2026-11-27). -->
             {#each picked as n (n.param)}<span class="picked">{@render coded(`\`${n.value}\`: ${n.text}`)}</span>{/each}
@@ -185,15 +187,11 @@
               {/each}
             </select>
           </label>
-          <label>
-            <span>Pixel layout</span>
-            <select value={stepLayout} onchange={(e) => app.setStepLayout(step.uid, e.currentTarget.value || null)}>
-              <option value="">Setlist ({layoutLabel(app.recipe.layout)})</option>
-              {#each LAYOUTS as l (l)}
-                <option value={l}>{layoutLabel(l)}</option>
-              {/each}
-            </select>
-          </label>
+          <!-- Tabs, as in the Encoding card, with Setlist first. -->
+          <div class="layout">
+            <span id="layout-{step.uid}">Pixel layout</span>
+            <LayoutPicker value={stepLayout || null} inherit={app.recipe.layout ?? 'normal'} label="layout-{step.uid}" onchange={(l) => app.setStepLayout(step.uid, l)} />
+          </div>
         </div>
         {:else if usesSamples(info)}
         <!-- Invert in a color mode (D-84): say why the pickers went away. -->
@@ -279,14 +277,7 @@
     font-size: 0.9em;
   }
 
-  .shake-row {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    margin: -4px 0 2px;
-  }
-
-  .shake-row .plain {
+  .shake {
     gap: 6px;
     font-size: 0.9rem;
     min-height: 34px;
@@ -427,6 +418,14 @@
   .sample label {
     flex: 1 1 120px;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  /* The pixel layout takes a line of its own under the two pickers. */
+  .layout {
+    flex: 1 1 100%;
     display: flex;
     flex-direction: column;
     gap: 5px;
