@@ -39,13 +39,11 @@ Updated 2026-12-10.
   setlist-wide with a per-jam override, as tabs in the Toolbox too);
   BMP files in and out; Shake beside a jam's More info; groups of jams
   (SPEC 8.5: Edit mode's Group, a panel with a name, switch and
-  opacity) and Edit mode's count up top; smush (SPEC 8.6: Edit mode's
+  opacity, and a mask, on a green panel) and Edit mode's count up top; smush (SPEC 8.6: Edit mode's
   Smush menu, the Keep the jams sheet, the smushed card, `smushed.png`
-  in projects, and the smush line in the card view). Next: the
-  group's mask (plan in
-  `docs/roadmap.md`). Waiting on Phil: the group Toolbox's layout
-  (options page `2026-12-11-group-toolbox.html` in photoRx's
-  `docs/options`); whether to offer the unsorted 8-bit palette too
+  in projects, and the smush line in the card view). Next: per
+  `docs/roadmap.md`. Waiting on Phil: whether to offer the unsorted
+  8-bit palette too
   (sheet sent); photoRx's word for smush.
   For the CHANGELOG's "For code using glitchrx-core": `Recipe` gained
   `pictures`, `loaded`, `sounds`, `loaded_sounds` and `layout`;

@@ -233,8 +233,17 @@ export async function maskView(
   maxW: number,
   maxH: number,
   tint: [number, number, number],
+  /** A group's mask instead (0.10.0): its number in the setlist, from 1. */
+  group?: number,
 ): Promise<Blob> {
-  const res = await postJson(`/api/docs/${docId}/mask`, { recipe, step, max_w: maxW, max_h: maxH, tint });
+  const res = await postJson(`/api/docs/${docId}/mask`, {
+    recipe,
+    step,
+    ...(group ? { group } : {}),
+    max_w: maxW,
+    max_h: maxH,
+    tint,
+  });
   if (!res.ok) await fail(res);
   return res.blob();
 }

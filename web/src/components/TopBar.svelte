@@ -63,7 +63,10 @@
     <div class="middle editing">
       <div class="mode" role="status">
         <span class="kind">{pull ? 'Pull' : 'Mask'}</span>
-        <span class="what">Jam {drawing.n}: {app.stepName(drawing.step)}{drawing.step.enabled ? '' : ' (off)'}</span>
+        <span class="what">
+          {#if app.maskTarget}{app.maskTarget.title}{app.maskTarget.off ? ' (off)' : ''}
+          {:else if app.pullTarget}Jam {app.pullTarget.n}: {app.stepName(app.pullTarget.step)}{app.pullTarget.step.enabled ? '' : ' (off)'}{/if}
+        </span>
       </div>
       <div class="tools">
         <!-- Holding the photo paints here, so comparing has its own button. -->

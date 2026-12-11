@@ -3,7 +3,9 @@
   // as a preset group's are, under a header with its name, a fold, and one
   // switch that leaves all of its jams out of the render (each keeps its
   // own switch underneath). Its Toolbox holds how the group blends as one
-  // over the picture it gets: opacity for now (a mask is the next slice).
+  // over the picture it gets: opacity and a mask, the same Blend section a
+  // jam's Toolbox has. The panel and its Toolbox are tinted green, so the
+  // group's Toolbox is not read as the last jam's (Phil, 2026-12-11, A2).
   // Ungroup keeps the jams and drops the group.
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -12,6 +14,8 @@
   import type { JamGroup, StepState } from '../lib/types';
   import StepCard from './StepCard.svelte';
   import Toolbox from './Toolbox.svelte';
+  import BlendSection from './BlendSection.svelte';
+  import MaskToggle from './MaskToggle.svelte';
 
   let { group, steps }: { group: JamGroup; steps: { step: StepState; i: number }[] } = $props();
 
@@ -27,6 +31,10 @@
       <span class="serif label">{named[0]}{#if named[1]}<span class="num">{named[1]}</span>{/if}</span>
       <span class="count">{steps.length} jams</span>
     </button>
+    <!-- The badge is the group mask's switch, as on a jam's header. -->
+    {#if group.mask}
+      <MaskToggle off={!!group.mask.off} what="this group's mask" onclick={() => app.toggleMaskOff(group.id)} />
+    {/if}
     {#if opacity < 1}<span class="enc">{Math.round(opacity * 100)}%</span>{/if}
     <span class="grow"></span>
     <label class="toggle" title={group.off ? 'Turn this group on' : 'Turn this group off'}>
@@ -41,26 +49,8 @@
       {/each}
     </ol>
     <div class="tools">
-      <Toolbox uid={group.id} set={opacity < 1} held={false}>
-        <section class="blend" aria-label="Group blend">
-          <h3 class="section-label">Blend</h3>
-          <div class="row">
-            <span class="lbl">Opacity</span>
-            <input
-              type="range"
-              min="0"
-              max="100"
-              step="1"
-              value={Math.round(opacity * 100)}
-              style:--pct="{opacity * 100}%"
-              oninput={(e) => app.setGroupOpacity(group.id, Number(e.currentTarget.value) / 100, false)}
-              onchange={() => app.commit()}
-              aria-label="Group opacity"
-            />
-            <span class="val">{Math.round(opacity * 100)}%</span>
-          </div>
-          <p class="dim note">How much of what the group's jams do shows over the picture going into it.</p>
-        </section>
+      <Toolbox uid={group.id} set={opacity < 1 || !!group.mask} held={app.masking === group.id} tag="group">
+        <BlendSection {group} />
       </Toolbox>
       <div class="gfoot">
         <span class="grow"></span>
@@ -71,9 +61,11 @@
 </li>
 
 <style>
-  /* As a preset group's panel (StepStack). */
+  /* As a preset group's panel (StepStack), tinted green: the group is
+     one thing, and its Toolbox below says so in the same color. */
   .panel {
-    background: var(--fill);
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent);
     border-radius: calc(var(--radius-lg) + 4px);
     padding: 4px 6px 2px;
     transition: opacity 0.2s;
@@ -93,7 +85,7 @@
 
   .panel:has(.inner) .ghead {
     margin-bottom: 8px;
-    border-bottom: var(--hairline);
+    border-bottom: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
   }
 
   .name {
@@ -168,55 +160,23 @@
     gap: 12px;
   }
 
-  /* The group's own Toolbox and foot, on a card below its jams. */
+  /* The group's own Toolbox and foot, on a card below its jams: deeper
+     green, with a green edge and heading, where a jam's Toolbox is grey. */
   .tools {
     margin-top: 8px;
     padding: 0 12px;
-    background: var(--card);
+    background: color-mix(in srgb, var(--accent) 13%, var(--card));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent);
     border-radius: var(--radius-lg);
+    --hairline: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
   }
 
   .tools :global(.toolbox) {
     border-top: none;
   }
 
-  .blend {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    border-top: var(--hairline);
-    padding: 12px 0;
-  }
-
-  .row {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-  }
-
-  .lbl {
-    flex: none;
-    font-size: 0.9rem;
-    font-weight: 500;
-  }
-
-  .row input {
-    flex: 1;
-    min-width: 0;
-  }
-
-  .val {
-    flex: none;
-    min-width: 3em;
-    text-align: right;
-    font-size: 0.85rem;
-    color: var(--fg-dim);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .note {
-    margin: 0;
-    font-size: 0.78rem;
+  .tools :global(.toolbox .head) {
+    color: var(--accent);
   }
 
   .gfoot {

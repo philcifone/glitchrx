@@ -83,8 +83,8 @@ In this order (Phil, 2026-12-09):
   Phil picked layout A with the smush line).
   - **Groups** (built, SPEC 8.5): Edit mode's Group gathers the
     selected jams; one level; a name, one switch, opacity. Preset groups
-    stay as they are. Next slice: the group's mask (the format has it;
-    the mask editor works on jams only so far).
+    stay as they are. The group's mask and the green panel (A2, from
+    the group Toolbox options page) are built too.
   - **Smush** (built, SPEC 8.6, with the smush line): the jams above a point become one picture, and
     only the jams below re-render. A smush always takes everything above
     it, so it is "smush through here". Edit mode's bar gets Smush with a

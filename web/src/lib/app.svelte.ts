@@ -1086,7 +1086,7 @@ export class App {
     // Undoing past "Add mask" ends editing; undoing an added component
     // moves the selection to the one before it.
     if (this.masking) {
-      const n = this.step(this.masking)?.mask?.op?.length;
+      const n = this.maskHolder(this.masking)?.mask?.op?.length;
       if (n === undefined) this.stopMasking();
       else {
         if (this.activeOp !== null && this.activeOp >= n) this.activeOp = n ? n - 1 : null;
@@ -1339,7 +1339,7 @@ export class App {
    * it the active one and start editing.
    */
   addComponent(uid: string, shape: MaskShape): void {
-    const s = this.step(uid);
+    const s = this.maskHolder(uid);
     if (!s) return;
     s.mask ??= emptyMask();
     const ops = s.mask.op ?? [];
@@ -1368,7 +1368,7 @@ export class App {
   /** The component being edited, if any. */
   get activeMaskOp(): MaskOp | null {
     if (this.activeOp === null) return null;
-    return this.maskTarget?.step.mask?.op?.[this.activeOp] ?? null;
+    return this.maskTarget?.mask?.op?.[this.activeOp] ?? null;
   }
 
   /** A newly active path with too few points to enclose anything carries on being drawn. */
@@ -1429,14 +1429,14 @@ export class App {
 
   /** The components that copy, cut and the sliders act on. */
   private targets(uid: string): number[] {
-    const n = this.step(uid)?.mask?.op?.length ?? 0;
+    const n = this.maskHolder(uid)?.mask?.op?.length ?? 0;
     if (this.masking !== uid) return [];
     return this.selected.filter((i) => i < n);
   }
 
   /** Set opacity or feather on every selected component. */
   setOpsBlend(uid: string, patch: { opacity?: number; feather?: number }, commit = true): void {
-    const ops = this.step(uid)?.mask?.op;
+    const ops = this.maskHolder(uid)?.mask?.op;
     if (!ops) return;
     for (const i of this.targets(uid)) {
       const op = ops[i];
@@ -1455,7 +1455,7 @@ export class App {
 
   /** Copy the selected components (or, when not editing, the whole mask). */
   copyMaskOps(uid: string): void {
-    const ops = this.step(uid)?.mask?.op ?? [];
+    const ops = this.maskHolder(uid)?.mask?.op ?? [];
     const pick = this.masking === uid ? this.targets(uid) : ops.map((_, i) => i);
     this.maskClipboard = $state.snapshot(pick.map((i) => ops[i])) as MaskOp[];
   }
@@ -1470,7 +1470,7 @@ export class App {
 
   /** Paste copied components into a step's mask and select them. */
   pasteMaskOps(uid: string): void {
-    const s = this.step(uid);
+    const s = this.maskHolder(uid);
     if (!s || !this.maskClipboard.length) return;
     s.mask ??= emptyMask();
     // A plain copy: structuredClone cannot copy the reactive proxies.
@@ -1493,7 +1493,7 @@ export class App {
    * mask comes back on with only that component on, as the list showed.
    */
   toggleMaskOff(uid: string, index?: number): void {
-    const m = this.step(uid)?.mask;
+    const m = this.maskHolder(uid)?.mask;
     if (!m) return;
     if (index !== undefined && m.off) {
       if (!m.op?.[index]) return;
@@ -1513,7 +1513,7 @@ export class App {
 
   /** Change mask-wide settings (invert, feather). */
   updateMask(uid: string, patch: Partial<Mask>, commit = true): void {
-    const s = this.step(uid);
+    const s = this.maskHolder(uid);
     if (!s?.mask) return;
     Object.assign(s.mask, patch);
     this.changed(commit);
@@ -1521,7 +1521,7 @@ export class App {
 
   /** Add a stroke to a brush component. */
   addStroke(uid: string, index: number, stroke: Stroke): void {
-    const op = this.step(uid)?.mask?.op?.[index];
+    const op = this.maskHolder(uid)?.mask?.op?.[index];
     if (op?.shape !== 'brush') return;
     op.stroke.push(stroke);
     this.changed();
@@ -1529,14 +1529,14 @@ export class App {
 
   /** Change one component's values (a radial's ends, a brightness range). */
   updateMaskOp(uid: string, index: number, patch: Partial<MaskOp>, commit = true): void {
-    const ops = this.step(uid)?.mask?.op;
+    const ops = this.maskHolder(uid)?.mask?.op;
     if (!ops?.[index]) return;
     Object.assign(ops[index], patch);
     this.changed(commit);
   }
 
   setMaskOpMode(uid: string, index: number, mode: MaskMode): void {
-    const m = this.step(uid)?.mask;
+    const m = this.maskHolder(uid)?.mask;
     if (!m?.op?.[index]) return;
     const { ops, order } = withMode(m.op, index, mode);
     m.op = ops;
@@ -1552,7 +1552,7 @@ export class App {
    * empty mask would hide the step everywhere), which ends editing.
    */
   removeMaskOps(uid: string, indices: number[]): void {
-    const s = this.step(uid);
+    const s = this.maskHolder(uid);
     const m = s?.mask;
     if (!s || !m?.op) return;
     m.op = m.op.filter((_, i) => !indices.includes(i));
@@ -1571,10 +1571,34 @@ export class App {
     this.changed();
   }
 
-  /** The step being edited and its number in the stack (from 1). */
-  get maskTarget(): { n: number; step: StepState } | null {
+  /**
+   * What holds the mask `uid` names: a jam, or one of the user's groups
+   * (0.10.0), whose mask blends the group's result as a jam's does its own.
+   */
+  maskHolder(uid: string | null): { mask?: Mask } | undefined {
+    return uid ? (this.step(uid) ?? this.jamGroup(uid)) : undefined;
+  }
+
+  /**
+   * The mask being edited: its holder, a jam (with its number in the
+   * stack, from 1) or a group, and how the top bar names it.
+   */
+  get maskTarget(): {
+    n: number;
+    mask?: Mask;
+    step?: StepState;
+    group?: JamGroup;
+    title: string;
+    off: boolean;
+  } | null {
     const i = this.recipe.steps.findIndex((s) => s.uid === this.masking);
-    return i < 0 ? null : { n: i + 1, step: this.recipe.steps[i] };
+    if (i >= 0) {
+      const step = this.recipe.steps[i];
+      return { n: i + 1, mask: step.mask, step, title: `Jam ${i + 1}: ${this.stepName(step)}`, off: !step.enabled };
+    }
+    const group = this.masking ? this.jamGroup(this.masking) : undefined;
+    if (!group || !this.recipe.steps.some((s) => s.group === group.id)) return null;
+    return { n: 0, mask: group.mask, group, title: `Group: ${group.name}`, off: !!group.off };
   }
 
   /**
@@ -1582,7 +1606,7 @@ export class App {
    * (by default the last one, usually the newest).
    */
   startMasking(uid: string, index?: number): void {
-    const n = this.step(uid)?.mask?.op?.length ?? 0;
+    const n = this.maskHolder(uid)?.mask?.op?.length ?? 0;
     this.pulling = null;
     this.masking = uid;
     this.activeOp = index ?? (n ? n - 1 : null);
@@ -1627,20 +1651,22 @@ export class App {
     const uid = this.masking;
     if (!doc || !uid || !this.tool.show) return;
     const recipe = this.dto();
-    // The step's position among the steps sent (enabled ones only).
-    const index = this.recipe.steps.filter((s) => s.enabled).findIndex((s) => s.uid === uid);
-    if (index < 0) {
+    // The step's position among the steps sent (the ones that run), or
+    // a group's number among the groups sent.
+    const index = this.recipe.steps.filter((s) => this.runs(s)).findIndex((s) => s.uid === uid);
+    const group = index < 0 ? this.wireGroupNumber(uid) : undefined;
+    if (index < 0 && !group) {
       this.setMaskUrl(null);
       return;
     }
     const { w, h } = this.target('fast');
-    const key = JSON.stringify([doc.id, index, w, h, recipe]);
+    const key = JSON.stringify([doc.id, index, group, w, h, recipe]);
     if (key === this.maskKey) return;
     this.maskKey = key;
     const rev = this.revision;
     this.maskQueue.request(async () => {
       try {
-        const blob = await api.maskView(doc.id, recipe, index, w, h, MASK_TINT);
+        const blob = await api.maskView(doc.id, recipe, Math.max(0, index), w, h, MASK_TINT, group);
         if (this.doc?.id !== doc.id || this.masking !== uid) return;
         const url = URL.createObjectURL(blob);
         await preload(url);
@@ -2035,6 +2061,8 @@ export class App {
 
   /** Keep the steps but drop the label (either kind of group). Undoable. */
   ungroup(id: string): void {
+    // The group's mask goes with it.
+    if (this.masking === id) this.stopMasking();
     this.recipe.groups = (this.recipe.groups ?? []).filter((g) => g.id !== id);
     this.changed();
   }
@@ -2123,6 +2151,21 @@ export class App {
   smushing = $state(false);
   private rebuilding = false;
 
+  /**
+   * A group's number as sent (from 1), as wireGroups numbers them: in
+   * order of their first jam that runs, kept smushed jams first. None for
+   * a group that does not run.
+   */
+  private wireGroupNumber(id: string): number | undefined {
+    const seen: string[] = [];
+    for (const s of [...(this.recipe.smush?.jams ?? []), ...this.recipe.steps]) {
+      if (!s.group || !this.runs(s) || !this.jamGroup(s.group) || seen.includes(s.group)) continue;
+      seen.push(s.group);
+    }
+    const i = seen.indexOf(id);
+    return i < 0 ? undefined : i + 1;
+  }
+
   /** A jam that runs: on, and not in a group switched off. */
   private runs(s: StepState): boolean {
     return s.enabled && !(s.group && this.jamGroup(s.group)?.off);
@@ -2197,7 +2240,7 @@ export class App {
     try {
       const made = await api.smush(this.doc.id, this.dto(), running);
       const old = this.recipe.smush;
-      if (this.masking && top.some((s) => s.uid === this.masking)) this.stopMasking();
+      if (this.masking && top.some((s) => s.uid === this.masking || s.group === this.masking)) this.stopMasking();
       this.recipe.steps = steps.slice(ask.through);
       this.recipe.smush = {
         picture: made.picture,
