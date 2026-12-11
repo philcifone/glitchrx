@@ -10,6 +10,12 @@
   // A jam (or a group, whole) counts as passed once the line is below its
   // middle. While dragging, the list scrolls when the finger nears the
   // bottom or top of the pane.
+  //
+  // On touch the line moves only after a short hold: a swipe that starts
+  // on the handle scrolls the list as any other (the handle lets the
+  // browser pan until the hold), and a tap still opens the menu. Once
+  // held, touchmove's default is prevented, so the page stays put. A
+  // mouse or pen drags at once.
   import FoldVertical from '@lucide/svelte/icons/fold-vertical';
   import UnfoldVertical from '@lucide/svelte/icons/unfold-vertical';
   import GripHorizontal from '@lucide/svelte/icons/grip-horizontal';
@@ -29,7 +35,11 @@
   const kept = $derived(!!app.recipe.smush?.jams.length);
 
   let home = $state<HTMLDivElement>();
-  let drag = $state<{ id: number; y0: number; y: number; moved: boolean } | null>(null);
+  /** `live`: the line follows the finger (at once for a mouse, after the hold on touch). */
+  let drag = $state<{ id: number; y0: number; y: number; moved: boolean; live: boolean } | null>(null);
+  /** How long a finger holds the handle before the line moves. */
+  const HOLD_MS = 250;
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
   /** Blocks the line has passed (down), or -1: past the smushed card (up). */
   let passed = $state(0);
   let menu = $state(false);
@@ -48,19 +58,49 @@
   }
 
   function grab(e: PointerEvent) {
-    if (!app.doc) return;
-    e.preventDefault();
+    if (!app.doc || app.smushing) return;
+    const touch = e.pointerType === 'touch';
+    // A mouse would select text; a finger must be left to scroll.
+    if (!touch) e.preventDefault();
     menu = false;
-    drag = { id: e.pointerId, y0: e.clientY, y: e.clientY, moved: false };
+    drag = { id: e.pointerId, y0: e.clientY, y: e.clientY, moved: false, live: !touch };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', cancel);
+    if (touch) holdTimer = setTimeout(arm, HOLD_MS);
+    else raf = requestAnimationFrame(tick);
+  }
+
+  /** The hold is done: the line follows the finger from here. */
+  function arm() {
+    if (!drag) return;
+    drag.live = true;
+    drag.y0 = drag.y;
     raf = requestAnimationFrame(tick);
+  }
+
+  /**
+   * Once the line is live, the finger moves it, not the page. On the
+   * handle itself from the start and not passive: a browser decides at
+   * touchstart whether a touch's moves can be cancelled, so a listener
+   * added later would come too late.
+   */
+  function holdStill(node: HTMLElement) {
+    const stop = (e: TouchEvent) => {
+      if (drag?.live) e.preventDefault();
+    };
+    node.addEventListener('touchmove', stop, { passive: false });
+    return { destroy: () => node.removeEventListener('touchmove', stop) };
   }
 
   function move(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
     drag.y = e.clientY;
+    if (!drag.live) {
+      // Moving before the hold is a scroll: let it go.
+      if (Math.abs(drag.y - drag.y0) > 8) cancel();
+      return;
+    }
     if (Math.abs(drag.y - drag.y0) > 6) drag.moved = true;
   }
 
@@ -75,10 +115,16 @@
     // The line runs through the middle of its row.
     const top = box.top + box.height / 2;
     if (lastHome) drag.y0 += top - lastHome;
-    if (p) {
+    // Scroll near the pane's edges, once the line has moved: the edge
+    // band is a share of the pane (a phone's sheet is short), and the
+    // speed grows the deeper the finger is in it.
+    if (p && drag.moved) {
       const r = p.getBoundingClientRect();
-      if (drag.y > r.bottom - 56) p.scrollTop += 10;
-      else if (drag.y < r.top + 56) p.scrollTop -= 10;
+      const band = Math.min(56, r.height * 0.12);
+      const down = drag.y - (r.bottom - band);
+      const up = r.top + band - drag.y;
+      if (down > 0) p.scrollTop += Math.ceil((8 * down) / band);
+      else if (up > 0) p.scrollTop -= Math.ceil((8 * up) / band);
     }
     lastHome = top + (home.getBoundingClientRect().top - box.top);
     const line = top + (drag.y - drag.y0);
@@ -107,6 +153,7 @@
   }
 
   function stop() {
+    clearTimeout(holdTimer);
     cancelAnimationFrame(raf);
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', release);
@@ -122,14 +169,26 @@
   function release(e: PointerEvent) {
     if (!drag || e.pointerId !== drag.id) return;
     const was = stop();
+    // A tap opens the menu, but on the click that follows (see toggle):
+    // opened here, a phone's click would land on the menu's backdrop.
     if (!was?.moved) {
-      menu = !menu;
+      // nothing: toggle() does it
     } else if (passed === -1) {
       app.unsmush();
     } else if (passed > 0) {
       void app.smush(ends[passed - 1]);
     }
+    if (was?.moved) draggedAt = performance.now();
     passed = 0;
+  }
+
+  /** When a drag last ended: the click a drag may end with is not a tap. */
+  let draggedAt = 0;
+
+  /** A tap or a click (or Enter) on the handle: the menu. */
+  function toggle() {
+    if (performance.now() - draggedAt < 400) return;
+    menu = !menu;
   }
 
   function cancel() {
@@ -166,12 +225,14 @@
 
 {#if app.doc && (app.recipe.steps.length || app.recipe.smush)}
   <div class="home" bind:this={home}>
-    <div class="line" class:dragging={drag?.moved} style:transform="translateY({offset}px)">
+    <div class="line" class:dragging={drag?.moved} class:armed={drag?.live && !drag.moved} style:transform="translateY({offset}px)">
       <span class="rule"></span>
       <button
         class="handle"
         class:up={passed === -1}
         onpointerdown={grab}
+        onclick={toggle}
+        use:holdStill
         aria-haspopup="menu"
         aria-expanded={menu}
         title={kept
@@ -259,14 +320,27 @@
     color: var(--accent);
     font-size: 0.78rem;
     font-weight: 500;
-    touch-action: none;
+    /* The browser may pan until the hold arms the line (see holdStill). */
+    touch-action: pan-y;
     cursor: grab;
     -webkit-user-select: none;
     user-select: none;
+    /* No iOS callout on the hold. */
+    -webkit-touch-callout: none;
   }
 
   .handle:hover:not(:disabled) {
     background: var(--accent-soft);
+  }
+
+  /* Held: ready to move. */
+  .armed .handle {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  .armed .rule {
+    background: var(--accent);
   }
 
   .dragging .handle,
