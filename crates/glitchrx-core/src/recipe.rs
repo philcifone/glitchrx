@@ -135,6 +135,7 @@ use serde::{Deserialize, Serialize};
 use crate::codec::Image;
 use crate::effects::{self, Effect, EffectInfo, Window};
 use crate::error::{Error, Result};
+use crate::group::{Group, Span};
 use crate::layout::Layout;
 use crate::mask::{self, Mask};
 use crate::params::{Params, Units, parse_list};
@@ -248,6 +249,10 @@ pub struct Step {
     /// A `pull` step's strokes and pins, in the order made (`[[step.pull]]`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pull: Vec<crate::pull::Mark>,
+    /// The group the jam is in (0.10.0, version 13): its `[[group]]`,
+    /// counted from 1. See [`crate::group`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<usize>,
 }
 
 impl Step {
@@ -262,6 +267,7 @@ impl Step {
             params: parse_list(effect, params)?,
             mask: None,
             pull: Vec::new(),
+            group: None,
         };
         // Validate now, not halfway through a batch.
         step.prepare(Encoding::default(), 1)?;
@@ -755,6 +761,10 @@ pub struct Recipe {
     /// The sounds themselves, decoded, for rendering. Not part of the file.
     #[serde(skip)]
     pub loaded_sounds: crate::sound::Sounds,
+    /// Groups of jams (0.10.0, version 13), `[[group]]`; a jam names its
+    /// own with `group = N`. See [`crate::group`].
+    #[serde(rename = "group", default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
     /// Written `[[jam]]`; `[[step]]` (before 0.4.0) still reads.
     #[serde(rename = "jam", alias = "step", default)]
     pub steps: Vec<Step>,
@@ -850,6 +860,7 @@ impl Default for Recipe {
             loaded: crate::picture::Pictures::default(),
             sounds: BTreeMap::new(),
             loaded_sounds: crate::sound::Sounds::default(),
+            groups: Vec::new(),
             steps: Vec::new(),
         }
     }
@@ -931,7 +942,7 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures and sounds raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures, sounds, pixel layouts and groups raise it.
     pub fn needed_version(&self) -> u32 {
         if !self.pictures.is_empty()
             || !self.layout.is_normal()
@@ -939,6 +950,8 @@ impl Recipe {
             || !self.picture_ids().is_empty()
             || !self.sounds.is_empty()
             || !self.sound_ids().is_empty()
+            || !self.groups.is_empty()
+            || self.steps.iter().any(|s| s.group.is_some())
         {
             13
         } else if self.has_develop() {
@@ -1019,7 +1032,100 @@ impl Recipe {
             }
             check_picture_name(name)?;
         }
+        self.check_groups()?;
         self.prepare_all().map(|_| ())
+    }
+
+    /// Each jam's group must exist, and a group's jams must be next to each
+    /// other. A group with no jams is allowed (it does nothing).
+    fn check_groups(&self) -> Result<()> {
+        for g in &self.groups {
+            g.check()?;
+            if let Some(n) = &g.name {
+                check_name(n)?;
+            }
+        }
+        let mut done = Vec::new();
+        let mut prev = None;
+        for (i, s) in self.steps.iter().enumerate() {
+            if let Some(g) = s.group {
+                if g == 0 || g > self.groups.len() {
+                    return Err(Error::Recipe(format!(
+                        "jam {}: there is no group {g} (the setlist has {})",
+                        i + 1,
+                        self.groups.len()
+                    )));
+                }
+                if prev != Some(g) && done.contains(&g) {
+                    return Err(Error::Recipe(format!(
+                        "jam {}: group {g}'s jams must be next to each other",
+                        i + 1
+                    )));
+                }
+            }
+            if let Some(p) = prev
+                && prev != s.group
+            {
+                done.push(p);
+            }
+            prev = s.group;
+        }
+        Ok(())
+    }
+
+    /// The groups that blend, as runs of jams (see [`crate::group`]), their
+    /// masks moved onto the canvas cut from a photo of `photo` pixels as
+    /// jams' masks are.
+    pub fn spans_for(&self, photo: (usize, usize)) -> Vec<Span> {
+        self.spans_with(self.mask_frame(photo))
+    }
+
+    /// The blending groups, their masks moved by `frame` if any.
+    fn spans_with(&self, frame: Option<crate::mask::Frame>) -> Vec<Span> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < self.steps.len() {
+            let Some(g) = self.steps[i].group else {
+                i += 1;
+                continue;
+            };
+            let end = i + self.steps[i..]
+                .iter()
+                .take_while(|s| s.group == Some(g))
+                .count();
+            if let Some(group) = self.groups.get(g - 1)
+                && group.blends()
+            {
+                out.push(Span {
+                    start: i,
+                    end,
+                    opacity: group.opacity,
+                    mask: group.mask.as_ref().map(|m| match &frame {
+                        Some(f) => m.reframed(f),
+                        None => m.clone(),
+                    }),
+                });
+            }
+            i = end;
+        }
+        out
+    }
+
+    /// The setlist up to (not including) jam `index`: what the picture is
+    /// as it arrives at that jam. A group cut in two loses its mark on the
+    /// jams left, so it does not blend: inside a group, the picture is the
+    /// jams' own until the group's last jam.
+    pub fn upto(&self, index: usize) -> Recipe {
+        let mut steps = self.steps[..index.min(self.steps.len())].to_vec();
+        if let Some(g) = self.steps.get(index).and_then(|s| s.group) {
+            for s in steps.iter_mut().rev().take_while(|s| s.group == Some(g)) {
+                s.group = None;
+            }
+        }
+        Recipe {
+            steps,
+            ..self.clone()
+        }
     }
 
     /// Everything that decides the canvas, for telling when it changes. A
@@ -1272,10 +1378,16 @@ impl Recipe {
     fn run_on<S: Sample>(&self, original: &Raster<S>) -> Result<Raster<S>> {
         let mut canvas = self.canvas(original);
         let units = Units::full(canvas.width, canvas.height);
-        for s in self.prepare_for((original.width, original.height))? {
-            s.apply(&mut canvas.bytes, &units, NEVER)?;
-        }
-        Ok(self.finish(canvas, (original.width, original.height)))
+        let photo = (original.width, original.height);
+        let spans = self.spans_for(photo);
+        run_all(
+            &self.prepare_for(photo)?,
+            &spans,
+            &mut canvas.bytes,
+            &units,
+            NEVER,
+        )?;
+        Ok(self.finish(canvas, photo))
     }
 
     /// Bend a raster at full resolution. The raster is the canvas itself
@@ -1293,11 +1405,28 @@ impl Recipe {
         units: &Units,
         cancel: Cancel<'_>,
     ) -> Result<()> {
-        for s in self.prepare_all()? {
-            s.apply(bytes, units, cancel)?;
-        }
-        Ok(())
+        // The raster is the canvas: masks need no moving.
+        let spans = self.spans_with(None);
+        run_all(&self.prepare_all()?, &spans, bytes, units, cancel)
     }
+}
+
+/// Run every prepared jam on `bytes`, with the blends of the groups among
+/// them (see [`crate::group::Runner`]).
+pub fn run_all<S: Sample>(
+    prepared: &[Prepared],
+    spans: &[Span],
+    bytes: &mut [S],
+    units: &Units,
+    cancel: Cancel<'_>,
+) -> Result<()> {
+    let mut run = crate::group::Runner::new(spans);
+    for (i, s) in prepared.iter().enumerate() {
+        run.before(i, bytes);
+        s.apply(bytes, units, cancel)?;
+        run.after(i, bytes, units, cancel)?;
+    }
+    Ok(())
 }
 
 /// TOML (de)serialization of parameter values.
@@ -1383,6 +1512,101 @@ mod tests {
     /// Pixel layout (0.10.0): saved and read back, version 13; a region
     /// is a share of the stream (in BMP, the bottom of the picture first);
     /// pixel effects ignore it.
+    #[test]
+    fn groups_blend_their_jams_as_one() {
+        let photo = Raster::new(
+            30,
+            20,
+            (0..30 * 20 * 3).map(|i| (i * 7 % 251) as u8).collect(),
+        );
+        let jams = || {
+            vec![
+                Step::new("invert", "mode=negative", 1).unwrap(),
+                Step::new("echo", "", 2).unwrap(),
+                Step::new("echo", "delay=0.1rows", 3).unwrap(),
+                Step::new("invert", "mode=negative", 4).unwrap(),
+            ]
+        };
+        let plain = Recipe {
+            steps: jams(),
+            ..Recipe::default()
+        };
+        // Jams 2 and 3 in a group.
+        let mut r = plain.clone();
+        r.groups.push(Group {
+            name: Some("Wash".into()),
+            ..Group::default()
+        });
+        r.steps[1].group = Some(1);
+        r.steps[2].group = Some(1);
+        let text = r.to_toml();
+        assert!(
+            text.contains("[[group]]") && text.contains("group = 1"),
+            "{text}"
+        );
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+        assert_eq!(r.needed_version(), 13);
+
+        // Whole, a group changes nothing.
+        assert!(r.spans_for((30, 20)).is_empty());
+        assert_eq!(r.render(&photo).unwrap(), plain.render(&photo).unwrap());
+
+        // At opacity 0 its jams vanish: as if only jams 1 and 4 ran.
+        r.groups[0].opacity = 0.0;
+        let outer = Recipe {
+            steps: vec![jams()[0].clone(), jams()[3].clone()],
+            ..Recipe::default()
+        };
+        assert_eq!(r.render(&photo).unwrap(), outer.render(&photo).unwrap());
+
+        // Halfway: between the two, and the same through `apply` (a
+        // raster that is the canvas already).
+        r.groups[0].opacity = 0.5;
+        let half = r.render(&photo).unwrap();
+        assert_ne!(half, plain.render(&photo).unwrap());
+        assert_ne!(half, outer.render(&photo).unwrap());
+        let mut applied = photo.clone();
+        r.apply(&mut applied).unwrap();
+        assert_eq!(applied, half);
+
+        // Up to jam 3 (inside the group): the jams' own picture, no blend.
+        let upto = r.upto(2);
+        assert_eq!(upto.steps.len(), 2);
+        assert!(upto.steps.iter().all(|s| s.group.is_none()));
+        let upto_plain = Recipe {
+            steps: jams()[..2].to_vec(),
+            ..Recipe::default()
+        };
+        assert_eq!(
+            upto.render(&photo).unwrap(),
+            upto_plain.render(&photo).unwrap()
+        );
+        // Up to jam 4 (after it): the group is whole and blends.
+        assert_eq!(r.upto(3).spans_for((30, 20)).len(), 1);
+
+        // A group's jams sit together, and name a group there is.
+        let mut apart = r.clone();
+        apart.steps[2].group = None;
+        apart.steps[3].group = Some(1);
+        assert!(
+            apart
+                .validate()
+                .unwrap_err()
+                .to_string()
+                .contains("next to each other")
+        );
+        let mut none = r.clone();
+        none.steps[1].group = Some(2);
+        assert!(
+            none.validate()
+                .unwrap_err()
+                .to_string()
+                .contains("no group 2")
+        );
+        r.groups[0].opacity = 1.5;
+        assert!(r.validate().is_err());
+    }
+
     #[test]
     fn layouts_are_kept_and_run_in_file_order() {
         let photo = Raster::new(

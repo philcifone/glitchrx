@@ -17,6 +17,7 @@ pub mod error;
 pub mod exif;
 pub mod fft;
 pub mod fill;
+pub mod group;
 pub mod layout;
 pub mod mask;
 pub mod meta;

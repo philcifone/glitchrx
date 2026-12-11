@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use glitchrx_core::codec::Image;
 use glitchrx_core::effects::{self, REGISTRY};
+use glitchrx_core::group::Group;
 use glitchrx_core::layout::Layout;
 use glitchrx_core::mask::Mask;
 use glitchrx_core::params::Kind;
@@ -59,6 +60,10 @@ pub struct RecipeDto {
     /// The setlist's sounds (`Recipe::sounds`): fingerprint to name.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub sounds: BTreeMap<String, String>,
+    /// Groups of jams (`Recipe::groups`, 0.10.0); a step names its own
+    /// with `group`, counted from 1.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
     #[serde(default)]
     pub steps: Vec<StepDto>,
 }
@@ -92,6 +97,7 @@ impl Default for RecipeDto {
             develop: None,
             pictures: BTreeMap::new(),
             sounds: BTreeMap::new(),
+            groups: Vec::new(),
             steps: Vec::new(),
         }
     }
@@ -122,6 +128,10 @@ pub struct StepDto {
     /// an update): read only, and run after the strokes, as they were then.
     #[serde(default, skip_serializing)]
     pub pin: Vec<glitchrx_core::pull::Pin>,
+    /// The group the jam is in (`Step::group`): its place in `groups`,
+    /// counted from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<usize>,
 }
 
 /// A seed that is written as a JSON string but also accepted as a number.
@@ -180,6 +190,7 @@ impl RecipeDto {
                         .cloned()
                         .chain(s.pin.iter().cloned().map(Into::into))
                         .collect(),
+                    group: s.group,
                 };
                 step.upgrade(); // an older step keeps its picture (D-56)
                 Ok(step)
@@ -212,6 +223,20 @@ impl RecipeDto {
                 .iter()
                 .map(|(id, n)| (id.clone(), source_name(n)))
                 .collect(),
+            groups: self
+                .groups
+                .iter()
+                .map(|g| Group {
+                    // Blank means no name of its own.
+                    name: g
+                        .name
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|n| !n.is_empty())
+                        .map(str::to_string),
+                    ..g.clone()
+                })
+                .collect(),
             steps,
             ..Recipe::default()
         };
@@ -233,6 +258,7 @@ impl RecipeDto {
             develop: r.develop,
             pictures: r.pictures.clone(),
             sounds: r.sounds.clone(),
+            groups: r.groups.clone(),
             steps: r
                 .steps
                 .iter()
@@ -245,6 +271,7 @@ impl RecipeDto {
                     mask: s.mask.clone(),
                     pull: s.pull.clone(),
                     pin: Vec::new(),
+                    group: s.group,
                 })
                 .collect(),
         }
@@ -478,6 +505,7 @@ mod tests {
                 mask: None,
                 pull: Vec::new(),
                 pin: Vec::new(),
+                group: None,
             }],
             ..RecipeDto::default()
         };

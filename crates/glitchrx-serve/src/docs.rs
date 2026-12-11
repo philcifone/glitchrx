@@ -34,6 +34,7 @@ use std::time::Instant;
 use glitchrx_core::codec::{self, Image};
 use glitchrx_core::recipe::{Cancel, Crop};
 
+use glitchrx_core::group::{self, Span};
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Depth, Picture, Raster16, fit_size};
 use glitchrx_core::raw::{self, Develop};
@@ -195,6 +196,26 @@ fn apply(p: &Prepared, pic: &mut Picture, units: &Units, cancel: Cancel<'_>) -> 
     match pic {
         Picture::Eight(r) => p.apply(&mut r.bytes, units, cancel),
         Picture::Sixteen(r) => p.apply(&mut r.bytes, units, cancel),
+    }
+}
+
+/// A group's blend (see `glitchrx_core::group`): the picture out of its
+/// last jam over the one going into its first, at their depth.
+fn blend(
+    s: &Span,
+    before: &Picture,
+    pic: &mut Picture,
+    units: &Units,
+    cancel: Cancel<'_>,
+) -> Result<()> {
+    match (before, pic) {
+        (Picture::Eight(b), Picture::Eight(r)) => {
+            s.composite(&b.bytes, &mut r.bytes, units, cancel)
+        }
+        (Picture::Sixteen(b), Picture::Sixteen(r)) => {
+            s.composite(&b.bytes, &mut r.bytes, units, cancel)
+        }
+        _ => unreachable!("a run keeps one depth"),
     }
 }
 
@@ -524,7 +545,8 @@ impl Doc {
             });
         }
         let base = cache.base.as_mut().expect("base was just set");
-        let keys = step_keys(recipe, &prepared);
+        let spans = recipe.spans_for(self.photo_size());
+        let keys = step_keys(recipe, &prepared, &spans);
 
         // Longest prefix of steps that is already cached.
         let keep = base
@@ -540,16 +562,29 @@ impl Doc {
             base.steps.truncate(keep);
         }
 
-        let mut pic = match keep {
+        // The picture after the first `n` jams, from the cache.
+        let after = |n: usize| match n {
             0 => base.raster.clone(),
             n => base.steps[n - 1].1.clone(),
         };
+        let mut pic = after(keep);
+        // Starting inside a group that blends: the picture going into it,
+        // also from the cache (every jam before `keep` is cached).
+        let mut held = group::inside(&spans, keep).map(|s| after(s.start));
         let units = Self::units(canvas.size(), size.0, size.1);
         let max_cached = (STEP_CACHE_BYTES / byte_len(&pic).max(1)).max(1);
         let mut timings = Timings::new("preview", size, keep);
-        for (key, p) in keys.into_iter().zip(&prepared).skip(keep) {
+        for (i, (key, p)) in keys.into_iter().zip(&prepared).enumerate().skip(keep) {
             let t = Instant::now();
+            if group::starting(&spans, i).is_some() {
+                held = Some(pic.clone());
+            }
             apply(p, &mut pic, &units, cancel)?;
+            if let Some(s) = group::ending(&spans, i)
+                && let Some(before) = held.take()
+            {
+                blend(s, &before, &mut pic, &units, cancel)?;
+            }
             timings.jam(p, t);
             if base.steps.len() < max_cached {
                 base.steps.push((key, pic.clone()));
@@ -607,10 +642,7 @@ impl Doc {
             glitchrx_core::Error::Recipe(format!("there is no jam {}", index + 1))
         })?;
         recipe.validate()?;
-        let before = Recipe {
-            steps: recipe.steps[..index].to_vec(),
-            ..recipe.clone()
-        };
+        let before = recipe.upto(index);
         // Over the whole canvas, sized as the preview it lies on.
         let (bw, bh) = self.whole_box(recipe, max_w, max_h);
         let input = self.preview(&before, bw, bh, cancel)?;
@@ -652,10 +684,7 @@ impl Doc {
                 index + 1
             )));
         }
-        let before = Recipe {
-            steps: recipe.steps[..index].to_vec(),
-            ..recipe.clone()
-        };
+        let before = recipe.upto(index);
         let input = self.preview(&before, max_w, max_h, cancel)?;
         let mut h: [Vec<u32>; 4] = std::array::from_fn(|_| vec![0; 256]);
         for p in input.bytes.chunks_exact(3) {
@@ -688,7 +717,8 @@ impl Doc {
     ) -> Result<Arc<Picture>> {
         let prepared = recipe.prepare_for(self.photo_size())?;
         let canvas = self.canvas(recipe);
-        let keys = step_keys(recipe, &prepared);
+        let spans = recipe.spans_for(self.photo_size());
+        let keys = step_keys(recipe, &prepared, &spans);
         let (start, mut pic, edit) = {
             let mut full = self.lock_full();
             if let Some((done, picture)) = &full.done
@@ -707,12 +737,18 @@ impl Doc {
                     .take_while(|(a, b)| a == b)
                     .count()
             };
+            // Inside a group that blends, keep the picture going into the
+            // group instead: its blend needs that one.
+            let edit = group::inside(&spans, edit).map_or(edit, |s| s.start);
             full.last = keys.clone();
             match &full.before {
-                Some((k, b)) if keys.starts_with(k) => (k.len(), b.as_ref().clone(), edit),
+                Some((k, b)) if keys.starts_with(k) && group::inside(&spans, k.len()).is_none() => {
+                    (k.len(), b.as_ref().clone(), edit)
+                }
                 _ => (0, canvas.view().to_picture(), edit),
             }
         };
+        let mut held = None;
         let (w, h) = canvas.size();
         let units = Self::units((w, h), w, h);
         progress(start, prepared.len());
@@ -725,7 +761,15 @@ impl Doc {
                 self.lock_full().before = Some((keys[..i].to_vec(), Arc::new(pic.clone())));
             }
             let t = Instant::now();
+            if group::starting(&spans, i).is_some() {
+                held = Some(pic.clone());
+            }
             apply(p, &mut pic, &units, cancel)?;
+            if let Some(s) = group::ending(&spans, i)
+                && let Some(before) = held.take()
+            {
+                blend(s, &before, &mut pic, &units, cancel)?;
+            }
             timings.jam(p, t);
             progress(i + 1, prepared.len());
         }
@@ -798,13 +842,24 @@ impl Timings {
 
 /// Each step of `recipe` with the sample format it runs with: what decides
 /// the bytes it gives, and so what the caches compare.
-fn step_keys(recipe: &Recipe, prepared: &[Prepared]) -> Vec<StepKey> {
+fn step_keys(recipe: &Recipe, prepared: &[Prepared], spans: &[Span]) -> Vec<StepKey> {
     recipe
         .steps
         .iter()
         .zip(prepared)
-        .map(|(s, p)| {
+        .enumerate()
+        .map(|(i, (s, p))| {
             let mut s = s.clone();
+            // Being in a group changes nothing by itself (and the group's
+            // number moves as others come and go)...
+            s.group = None;
+            // ...but a group's blend changes the picture after its last
+            // jam (0.10.0).
+            if let Some(g) = group::ending(spans, i) {
+                let mask = serde_json::to_string(&g.mask).unwrap_or_default();
+                s.params
+                    .insert("\u{0}group".into(), format!("{} {mask}", g.opacity));
+            }
             // A jam whose picture is missing gives other bytes than with
             // it: marked so, the cache never mixes the two.
             if let Some((id, _)) = p.effect.picture()
@@ -1027,6 +1082,68 @@ mod tests {
             r.depth = Depth::Eight;
             let full = d.render_full(&r, NEVER).unwrap();
             assert_eq!(*full, Picture::Eight(r.render(&d.image.raster).unwrap()));
+        }
+    }
+
+    /// A group that blends (0.10.0) renders as the core renders it, in
+    /// full and in previews, whichever jam is edited: one inside the group
+    /// makes the caches start inside it, and they must find the picture
+    /// going into the group for its blend.
+    #[test]
+    fn groups_render_as_the_core_does_from_any_cached_jam() {
+        let d = doc("baseline-420.jpg");
+        let with = |seeds: [u64; 4], opacity: f64| {
+            let mut r = recipe(
+                &[
+                    ("echo", "", seeds[0]),
+                    ("shift", "hits=6", seeds[1]),
+                    ("stutter", "hits=3", seeds[2]),
+                    ("echo", "delay=0.2rows", seeds[3]),
+                ],
+                Encoding::U8,
+            );
+            r.groups.push(glitchrx_core::group::Group {
+                opacity,
+                ..Default::default()
+            });
+            r.steps[1].group = Some(1);
+            r.steps[2].group = Some(1);
+            r
+        };
+        let fresh = |r: &Recipe| {
+            let canvas = d.canvas(r);
+            let size = canvas.fit(120, 120);
+            let mut small = canvas.view().resize(size.0, size.1);
+            let units = Doc::units(canvas.size(), size.0, size.1);
+            match &mut small {
+                Picture::Eight(x) => glitchrx_core::recipe::run_all(
+                    &r.prepare_for(d.photo_size()).unwrap(),
+                    &r.spans_for(d.photo_size()),
+                    &mut x.bytes,
+                    &units,
+                    NEVER,
+                )
+                .unwrap(),
+                Picture::Sixteen(_) => unreachable!(),
+            }
+            into_8(small)
+        };
+        // Edit the jam after the group, then inside it (its last jam, its
+        // first), then the group's opacity, then the jam before it.
+        for r in [
+            with([1, 2, 3, 4], 0.5),
+            with([1, 2, 3, 5], 0.5),
+            with([1, 2, 6, 5], 0.5),
+            with([1, 2, 7, 5], 0.5),
+            with([1, 8, 7, 5], 0.5),
+            with([1, 8, 7, 5], 0.25),
+            with([9, 8, 7, 5], 0.25),
+        ] {
+            assert_eq!(
+                *d.render_full(&r, NEVER).unwrap(),
+                Picture::Eight(r.render(&d.image.raster).unwrap())
+            );
+            assert_eq!(d.preview(&r, 120, 120, NEVER).unwrap(), fresh(&r));
         }
     }
 
