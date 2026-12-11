@@ -96,6 +96,13 @@ pub trait Effect: Send + Sync {
         None
     }
 
+    /// The sound this jam uses in place of a picture (0.10.0 prototype):
+    /// its fingerprint, how it covers the canvas, and where it starts, in
+    /// seconds. A sound, when chosen and loaded, wins over the picture.
+    fn sound(&self) -> Option<(&str, crate::sound::Reach, f64)> {
+        None
+    }
+
     /// Process one window with the jam's picture: `picture` holds the
     /// picture's bytes, fitted to the canvas, at the same places as
     /// `w.bytes`. Called instead of [`Effect::run`] when the effect names a

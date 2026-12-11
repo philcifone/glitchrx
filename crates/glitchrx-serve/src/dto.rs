@@ -342,6 +342,7 @@ pub fn effects() -> Vec<EffectDto> {
                             Kind::Curve => ("curve", None, None, None),
                             Kind::EqCurve => ("eq-curve", None, None, None),
                             Kind::Picture => ("picture", None, None, None),
+                            Kind::Sound => ("sound", None, None, None),
                         };
                         ParamDto {
                             name: p.name,
@@ -354,11 +355,23 @@ pub fn effects() -> Vec<EffectDto> {
                             placement: i >= own,
                         }
                     })
+                    // The sound prototype's settings stay on the command
+                    // line until the app has a place to choose sounds.
+                    .filter(|p| !CLI_ONLY.contains(&(e.id, p.name)))
                     .collect(),
             }
         })
         .collect()
 }
+
+/// Parameters the app does not show (effect, parameter): the vocoder's
+/// sound (0.10.0, a command-line prototype). Their defaults leave the
+/// effect as the app knows it.
+const CLI_ONLY: &[(&str, &str)] = &[
+    ("vocoder", "sound"),
+    ("vocoder", "reach"),
+    ("vocoder", "start"),
+];
 
 /// A sample encoding, for the encoding pickers.
 #[derive(Debug, Serialize)]

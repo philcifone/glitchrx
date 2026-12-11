@@ -28,6 +28,7 @@ pub mod raw;
 pub mod recipe;
 pub mod rng;
 pub mod samples;
+pub mod sound;
 pub mod turbo;
 pub mod webp;
 

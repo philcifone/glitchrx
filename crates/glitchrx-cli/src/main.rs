@@ -242,6 +242,24 @@ fn picture_files(e: &EffectArg, recipe: &mut Recipe, files: &mut Files) -> Resul
     let info = glitchrx_core::effects::lookup(e.id)?;
     let mut given = glitchrx_core::params::parse_list(e.id, &e.params)?;
     for p in info.params {
+        // A sound (0.10.0 prototype): read and decoded here, kept only for
+        // this render.
+        if matches!(p.kind, glitchrx_core::params::Kind::Sound) {
+            let Some(value) = given.get_mut(p.name) else {
+                continue;
+            };
+            if value.is_empty() || picture::is_id(value) {
+                continue;
+            }
+            let path = PathBuf::from(value.as_str());
+            let bytes = fs::read(&path)
+                .map_err(|err| Fail::Runtime(format!("{}: {err}", path.display())))?;
+            let (id, sound) = glitchrx_core::sound::decode(&bytes)
+                .map_err(|err| Fail::Runtime(format!("{}: {err}", path.display())))?;
+            recipe.sounds.insert(id.clone(), Arc::new(sound));
+            *value = id;
+            continue;
+        }
         if !matches!(p.kind, glitchrx_core::params::Kind::Picture) {
             continue;
         }
@@ -431,6 +449,14 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>, Files)>, job: &Job) ->
     // Never a different picture: a jam whose picture is missing stops it.
     if let Some(m) = recipe.missing_message() {
         return Err(Fail::Runtime(m));
+    }
+    // Sounds are not kept in setlists or projects yet (0.10.0 prototype):
+    // one saved without its sound could never be replayed.
+    if !recipe.sound_ids().is_empty() && (cli.save_recipe.is_some() || cli.project.is_some()) {
+        return Err(Fail::Usage(
+            "a setlist or project cannot keep a sound yet; leave out --save-setlist and --project"
+                .into(),
+        ));
     }
     // A raw develops with the setlist's `[develop]` table, if it has one
     // (D-98); other photos have no use for it, and their setlists drop it.

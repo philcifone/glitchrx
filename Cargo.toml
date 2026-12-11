@@ -45,6 +45,9 @@ tempfile = "3"
 same-file = "1"
 clap = { version = "4", features = ["derive"] }
 blake3 = "1"
+# Sounds (0.10.0 prototype, `sound.rs`): audio files decoded to 16-bit PCM,
+# pure Rust (MPL-2.0). Only the formats people actually have.
+symphonia = { version = "0.5", default-features = false, features = ["mp3", "aac", "isomp4", "flac", "wav", "pcm", "ogg", "vorbis"] }
 proptest = "1"
 insta = { version = "1", features = ["yaml"] }
 # Web GUI (glitchrx serve)

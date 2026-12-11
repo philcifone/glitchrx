@@ -28,6 +28,7 @@ use crate::fft::{Complex, hann, mirror, plan};
 use crate::params::{Kind, ParamSpec};
 use crate::picture::Fit;
 use crate::rng::Rng;
+use crate::sound::Reach;
 
 const FRAMES: &[&str] = &["256", "512", "1024", "2048", "4096"];
 
@@ -83,6 +84,29 @@ pub static INFO: EffectInfo = EffectInfo {
             default: "1024",
             help: "FFT frame length in samples: longer holds longer shapes",
         },
+        // The sound prototype (0.10.0, command line only): a song in the
+        // picture's place.
+        ParamSpec {
+            name: "sound",
+            kind: Kind::Sound,
+            default: "",
+            help: "a sound file (MP3, M4A, FLAC, WAV, Ogg) in place of the picture: `shapes=picture` means the sound's",
+        },
+        ParamSpec {
+            name: "reach",
+            kind: Kind::Choice(&Reach::NAMES),
+            default: "loop",
+            help: "how the sound covers the photo: at its own pace, starting over (loop), or slowed to cover it once (stretch)",
+        },
+        ParamSpec {
+            name: "start",
+            kind: Kind::Float {
+                min: 0.0,
+                max: 3600.0,
+            },
+            default: "0",
+            help: "where in the sound to begin, in seconds",
+        },
     ],
     placement: PlacementDefaults {
         region: "0%:100%",
@@ -103,6 +127,9 @@ pub static INFO: EffectInfo = EffectInfo {
             bands: p.int("bands") as usize,
             fit: Fit::from_name(p.choice("fit")),
             frame: p.choice("frame").parse().unwrap_or(1024),
+            sound: p.sound("sound").map(str::to_string),
+            reach: Reach::from_name(p.choice("reach")),
+            start: p.float("start"),
         }))
     },
 };
@@ -114,6 +141,9 @@ struct Vocoder {
     fit: Fit,
     /// Frame length at full resolution.
     frame: usize,
+    sound: Option<String>,
+    reach: Reach,
+    start: f64,
 }
 
 /// Band edges for `n`-sample frames: bins `edges[j]..edges[j + 1]`, from
@@ -153,6 +183,10 @@ impl Effect for Vocoder {
 
     fn picture(&self) -> Option<(&str, Fit)> {
         self.picture.as_deref().map(|id| (id, self.fit))
+    }
+
+    fn sound(&self) -> Option<(&str, Reach, f64)> {
+        self.sound.as_deref().map(|id| (id, self.reach, self.start))
     }
 
     fn run_with(&self, w: &mut Window<'_>, picture: &[u8], _rng: &mut Rng) -> Result<()> {

@@ -389,6 +389,7 @@ impl Step {
             mask: self.mask.clone().filter(|m| !m.off),
             pull,
             pictures: crate::picture::Pictures::default(),
+            sounds: crate::sound::Sounds::default(),
         })
     }
 }
@@ -409,6 +410,8 @@ pub struct Prepared {
     /// The pictures this step may use (the setlist's, see
     /// [`Recipe::loaded`]); empty for a step prepared on its own.
     pub pictures: crate::picture::Pictures,
+    /// The sounds this step may use (see [`Recipe::sounds`]).
+    pub sounds: crate::sound::Sounds,
 }
 
 impl Prepared {
@@ -558,6 +561,26 @@ impl Prepared {
             .effect
             .picture()
             .and_then(|(id, how)| self.pictures.fitted(id, units.width, units.height, how));
+        // A sound (0.10.0 prototype) in its place, laid along the canvas
+        // in this jam's encoding (see `sound::lay`).
+        let picture = match self.effect.sound() {
+            Some((id, reach, start)) => match self.sounds.get(id) {
+                Some(s) => {
+                    // Seconds to a sample: basic operations only.
+                    let at = (start.max(0.0) * s.rate as f64) as usize;
+                    Some(std::sync::Arc::new(crate::sound::lay(
+                        s,
+                        units,
+                        self.encoding,
+                        self.channels,
+                        reach,
+                        at,
+                    )))
+                }
+                None => picture,
+            },
+            None => picture,
+        };
         let windows = self.placement.windows(units, self.frame(), self.seed);
         for (h, w) in windows.into_iter().enumerate() {
             if cancel() {
@@ -639,6 +662,11 @@ pub struct Recipe {
     /// uploads and projects). Not part of the file.
     #[serde(skip)]
     pub loaded: crate::picture::Pictures,
+    /// Sounds (0.10.0 prototype), decoded, for rendering. Command line
+    /// only for now: not part of the file, and a setlist or project that
+    /// would need one is refused (see [`Recipe::sound_ids`]).
+    #[serde(skip)]
+    pub sounds: crate::sound::Sounds,
     /// Written `[[jam]]`; `[[step]]` (before 0.4.0) still reads.
     #[serde(rename = "jam", alias = "step", default)]
     pub steps: Vec<Step>,
@@ -731,6 +759,7 @@ impl Default for Recipe {
             develop: None,
             pictures: BTreeMap::new(),
             loaded: crate::picture::Pictures::default(),
+            sounds: crate::sound::Sounds::default(),
             steps: Vec::new(),
         }
     }
@@ -1014,6 +1043,7 @@ impl Recipe {
             .map(|s| {
                 let mut p = s.prepare(self.encoding, self.channels)?;
                 p.pictures = self.loaded.clone();
+                p.sounds = self.sounds.clone();
                 Ok(p)
             })
             .collect()
@@ -1043,6 +1073,26 @@ impl Recipe {
     /// The pictures the jams use that are not loaded: a render passes
     /// those jams' pictures through unchanged, so the command line and
     /// exports refuse to render while any is missing.
+    /// The fingerprints of the sounds the jams use (0.10.0 prototype).
+    pub fn sound_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = Vec::new();
+        for s in &self.steps {
+            let Ok(info) = effects::lookup(&s.effect) else {
+                continue;
+            };
+            for p in info.params {
+                if matches!(p.kind, crate::params::Kind::Sound)
+                    && let Some(id) = s.params.get(p.name)
+                    && !id.is_empty()
+                    && !ids.contains(id)
+                {
+                    ids.push(id.clone());
+                }
+            }
+        }
+        ids
+    }
+
     pub fn missing_pictures(&self) -> Vec<String> {
         self.picture_ids()
             .into_iter()
@@ -1052,6 +1102,11 @@ impl Recipe {
 
     /// A message naming the missing pictures, for refusing a render.
     pub fn missing_message(&self) -> Option<String> {
+        if let Some(id) = self.sound_ids().iter().find(|id| !self.sounds.contains(id)) {
+            return Some(format!(
+                "sound missing: {id} (sounds are not kept in setlists yet; give the file)"
+            ));
+        }
         let missing = self.missing_pictures();
         if missing.is_empty() {
             return None;
