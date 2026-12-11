@@ -41,7 +41,8 @@ Updated 2026-12-10.
   (SPEC 8.5: Edit mode's Group, a panel with a name, switch and
   opacity) and Edit mode's count up top; smush (SPEC 8.6: Edit mode's
   Smush menu, the Keep the jams sheet, the smushed card, `smushed.png`
-  in projects). Next: the smush line, then the group's mask (plan in
+  in projects, and the smush line in the card view). Next: the
+  group's mask (plan in
   `docs/roadmap.md`). Waiting on Phil: the group Toolbox's layout
   (options page `2026-12-11-group-toolbox.html` in photoRx's
   `docs/options`); whether to offer the unsorted 8-bit palette too

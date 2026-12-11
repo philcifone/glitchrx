@@ -21,6 +21,7 @@
   import StepCard from './StepCard.svelte';
   import StepEditList from './StepEditList.svelte';
   import SmushedCard from './SmushedCard.svelte';
+  import SmushLine from './SmushLine.svelte';
   import PhotoTools from './PhotoTools.svelte';
   import PicturesCard from './PicturesCard.svelte';
   import SoundsCard from './SoundsCard.svelte';
@@ -172,6 +173,8 @@
   {:else}
 
   {#if app.recipe.smush}<SmushedCard />{/if}
+  <!-- The smush line (0.10.0): drag it down past jams to smush them. -->
+  <SmushLine {list} />
   <ol class="steps" bind:this={list}>
     {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
       {#if b.kind === 'step'}
