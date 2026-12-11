@@ -29,6 +29,7 @@ pub mod recipes;
 pub mod render;
 pub mod serving;
 pub mod settings;
+pub mod sounds;
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};

@@ -11,6 +11,12 @@
 //! the project will carry these samples, not the file, for the same
 //! reason.)
 //!
+//! Where a sound is kept (the server's folder, a project), it is kept as
+//! those samples, a 16-bit mono WAV ([`to_wav`]): reading that back gives
+//! the same samples and so the same fingerprint on any machine. A FLAC of
+//! the same samples would fingerprint the same, so the kept form can
+//! change later without breaking a setlist.
+//!
 //! A sound is laid along the canvas as the photo's own bytes are read
 //! (see [`lay`]): one sample per frame, in the jam's encoding, so an
 //! effect reads the song exactly as it reads the photo. At full size a
@@ -34,9 +40,11 @@ use crate::params::Units;
 use crate::picture::PREFIX;
 use crate::samples::Encoding;
 
-/// The longest sound kept: an hour at 48 kHz, about 350 MB of samples.
-/// Far more than a photo can hold at one sample per frame.
-const MAX_SECONDS: usize = 60 * 60;
+/// The longest sound kept: 20 minutes, about 115 MB of samples at 48 kHz,
+/// within a project's size cap for one entry. Far more than a photo holds
+/// at one sample per frame (a 24 MP photo holds about 27 minutes in mono
+/// u8; most of a song in RGB).
+pub const MAX_SECONDS: usize = 20 * 60;
 
 /// A decoded sound: mono 16-bit samples at their own rate.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -131,6 +139,49 @@ pub fn decode(bytes: &[u8]) -> Result<(String, Sound)> {
     Ok((fingerprint(&sound), sound))
 }
 
+/// The samples as a 16-bit mono PCM WAV file: how a sound is kept.
+pub fn to_wav(s: &Sound) -> Vec<u8> {
+    let data = (s.samples.len() * 2) as u32;
+    let mut out = Vec::with_capacity(44 + data as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&(36 + data).to_le_bytes());
+    out.extend_from_slice(b"WAVEfmt ");
+    out.extend_from_slice(&16u32.to_le_bytes()); // fmt chunk size
+    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    out.extend_from_slice(&1u16.to_le_bytes()); // mono
+    out.extend_from_slice(&s.rate.to_le_bytes());
+    out.extend_from_slice(&(s.rate * 2).to_le_bytes()); // bytes per second
+    out.extend_from_slice(&2u16.to_le_bytes()); // bytes per frame
+    out.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data.to_le_bytes());
+    for v in &s.samples {
+        out.extend_from_slice(&v.to_le_bytes());
+    }
+    out
+}
+
+/// A few hundred peaks of the sound (the loudest sample in each stretch,
+/// 0 to 32767), for drawing its waveform.
+pub fn peaks(s: &Sound, n: usize) -> Vec<u16> {
+    let n = n.max(1);
+    let len = s.samples.len();
+    (0..n)
+        .map(|i| {
+            let (a, b) = (
+                i * len / n,
+                ((i + 1) * len / n).max(i * len / n + 1).min(len),
+            );
+            s.samples
+                .get(a..b)
+                .map_or(0, |part| {
+                    part.iter().map(|v| v.unsigned_abs()).max().unwrap_or(0)
+                })
+                .min(32767)
+        })
+        .collect()
+}
+
 /// How a sound of another length covers the canvas.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Reach {
@@ -173,6 +224,17 @@ impl Sounds {
 
     pub fn is_empty(&self) -> bool {
         self.map.is_empty()
+    }
+
+    /// Only the sounds in `ids`.
+    pub fn only<'a>(&self, ids: impl IntoIterator<Item = &'a str>) -> Sounds {
+        let mut map = BTreeMap::new();
+        for id in ids {
+            if let Some(s) = self.map.get(id) {
+                map.insert(id.to_string(), s.clone());
+            }
+        }
+        Sounds { map }
     }
 }
 
@@ -241,6 +303,18 @@ mod tests {
         let mut b = a.clone();
         b.samples[5] += 1;
         assert_ne!(fingerprint(&a), fingerprint(&b));
+    }
+
+    #[test]
+    fn a_kept_wav_reads_back_as_the_same_sound() {
+        let s = Sound {
+            rate: 22_050,
+            samples: (0..5000).map(|i| ((i * 37) % 6000) as i16 - 3000).collect(),
+        };
+        let (id, back) = decode(&to_wav(&s)).unwrap();
+        assert_eq!(back, s);
+        assert_eq!(id, fingerprint(&s));
+        assert_eq!(peaks(&s, 10).len(), 10);
     }
 
     #[test]

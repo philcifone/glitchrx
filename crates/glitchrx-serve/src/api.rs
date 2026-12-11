@@ -65,6 +65,8 @@ pub struct AppState {
     pub store: Store,
     /// The setlists' pictures (0.10.0), by fingerprint.
     pub pictures: crate::pictures::PictureStore,
+    /// The setlists' sounds (0.10.0), by fingerprint.
+    pub sounds: crate::sounds::SoundStore,
     /// The canonical folder Open browses and Save next to original writes
     /// in: `--root`, else the library folder from Settings. None turns
     /// server browsing off.
@@ -114,6 +116,7 @@ impl AppState {
         AppState {
             store: Store::new(MAX_DOCS),
             pictures: crate::pictures::PictureStore::new(),
+            sounds: crate::sounds::SoundStore::new(),
             root_fixed: root.is_some(),
             root: RwLock::new(root),
             settings: None,
@@ -133,8 +136,10 @@ impl AppState {
     }
 
     /// Keep presets in `dir` (created on the first save).
-    /// Keep the setlists' pictures in `dir`, so they outlast a restart.
+    /// Keep the setlists' pictures in `dir`, so they outlast a restart,
+    /// and their sounds in `sounds` beside it.
     pub fn with_picture_dir(mut self, dir: PathBuf) -> AppState {
+        self.sounds = crate::sounds::SoundStore::in_dir(dir.with_file_name("sounds"));
         self.pictures = crate::pictures::PictureStore::in_dir(dir);
         self
     }
@@ -206,7 +211,16 @@ impl AppState {
     pub fn recipe(&self, dto: &RecipeDto) -> ApiResult<Recipe> {
         let mut r = dto.to_recipe()?;
         r.loaded = self.pictures.for_recipe(&r);
+        r.loaded_sounds = self.sounds.for_recipe(&r);
         Ok(r)
+    }
+
+    /// The files a project of `recipe` carries beside the original: its
+    /// pictures as they came, its sounds as kept WAVs, by fingerprint.
+    pub fn project_files(&self, recipe: &Recipe) -> Vec<(String, Arc<Vec<u8>>)> {
+        let mut files = self.pictures.files_for(recipe);
+        files.extend(self.sounds.files_for(recipe));
+        files
     }
 
     /// Does this request come from the desktop app's own window (D-101)?
@@ -271,6 +285,8 @@ pub fn router(state: AppState) -> Router {
         .route("/pictures/open", post(open_picture))
         .route("/pictures/{id}", get(picture_info))
         .route("/pictures/{id}/thumb", get(picture_thumb))
+        .route("/sounds", post(add_sound))
+        .route("/sounds/{id}", get(sound_info))
         .fallback(|| async { ApiError::new(StatusCode::NOT_FOUND, "no such API route") });
     Router::new()
         .nest("/api", api)
@@ -776,7 +792,7 @@ fn open_doc(
     source: Option<PathBuf>,
     bytes: &[u8],
 ) -> ApiResult<DocDto> {
-    let (doc, recipe, pictures) = Doc::open(random_hex(8), file_name, source, bytes)?;
+    let (doc, recipe, pictures, sounds) = Doc::open(random_hex(8), file_name, source, bytes)?;
     // A project's pictures, held under the names its setlist gives them.
     // One that does not decode stays missing; the jams using it say so.
     if let Some(r) = &recipe {
@@ -787,6 +803,11 @@ fn open_doc(
                 .cloned()
                 .unwrap_or_else(|| "picture".into());
             let _ = st.pictures.add(&name, file);
+        }
+        // Its sounds the same way (kept as WAVs of their samples).
+        for (id, wav) in sounds {
+            let name = r.sounds.get(&id).cloned().unwrap_or_else(|| "sound".into());
+            st.sounds.add_kept(&id, &name, wav);
         }
     }
     let doc = st.store.insert(doc);
@@ -947,6 +968,7 @@ async fn preview(
     // Pictures the jams use that this server does not hold: those jams
     // pass the picture through, and the GUI says so.
     let missing = framing.missing_pictures().join(" ");
+    let missing_sounds = framing.missing_sounds().join(" ");
     // Only bend renders compete; an original (before/after) request must
     // not cancel the render it is being compared with. Crops compete only
     // with crops.
@@ -1024,6 +1046,9 @@ async fn preview(
         set("x-render-ms", ms.to_string());
         if !missing.is_empty() {
             set("x-missing-pictures", missing);
+        }
+        if !missing_sounds.is_empty() {
+            set("x-missing-sounds", missing_sounds);
         }
         set("x-width", raster.width.to_string());
         set("x-height", raster.height.to_string());
@@ -1347,10 +1372,19 @@ fn output_bytes(
             Some(preview),
             req.location,
         )?
-        // The setlist's pictures go inside, as files.
+        // The setlist's pictures go inside, as files, and its sounds.
         .with_pictures(
-            files.iter().map(|(id, b)| (id.clone(), b.as_ref().clone())),
+            files
+                .iter()
+                .filter(|(id, _)| recipe.pictures.contains_key(id))
+                .map(|(id, b)| (id.clone(), b.as_ref().clone())),
             req.location,
+        )?
+        .with_sounds(
+            files
+                .iter()
+                .filter(|(id, _)| recipe.sounds.contains_key(id))
+                .map(|(id, b)| (id.clone(), b.as_ref().clone())),
         )?
         .to_bytes()?
     } else if dng {
@@ -1421,7 +1455,7 @@ async fn export(
 ) -> ApiResult<Response> {
     let doc = find(&st, &id)?;
     let recipe = st.recipe(&req.recipe)?;
-    let files = st.pictures.files_for(&recipe);
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let name = match &req.file_name {
@@ -1556,7 +1590,7 @@ async fn save(
         ));
     };
     let recipe = st.recipe(&req.recipe)?;
-    let files = st.pictures.files_for(&recipe);
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     if req.replace && (!req.project || doc.project.is_none()) {
@@ -1722,7 +1756,7 @@ async fn save_over(
         location: body.location,
     };
     let recipe = st.recipe(&req.recipe)?;
-    let files = st.pictures.files_for(&recipe);
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let job = req.track(&st)?;
@@ -2146,7 +2180,7 @@ async fn save_as(
     )?;
     let doc = find(&st, &id)?;
     let recipe = st.recipe(&req.recipe)?;
-    let files = st.pictures.files_for(&recipe);
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let job = req.track(&st)?;
@@ -2741,7 +2775,7 @@ async fn save_to(
     let mut export = req.export;
     let out = folder.join(file_name(&req.name, export.ext())?);
     let recipe = st.recipe(&export.recipe)?;
-    let files = st.pictures.files_for(&recipe);
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let encode = export.settings()?;
     let with_recipe = export.with_recipe && !export.project;
@@ -2994,6 +3028,35 @@ async fn open_picture(
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         Ok(Json(st.pictures.add(&name, bytes)?))
+    })
+    .await
+}
+
+/// Add a sound to the setlists' sounds (0.10.0), as the raw request body
+/// (`?name=song.mp3`); answers with what it is, its waveform's peaks too.
+async fn add_sound(
+    State(st): State<Shared>,
+    Query(q): Query<UploadQuery>,
+    body: Bytes,
+) -> ApiResult<Json<crate::sounds::SoundInfo>> {
+    let name = q
+        .name
+        .map(|n| sanitize_name(&n))
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "sound".into());
+    blocking(move || Ok(Json(st.sounds.add(&name, &body)?))).await
+}
+
+/// What the server holds of a sound: 404 when it is missing.
+async fn sound_info(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<crate::sounds::SoundInfo>> {
+    blocking(move || {
+        st.sounds
+            .info(&id)
+            .map(Json)
+            .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "sound missing"))
     })
     .await
 }

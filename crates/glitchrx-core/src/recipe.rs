@@ -410,7 +410,7 @@ pub struct Prepared {
     /// The pictures this step may use (the setlist's, see
     /// [`Recipe::loaded`]); empty for a step prepared on its own.
     pub pictures: crate::picture::Pictures,
-    /// The sounds this step may use (see [`Recipe::sounds`]).
+    /// The sounds this step may use (see [`Recipe::loaded_sounds`]).
     pub sounds: crate::sound::Sounds,
 }
 
@@ -662,11 +662,14 @@ pub struct Recipe {
     /// uploads and projects). Not part of the file.
     #[serde(skip)]
     pub loaded: crate::picture::Pictures,
-    /// Sounds (0.10.0 prototype), decoded, for rendering. Command line
-    /// only for now: not part of the file, and a setlist or project that
-    /// would need one is refused (see [`Recipe::sound_ids`]).
+    /// The setlist's sounds (0.10.0, version 13): fingerprint to file
+    /// name, `[sounds]`, as `[pictures]` is for pictures. A sound is kept
+    /// as a WAV of its decoded samples (see [`crate::sound`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sounds: BTreeMap<String, String>,
+    /// The sounds themselves, decoded, for rendering. Not part of the file.
     #[serde(skip)]
-    pub sounds: crate::sound::Sounds,
+    pub loaded_sounds: crate::sound::Sounds,
     /// Written `[[jam]]`; `[[step]]` (before 0.4.0) still reads.
     #[serde(rename = "jam", alias = "step", default)]
     pub steps: Vec<Step>,
@@ -759,7 +762,8 @@ impl Default for Recipe {
             develop: None,
             pictures: BTreeMap::new(),
             loaded: crate::picture::Pictures::default(),
-            sounds: crate::sound::Sounds::default(),
+            sounds: BTreeMap::new(),
+            loaded_sounds: crate::sound::Sounds::default(),
             steps: Vec::new(),
         }
     }
@@ -841,9 +845,13 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures and sounds raise it.
     pub fn needed_version(&self) -> u32 {
-        if !self.pictures.is_empty() || !self.picture_ids().is_empty() {
+        if !self.pictures.is_empty()
+            || !self.picture_ids().is_empty()
+            || !self.sounds.is_empty()
+            || !self.sound_ids().is_empty()
+        {
             13
         } else if self.has_develop() {
             12
@@ -906,6 +914,14 @@ impl Recipe {
         if let Some(d) = &self.develop {
             d.check()
                 .map_err(|e| Error::Recipe(format!("[develop]: {e}")))?;
+        }
+        for (id, name) in &self.sounds {
+            if !crate::picture::is_id(id) {
+                return Err(Error::Recipe(format!(
+                    "[sounds]: `{id}` is not a sound's fingerprint"
+                )));
+            }
+            check_picture_name(name)?;
         }
         for (id, name) in &self.pictures {
             if !crate::picture::is_id(id) {
@@ -1043,7 +1059,7 @@ impl Recipe {
             .map(|s| {
                 let mut p = s.prepare(self.encoding, self.channels)?;
                 p.pictures = self.loaded.clone();
-                p.sounds = self.sounds.clone();
+                p.sounds = self.loaded_sounds.clone();
                 Ok(p)
             })
             .collect()
@@ -1073,7 +1089,8 @@ impl Recipe {
     /// The pictures the jams use that are not loaded: a render passes
     /// those jams' pictures through unchanged, so the command line and
     /// exports refuse to render while any is missing.
-    /// The fingerprints of the sounds the jams use (0.10.0 prototype).
+    /// The fingerprints of the sounds the jams use, in jam order without
+    /// repeats.
     pub fn sound_ids(&self) -> Vec<String> {
         let mut ids: Vec<String> = Vec::new();
         for s in &self.steps {
@@ -1093,6 +1110,14 @@ impl Recipe {
         ids
     }
 
+    /// The sounds the jams use that are not loaded.
+    pub fn missing_sounds(&self) -> Vec<String> {
+        self.sound_ids()
+            .into_iter()
+            .filter(|id| !self.loaded_sounds.contains(id))
+            .collect()
+    }
+
     pub fn missing_pictures(&self) -> Vec<String> {
         self.picture_ids()
             .into_iter()
@@ -1102,10 +1127,16 @@ impl Recipe {
 
     /// A message naming the missing pictures, for refusing a render.
     pub fn missing_message(&self) -> Option<String> {
-        if let Some(id) = self.sound_ids().iter().find(|id| !self.sounds.contains(id)) {
-            return Some(format!(
-                "sound missing: {id} (sounds are not kept in setlists yet; give the file)"
-            ));
+        let sounds = self.missing_sounds();
+        if !sounds.is_empty() {
+            let named: Vec<String> = sounds
+                .iter()
+                .map(|id| match self.sounds.get(id) {
+                    Some(name) => format!("{name} ({id})"),
+                    None => id.clone(),
+                })
+                .collect();
+            return Some(format!("sound missing: {}", named.join(", ")));
         }
         let missing = self.missing_pictures();
         if missing.is_empty() {

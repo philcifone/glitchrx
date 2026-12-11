@@ -329,17 +329,18 @@ impl Doc {
 
     /// Open a photo or a project file (`file_name` is what it is called on
     /// disk or in the browser). A project opens as its original, named as
-    /// the original was, and hands back its recipe.
+    /// the original was, and hands back its recipe, pictures and sounds.
     pub fn open(
         id: String,
         file_name: String,
         source: Option<PathBuf>,
         bytes: &[u8],
-    ) -> Result<(Doc, Option<Recipe>, PictureFiles)> {
+    ) -> Result<(Doc, Option<Recipe>, PictureFiles, PictureFiles)> {
         if !project::is_project(bytes) {
             return Ok((
                 Doc::new(id, file_name, source, bytes)?,
                 None,
+                Default::default(),
                 Default::default(),
             ));
         }
@@ -347,7 +348,7 @@ impl Doc {
         let settings = p.recipe.develop_settings();
         let mut doc = Doc::developed(id, p.name, source, &p.original, &settings)?;
         doc.project = Some(file_name);
-        Ok((doc, Some(p.recipe), p.pictures))
+        Ok((doc, Some(p.recipe), p.pictures, p.sounds))
     }
 
     /// Whether `recipe` asks for this raw developed otherwise than it is
@@ -810,6 +811,12 @@ fn step_keys(recipe: &Recipe, prepared: &[Prepared]) -> Vec<StepKey> {
                 && !p.pictures.contains(id)
             {
                 s.params.insert("\u{0}missing".into(), id.to_string());
+            }
+            // The same for a sound (which wins over a picture).
+            if let Some((id, _, _)) = p.effect.sound()
+                && !p.sounds.contains(id)
+            {
+                s.params.insert("\u{0}missing-sound".into(), id.to_string());
             }
             (s, p.encoding, p.channels)
         })

@@ -51,6 +51,9 @@ pub struct RecipeDto {
     /// The setlist's pictures (`Recipe::pictures`): fingerprint to name.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub pictures: BTreeMap<String, String>,
+    /// The setlist's sounds (`Recipe::sounds`): fingerprint to name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sounds: BTreeMap<String, String>,
     #[serde(default)]
     pub steps: Vec<StepDto>,
 }
@@ -82,6 +85,7 @@ impl Default for RecipeDto {
             depth: Depth::Eight,
             develop: None,
             pictures: BTreeMap::new(),
+            sounds: BTreeMap::new(),
             steps: Vec::new(),
         }
     }
@@ -196,6 +200,11 @@ impl RecipeDto {
                 .iter()
                 .map(|(id, n)| (id.clone(), source_name(n)))
                 .collect(),
+            sounds: self
+                .sounds
+                .iter()
+                .map(|(id, n)| (id.clone(), source_name(n)))
+                .collect(),
             steps,
             ..Recipe::default()
         };
@@ -215,6 +224,7 @@ impl RecipeDto {
             depth: r.depth,
             develop: r.develop,
             pictures: r.pictures.clone(),
+            sounds: r.sounds.clone(),
             steps: r
                 .steps
                 .iter()

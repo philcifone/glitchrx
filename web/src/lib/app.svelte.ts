@@ -170,11 +170,12 @@ function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo |
     ...(validCrop(r.crop) && r.crop_result === true ? { crop_result: true } : {}),
     ...(cleanDevelop(r.develop) ? { develop: cleanDevelop(r.develop) } : {}),
     ...(cleanPictures(r.pictures) ? { pictures: cleanPictures(r.pictures) } : {}),
+    ...(cleanPictures(r.sounds) ? { sounds: cleanPictures(r.sounds) } : {}),
     ...groups.tidy(steps, groups.cleanGroups(r.groups)),
   };
 }
 
-/** A recipe's pictures, fingerprint to name, or nothing when it has none. */
+/** A recipe's pictures (or sounds), fingerprint to name, or nothing when it has none. */
 function cleanPictures(p: unknown): Record<string, string> | undefined {
   if (!p || typeof p !== 'object') return undefined;
   const out: Record<string, string> = {};
@@ -795,6 +796,7 @@ export class App {
       // other photos have no use for them.
       ...(r.develop && isRawFormat(this.doc?.format) ? { develop: { ...r.develop } } : {}),
       ...(r.pictures && Object.keys(r.pictures).length ? { pictures: { ...r.pictures } } : {}),
+      ...(r.sounds && Object.keys(r.sounds).length ? { sounds: { ...r.sounds } } : {}),
       steps: r.steps
         .filter((s) => s.enabled)
         .map(({ effect, effect_version, seed, name, params, mask, pull }) => ({
@@ -1662,6 +1664,7 @@ export class App {
         crop_result: dto.crop_result,
         develop: dto.develop,
         pictures: dto.pictures,
+        sounds: dto.sounds,
         steps: dto.steps.map((s) => ({
           ...s,
           params: { ...s.params },
@@ -1694,6 +1697,8 @@ export class App {
     // Its pictures join the card (the same picture is one entry).
     const brought = cleanPictures(dto.pictures);
     if (brought) this.recipe.pictures = { ...brought, ...(this.recipe.pictures ?? {}) };
+    const sounds = cleanPictures(dto.sounds);
+    if (sounds) this.recipe.sounds = { ...sounds, ...(this.recipe.sounds ?? {}) };
     this.changed();
     void this.checkPictures();
   }

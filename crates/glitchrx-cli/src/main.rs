@@ -25,8 +25,8 @@ use glitchrx_core::{Error, Recipe, Step, picture};
 
 use args::{Cli, EffectArg};
 
-/// The setlist's picture files as read (0.10.0), by fingerprint: what a
-/// `--project` puts inside.
+/// The setlist's picture files as read and its sounds as kept WAVs
+/// (0.10.0), by fingerprint: what a `--project` puts inside.
 type Files = BTreeMap<String, Vec<u8>>;
 
 /// Why the program stopped, mapped onto the documented exit codes.
@@ -213,6 +213,16 @@ fn build_recipe(cli: &Cli, effects: &[EffectArg]) -> Result<(Recipe, Option<u64>
                 files.insert(id, bytes);
             }
         }
+        // Its sounds the same way, kept as WAVs of their samples.
+        for (id, name) in recipe.sounds.clone() {
+            if let Ok(bytes) = fs::read(dir.join(&name))
+                && let Ok((found, sound)) = glitchrx_core::sound::decode(&bytes)
+                && found == id
+            {
+                files.insert(id.clone(), glitchrx_core::sound::to_wav(&sound));
+                recipe.loaded_sounds.insert(id, Arc::new(sound));
+            }
+        }
         let (recipe, master) = adjust(cli, recipe)?;
         return Ok((recipe, master, files));
     } else {
@@ -242,8 +252,8 @@ fn picture_files(e: &EffectArg, recipe: &mut Recipe, files: &mut Files) -> Resul
     let info = glitchrx_core::effects::lookup(e.id)?;
     let mut given = glitchrx_core::params::parse_list(e.id, &e.params)?;
     for p in info.params {
-        // A sound (0.10.0 prototype): read and decoded here, kept only for
-        // this render.
+        // A sound: read and decoded, added to the setlist's sounds by its
+        // file name, and kept as a WAV of its samples for a project.
         if matches!(p.kind, glitchrx_core::params::Kind::Sound) {
             let Some(value) = given.get_mut(p.name) else {
                 continue;
@@ -256,7 +266,12 @@ fn picture_files(e: &EffectArg, recipe: &mut Recipe, files: &mut Files) -> Resul
                 .map_err(|err| Fail::Runtime(format!("{}: {err}", path.display())))?;
             let (id, sound) = glitchrx_core::sound::decode(&bytes)
                 .map_err(|err| Fail::Runtime(format!("{}: {err}", path.display())))?;
-            recipe.sounds.insert(id.clone(), Arc::new(sound));
+            let name = path
+                .file_name()
+                .map_or_else(|| "sound".into(), |n| n.to_string_lossy().into_owned());
+            recipe.sounds.insert(id.clone(), name);
+            files.insert(id.clone(), glitchrx_core::sound::to_wav(&sound));
+            recipe.loaded_sounds.insert(id.clone(), Arc::new(sound));
             *value = id;
             continue;
         }
@@ -431,8 +446,11 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>, Files)>, job: &Job) ->
         let p = Project::from_bytes(&bytes)?;
         let mut recipe = p.recipe.clone();
         recipe.loaded = p.load_pictures();
+        recipe.loaded_sounds = p.load_sounds();
         let (recipe, seed) = adjust(cli, recipe)?;
-        (p.original, p.name, recipe, seed, p.pictures)
+        let mut files = p.pictures;
+        files.extend(p.sounds);
+        (p.original, p.name, recipe, seed, files)
     } else if is_project_path(input) {
         return Err(Error::Project("not a glitchRx project".into()).into());
     } else {
@@ -449,14 +467,6 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>, Files)>, job: &Job) ->
     // Never a different picture: a jam whose picture is missing stops it.
     if let Some(m) = recipe.missing_message() {
         return Err(Fail::Runtime(m));
-    }
-    // Sounds are not kept in setlists or projects yet (0.10.0 prototype):
-    // one saved without its sound could never be replayed.
-    if !recipe.sound_ids().is_empty() && (cli.save_recipe.is_some() || cli.project.is_some()) {
-        return Err(Fail::Usage(
-            "a setlist or project cannot keep a sound yet; leave out --save-setlist and --project"
-                .into(),
-        ));
     }
     // A raw develops with the setlist's `[develop]` table, if it has one
     // (D-98); other photos have no use for it, and their setlists drop it.
@@ -550,7 +560,14 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>, Files)>, job: &Job) ->
             Some(preview),
             cli.include_location,
         )?
-        .with_pictures(pictures, cli.include_location)?;
+        .with_pictures(pictures, cli.include_location)?
+        // And its sounds, as WAVs of their samples.
+        .with_sounds(
+            files
+                .iter()
+                .filter(|(id, _)| recipe.sounds.contains_key(*id))
+                .map(|(id, b)| (id.clone(), b.clone())),
+        )?;
         write_project(input, &path, &p.to_bytes()?, cli.force)?;
         extra.push(format!("project {}", path.display()));
     }
@@ -622,6 +639,14 @@ fn print_project(bytes: &[u8]) -> Result<(), Fail> {
             })
             .collect();
         println!("  pictures     {}", names.join(", "));
+    }
+    if !p.sounds.is_empty() {
+        let names: Vec<&str> = p
+            .sounds
+            .keys()
+            .map(|id| p.recipe.sounds.get(id).map_or(id.as_str(), String::as_str))
+            .collect();
+        println!("  sounds       {}", names.join(", "));
     }
     if let Some(pv) = &p.preview {
         let img = codec::decode(pv)?;

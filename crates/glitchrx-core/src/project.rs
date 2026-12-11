@@ -14,6 +14,8 @@
 //! original.jpg    the original photo (or .png, .tif, or a raw: .raf, .cr2,
 //!                 .dng), its location removed
 //! preview.jpg     the finished picture, 1024 px on the longer side
+//! sounds/         the setlist's sounds (0.10.0), each a 16-bit mono WAV
+//!                 of its decoded samples (`sounds/HEX.wav`)
 //! pictures/       the setlist's pictures (0.10.0), each as its file
 //!                 (`pictures/HEX.jpg`, named by its fingerprint), its
 //!                 location removed
@@ -55,7 +57,8 @@ const OLD_FORMAT: &str = "glitcharaxia-project";
 /// projects do); every other project is still written as version 1, so
 /// glitchRx 0.6 opens it, and refuses a version 2 one with its
 /// newer-project message rather than failing on the raw inside. Version 3
-/// (0.10.0) holds pictures; only a project with pictures is written as 3.
+/// (0.10.0) holds pictures and sounds; only a project with either is
+/// written as 3.
 pub const VERSION: u32 = 3;
 
 /// The entry names an original may have.
@@ -77,6 +80,8 @@ const MAX_PREVIEW: u64 = 8 << 20;
 const MAX_ENTRIES: usize = 64;
 /// The most pictures a project holds.
 pub const MAX_PICTURES: usize = 32;
+/// The most sounds a project holds.
+pub const MAX_SOUNDS: usize = 8;
 
 /// The longer side of the preview inside a project.
 pub const PREVIEW_SIDE: usize = 1024;
@@ -111,6 +116,10 @@ pub struct Project {
     /// removed (see [`Project::with_pictures`]). Decoded with
     /// [`Project::load_pictures`].
     pub pictures: std::collections::BTreeMap<String, Vec<u8>>,
+    /// The setlist's sounds, by fingerprint, each a WAV of its decoded
+    /// samples ([`crate::sound::to_wav`]). Decoded with
+    /// [`Project::load_sounds`].
+    pub sounds: std::collections::BTreeMap<String, Vec<u8>>,
 }
 
 /// `project.toml`.
@@ -127,6 +136,9 @@ struct Manifest {
     /// The entries holding the pictures (`pictures/HEX.jpg`), version 3.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pictures: Vec<String>,
+    /// The entries holding the sounds (`sounds/HEX.wav`), version 3.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    sounds: Vec<String>,
 }
 
 fn bad(msg: impl Into<String>) -> Error {
@@ -184,6 +196,7 @@ impl Project {
             preview,
             writer: None,
             pictures: Default::default(),
+            sounds: Default::default(),
         })
     }
 
@@ -214,6 +227,37 @@ impl Project {
             return Err(bad(format!("at most {MAX_PICTURES} pictures")));
         }
         Ok(self)
+    }
+
+    /// The project with these sounds (kept WAV bytes by fingerprint).
+    pub fn with_sounds(
+        mut self,
+        sounds: impl IntoIterator<Item = (String, Vec<u8>)>,
+    ) -> Result<Project> {
+        for (id, bytes) in sounds {
+            if !crate::picture::is_id(&id) {
+                return Err(bad(format!("`{id}` is not a sound's fingerprint")));
+            }
+            self.sounds.insert(id, bytes);
+        }
+        if self.sounds.len() > MAX_SOUNDS {
+            return Err(bad(format!("at most {MAX_SOUNDS} sounds")));
+        }
+        Ok(self)
+    }
+
+    /// The sounds decoded, each checked against its fingerprint; one that
+    /// is not what its name says is left out (and so missing).
+    pub fn load_sounds(&self) -> crate::sound::Sounds {
+        let mut out = crate::sound::Sounds::default();
+        for (id, bytes) in &self.sounds {
+            if let Ok((found, sound)) = crate::sound::decode(bytes)
+                && &found == id
+            {
+                out.insert(found, std::sync::Arc::new(sound));
+            }
+        }
+        out
     }
 
     /// The pictures decoded, each checked against its fingerprint. One
@@ -247,7 +291,13 @@ impl Project {
             };
             pictures.push((format!("pictures/{hex}.{ext}"), bytes));
         }
-        let version = if !pictures.is_empty() {
+        let mut sounds = Vec::new();
+        for (id, bytes) in &self.sounds {
+            let hex = crate::picture::hex(id)
+                .ok_or_else(|| bad(format!("`{id}` is not a sound's fingerprint")))?;
+            sounds.push((format!("sounds/{hex}.wav"), bytes));
+        }
+        let version = if !pictures.is_empty() || !sounds.is_empty() {
             3
         } else if format.is_raw() {
             2
@@ -261,6 +311,7 @@ impl Project {
             name: self.name.clone(),
             writer: Some(format!("glitchrx {}", env!("CARGO_PKG_VERSION"))),
             pictures: pictures.iter().map(|(e, _)| e.clone()).collect(),
+            sounds: sounds.iter().map(|(e, _)| e.clone()).collect(),
         };
         let manifest = toml::to_string(&manifest).expect("manifest serialization cannot fail");
 
@@ -288,6 +339,11 @@ impl Project {
         }
         for (name, bytes) in &pictures {
             z.start_file(name.as_str(), stored).map_err(zip_err)?;
+            z.write_all(bytes).map_err(io_err)?;
+        }
+        // Sounds are plain samples: deflated, as the setlist is.
+        for (name, bytes) in &sounds {
+            z.start_file(name.as_str(), deflated).map_err(zip_err)?;
             z.write_all(bytes).map_err(io_err)?;
         }
         Ok(z.finish().map_err(zip_err)?.into_inner())
@@ -358,6 +414,21 @@ impl Project {
                 pictures.insert(id, entry(&mut z, name, MAX_ORIGINAL)?);
             }
         }
+        if m.sounds.len() > MAX_SOUNDS {
+            return Err(bad(format!("at most {MAX_SOUNDS} sounds")));
+        }
+        let mut sounds = std::collections::BTreeMap::new();
+        for name in &m.sounds {
+            let id = name
+                .strip_prefix("sounds/")
+                .and_then(|f| f.split_once('.'))
+                .map(|(hex, _)| format!("{}{hex}", crate::picture::PREFIX))
+                .filter(|id| crate::picture::is_id(id))
+                .ok_or_else(|| bad(format!("unexpected sound entry `{name}`")))?;
+            if z.index_for_name(name).is_some() {
+                sounds.insert(id, entry(&mut z, name, MAX_ORIGINAL)?);
+            }
+        }
         Ok(Project {
             recipe,
             name: m.name,
@@ -365,6 +436,7 @@ impl Project {
             preview,
             writer: m.writer,
             pictures,
+            sounds,
         })
     }
 }
@@ -426,6 +498,32 @@ mod tests {
             "format = \"glitcharaxia-recipe\"\nversion = 4\n[[step]]\neffect = \"echo\"\neffect_version = 1\nseed = 7\n",
         )
         .unwrap()
+    }
+
+    #[test]
+    fn sounds_go_inside_and_come_back() {
+        let sound = crate::sound::Sound {
+            rate: 8000,
+            samples: (0..4000).map(|i| ((i * 13) % 2000) as i16 - 1000).collect(),
+        };
+        let wav = crate::sound::to_wav(&sound);
+        let id = crate::sound::fingerprint(&sound);
+        let mut r = recipe();
+        r.sounds.insert(id.clone(), "song.mp3".into());
+        let p = Project::new(r, "IMG_1.jpg", &photo(Format::Jpeg), None)
+            .unwrap()
+            .with_sounds([(id.clone(), wav.clone())])
+            .unwrap();
+        let back = Project::from_bytes(&p.to_bytes().unwrap()).unwrap();
+        assert_eq!(back.sounds.get(&id), Some(&wav));
+        assert_eq!(
+            back.load_sounds().get(&id).map(|s| s.as_ref()),
+            Some(&sound)
+        );
+        assert_eq!(
+            back.recipe.sounds.get(&id).map(String::as_str),
+            Some("song.mp3")
+        );
     }
 
     #[test]

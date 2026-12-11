@@ -244,6 +244,8 @@ export interface RecipeDto {
    * picture by its fingerprint; the server holds the pixels.
    */
   pictures?: Record<string, string>;
+  /** The setlist's sounds (0.10.0): fingerprint to file name, as pictures. */
+  sounds?: Record<string, string>;
   steps: StepDto[];
 }
 
@@ -330,6 +332,8 @@ export interface RecipeState {
   develop?: Develop;
   /** See RecipeDto. The Pictures card's; undo covers adding and removing. */
   pictures?: Record<string, string>;
+  /** See RecipeDto. */
+  sounds?: Record<string, string>;
   steps: StepState[];
   /** Preset groups; UI only, never sent to the server or saved in recipes. */
   groups?: PresetGroup[];
