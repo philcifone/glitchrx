@@ -78,20 +78,26 @@ In this order (Phil, 2026-12-09):
   comes from how each format lays out its bytes. The BMP layout note
   under Reference is one answer; opening and exporting `.bmp` is
   another, smaller piece.
-- **Groups of jams:** a parent jam holding others, with its own on/off,
-  mask and opacity. A file format change; full design first. Phil's
-  picture (2026-12-10): in the edit pane, select several jams, then a
-  Group button at the top of the pane; the group switches on and off as
-  one, with more settings to work out. Saved setlists already add their
-  jams as a group (preset groups, SPEC 4e): build on that.
-- **Freezing** ("smushing", Phil, 2026-11-28): a group rendered into one
-  picture and worked on top of, with its jams kept in the setlist so it
-  can be unfrozen. Stored in a `.glrx` it saves re-rendering after
-  reopening, at the cost of a full-size picture in the file. Designed
-  together with groups. Kept simple: a smush may well be one-way, the
-  artist's choice; settle it with the groups design, since the file
-  format has to allow for whichever it is. Not before the BMP talk; may
-  move to a later release.
+- **Groups of jams and smushing** (options round 2026-12-11, in
+  photoRx's repo: `docs/options/2026-12-11-groups-and-smush.html`;
+  Phil picked layout A with the smush line).
+  - **Groups** (built, SPEC 8.5): Edit mode's Group gathers the
+    selected jams; one level; a name, one switch, opacity. Preset groups
+    stay as they are. Next slice: the group's mask (the format has it;
+    the mask editor works on jams only so far).
+  - **Smush** (next): the jams above a point become one picture, and
+    only the jams below re-render. A smush always takes everything above
+    it, so it is "smush through here". Edit mode's bar gets Smush with a
+    menu (Smush through the lowest selected jam, Smush all, Unsmush),
+    and the card view a **smush line** with a handle, dragged down to
+    smush and back up to unsmush. A confirm sheet with **Keep the jams**,
+    on by default: on, the `.glrx` keeps the smushed jams and what they
+    use (the MB it adds shown); off, only the picture, and sounds and
+    pictures only those jams used leave the project. The smushed picture
+    shows as a card at the top of the list. A setlist file cannot hold
+    the picture, so it saves the kept jams unsmushed.
+  - photoRx takes both with its glitchrx-core pin, with its own word for
+    smush (Merge or Flatten, Phil to decide).
 
 ## 0.11.0: the .glrx format made official
 

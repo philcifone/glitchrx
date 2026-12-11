@@ -37,17 +37,21 @@ Updated 2026-12-10.
   Canvas card, the vocoder's Picture | Sound switch, Reach and Start;
   pixel layout (SPEC 5.1: normal, BMP with 8-bit and padding, planar,
   setlist-wide with a per-jam override, as tabs in the Toolbox too);
-  BMP files in and out; Shake beside a jam's More info. Waiting on
-  Phil: the options round for groups of jams and smushing (shared with
-  photoRx, in its repo: `docs/options/2026-12-11-groups-and-smush.html`),
-  and whether to offer the unsorted 8-bit palette too (sheet sent).
+  BMP files in and out; Shake beside a jam's More info; groups of jams
+  (SPEC 8.5: Edit mode's Group, a panel with a name, switch and
+  opacity) and Edit mode's count up top. Next: smushing, then the
+  group's mask (plan in `docs/roadmap.md`). Waiting on Phil: whether
+  to offer the unsorted 8-bit palette too (sheet sent).
   For the CHANGELOG's "For code using glitchrx-core": `Recipe` gained
   `pictures`, `loaded`, `sounds`, `loaded_sounds` and `layout`;
   `Project` gained `pictures`, `sounds`, `with_sounds` and
   `load_sounds`; `Effect` gained `picture()`, `run_with()` and
   `sound()`; `Prepared` gained `sounds` and `layout`; `Format` gained
   `Bmp`; `Kind::Picture`, `Value::Picture`, `Kind::Sound`,
-  `Value::Sound` and the `sound`, `layout` and `bmp` modules are new.
+  `Value::Sound` and the `sound`, `layout`, `bmp` and `group` modules
+  are new; `Step` gained `group` and `Recipe` gained `groups`,
+  `spans_for` and `upto`, with `recipe::run_all` (a jam made with
+  struct syntax needs `group: None`).
 
 ## Next up (no order)
 

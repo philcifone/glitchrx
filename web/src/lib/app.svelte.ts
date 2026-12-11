@@ -49,6 +49,8 @@ import type {
   EffectInfo,
   ExportOptions,
   FolderSettings,
+  GroupDto,
+  JamGroup,
   LastSave,
   Mask,
   MaskMode,
@@ -67,6 +69,7 @@ import type {
   ServerConfig,
   StepDto,
   StepState,
+  WireStep,
 } from './types';
 import { cleanDevelop, isRawFormat } from './raw';
 
@@ -176,6 +179,17 @@ function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo |
     ...(cleanPictures(r.pictures) ? { pictures: cleanPictures(r.pictures) } : {}),
     ...(cleanPictures(r.sounds) ? { sounds: cleanPictures(r.sounds) } : {}),
     ...groups.tidy(steps, groups.cleanGroups(r.groups)),
+  };
+}
+
+/** A group read from a setlist (0.10.0) as the app holds it, named if it was not. */
+function jamGroupFrom(g: GroupDto, i: number): JamGroup {
+  const o = g.opacity;
+  return {
+    id: newUid(),
+    name: typeof g.name === 'string' && g.name.trim() ? g.name.trim() : `Group ${i + 1}`,
+    ...(typeof o === 'number' && o >= 0 && o < 1 ? { opacity: o } : {}),
+    ...(g.mask ? { mask: g.mask } : {}),
   };
 }
 
@@ -938,18 +952,52 @@ export class App {
       ...(r.develop && isRawFormat(this.doc?.format) ? { develop: { ...r.develop } } : {}),
       ...(r.pictures && Object.keys(r.pictures).length ? { pictures: { ...r.pictures } } : {}),
       ...(r.sounds && Object.keys(r.sounds).length ? { sounds: { ...r.sounds } } : {}),
-      steps: r.steps
-        .filter((s) => s.enabled)
-        .map(({ effect, effect_version, seed, name, params, mask, pull }) => ({
-          effect,
-          ...(effect_version === undefined ? {} : { effect_version }),
-          seed,
-          ...(names && name ? { name } : {}),
-          params,
-          ...(mask ? { mask } : {}),
-          ...(pull?.length ? { pull } : {}),
-        })),
+      ...this.wireGroups(r, names),
     };
+  }
+
+  /**
+   * The steps that run, and the user's groups among them (0.10.0): a
+   * group switched off leaves its jams out, as a jam's own switch does,
+   * and a group with no jams running is left out. Each step in a group
+   * names it by its place in `groups`, from 1. The names go only where
+   * names do (`names`); preset groups are UI only.
+   */
+  private wireGroups(r: RecipeState, names: boolean): { steps: WireStep[]; groups?: GroupDto[] } {
+    const mine = new Map(
+      (r.groups ?? []).filter((g): g is JamGroup => !groups.isPreset(g)).map((g) => [g.id, g]),
+    );
+    const out: GroupDto[] = [];
+    const number = new Map<string, number>();
+    const steps: WireStep[] = [];
+    for (const { effect, effect_version, seed, name, params, mask, pull, enabled, group } of r.steps) {
+      const g = group ? mine.get(group) : undefined;
+      if (!enabled || g?.off) continue;
+      let n: number | undefined;
+      if (g) {
+        n = number.get(g.id);
+        if (n === undefined) {
+          out.push({
+            ...(names ? { name: g.name } : {}),
+            ...(g.opacity !== undefined && g.opacity < 1 ? { opacity: g.opacity } : {}),
+            ...(g.mask ? { mask: g.mask } : {}),
+          });
+          n = out.length;
+          number.set(g.id, n);
+        }
+      }
+      steps.push({
+        effect,
+        ...(effect_version === undefined ? {} : { effect_version }),
+        seed,
+        ...(names && name ? { name } : {}),
+        params,
+        ...(mask ? { mask } : {}),
+        ...(pull?.length ? { pull } : {}),
+        ...(n ? { group: n } : {}),
+      });
+    }
+    return { steps, ...(out.length ? { groups: out } : {}) };
   }
 
   private snapshot(): string {
@@ -1706,17 +1754,29 @@ export class App {
   editingSteps = $state(false);
   /** The step held to start Edit mode: it starts out selected. */
   editFirst: string | null = null;
+  /**
+   * The steps selected in Edit mode, by uid. Kept here so the pane's
+   * header can count them (0.10.0); see StepEditList for the rest.
+   */
+  picked = $state<string[]>([]);
 
   startEditingSteps(uid?: string): void {
     if (!this.recipe.steps.length) return;
     this.stopMasking();
     this.stopPulling();
     this.editFirst = uid ?? null;
+    this.picked = [];
     this.editingSteps = true;
   }
 
   stopEditingSteps(): void {
     this.editingSteps = false;
+    this.picked = [];
+  }
+
+  /** The selected steps that still exist (undo may have taken some). */
+  get pickedLive(): string[] {
+    return this.picked.filter((u) => this.recipe.steps.some((s) => s.uid === u));
   }
 
   /** The marks as they were before the change under way, kept aside meanwhile. */
@@ -1807,6 +1867,9 @@ export class App {
   loadRecipe(dto: RecipeDto, preset?: string): void {
     this.stopMasking(); // every step is replaced
     const group = preset ? this.newGroup(preset, dto) : undefined;
+    // The setlist's own groups (0.10.0), unless it comes in as a preset:
+    // then its jams are the preset's group, one level only.
+    const own: JamGroup[] = group ? [] : (dto.groups ?? []).map((g, i) => jamGroupFrom(g, i));
     this.recipe = normalize(
       {
         encoding: dto.encoding,
@@ -1819,14 +1882,11 @@ export class App {
         develop: dto.develop,
         pictures: dto.pictures,
         sounds: dto.sounds,
-        steps: dto.steps.map((s) => ({
-          ...s,
-          params: { ...s.params },
-          uid: newUid(),
-          enabled: true,
-          ...(group ? { group: group.id } : {}),
-        })),
-        groups: group ? [group] : [],
+        steps: dto.steps.map(({ group: n, ...s }) => {
+          const g = group?.id ?? (n ? own[n - 1]?.id : undefined);
+          return { ...s, params: { ...s.params }, uid: newUid(), enabled: true, ...(g ? { group: g } : {}) };
+        }),
+        groups: group ? [group] : own,
       },
       (e) => this.effect(e), // the server already checked and upgraded them
     );
@@ -1840,7 +1900,7 @@ export class App {
     // The added steps keep the sample format they were saved with, even if
     // this recipe's differs. (Pixel effects have none to keep.)
     const group = preset ? this.newGroup(preset, dto) : undefined;
-    for (const s of dto.steps) {
+    for (const { group: _own, ...s } of dto.steps) {
       this.recipe.steps.push({
         ...groups.stackForm(s, dto, this.recipe, this.samples),
         uid: newUid(),
@@ -1885,7 +1945,8 @@ export class App {
   }
 
   groupOf(id: string): PresetGroup | undefined {
-    return this.recipe.groups?.find((g) => g.id === id);
+    const g = this.recipe.groups?.find((g) => g.id === id);
+    return g && groups.isPreset(g) ? g : undefined;
   }
 
   /** The group's steps differ from the preset's settings. */
@@ -1924,10 +1985,83 @@ export class App {
     this.changed();
   }
 
-  /** Keep the steps but drop the label. Undoable. */
+  /** Keep the steps but drop the label (either kind of group). Undoable. */
   ungroup(id: string): void {
     this.recipe.groups = (this.recipe.groups ?? []).filter((g) => g.id !== id);
     this.changed();
+  }
+
+  // -------------------------------------------------------------------------
+  // Groups of the user's own (0.10.0): see JamGroup and groups.ts.
+
+  jamGroup(id: string): JamGroup | undefined {
+    const g = this.recipe.groups?.find((g) => g.id === id);
+    return g && !groups.isPreset(g) ? g : undefined;
+  }
+
+  /** Whether `uids` can become a group: two or more, none grouped already. */
+  canGroup(uids: string[]): boolean {
+    return groups.gather(this.recipe.steps, uids, '') !== null;
+  }
+
+  /**
+   * Group the steps `uids`, gathered where the first of them is. Returns
+   * the new group's id, or null if they cannot be grouped.
+   */
+  groupSteps(uids: string[]): string | null {
+    const id = newUid();
+    const steps = groups.gather(this.recipe.steps, uids, id);
+    if (!steps) return null;
+    const moved = steps.some((s, i) => s.uid !== this.recipe.steps[i].uid);
+    const name = groups.groupName(this.recipe.groups);
+    this.recipe.groups = [...(this.recipe.groups ?? []), { id, name }];
+    this.recipe.steps = steps;
+    this.changed();
+    if (moved) this.flash(`${name}: its jams moved together`);
+    return id;
+  }
+
+  /** The group whose steps are exactly `uids`, if they are one of the user's. */
+  groupOfAll(uids: string[]): JamGroup | undefined {
+    const first = this.recipe.steps.find((s) => s.uid === uids[0]);
+    const g = first?.group ? this.jamGroup(first.group) : undefined;
+    if (!g) return undefined;
+    const mine = this.recipe.steps.filter((s) => s.group === g.id).map((s) => s.uid);
+    return mine.length === uids.length && mine.every((u) => uids.includes(u)) ? g : undefined;
+  }
+
+  /** Name a group; blank keeps the one it has. */
+  renameGroup(id: string, name: string): void {
+    const g = this.jamGroup(id);
+    const n = name.trim().slice(0, MAX_JAM_NAME);
+    if (!g || !n || n === g.name) return;
+    g.name = n;
+    this.changed();
+  }
+
+  /** Switch a group off (its jams leave the render) or back on. */
+  toggleGroupOff(id: string): void {
+    const g = this.jamGroup(id);
+    if (!g) return;
+    if (g.off) delete g.off;
+    else g.off = true;
+    this.changed();
+  }
+
+  /** A group's opacity, 0..1 (1 unless set). */
+  groupOpacity(g: JamGroup): number {
+    const v = g.opacity;
+    return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1;
+  }
+
+  /** Set a group's opacity; 1 removes it. */
+  setGroupOpacity(id: string, value: number, commit = true): void {
+    const g = this.jamGroup(id);
+    if (!g) return;
+    const v = Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
+    if (v >= 1) delete g.opacity;
+    else g.opacity = v;
+    this.changed(commit);
   }
 
   /**

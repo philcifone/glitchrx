@@ -248,7 +248,9 @@ export interface RecipeDto {
   pictures?: Record<string, string>;
   /** The setlist's sounds (0.10.0): fingerprint to file name, as pictures. */
   sounds?: Record<string, string>;
-  steps: StepDto[];
+  /** Groups of jams (0.10.0); a step names its own with `group`, from 1. */
+  groups?: GroupDto[];
+  steps: WireStep[];
 }
 
 /** A picture the server holds, as `/api/pictures` describes it. */
@@ -319,7 +321,7 @@ export interface StepState extends StepDto {
   uid: string;
   /** Disabled steps stay in the stack but are left out of the render. */
   enabled: boolean;
-  /** The preset group this step came in with (see groups.ts). */
+  /** The group this step is in: a preset's or the user's own (see groups.ts). */
   group?: string;
   /** Its number among steps of the same effect (echo-0, echo-1; see stepnames.ts). */
   n?: number;
@@ -339,6 +341,37 @@ export interface PresetGroup {
   base: StepDto[];
 }
 
+/**
+ * A group of jams the user made (0.10.0): jams kept together under a
+ * name, switched off and on as one, and blended as one over the picture
+ * they get. Unlike a preset group, it is part of the setlist and saved.
+ */
+export interface JamGroup {
+  id: string;
+  /** Always set in the app (a new group gets "Group 1" and so on). */
+  name: string;
+  /** Switched off: its jams are left out of the render, as a jam's switch does. */
+  off?: boolean;
+  /** 0..1; absent for 1. */
+  opacity?: number;
+  mask?: Mask;
+}
+
+/** Either kind of group a step can be in: one per step, one level only. */
+export type AnyGroup = PresetGroup | JamGroup;
+
+/** A group in the setlist as sent and saved (`[[group]]`). */
+export interface GroupDto {
+  name?: string;
+  opacity?: number;
+  mask?: Mask;
+}
+
+/** A step as sent and saved: in a group, its place in `groups`, from 1. */
+export interface WireStep extends StepDto {
+  group?: number;
+}
+
 export interface RecipeState {
   encoding: string;
   channels: Channels;
@@ -356,8 +389,11 @@ export interface RecipeState {
   /** See RecipeDto. */
   sounds?: Record<string, string>;
   steps: StepState[];
-  /** Preset groups; UI only, never sent to the server or saved in recipes. */
-  groups?: PresetGroup[];
+  /**
+   * Groups: preset groups (UI only, never sent to the server or saved in
+   * recipes) and the user's own (saved, see JamGroup).
+   */
+  groups?: AnyGroup[];
 }
 
 /** A saved preset, as listed. */

@@ -411,6 +411,14 @@ A sound beats a picture: a jam with both uses the sound. Its samples are laid al
 
 **In the GUI.** The Canvas card has a round **Sounds** button after Pictures, with a count; it opens the **Sounds** card the way Pictures does (the two take turns). Each sound is a row: its waveform, its name, its length and how many jams use it; a tap shows its sample rate, what it adds to a project, its users, and Remove, which waits until no jam uses it. **Add a sound** picks files on this device. A jam that takes either has a **Second input** switch, **Picture | Sound**, which shows that input's picker and settings (Picture: the picture strip and `fit`; Sound: a strip of waveforms with its own **+**, then `reach` and `start`, a slider over the sound's length shown as m:ss). Switching to Picture takes the sound off the jam; switching back brings it back. In **Shapes** and **Texture** a sound shows as its waveform. The server keeps every sound in `~/.local/share/glitchrx/sounds` as `HEX.wav` (8 in memory at once), as it keeps pictures.
 
+### 8.5 Groups of jams (0.10.0)
+
+Jams can be grouped: a `[[group]]` table (its `name`, an `opacity` from 0 to 1, 1 if absent, and a `mask` as a jam's), and `group = N` on each of its jams, N counting the tables from 1. A group's jams are next to each other; a jam names a group that exists; a group with no jams does nothing. Setlists with groups are version 13. One level: a group holds jams, not groups.
+
+A group's jams run one after another as always; with an opacity under 1 or a mask, the picture out of its last jam is then blended over the picture going into its first, as a jam's own blend works (9.3), so a group changes nothing in the picture unless it blends. The picture as it arrives at a jam inside a group (the mask view, histograms) is the jams' own, before the blend. A switched-off group leaves its jams out, as a jam's switch does, so neither is saved.
+
+**In the GUI.** In Edit mode, Group gathers the selected jams (two or more, none in a group) at the first one's place, as a group named "Group N"; with one group selected whole, the button is Ungroup. Its header row has its own circle and grip, and with it selected, a pencil to rename it. In the stack a group is a tinted panel, as a preset group's: a header with a fold chevron, its name, how many jams, its opacity when under 100%, and one switch; its jams' cards; a Toolbox with its Blend (opacity), and Ungroup. Preset groups (SPEC 4e) stay as they are; a jam is in one group of either kind at most.
+
 ## 9. GUI
 
 ### 9.1 Changes from 2a
@@ -446,8 +454,8 @@ A Presets button in the top bar: save the recipe under a name, use a preset (rep
 ### 9.5 Step card
 
 - **Header:** number, effect icon and name, tags (encoding override, the venetian-mask switch when masked (D-75), opacity below 100%), and the on/off switch. Effect names are lower case, as on the command line. When an effect is in the stack more than once, each step is numbered (`echo-0`, `echo-1`, ...); a step keeps its number when moved, a new one takes the next after the highest in use, and duplicates get a new number (Phil, 2026-11-23).
-- **Edit mode** (D-47, D-66): holding a step shows every step on one line, with a circle to select and a grip to drag; holding a row (or Done) goes back. Its bar, icons only: select all, the count, re-roll (the selection, or every step), Duplicate and Remove.
-- **Body:** the effect's settings, headed by Shake (moved off the header, where it was easy to bump; Phil, 2026-11-23); Samples (encoding, channels); Placement, ending with the seed and the dice that re-rolls it (the seed only decides where hits land, so it belongs there); Blend (9.3); then the step's own actions in a row of their own, as icons (hold one for its name, D-66): Up, Down, Duplicate, Remove.
+- **Edit mode** (D-47, D-66): holding a step shows every step on one line, with a circle to select and a grip to drag; holding a row (or Done) goes back. A selected row has a pencil after its name, to rename it. The header counts the selected jams beside Jams. Its bar: select all, Group or Ungroup (8.5), then as icons Done, Duplicate and Remove.
+- **Body:** the effect's settings, with Shake at the right of the More info line under them (moved off the header, where it was easy to bump); Samples (encoding, channels); Placement, ending with the seed and the dice that re-rolls it (the seed only decides where hits land, so it belongs there); Blend (9.3); then the step's own actions in a row of their own, as icons (hold one for its name, D-66): Up, Down, Duplicate, Remove.
 
 ### 9.6 Zoom (Phase 4a, D-42)
 
