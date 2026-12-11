@@ -14,6 +14,7 @@
   import ExportDialog from './components/ExportDialog.svelte';
   import PresetsDialog from './components/PresetsDialog.svelte';
   import NewPhotoDialog from './components/NewPhotoDialog.svelte';
+  import SmushSheet from './components/SmushSheet.svelte';
   import TakenDialog from './components/TakenDialog.svelte';
   import SaveViewer from './components/SaveViewer.svelte';
   import SavedNotice from './components/SavedNotice.svelte';
@@ -350,6 +351,7 @@
 <SavedNotice />
 <PresetsDialog bind:this={presetsDialog} />
 <NewPhotoDialog />
+<SmushSheet />
 <TakenDialog />
 <SettingsDialog bind:this={settingsDialog} />
 

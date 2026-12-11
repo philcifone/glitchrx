@@ -250,7 +250,20 @@ export interface RecipeDto {
   sounds?: Record<string, string>;
   /** Groups of jams (0.10.0); a step names its own with `group`, from 1. */
   groups?: GroupDto[];
+  /** The jams at the top pressed into one picture (0.10.0); `steps` are the ones below it. */
+  smush?: SmushDto;
   steps: WireStep[];
+}
+
+/**
+ * A smush (0.10.0): its picture by fingerprint (the server holds it), how
+ * many jams went into it, and the ones kept to unsmush (none: one-way).
+ * Kept jams number their groups with the jams below, from the top.
+ */
+export interface SmushDto {
+  picture: string;
+  count: number;
+  jams?: WireStep[];
 }
 
 /** A picture the server holds, as `/api/pictures` describes it. */
@@ -394,6 +407,21 @@ export interface RecipeState {
    * recipes) and the user's own (saved, see JamGroup).
    */
   groups?: AnyGroup[];
+  /** The jams at the top, smushed into one picture (see SmushState). */
+  smush?: SmushState;
+}
+
+/**
+ * A smush as the app holds it (0.10.0): the picture's fingerprint, how
+ * many jams it holds, its PNG's size once known (what it adds to a
+ * project), and the jams kept to unsmush, which never run while smushed
+ * (none for a one-way smush).
+ */
+export interface SmushState {
+  picture: string;
+  count: number;
+  bytes?: number;
+  jams: StepState[];
 }
 
 /** A saved preset, as listed. */

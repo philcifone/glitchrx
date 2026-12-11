@@ -34,6 +34,10 @@
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import Pencil from '@lucide/svelte/icons/pencil';
+  import FoldVertical from '@lucide/svelte/icons/fold-vertical';
+  import UnfoldVertical from '@lucide/svelte/icons/unfold-vertical';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import SmushedCard from './SmushedCard.svelte';
   import { app, MAX_JAM_NAME } from '../lib/app.svelte';
   import { blocksOf, isPreset, numbered } from '../lib/groups';
   import { iconFor } from '../lib/icons';
@@ -116,6 +120,21 @@
   function group() {
     if (whole) app.ungroup(whole.id);
     else app.groupSteps(live);
+  }
+
+  // Smush (0.10.0): a menu, since a smush is always through a point. The
+  // lowest selected jam is the point (with the rest of its group).
+  let smushMenu = $state(false);
+  const through = $derived(app.smushThrough(live));
+  const throughName = $derived(through ? app.stepName(app.recipe.steps[through - 1]) : '');
+  const kept = $derived(!!app.recipe.smush?.jams.length);
+  function smushPick(n: number) {
+    smushMenu = false;
+    app.askSmush(n);
+  }
+  function unsmushPick() {
+    smushMenu = false;
+    app.unsmush();
   }
 
   // ---------------------------------------------------------------------
@@ -258,6 +277,7 @@
   </div>
 {/snippet}
 
+{#if app.recipe.smush}<SmushedCard compact />{/if}
 <ol class="edit" bind:this={list} class:dragging={!!drag}>
   {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
     <li
@@ -355,6 +375,43 @@
   >
     {#if whole}<Ungroup size={17} strokeWidth={1.75} /> Ungroup{:else}<Group size={17} strokeWidth={1.75} /> Group{/if}
   </button>
+  <!-- Smush through the selection, all of it, or back (0.10.0). -->
+  <div class="smush">
+    <button
+      class="plain act"
+      onclick={() => (smushMenu = !smushMenu)}
+      disabled={!app.doc || (!app.recipe.steps.length && !kept)}
+      aria-haspopup="menu"
+      aria-expanded={smushMenu}
+      title="Press jams into one picture, so only the jams below re-render"
+    >
+      <FoldVertical size={17} strokeWidth={1.75} /> Smush <ChevronDown size={15} strokeWidth={1.75} />
+    </button>
+    {#if smushMenu}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+      <div class="scrim" onclick={() => (smushMenu = false)}></div>
+      <div class="menu" role="menu" aria-label="Smush">
+        <button role="menuitem" onclick={() => smushPick(through)} disabled={!through}>
+          <FoldVertical size={18} strokeWidth={1.75} />
+          <span class="mtext">
+            {#if through}<span>Smush through <span class="serif">{throughName}</span></span>
+              <span class="dim">{through === 1 ? 'the first jam' : `the first ${through} jams`}</span>
+            {:else}<span>Smush through here</span><span class="dim">select a jam: it and every jam above</span>{/if}
+          </span>
+        </button>
+        <button role="menuitem" onclick={() => smushPick(app.recipe.steps.length)} disabled={!app.recipe.steps.length}>
+          <FoldVertical size={18} strokeWidth={1.75} />
+          <span class="mtext"><span>Smush all</span><span class="dim">{app.recipe.steps.length} jams</span></span>
+        </button>
+        {#if kept}
+          <button role="menuitem" onclick={unsmushPick}>
+            <UnfoldVertical size={18} strokeWidth={1.75} />
+            <span class="mtext"><span>Unsmush</span><span class="dim">the kept jams back on top</span></span>
+          </button>
+        {/if}
+      </div>
+    {/if}
+  </div>
   <span class="grow"></span>
   <!-- Done at the foot too, beside the thumb (Phil, 2026-11-27, D-81). -->
   <button class="icon" {@attach tip} onclick={() => app.stopEditingSteps()} title="Done: back to the cards" aria-label="Done">
@@ -600,6 +657,66 @@
     background: var(--fill);
     color: var(--accent);
     font-size: 0.9rem;
+  }
+
+  .smush {
+    position: relative;
+    display: flex;
+  }
+
+  .smush .act {
+    gap: 4px;
+    padding-right: 8px;
+  }
+
+  .scrim {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+  }
+
+  /* Opens upward from the bar, as a popover. */
+  .menu {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 0;
+    z-index: 4;
+    width: min(290px, calc(100vw - 32px));
+    padding: 6px;
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--card) 97%, transparent);
+    backdrop-filter: saturate(180%) blur(22px);
+    box-shadow:
+      0 2px 6px rgb(0 0 0 / 0.12),
+      0 12px 32px rgb(0 0 0 / 0.2);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .menu button {
+    justify-content: flex-start;
+    gap: 10px;
+    padding: 8px 10px;
+    background: none;
+    color: var(--accent);
+    font-weight: 400;
+    text-align: left;
+  }
+
+  .menu button:disabled {
+    color: var(--fg-dim);
+  }
+
+  .mtext {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    color: var(--fg);
+  }
+
+  .mtext .dim {
+    font-size: 0.8rem;
   }
 
   /* The empty part of a row: selects, as the name does. */

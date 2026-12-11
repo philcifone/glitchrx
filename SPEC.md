@@ -329,6 +329,7 @@ A project file is what a `.psd` is to Photoshop: everything needed to open an ed
 | `setlist.toml` | deflated | The recipe (a setlist in the app), exactly as section 8, with `source` naming the original. `recipe.toml` before 0.4.0, still read (D-79). |
 | `original.jpg` (or `.png`, `.tif`) | stored | The original file, never re-encoded, so it decodes to the same raster and the recipe replays to the same bytes (D-25). Only its location data is removed (below). |
 | `pictures/HEX.jpg` (or `.png`, `.tif`) | stored | The setlist's pictures (8.3), each file as it came, named by its fingerprint's hex digits; location removed as from the original. Only in version 3 projects, which a project with pictures is (a raw's is version 2, others version 1). At most 32. A missing entry leaves that picture missing; the project still opens. |
+| `smushed.png` | stored | The picture a smush (8.6) pressed its jams into, at the setlist's depth (16-bit PNG at 16 bits). Version 3. Decoded on reading and checked against the fingerprint the setlist names; one that differs is left out, and the render says the smushed picture is missing. Capped at 1 GB. |
 | `preview.jpg` | stored | The finished picture at preview size (1024 px on the longer side), as a JPEG: a thumbnail for the Open dialog, a picture to show while the exact render runs, and something to look at for anyone without the app. Not needed to replay. JPEG because every file manager, unzip tool and phone shows it, and the GUI's previews are JPEGs already; WebP would be a little smaller and less widely shown. |
 
 **Rules.**
@@ -419,6 +420,14 @@ A group's jams run one after another as always; with an opacity under 1 or a mas
 
 **In the GUI.** In Edit mode, Group gathers the selected jams (two or more, none in a group) at the first one's place, as a group named "Group N"; with one group selected whole, the button is Ungroup. Its header row has its own circle and grip, and with it selected, a pencil to rename it. In the stack a group is a tinted panel, as a preset group's: a header with a fold chevron, its name, how many jams, its opacity when under 100%, and one switch; its jams' cards; a Toolbox with its Blend (opacity), and Ungroup. Preset groups (SPEC 4e) stay as they are; a jam is in one group of either kind at most.
 
+### 8.6 Smush (0.10.0)
+
+A smush presses the jams at the top of the setlist into one picture, so only the jams below it run. A jam's picture holds every jam above it, so a smush is always "everything through here", never a run in the middle. In a setlist it is a `[smush]` table: `picture` (the fingerprint of the picture: its size, depth and samples, hashed as a picture's is) and `count` (how many jams went in), then the kept jams as `[[smush.jam]]`, to unsmush later; without them the smush is one-way. The jams in `[[jam]]` run on the smushed picture instead of the canvas, which must still have the canvas's size: a render refuses a smush once the crop or work size has changed. Groups number their tables over the kept jams and the jams below as one list; a smush never cuts a group. Setlists with a smush are version 13.
+
+The picture is not in the setlist: a project holds it (`smushed.png`, 8.1), and a server holds the latest few in memory. A setlist file cannot hold it, so saving a setlist (or a preset, or the setlist beside an export) writes the kept jams back on top, unsmushed; a one-way smush leaves only the jams below. Rendering is deterministic, so the kept jams make the same picture again: the app rebuilds it when the server no longer has it.
+
+**In the GUI.** Edit mode's bar has **Smush** with a menu: Smush through the lowest selected jam (and the rest of its group), Smush all, and Unsmush when the jams are kept. A sheet confirms, with **Keep the jams** (on; off and disabled on top of a one-way smush): on, the project keeps them and what only they use, which the sheet sizes; off, the pictures and sounds only they used leave the setlist with them. The server renders the jams at full size, as an export does. The smushed jams become a card at the top of the list: how many, kept or one-way, the size of its picture, Unsmush, and the kept jams' names. While smushed, the crop and work size are fixed. Undo covers smush and unsmush. A new photo keeps the jams but not a smush: kept jams come back, a one-way smush goes. Before/after shows the photo, not the smushed picture.
+
 ## 9. GUI
 
 ### 9.1 Changes from 2a
@@ -454,7 +463,7 @@ A Presets button in the top bar: save the recipe under a name, use a preset (rep
 ### 9.5 Step card
 
 - **Header:** number, effect icon and name, tags (encoding override, the venetian-mask switch when masked (D-75), opacity below 100%), and the on/off switch. Effect names are lower case, as on the command line. When an effect is in the stack more than once, each step is numbered (`echo-0`, `echo-1`, ...); a step keeps its number when moved, a new one takes the next after the highest in use, and duplicates get a new number (Phil, 2026-11-23).
-- **Edit mode** (D-47, D-66): holding a step shows every step on one line, with a circle to select and a grip to drag; holding a row (or Done) goes back. A selected row has a pencil after its name, to rename it. The header counts the selected jams beside Jams. Its bar: select all, Group or Ungroup (8.5), then as icons Done, Duplicate and Remove.
+- **Edit mode** (D-47, D-66): holding a step shows every step on one line, with a circle to select and a grip to drag; holding a row (or Done) goes back. A selected row has a pencil after its name, to rename it. The header counts the selected jams beside Jams. Its bar: select all, Group or Ungroup (8.5), Smush (8.6), then as icons Done, Duplicate and Remove.
 - **Body:** the effect's settings, with Shake at the right of the More info line under them (moved off the header, where it was easy to bump); Samples (encoding, channels); Placement, ending with the seed and the dice that re-rolls it (the seed only decides where hits land, so it belongs there); Blend (9.3); then the step's own actions in a row of their own, as icons (hold one for its name, D-66): Up, Down, Duplicate, Remove.
 
 ### 9.6 Zoom (Phase 4a, D-42)

@@ -20,6 +20,7 @@
   import { edgeTab } from '../lib/edgetab.svelte';
   import StepCard from './StepCard.svelte';
   import StepEditList from './StepEditList.svelte';
+  import SmushedCard from './SmushedCard.svelte';
   import PhotoTools from './PhotoTools.svelte';
   import PicturesCard from './PicturesCard.svelte';
   import SoundsCard from './SoundsCard.svelte';
@@ -170,6 +171,7 @@
     <StepEditList />
   {:else}
 
+  {#if app.recipe.smush}<SmushedCard />{/if}
   <ol class="steps" bind:this={list}>
     {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
       {#if b.kind === 'step'}

@@ -66,6 +66,8 @@ import type {
   SoundInfo,
   RecipeDto,
   RecipeState,
+  SmushDto,
+  SmushState,
   ServerConfig,
   StepDto,
   StepState,
@@ -161,11 +163,17 @@ const emptyRecipe = (): RecipeState => ({ encoding: DEFAULT_ENCODING, channels: 
  * operation per brush stroke; those become brushes.
  */
 function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo | undefined): RecipeState {
-  const steps = (r.steps ?? [])
-    .filter((s) => effect(s.effect))
-    .map((s) => upgrade(s, effect(s.effect)!))
-    .map((s) => (s.mask ? { ...s, mask: migrateMask(s.mask) } : s))
-    .map(pinsAmongStrokes);
+  const clean = (list: StepState[]) =>
+    list
+      .filter((s) => effect(s.effect))
+      .map((s) => upgrade(s, effect(s.effect)!))
+      .map((s) => (s.mask ? { ...s, mask: migrateMask(s.mask) } : s))
+      .map(pinsAmongStrokes);
+  const smush = cleanSmush(r.smush);
+  // A smush's kept jams come first, as they will after an unsmush: their
+  // groups are tidied with the jams below.
+  const kept = smush ? clean(smush.jams) : [];
+  const tidied = groups.tidy([...kept, ...clean(r.steps ?? [])], groups.cleanGroups(r.groups));
   const work = typeof r.work_size === 'number' && r.work_size >= 64 ? Math.round(r.work_size) : undefined;
   return {
     encoding: typeof r.encoding === 'string' ? r.encoding : DEFAULT_ENCODING,
@@ -178,7 +186,23 @@ function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo |
     ...(cleanDevelop(r.develop) ? { develop: cleanDevelop(r.develop) } : {}),
     ...(cleanPictures(r.pictures) ? { pictures: cleanPictures(r.pictures) } : {}),
     ...(cleanPictures(r.sounds) ? { sounds: cleanPictures(r.sounds) } : {}),
-    ...groups.tidy(steps, groups.cleanGroups(r.groups)),
+    steps: tidied.steps.slice(kept.length),
+    groups: tidied.groups,
+    ...(smush ? { smush: { ...smush, jams: tidied.steps.slice(0, kept.length) } } : {}),
+  };
+}
+
+/** A smush read back from storage, or nothing when it is not one. */
+function cleanSmush(v: unknown): SmushState | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const s = v as Partial<SmushState>;
+  if (typeof s.picture !== 'string' || !s.picture.startsWith('blake3:')) return undefined;
+  if (typeof s.count !== 'number' || !Number.isInteger(s.count) || s.count < 1) return undefined;
+  return {
+    picture: s.picture,
+    count: s.count,
+    ...(typeof s.bytes === 'number' && s.bytes > 0 ? { bytes: s.bytes } : {}),
+    jams: Array.isArray(s.jams) ? s.jams : [],
   };
 }
 
@@ -872,6 +896,7 @@ export class App {
         // uncropped, even when it keeps the steps (Phil, 2026-11-25).
         this.dropCrop();
         this.dropDevelop();
+        this.dropSmush();
         // Steps from the last photo: keep them, clear them, or ask.
         if (carried && this.newPhoto === 'fresh') this.startFresh();
         else if (carried && this.newPhoto === 'ask') this.askNewPhoto = carried;
@@ -933,8 +958,7 @@ export class App {
    * dropped. Jams' own names only when it is kept (`names`): a render does
    * not need them, so renaming never re-renders.
    */
-  dto(names = false): RecipeDto {
-    const r = $state.snapshot(this.recipe);
+  dto(names = false, r: RecipeState = $state.snapshot(this.recipe) as RecipeState): RecipeDto {
     return {
       encoding: r.encoding,
       channels: r.channels,
@@ -963,41 +987,55 @@ export class App {
    * names it by its place in `groups`, from 1. The names go only where
    * names do (`names`); preset groups are UI only.
    */
-  private wireGroups(r: RecipeState, names: boolean): { steps: WireStep[]; groups?: GroupDto[] } {
+  private wireGroups(
+    r: RecipeState,
+    names: boolean,
+  ): { steps: WireStep[]; groups?: GroupDto[]; smush?: SmushDto } {
     const mine = new Map(
       (r.groups ?? []).filter((g): g is JamGroup => !groups.isPreset(g)).map((g) => [g.id, g]),
     );
     const out: GroupDto[] = [];
     const number = new Map<string, number>();
-    const steps: WireStep[] = [];
-    for (const { effect, effect_version, seed, name, params, mask, pull, enabled, group } of r.steps) {
-      const g = group ? mine.get(group) : undefined;
-      if (!enabled || g?.off) continue;
-      let n: number | undefined;
-      if (g) {
-        n = number.get(g.id);
-        if (n === undefined) {
-          out.push({
-            ...(names ? { name: g.name } : {}),
-            ...(g.opacity !== undefined && g.opacity < 1 ? { opacity: g.opacity } : {}),
-            ...(g.mask ? { mask: g.mask } : {}),
-          });
-          n = out.length;
-          number.set(g.id, n);
+    // A smush's kept jams first, numbering groups with the jams below.
+    const wire = (list: StepState[]): WireStep[] => {
+      const steps: WireStep[] = [];
+      for (const { effect, effect_version, seed, name, params, mask, pull, enabled, group } of list) {
+        const g = group ? mine.get(group) : undefined;
+        if (!enabled || g?.off) continue;
+        let n: number | undefined;
+        if (g) {
+          n = number.get(g.id);
+          if (n === undefined) {
+            out.push({
+              ...(names ? { name: g.name } : {}),
+              ...(g.opacity !== undefined && g.opacity < 1 ? { opacity: g.opacity } : {}),
+              ...(g.mask ? { mask: g.mask } : {}),
+            });
+            n = out.length;
+            number.set(g.id, n);
+          }
         }
+        steps.push({
+          effect,
+          ...(effect_version === undefined ? {} : { effect_version }),
+          seed,
+          ...(names && name ? { name } : {}),
+          params,
+          ...(mask ? { mask } : {}),
+          ...(pull?.length ? { pull } : {}),
+          ...(n ? { group: n } : {}),
+        });
       }
-      steps.push({
-        effect,
-        ...(effect_version === undefined ? {} : { effect_version }),
-        seed,
-        ...(names && name ? { name } : {}),
-        params,
-        ...(mask ? { mask } : {}),
-        ...(pull?.length ? { pull } : {}),
-        ...(n ? { group: n } : {}),
-      });
-    }
-    return { steps, ...(out.length ? { groups: out } : {}) };
+      return steps;
+    };
+    const kept = r.smush ? wire(r.smush.jams) : [];
+    const steps = wire(r.steps);
+    const smush = r.smush && {
+      picture: r.smush.picture,
+      count: r.smush.count,
+      ...(kept.length ? { jams: kept } : {}),
+    };
+    return { steps, ...(out.length ? { groups: out } : {}), ...(smush ? { smush } : {}) };
   }
 
   private snapshot(): string {
@@ -1870,6 +1908,10 @@ export class App {
     // The setlist's own groups (0.10.0), unless it comes in as a preset:
     // then its jams are the preset's group, one level only.
     const own: JamGroup[] = group ? [] : (dto.groups ?? []).map((g, i) => jamGroupFrom(g, i));
+    const toState = ({ group: n, ...s }: WireStep): StepState => {
+      const g = group?.id ?? (n ? own[n - 1]?.id : undefined);
+      return { ...s, params: { ...s.params }, uid: newUid(), enabled: true, ...(g ? { group: g } : {}) };
+    };
     this.recipe = normalize(
       {
         encoding: dto.encoding,
@@ -1882,11 +1924,12 @@ export class App {
         develop: dto.develop,
         pictures: dto.pictures,
         sounds: dto.sounds,
-        steps: dto.steps.map(({ group: n, ...s }) => {
-          const g = group?.id ?? (n ? own[n - 1]?.id : undefined);
-          return { ...s, params: { ...s.params }, uid: newUid(), enabled: true, ...(g ? { group: g } : {}) };
-        }),
+        steps: dto.steps.map(toState),
         groups: group ? [group] : own,
+        // A project's smush (a setlist file has none; a preset never).
+        ...(dto.smush && !group
+          ? { smush: { picture: dto.smush.picture, count: dto.smush.count, jams: (dto.smush.jams ?? []).map(toState) } }
+          : {}),
       },
       (e) => this.effect(e), // the server already checked and upgraded them
     );
@@ -1939,8 +1982,13 @@ export class App {
 
   /** Drop group marks that no longer hold (a step removed, the stack cleared). */
   private tidyGroups(): void {
-    const t = groups.tidy(this.recipe.steps, this.recipe.groups);
-    if (t.steps.some((s, i) => s !== this.recipe.steps[i])) this.recipe.steps = t.steps;
+    // A smush's kept jams keep their groups (see normalize).
+    const kept = this.recipe.smush?.jams ?? [];
+    const t = groups.tidy([...kept, ...this.recipe.steps], this.recipe.groups);
+    const live = t.steps.slice(kept.length);
+    if (live.some((s, i) => s !== this.recipe.steps[i])) this.recipe.steps = live;
+    if (this.recipe.smush && t.steps.slice(0, kept.length).some((s, i) => s !== kept[i]))
+      this.recipe.smush.jams = t.steps.slice(0, kept.length);
     if (t.groups.length !== (this.recipe.groups?.length ?? 0)) this.recipe.groups = t.groups;
   }
 
@@ -2062,6 +2110,177 @@ export class App {
     if (v >= 1) delete g.opacity;
     else g.opacity = v;
     this.changed(commit);
+  }
+
+  // -------------------------------------------------------------------------
+  // Smushing (0.10.0, SPEC 8.6): the jams at the top pressed into one
+  // picture on the server, so only the jams below re-render. Always
+  // "through here": a jam's picture holds every jam above it.
+
+  /** The smush being asked about: how many of the jams it takes. */
+  smushAsk = $state<{ through: number } | null>(null);
+  /** The server is rendering a smush. */
+  smushing = $state(false);
+  private rebuilding = false;
+
+  /** A jam that runs: on, and not in a group switched off. */
+  private runs(s: StepState): boolean {
+    return s.enabled && !(s.group && this.jamGroup(s.group)?.off);
+  }
+
+  /**
+   * How many jams a smush through these takes: every one down to the
+   * lowest of them, and the rest of its group (a group is never cut).
+   */
+  smushThrough(uids: string[]): number {
+    const steps = this.recipe.steps;
+    let end = 0;
+    steps.forEach((s, i) => {
+      if (uids.includes(s.uid)) end = i + 1;
+    });
+    const g = end ? steps[end - 1].group : undefined;
+    while (g && end < steps.length && steps[end].group === g) end++;
+    return end;
+  }
+
+  /** Open the smush sheet for the first `through` jams. */
+  askSmush(through: number): void {
+    if (!this.doc || through < 1 || !this.recipe.steps.slice(0, through).some((s) => this.runs(s))) return;
+    this.smushAsk = { through };
+  }
+
+  /** A smush on top of a one-way smush cannot keep its jams: the ones before it are gone. */
+  get smushCanKeep(): boolean {
+    return !this.recipe.smush || this.recipe.smush.jams.length > 0;
+  }
+
+  /** The pictures and sounds a jam names. */
+  private assetIds(s: StepDto): string[] {
+    return (this.effect(s.effect)?.params ?? [])
+      .filter((p) => (p.kind === 'picture' || p.kind === 'sound') && s.params[p.name])
+      .map((p) => s.params[p.name]);
+  }
+
+  /**
+   * What only the first `through` jams use (no jam below them does): the
+   * pictures and sounds a smush that keeps them keeps in the project, or
+   * one that does not lets go. Names and their size in bytes.
+   */
+  smushAssets(through: number): { names: string[]; bytes: number } {
+    const steps = this.recipe.steps;
+    const below = new Set(steps.slice(through).flatMap((s) => this.assetIds(s)));
+    const only = new Set(steps.slice(0, through).flatMap((s) => this.assetIds(s)).filter((id) => !below.has(id)));
+    const names: string[] = [];
+    let bytes = 0;
+    for (const id of only) {
+      const name = this.recipe.pictures?.[id] ?? this.recipe.sounds?.[id];
+      if (!name) continue;
+      names.push(name);
+      bytes += this.pictureInfo[id]?.size ?? this.soundInfo[id]?.size ?? 0;
+    }
+    return { names, bytes };
+  }
+
+  /**
+   * Smush the jams asked about: the server renders them at full size and
+   * holds the picture; they leave the list, kept to unsmush (`keep`) or
+   * not. Not keeping them lets go of the pictures and sounds only they
+   * used. Undo brings everything back while the page is open.
+   */
+  async confirmSmush(keep: boolean): Promise<void> {
+    const ask = this.smushAsk;
+    if (!ask || !this.doc || this.smushing) return;
+    const steps = this.recipe.steps;
+    const top = steps.slice(0, ask.through);
+    const running = top.filter((s) => this.runs(s)).length;
+    this.smushing = true;
+    try {
+      const made = await api.smush(this.doc.id, this.dto(), running);
+      const old = this.recipe.smush;
+      if (this.masking && top.some((s) => s.uid === this.masking)) this.stopMasking();
+      this.recipe.steps = steps.slice(ask.through);
+      this.recipe.smush = {
+        picture: made.picture,
+        count: (old?.count ?? 0) + running,
+        bytes: made.bytes,
+        jams: keep && this.smushCanKeep ? [...(old?.jams ?? []), ...($state.snapshot(top) as StepState[])] : [],
+      };
+      if (!keep) this.letGo(top);
+      this.picked = [];
+      this.smushAsk = null;
+      this.changed();
+      this.flash(`Smushed ${this.recipe.smush.count} ${this.recipe.smush.count === 1 ? 'jam' : 'jams'} into one picture`);
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.smushing = false;
+    }
+  }
+
+  /** Take off the cards the pictures and sounds only these (smushed, not kept) jams used. */
+  private letGo(gone: StepState[]): void {
+    const still = new Set(this.recipe.steps.flatMap((s) => this.assetIds(s)));
+    for (const id of new Set(gone.flatMap((s) => this.assetIds(s)))) {
+      if (still.has(id)) continue;
+      if (this.recipe.pictures?.[id]) {
+        const { [id]: _p, ...rest } = this.recipe.pictures;
+        if (Object.keys(rest).length) this.recipe.pictures = rest;
+        else delete this.recipe.pictures;
+      }
+      if (this.recipe.sounds?.[id]) {
+        const { [id]: _s, ...rest } = this.recipe.sounds;
+        if (Object.keys(rest).length) this.recipe.sounds = rest;
+        else delete this.recipe.sounds;
+      }
+    }
+  }
+
+  /** Bring a smush's kept jams back on top. Undoable. */
+  unsmush(): void {
+    const s = this.recipe.smush;
+    if (!s?.jams.length) return;
+    this.recipe.steps = [...s.jams, ...this.recipe.steps];
+    delete this.recipe.smush;
+    this.changed();
+    this.flash(`Unsmushed: ${s.jams.length === 1 ? 'the jam is' : `${s.jams.length} jams are`} back`);
+  }
+
+  /**
+   * A new photo keeps the jams but not a smush, which is a picture of the
+   * last one: kept jams come back, a one-way smush is let go.
+   */
+  private dropSmush(): void {
+    const s = this.recipe.smush;
+    if (!s) return;
+    if (s.jams.length) this.recipe.steps = [...s.jams, ...this.recipe.steps];
+    delete this.recipe.smush;
+    this.changed();
+  }
+
+  /**
+   * Make the smushed picture again from its kept jams, when the server no
+   * longer holds it (restarted since, or a reload). Rendering is
+   * deterministic, so it is the same picture, under the same fingerprint.
+   */
+  private async rebuildSmush(): Promise<void> {
+    const s = this.recipe.smush;
+    if (!s?.jams.length || !this.doc || this.rebuilding) return;
+    this.rebuilding = true;
+    try {
+      const r = $state.snapshot(this.recipe) as RecipeState;
+      const whole: RecipeState = { ...r, steps: [...(r.smush?.jams ?? []), ...r.steps], smush: undefined };
+      const made = await api.smush(this.doc.id, this.dto(false, whole), s.jams.filter((j) => this.runs(j)).length);
+      if (this.recipe.smush) {
+        this.recipe.smush.picture = made.picture;
+        this.recipe.smush.bytes = made.bytes;
+      }
+      this.error = null;
+      this.changed(false);
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      this.rebuilding = false;
+    }
   }
 
   /**
@@ -2989,6 +3208,9 @@ export class App {
       this.dropCrops();
     }
     this.error = e instanceof Error ? e.message : String(e);
+    // The server no longer holds the smushed picture (it was restarted):
+    // with the jams kept, it is made again, to the same bytes.
+    if (/smushed picture .* is missing/.test(this.error) && this.recipe.smush?.jams.length) void this.rebuildSmush();
   }
 
   /** Download a file, or offer it to the share sheet on a phone. */

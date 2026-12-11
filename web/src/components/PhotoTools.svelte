@@ -18,6 +18,8 @@
   const g = $derived(app.geometry);
   /** Crop has the stage while it is open; the rest waits for Done. */
   const busy = $derived(!!app.cropping);
+  /** A smush (0.10.0) is a picture of this canvas: it stays as it is. */
+  const smushed = $derived(!!app.recipe.smush);
 </script>
 
 <div class="col">
@@ -28,8 +30,8 @@
     class="tool"
     class:on={!!app.recipe.crop}
     onclick={() => app.startCrop()}
-    disabled={busy}
-    title="Crop: keep part of the photo, or of the result"
+    disabled={busy || smushed}
+    title={smushed ? 'Smushed: unsmush to change the crop' : 'Crop: keep part of the photo, or of the result'}
     aria-label="Crop"
   >
     <CropIcon size={18} strokeWidth={1.75} />
@@ -95,7 +97,9 @@
     class="segmented work"
     role="radiogroup"
     aria-label="Work size"
-    title="The size the jams run on: smaller is faster, with coarser texture"
+    title={smushed
+      ? 'Smushed: unsmush to change the work size'
+      : 'The size the jams run on: smaller is faster, with coarser texture'}
   >
     {#each WORK_SIZES as ws (ws.label)}
       <button
@@ -103,12 +107,15 @@
         aria-checked={(app.recipe.work_size ?? null) === ws.size}
         class:on={(app.recipe.work_size ?? null) === ws.size}
         onclick={() => app.setWorkSize(ws.size)}
-        disabled={busy || (ws.size !== null && !!app.croppedSize && Math.max(app.croppedSize.w, app.croppedSize.h) <= ws.size)}
+        disabled={busy || smushed || (ws.size !== null && !!app.croppedSize && Math.max(app.croppedSize.w, app.croppedSize.h) <= ws.size)}
       >
         {ws.label}
       </button>
     {/each}
   </div>
+  {#if smushed}
+    <p class="dim fixed">Smushed: the canvas stays as it is{app.recipe.smush?.jams.length ? ' until you unsmush' : ''}.</p>
+  {/if}
   <MoreInfo>
     The work size is the size the jams run on. Smaller sizes render faster and coarsen the glitch; Full gives the finest
     texture. Compare a few before exporting.
@@ -117,6 +124,11 @@
 </div>
 
 <style>
+  .fixed {
+    margin: 6px 2px 0;
+    font-size: 0.78rem;
+  }
+
   .card {
     background: var(--card);
     border-radius: var(--radius-lg);

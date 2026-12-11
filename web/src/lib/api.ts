@@ -251,6 +251,14 @@ export async function histogram(docId: string, recipe: RecipeDto, step: number, 
   return json<Histogram>(await postJson(`/api/docs/${docId}/histogram`, { recipe, step, max_w: maxW, max_h: maxH }));
 }
 
+/**
+ * Smush (0.10.0): the server renders the setlist through its first
+ * `through` jams at full size and holds the picture.
+ */
+export async function smush(docId: string, recipe: RecipeDto, through: number): Promise<{ picture: string; bytes: number }> {
+  return json(await postJson(`/api/docs/${docId}/smush`, { recipe, through }));
+}
+
 const presetUrl = (name: string) => `/api/presets/${encodeURIComponent(name)}`;
 
 export const listPresets = async () => json<PresetInfo[]>(await fetch('/api/presets'));
