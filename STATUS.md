@@ -28,7 +28,29 @@ Updated 2026-12-10.
   # Same as the Keep running switch: serves from login, window or not.
   systemctl --user enable --now glitchrx.service
   ```
+> DONE 2026-12-11
 
+### 0.10.0 manual tests before release
+- [ ] The smush line on your phone. I only dragged it with a mouse. Check that:
+	- [ ] dragging down past a few jams works, and the list scrolls when your finger nears the bottom;
+	- [ ] dragging up past the smushed card unsmushes;
+	- [ ] tapping the handle opens the menu, and the page doesn't scroll instead of the line moving.
+- [ ]  Reopening projects. Save a .glrx with Keep on, reopen it, and Unsmush. Save one with it off, reopen it, and check that the card reads "one-way" with no Unsmush. Then smush more on top of that one: the new jams can't be kept, and the switch shouldn't appear.
+- [ ] Server restart while smushed. Smush, restart the server, then reload or change a jam below. The app should quietly rebuild the picture. I wired this up but never watched it happen in the browser.
+- [ ] The desktop app. Save As a project with Keep on and with it off. I only tested the browser's Download button.
+- [ ] Jams with a picture or sound. Smush a Picture jam or a sound jam with Keep off, then save and reopen. The jams below should still have their own pictures and sounds, and only the smushed ones' should be gone.
+- [ ] Other photo types: a 16-bit TIFF or PNG, and a raw. I only smushed 8-bit JPEGs.
+- [ ] Group masks:
+	- [ ] painting one on the phone;
+	- [ ] a Brightness mask, which reads the picture going into the group;
+	- [ ] a group mask with a crop on;
+	- [ ] undo and Ungroup while you're painting it;
+	- [ ] smushing through a group that has a mask.
+- [ ] Quick sanity checks:
+	- [ ] while smushed, crop and work size are locked;
+	- [ ] opening a new photo puts the kept jams back;
+	- [ ] before/after shows the original photo;
+	- [ ] Download setlist while smushed includes the smushed jams, even with Keep off.
 ## In progress
 
 - **0.10.0** on branch `0.10.0` (scope in `docs/roadmap.md`).
