@@ -1,6 +1,6 @@
 // Shapes shared with the server (see crates/glitchrx-serve/src/dto.rs).
 
-export type ParamKind = 'int' | 'float' | 'size' | 'region' | 'choice' | 'set' | 'curve' | 'eq-curve' | 'picture';
+export type ParamKind = 'int' | 'float' | 'size' | 'region' | 'choice' | 'set' | 'curve' | 'eq-curve' | 'picture' | 'sound';
 
 export interface ParamInfo {
   name: string;
@@ -258,6 +258,21 @@ export interface PictureInfo {
   height: number;
   /** The file's size in bytes. */
   size: number;
+}
+
+/** A sound the server holds, as `/api/sounds` describes it (0.10.0). */
+export interface SoundInfo {
+  /** Its fingerprint (`blake3:...`), taken from its decoded samples. */
+  id: string;
+  name: string;
+  /** Its length in seconds. */
+  seconds: number;
+  /** Samples per second. */
+  rate: number;
+  /** What it adds to a project, in bytes. */
+  size: number;
+  /** The loudest sample in each of 200 stretches, 0 to 32767: its waveform. */
+  peaks: number[];
 }
 
 /**

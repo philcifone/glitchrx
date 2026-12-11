@@ -60,6 +60,7 @@ import type {
   PullPin,
   PullStroke,
   PictureInfo,
+  SoundInfo,
   RecipeDto,
   RecipeState,
   ServerConfig,
@@ -89,6 +90,7 @@ const DISCRETE_IDLE_MS = 120;
 const VIEW_SETTLE_MS = 150;
 const RECIPE_KEY = 'glitchrx.recipe';
 const PICTURES_OPEN_KEY = 'glitchrx.picturesOpen';
+const SOUNDS_OPEN_KEY = 'glitchrx.soundsOpen';
 
 /** An export under way (D-85), as the server last reported it. */
 export interface ExportRun {
@@ -322,6 +324,22 @@ export class App {
   pictureAsk = $state<{ forStep?: string } | null>(null);
   /** Pictures being added right now, for the card's placeholders. */
   picturesAdding = $state(0);
+  /** What the server holds of each sound the setlist names, as pictureInfo. */
+  soundInfo = $state<Record<string, SoundInfo | null>>({});
+  /** The Sounds card is open (it and the Pictures card take turns). */
+  soundsOpen = $state(storageGet(SOUNDS_OPEN_KEY) === '1' && storageGet(PICTURES_OPEN_KEY) !== '1');
+  /** As picturesPop, for the Sounds button. */
+  soundsPop = $state(0);
+  /** Sounds being decoded right now, by file name, for the card's placeholders. */
+  soundsAdding = $state<string[]>([]);
+  /**
+   * The second input each jam with a choice of one shows (the vocoder's
+   * Picture | Sound switch), when it is not given by the jam: a jam with
+   * a sound picked is on Sound whatever this says. Not part of history.
+   */
+  secondInput = $state<Record<string, 'picture' | 'sound'>>({});
+  /** A jam's sound put aside by switching it to Picture, for switching back. */
+  private parkedSound: Record<string, string> = {};
   /**
    * A finished export waiting for a tap to open the share sheet. Sharing
    * must start from a tap, and a full-resolution render outlasts the one
@@ -474,6 +492,7 @@ export class App {
         this.recipe = normalize(JSON.parse(saved), (e) => this.effect(e));
         this.history = new History(this.snapshot());
         void this.checkPictures();
+        void this.checkSounds();
       } catch {
         // A stale or corrupt saved recipe is simply ignored.
       }
@@ -582,6 +601,7 @@ export class App {
   togglePictures(open = !this.picturesOpen): void {
     this.picturesOpen = open;
     storageSet(PICTURES_OPEN_KEY, open ? '1' : '0');
+    if (open && this.soundsOpen) this.toggleSounds(false);
   }
 
   /** Open the Add Picture dialog; from a jam's picker, that jam gets it. */
@@ -657,6 +677,124 @@ export class App {
   /** A render said these pictures are missing (the server was restarted, say). */
   private notePictures(missing: string[]): void {
     for (const id of missing) if (this.pictureInfo[id] !== null) this.pictureInfo[id] = null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Sounds (0.10.0): songs and recordings a jam can use in place of its
+  // second picture (the vocoder's). Kept as pictures are: the setlist
+  // names them by fingerprint, the server holds their samples.
+
+  /** The setlist's sounds, in the order they were added. */
+  get sounds(): { id: string; name: string }[] {
+    return Object.entries(this.recipe.sounds ?? {}).map(([id, name]) => ({ id, name }));
+  }
+
+  /** Whether the server does not hold this sound (known missing). */
+  soundMissing(id: string): boolean {
+    return this.soundInfo[id] === null;
+  }
+
+  /** The jams using a sound, by name, or '' when none does. */
+  soundUsers(id: string): string {
+    const steps = this.recipe.steps;
+    return steps
+      .filter((s) => this.effect(s.effect)?.params.some((p) => p.kind === 'sound' && s.params[p.name] === id))
+      .map((s) => stepName(s, steps))
+      .join(', ');
+  }
+
+  toggleSounds(open = !this.soundsOpen): void {
+    this.soundsOpen = open;
+    storageSet(SOUNDS_OPEN_KEY, open ? '1' : '0');
+    if (open && this.picturesOpen) this.togglePictures(false);
+  }
+
+  /**
+   * Add a sound from this device; from a jam's picker, that jam gets it.
+   * Decoding a long MP3 takes the server a few seconds.
+   */
+  async addSoundFile(file: File, forStep?: string): Promise<void> {
+    this.soundsAdding = [...this.soundsAdding, file.name];
+    try {
+      const info = await api.uploadSound(file);
+      this.soundInfo[info.id] = info;
+      if (!this.recipe.sounds?.[info.id]) {
+        this.recipe.sounds = { ...(this.recipe.sounds ?? {}), [info.id]: info.name };
+        if (!this.soundsOpen) this.soundsPop++;
+      }
+      const step = forStep ? this.step(forStep) : undefined;
+      const spec = step && this.effect(step.effect)?.params.find((p) => p.kind === 'sound');
+      if (step && spec) step.params[spec.name] = info.id;
+      this.changed();
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      const i = this.soundsAdding.indexOf(file.name);
+      this.soundsAdding = this.soundsAdding.filter((_, k) => k !== i);
+    }
+  }
+
+  /** Take a sound off the card, as removePicture. */
+  removeSound(id: string): void {
+    if (this.soundUsers(id) || !this.recipe.sounds?.[id]) return;
+    const { [id]: _gone, ...rest } = this.recipe.sounds;
+    if (Object.keys(rest).length) this.recipe.sounds = rest;
+    else delete this.recipe.sounds;
+    this.changed();
+  }
+
+  /** Ask the server about the sounds the setlist names, as checkPictures. */
+  async checkSounds(): Promise<void> {
+    const ids = new Set(Object.keys(this.recipe.sounds ?? {}));
+    for (const s of this.recipe.steps) {
+      for (const p of this.effect(s.effect)?.params ?? []) {
+        if (p.kind === 'sound' && s.params[p.name]) ids.add(s.params[p.name]);
+      }
+    }
+    for (const id of ids) {
+      if (id in this.soundInfo) continue;
+      try {
+        this.soundInfo[id] = await api.getSound(id);
+      } catch {
+        // Unreachable server: ask again next time.
+      }
+    }
+  }
+
+  /** A render said these sounds are missing. */
+  private noteSounds(missing: string[]): void {
+    for (const id of missing) if (this.soundInfo[id] !== null) this.soundInfo[id] = null;
+  }
+
+  /** The name of a step's sound parameter, if its effect takes one. */
+  soundParam(step: StepState | undefined): string | undefined {
+    return step && this.effect(step.effect)?.params.find((p) => p.kind === 'sound')?.name;
+  }
+
+  /** The second input a jam shows: Sound whenever it has a sound picked. */
+  inputOf(step: StepState): 'picture' | 'sound' {
+    const name = this.soundParam(step);
+    if (name && step.params[name]) return 'sound';
+    return this.secondInput[step.uid] ?? 'picture';
+  }
+
+  /**
+   * Switch a jam between its picture and a sound. Since a sound beats a
+   * picture, going to Picture takes the sound off the jam (one history
+   * entry); it is put aside, and coming back to Sound brings it back.
+   */
+  setSecondInput(uid: string, which: 'picture' | 'sound'): void {
+    const step = this.step(uid);
+    const name = this.soundParam(step);
+    if (!step || !name) return;
+    this.secondInput[uid] = which;
+    const current = step.params[name];
+    if (which === 'picture' && current) {
+      this.parkedSound[uid] = current;
+      this.setParam(uid, name, null);
+    } else if (which === 'sound' && !current && this.parkedSound[uid] && this.recipe.sounds?.[this.parkedSound[uid]]) {
+      this.setParam(uid, name, this.parkedSound[uid]);
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -1678,6 +1816,7 @@ export class App {
     );
     this.changed();
     void this.checkPictures();
+    void this.checkSounds();
   }
 
   /** Add a recipe's steps after the current ones; from a preset, as a group. */
@@ -1701,6 +1840,7 @@ export class App {
     if (sounds) this.recipe.sounds = { ...sounds, ...(this.recipe.sounds ?? {}) };
     this.changed();
     void this.checkPictures();
+    void this.checkSounds();
   }
 
   // -------------------------------------------------------------------------
@@ -2278,7 +2418,8 @@ export class App {
       // A render without some picture is not the setlist's picture: not
       // kept, so it never stands in once the picture is back.
       this.notePictures(res.missing);
-      if ((quality === 'exact' || whole) && !res.missing.length) this.results.put(this.resultKey(docId, recipe), res.blob);
+      this.noteSounds(res.missingSounds);
+      if ((quality === 'exact' || whole) && !res.missing.length && !res.missingSounds.length) this.results.put(this.resultKey(docId, recipe), res.blob);
       const url = URL.createObjectURL(res.blob);
       await preload(url);
       this.setImage(url);

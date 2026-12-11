@@ -1025,13 +1025,13 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 | Parameter | Default | Meaning |
 | --- | --- | --- |
 | `picture` | `` | the second picture, one of the setlist's pictures (on the command line, its file) |
+| `sound` | `` | a sound file (MP3, M4A, FLAC, WAV, Ogg) in place of the picture: `shapes=picture` means the sound's |
+| `reach` | `loop` | how the sound covers the photo: at its own pace, starting over (loop), or slowed to cover it once (stretch) |
+| `start` | `0` | where in the sound to begin, in seconds |
 | `shapes` | `photo` | which one gives the shapes; the other gives the texture |
 | `bands` | `16` | frequency bands: few are blocky, many follow the shapes closely |
 | `fit` | `fill` | how a picture of another shape fits: cover and crop, fit on grey, or stretch |
 | `frame` | `1024` | FFT frame length in samples: longer holds longer shapes |
-| `sound` | `` | a sound file (MP3, M4A, FLAC, WAV, Ogg) in place of the picture: `shapes=picture` means the sound's |
-| `reach` | `loop` | how the sound covers the photo: at its own pace, starting over (loop), or slowed to cover it once (stretch) |
-| `start` | `0` | where in the sound to begin, in seconds |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
 | `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |

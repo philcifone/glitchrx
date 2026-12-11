@@ -9,6 +9,7 @@
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import ZoomOut from '@lucide/svelte/icons/zoom-out';
   import Images from '@lucide/svelte/icons/images';
+  import AudioLines from '@lucide/svelte/icons/audio-lines';
   import { app } from '../lib/app.svelte';
   import { WORK_SIZES } from '../lib/canvas';
   import { percent } from '../lib/view';
@@ -66,6 +67,24 @@
     {#if app.pictures.length}
       {#key app.picturesPop}
         <span class="count" class:pop={app.picturesPop > 0}>{app.pictures.length}</span>
+      {/key}
+    {/if}
+  </button>
+  <!-- The Sounds card (0.10.0) opens the same way; the two take turns. -->
+  <button
+    class="tool pictures"
+    id="sounds-button"
+    class:on={app.soundsOpen}
+    onclick={() => app.toggleSounds()}
+    aria-expanded={app.soundsOpen}
+    aria-controls="sounds-card"
+    title="Sounds: songs and recordings jams such as the vocoder can use in place of a picture"
+    aria-label="Sounds"
+  >
+    <AudioLines size={18} strokeWidth={1.75} />
+    {#if app.sounds.length}
+      {#key app.soundsPop}
+        <span class="count" class:pop={app.soundsPop > 0}>{app.sounds.length}</span>
       {/key}
     {/if}
   </button>

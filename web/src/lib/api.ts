@@ -11,6 +11,7 @@ import type {
   FolderSettings,
   Listing,
   PictureInfo,
+  SoundInfo,
   PresetInfo,
   RecipeDto,
   SavedRecipe,
@@ -134,6 +135,26 @@ export async function getPicture(id: string): Promise<PictureInfo | null> {
 
 export const pictureThumbUrl = (id: string) => `/api/pictures/${encodeURIComponent(id)}/thumb`;
 
+/**
+ * Add a sound from this device to the setlists' sounds (0.10.0). The
+ * server decodes it (MP3, M4A, FLAC, WAV, Ogg) and keeps its samples.
+ */
+export async function uploadSound(file: File): Promise<SoundInfo> {
+  const res = await fetch(`/api/sounds?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  return json<SoundInfo>(res);
+}
+
+/** What the server holds of a sound; null when it is missing. */
+export async function getSound(id: string): Promise<SoundInfo | null> {
+  const res = await fetch(`/api/sounds/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  return json<SoundInfo>(res);
+}
+
 export interface PreviewResult {
   blob: Blob;
   width: number;
@@ -143,6 +164,8 @@ export interface PreviewResult {
   crop: { x: number; y: number; w: number; h: number } | null;
   /** Pictures the jams use that the server does not hold (passed through). */
   missing: string[];
+  /** Sounds the same way. */
+  missingSounds: string[];
 }
 
 /**
@@ -195,6 +218,7 @@ export async function preview(
     ms: Number(h.get('x-render-ms') ?? 0),
     crop: parseCrop(h.get('x-crop')),
     missing: (h.get('x-missing-pictures') ?? '').split(' ').filter(Boolean),
+    missingSounds: (h.get('x-missing-sounds') ?? '').split(' ').filter(Boolean),
   };
 }
 

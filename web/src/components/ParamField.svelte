@@ -11,6 +11,9 @@
   //   curve        a curve editor (CurveField) + text
   //   picture      the setlist's pictures as thumbnails to pick from, and a +
   //                that adds one (the Open dialog as Add Picture, 0.10.0)
+  //   sound        the setlist's sounds as waveforms to pick from, and a +
+  //                that adds one from this device (0.10.0)
+  // A jam with a sound has its `start` as a slider over the sound's length.
   // Sliders update the preview live and record one history entry on release.
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import Plus from '@lucide/svelte/icons/plus';
@@ -18,7 +21,7 @@
   import { fadeIn } from '../lib/fade';
   import { app } from '../lib/app.svelte';
   import { hold } from '../lib/hold';
-  import { percentScale, pxScale, rowsScale, sliderScale } from '../lib/slider';
+  import { percentScale, pxScale, rowsScale, SLIDER_STEPS, sliderScale } from '../lib/slider';
   import type { ParamInfo } from '../lib/types';
   import DualRange from './DualRange.svelte';
   import VocoderRoles from './VocoderRoles.svelte';
@@ -26,8 +29,21 @@
   import CurveField from './CurveField.svelte';
   import SetField from './SetField.svelte';
   import { DRAWINGS, drawn } from '../lib/waves';
+  import { clock, SOUND_ACCEPT } from '../lib/sounds';
+  import Waveform from './Waveform.svelte';
 
-  let { uid, spec, value }: { uid: string; spec: ParamInfo; value: string | undefined } = $props();
+  let {
+    uid,
+    spec,
+    value,
+    bare = false,
+  }: {
+    uid: string;
+    spec: ParamInfo;
+    value: string | undefined;
+    /** Without its name row: a picker under the Second input switch. */
+    bare?: boolean;
+  } = $props();
 
   const text = $derived(value ?? spec.default);
   const overridden = $derived(value !== undefined);
@@ -137,12 +153,29 @@
   /** Which of the photo and the jam's picture plays which part (the
    *  vocoder's `shapes`): shown as the two pictures, with a swap. */
   const roles = $derived(spec.kind === 'choice' && (spec.choices ?? []).join('|') === 'photo|picture');
+
+  // Sounds (0.10.0). The jam's sound, if it takes one, for its `start`.
+  const step = $derived(app.step(uid));
+  const soundName = $derived(app.soundParam(step));
+  const soundId = $derived((soundName && step?.params[soundName]) || '');
+  /** `start` over the sound's length, shown as a clock. */
+  const soundStart = $derived(spec.kind === 'float' && spec.name === 'start' && !!soundName);
+  const soundSeconds = $derived(Math.max(1, Math.floor(app.soundInfo[soundId]?.seconds ?? spec.max ?? 1)));
+  let soundInput = $state<HTMLInputElement>();
+
+  function pickedSound(e: Event) {
+    const el = e.currentTarget as HTMLInputElement;
+    const f = el.files?.[0];
+    if (f) void app.addSoundFile(f, uid);
+    el.value = '';
+  }
 </script>
 
 <div class="field">
   {#if roles}
     <VocoderRoles {uid} {spec} {value} />
   {:else}
+  {#if !bare}
   <div class="top">
     <!-- Hold the name to see the picture with this setting at its
          default; let go for the value again (a peek, not a change). -->
@@ -168,7 +201,9 @@
     <!-- Sliders reset with a double tap (D-55), so only fields without
          one get a reset button. It stays when at the default (dimmed), so
          the row never changes height. -->
-    {#if !hasSlider}
+    {#if soundStart}
+      <span class="clock">{clock(Number(text))}</span>
+    {:else if !hasSlider}
       <button
         class="icon reset"
         onclick={() => set(null)}
@@ -180,8 +215,19 @@
       </button>
     {/if}
   </div>
+  {/if}
 
-  {#if numeric && scale}
+  {#if soundStart}
+    <!-- Whole seconds along the sound; a double tap goes back to its start. -->
+    <RangeInput
+      pos={(Math.min(Number(text), soundSeconds) / soundSeconds) * SLIDER_STEPS}
+      defaultPos={0}
+      label="{spec.name} slider"
+      oninput={(p) => live(p === 0 ? spec.default : String(Math.round((p / SLIDER_STEPS) * soundSeconds)))}
+      onchange={() => app.commit()}
+      onreset={() => set(null)}
+    />
+  {:else if numeric && scale}
     {@const dflt = Math.round(scale.toSlider(Number(spec.default)))}
     <div class="ctl">
       <RangeInput
@@ -288,6 +334,38 @@
         Picture missing: {app.recipe.pictures?.[text] ?? text.slice(7, 19)}. Add it again to restore this jam exactly.
       </p>
     {/if}
+  {:else if spec.kind === 'sound'}
+    <div class="pick" role="radiogroup" aria-label={spec.name}>
+      {#each app.sounds as s (s.id)}
+        <button
+          role="radio"
+          class="snd"
+          aria-checked={text === s.id}
+          class:on={text === s.id}
+          onclick={() => set(s.id)}
+          title={s.name}
+          aria-label={s.name}
+        >
+          {#if !app.soundMissing(s.id)}<Waveform peaks={app.soundInfo[s.id]?.peaks} bars={40} />{/if}
+        </button>
+      {/each}
+      {#each app.soundsAdding as name, i (i)}
+        <span class="snd adding" aria-label="Adding {name}"></span>
+      {/each}
+      <button class="add" onclick={() => soundInput?.click()} title="Add a sound for this jam" aria-label="Add a sound">
+        <Plus size={20} strokeWidth={1.75} />
+      </button>
+      <input bind:this={soundInput} type="file" accept={SOUND_ACCEPT} hidden onchange={pickedSound} />
+    </div>
+    {#if !text}
+      <p class="warn">Choose a sound. Until then this jam uses its picture, if it has one.</p>
+    {:else if app.soundMissing(text)}
+      <p class="warn">
+        Sound missing: {app.recipe.sounds?.[text] ?? text.slice(7, 19)}. Add it again to restore this jam exactly.
+      </p>
+    {:else if app.soundInfo[text]}
+      <p class="dim small">{app.recipe.sounds?.[text]}, {clock(app.soundInfo[text]!.seconds)}</p>
+    {/if}
   {:else if spec.kind === 'region'}
     <div class="ctl">
       {#if region}
@@ -316,12 +394,15 @@
 </div>
 
 <style>
-  /* The picture picker: the setlist's pictures, then a + to add one. */
+  /* The picture picker: the setlist's pictures, then a + to add one.
+     12px apart with the ring 3px out, so a picked one's ring sits in the
+     gap and never touches its neighbor or the +. */
   .pick {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 12px;
     align-items: center;
+    padding: 4px;
   }
 
   .pick button {
@@ -337,8 +418,45 @@
 
   .pick button.on {
     outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline-offset: 3px;
     overflow: visible;
+  }
+
+  /* A sound: its waveform, wider than a picture's square. */
+  .pick .snd {
+    width: 84px;
+    padding: 0 6px;
+    display: flex;
+    align-items: center;
+  }
+
+  .pick .snd :global(.waveform) {
+    height: 28px;
+  }
+
+  .pick .snd.adding {
+    height: 44px;
+    border-radius: 9px;
+    background: var(--fill);
+    animation: breathe 1.4s ease-in-out infinite;
+  }
+
+  @keyframes breathe {
+    50% {
+      opacity: 0.4;
+    }
+  }
+
+  .clock {
+    margin-left: auto;
+    font-size: 0.85rem;
+    color: var(--fg-dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .small {
+    margin: 0;
+    font-size: 0.8rem;
   }
 
   .pick img {

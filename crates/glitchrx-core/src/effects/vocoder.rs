@@ -60,6 +60,28 @@ pub static INFO: EffectInfo = EffectInfo {
             default: "",
             help: "the second picture, one of the setlist's pictures (on the command line, its file)",
         },
+        // A song in the picture's place (0.10.0): a sound beats a picture.
+        ParamSpec {
+            name: "sound",
+            kind: Kind::Sound,
+            default: "",
+            help: "a sound file (MP3, M4A, FLAC, WAV, Ogg) in place of the picture: `shapes=picture` means the sound's",
+        },
+        ParamSpec {
+            name: "reach",
+            kind: Kind::Choice(&Reach::NAMES),
+            default: "loop",
+            help: "how the sound covers the photo: at its own pace, starting over (loop), or slowed to cover it once (stretch)",
+        },
+        ParamSpec {
+            name: "start",
+            kind: Kind::Float {
+                min: 0.0,
+                max: 1200.0,
+            },
+            default: "0",
+            help: "where in the sound to begin, in seconds",
+        },
         ParamSpec {
             name: "shapes",
             kind: Kind::Choice(&["photo", "picture"]),
@@ -83,29 +105,6 @@ pub static INFO: EffectInfo = EffectInfo {
             kind: Kind::Choice(FRAMES),
             default: "1024",
             help: "FFT frame length in samples: longer holds longer shapes",
-        },
-        // The sound prototype (0.10.0, command line only): a song in the
-        // picture's place.
-        ParamSpec {
-            name: "sound",
-            kind: Kind::Sound,
-            default: "",
-            help: "a sound file (MP3, M4A, FLAC, WAV, Ogg) in place of the picture: `shapes=picture` means the sound's",
-        },
-        ParamSpec {
-            name: "reach",
-            kind: Kind::Choice(&Reach::NAMES),
-            default: "loop",
-            help: "how the sound covers the photo: at its own pace, starting over (loop), or slowed to cover it once (stretch)",
-        },
-        ParamSpec {
-            name: "start",
-            kind: Kind::Float {
-                min: 0.0,
-                max: 3600.0,
-            },
-            default: "0",
-            help: "where in the sound to begin, in seconds",
         },
     ],
     placement: PlacementDefaults {

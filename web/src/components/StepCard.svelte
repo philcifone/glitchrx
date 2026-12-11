@@ -16,6 +16,8 @@
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
   import type { Channels, StepState } from '../lib/types';
   import ParamField from './ParamField.svelte';
+  import SecondInput from './SecondInput.svelte';
+  import { BY_INPUT } from '../lib/sounds';
   import LevelsField from './LevelsField.svelte';
   import BlendSection from './BlendSection.svelte';
   import Toolbox from './Toolbox.svelte';
@@ -34,9 +36,14 @@
   const levels = $derived(step.effect === 'levels' ? own.filter((p) => LEVEL_POINTS.includes(p.name)) : []);
   // Settings that apply in the step's current mode only (invert's channel
   // and threshold, D-84) hide in the others.
+  /** A second input of either kind (the vocoder's picture or sound, 0.10.0):
+   *  the one in use, whose picker and settings show. */
+  const input = $derived(
+    own.some((p) => p.kind === 'picture') && own.some((p) => p.kind === 'sound') ? app.inputOf(step) : null,
+  );
   const fields = $derived(
-    (levels.length ? own.filter((p) => !LEVEL_POINTS.includes(p.name)) : own).filter((p) =>
-      paramShown(info!, p.name, step.params),
+    (levels.length ? own.filter((p) => !LEVEL_POINTS.includes(p.name)) : own).filter(
+      (p) => paramShown(info!, p.name, step.params) && (!input || !BY_INPUT[p.name] || BY_INPUT[p.name] === input),
     ),
   );
   /** The notes for the values picked (invert: its mode's), for More info. */
@@ -124,8 +131,9 @@
               <Shuffle size={16} strokeWidth={1.75} /> Shake
             </button>
           </div>{/if}
+          {#if input}<SecondInput uid={step.uid} />{/if}
           {#each fields as spec (spec.name)}
-            <ParamField uid={step.uid} {spec} value={step.params[spec.name]} />
+            <ParamField uid={step.uid} {spec} value={step.params[spec.name]} bare={!!input && (spec.kind === 'picture' || spec.kind === 'sound')} />
           {/each}
           {#if levels.length}
             <LevelsField uid={step.uid} specs={levels} params={step.params} />
