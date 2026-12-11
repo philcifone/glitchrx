@@ -26,7 +26,7 @@ use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
 
 use crate::browse::{self, BrowseError};
-use crate::docs::{Doc, LastSave, Store, View, random_hex};
+use crate::docs::{Doc, LastSave, MaskOf, Store, View, random_hex};
 use crate::downloads::Downloads;
 use crate::dto::{self, DocDto, RecipeDto};
 use crate::jobs::{self, Job, JobGuard, Jobs};
@@ -1087,6 +1087,10 @@ struct MaskRequest {
     recipe: RecipeDto,
     /// Which step's mask, from 0.
     step: usize,
+    /// A group's mask instead (0.10.0): its number in the setlist, from
+    /// 1. `step` is then ignored.
+    #[serde(default)]
+    group: Option<usize>,
     max_w: u32,
     max_h: u32,
     /// Overlay color; the GUI passes its theme's.
@@ -1098,7 +1102,7 @@ fn mask_tint() -> [u8; 3] {
     [204, 36, 29]
 }
 
-/// Show a step's mask: an RGBA PNG at preview size, the tint with the
+/// Show a step's (or a group's) mask: an RGBA PNG at preview size, the tint with the
 /// mask's coverage as alpha. It reuses the preview's cache for the picture
 /// arriving at the step, but does not take part in the preview's
 /// latest-wins rule: the GUI asks for both at once after each stroke, and
@@ -1117,7 +1121,11 @@ async fn mask_view(
     blocking(move || {
         let t0 = Instant::now();
         let stop = || t0.elapsed() > budget;
-        let (w, h, coverage) = match doc.mask(&recipe, req.step, max_w, max_h, &stop) {
+        let which = match req.group {
+            Some(g) => MaskOf::Group(g),
+            None => MaskOf::Step(req.step),
+        };
+        let (w, h, coverage) = match doc.mask(&recipe, which, max_w, max_h, &stop) {
             Ok(m) => m,
             Err(Error::Cancelled) => {
                 return Err(ApiError::new(

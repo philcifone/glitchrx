@@ -70,6 +70,14 @@ pub type Opened = (
 );
 
 /// One open photo.
+/// Whose mask the mask view shows: a jam's (its index, from 0) or a
+/// group's (its number, from 1).
+#[derive(Debug, Clone, Copy)]
+pub enum MaskOf {
+    Step(usize),
+    Group(usize),
+}
+
 pub struct Doc {
     pub id: String,
     /// File name shown in the UI and used to name downloads.
@@ -682,14 +690,31 @@ impl Doc {
     pub fn mask(
         &self,
         recipe: &Recipe,
-        index: usize,
+        which: MaskOf,
         max_w: usize,
         max_h: usize,
         cancel: Cancel<'_>,
     ) -> Result<(usize, usize, Vec<f32>)> {
-        let step = recipe.steps.get(index).ok_or_else(|| {
-            glitchrx_core::Error::Recipe(format!("there is no jam {}", index + 1))
-        })?;
+        // A group's mask reads the picture going into its first jam, as
+        // its blend does (glitchrx_core::group::Span).
+        let (index, mask) = match which {
+            MaskOf::Step(index) => {
+                let step = recipe.steps.get(index).ok_or_else(|| {
+                    glitchrx_core::Error::Recipe(format!("there is no jam {}", index + 1))
+                })?;
+                (index, step.mask.as_ref())
+            }
+            MaskOf::Group(g) => {
+                let group = g.checked_sub(1).and_then(|i| recipe.groups.get(i));
+                let first = recipe.steps.iter().position(|s| s.group == Some(g));
+                let (Some(group), Some(first)) = (group, first) else {
+                    return Err(glitchrx_core::Error::Recipe(format!(
+                        "there is no group {g} with jams"
+                    )));
+                };
+                (first, group.mask.as_ref())
+            }
+        };
         recipe.validate()?;
         let before = recipe.upto(index);
         // Over the whole canvas, sized as the preview it lies on.
@@ -698,7 +723,7 @@ impl Doc {
         let (w, h) = (input.width, input.height);
         // Drawn on the whole photo; moved onto the cropped canvas.
         let frame = recipe.mask_frame(self.photo_size());
-        let drawn = step.mask.as_ref().map(|m| m.as_drawn());
+        let drawn = mask.map(|m| m.as_drawn());
         let coverage = match (&drawn, frame) {
             (Some(m), Some(f)) => m.reframed(&f).render(w, h, &input.bytes, cancel)?,
             (Some(m), None) => m.render(w, h, &input.bytes, cancel)?,
@@ -1467,6 +1492,45 @@ mod tests {
         assert_ne!(a, random_hex(16));
     }
 
+    /// A group's mask view is its own mask, over the picture going into
+    /// its first jam; asking for a group that is not there says so.
+    #[test]
+    fn the_mask_view_shows_a_groups_mask() {
+        use glitchrx_core::mask::{Mask, MaskOp, Mode, Shape};
+        let d = doc("baseline-420.jpg");
+        let mut r = recipe(
+            &[("echo", "", 1), ("shift", "", 2), ("stutter", "", 3)],
+            Encoding::U8,
+        );
+        // The left half.
+        let half = Mask {
+            invert: false,
+            off: false,
+            ops: vec![MaskOp::new(
+                Shape::Rect {
+                    center: [0.25, 0.5],
+                    size: [0.5, 1.0],
+                    angle: 0.0,
+                },
+                Mode::Add,
+            )],
+        };
+        r.groups.push(glitchrx_core::group::Group {
+            mask: Some(half),
+            ..Default::default()
+        });
+        r.steps[1].group = Some(1);
+        r.steps[2].group = Some(1);
+        let (w, h, m) = d.mask(&r, MaskOf::Group(1), 120, 120, NEVER).unwrap();
+        assert_eq!(m.len(), w * h);
+        let row = &m[(h / 2) * w..(h / 2 + 1) * w];
+        assert!(row[2] > 0.9 && row[w - 3] < 0.1, "left half covered");
+        // A jam with no mask is covered all over.
+        let (_, _, jam) = d.mask(&r, MaskOf::Step(1), 120, 120, NEVER).unwrap();
+        assert!(jam.iter().all(|&v| v == 1.0));
+        assert!(d.mask(&r, MaskOf::Group(2), 120, 120, NEVER).is_err());
+    }
+
     /// Asking for the picture before a step (the mask view does) keeps the
     /// steps after it cached.
     #[test]
@@ -1477,7 +1541,7 @@ mod tests {
             Encoding::U8,
         );
         d.preview(&full, 120, 120, NEVER).unwrap();
-        d.mask(&full, 1, 120, 120, NEVER).unwrap();
+        d.mask(&full, MaskOf::Step(1), 120, 120, NEVER).unwrap();
         let cached = d.lock().base.as_ref().unwrap().steps.len();
         assert_eq!(cached, 3);
     }
