@@ -256,6 +256,21 @@
         The original photo, every jam and a preview, in one .glrx file: open it again on any device and carry on, as with a .psd.
       </p>
       <p class="dim small">The photo goes in as it is, where it was taken only if Include location is on.</p>
+      <!-- The smushed card's switch, again where it matters (0.10.0). -->
+      {#if app.recipe.smush?.jams.length}
+        <label class="opt">
+          <span>
+            Keep the smushed jams
+            <span class="dim small block">So you can unsmush after reopening it.</span>
+          </span>
+          <input
+            class="switch"
+            type="checkbox"
+            checked={app.recipe.smush.keep !== false}
+            onchange={(e) => app.setSmushKeep(e.currentTarget.checked)}
+          />
+        </label>
+      {/if}
       <div class="buttons">
         {#if app.desktop}
           <button class="primary" onclick={() => run(() => app.saveAs(opts, false))} disabled={!doc}>
@@ -534,6 +549,11 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  .block {
+    display: block;
+    margin-top: 2px;
   }
 
   .opt {

@@ -127,7 +127,7 @@
     } else if (passed === -1) {
       app.unsmush();
     } else if (passed > 0) {
-      app.askSmush(ends[passed - 1]);
+      void app.smush(ends[passed - 1]);
     }
     passed = 0;
   }
@@ -139,12 +139,14 @@
 
   function pick(through: number) {
     menu = false;
-    app.askSmush(through);
+    void app.smush(through);
   }
 
   /** What letting go now does, said on the handle. */
   const label = $derived(
-    !drag?.moved
+    app.smushing
+      ? 'Smushing…'
+      : !drag?.moved
       ? 'Smush'
       : passed === -1
         ? 'Unsmush'

@@ -3,8 +3,10 @@
   // for the picture they were pressed into. It says how many jams went in,
   // whether they are kept (and so can come back) and what the picture adds
   // to a project. Kept jams can be looked at, read only, and brought back
-  // with Unsmush. In Edit mode it is a compact row that cannot be selected
-  // or moved: it is always first.
+  // with Unsmush. Under the fold, Keep the jams says whether a saved
+  // project carries them (the open page always does; the save dialog
+  // has the same switch). In Edit mode it is a compact row that cannot be
+  // selected or moved: it is always first.
   import FoldVertical from '@lucide/svelte/icons/fold-vertical';
   import UnfoldVertical from '@lucide/svelte/icons/unfold-vertical';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -15,6 +17,8 @@
 
   const smush = $derived(app.recipe.smush);
   const kept = $derived(smush?.jams ?? []);
+  const keep = $derived(smush?.keep !== false);
+  const assets = $derived(kept.length ? app.keptAssets() : { ids: [], names: [], bytes: 0 });
   let open = $state(false);
 
   /** Bytes as people read them: 2.1 MB, 640 KB. */
@@ -26,7 +30,7 @@
     smush
       ? [
           `${smush.count} ${smush.count === 1 ? 'jam' : 'jams'}`,
-          kept.length ? 'kept' : 'one-way',
+          kept.length ? (keep ? 'kept' : 'jams not saved') : 'one-way',
           smush.bytes ? size(smush.bytes) : '',
         ]
           .filter(Boolean)
@@ -72,7 +76,21 @@
           </li>
         {/each}
       </ol>
-      <p class="dim note">Kept as they were: Unsmush brings them back to edit.</p>
+      <label class="keep">
+        <span class="lbl">
+          <span>Keep the jams in the project</span>
+          <span class="dim small">
+            {#if keep}
+              Unsmush works after reopening the .glrx.{#if assets.names.length}
+                Keeps {assets.names.join(', ')}{assets.bytes ? ` (${size(assets.bytes)})` : ''}.{/if}
+            {:else}
+              The .glrx gets the picture only{assets.names.length ? `, without ${assets.names.join(', ')}` : ''}. Until you
+              close this page, Unsmush still works.
+            {/if}
+          </span>
+        </span>
+        <input class="switch" type="checkbox" checked={keep} onchange={(e) => app.setSmushKeep(e.currentTarget.checked)} />
+      </label>
     {:else if !compact && !kept.length}
       <p class="dim note">One-way: the jams are gone, only their picture is here. Undo still brings them back.</p>
     {/if}
@@ -171,6 +189,27 @@
     width: 1.2em;
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
+  }
+
+  .keep {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 0 10px;
+    border-top: var(--hairline);
+    cursor: pointer;
+  }
+
+  .keep .lbl {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.9rem;
+  }
+
+  .small {
+    font-size: 0.78rem;
   }
 
   .note {

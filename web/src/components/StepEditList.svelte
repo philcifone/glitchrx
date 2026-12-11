@@ -130,7 +130,7 @@
   const kept = $derived(!!app.recipe.smush?.jams.length);
   function smushPick(n: number) {
     smushMenu = false;
-    app.askSmush(n);
+    void app.smush(n);
   }
   function unsmushPick() {
     smushMenu = false;

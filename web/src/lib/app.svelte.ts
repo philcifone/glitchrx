@@ -203,6 +203,7 @@ function cleanSmush(v: unknown): SmushState | undefined {
     count: s.count,
     ...(typeof s.bytes === 'number' && s.bytes > 0 ? { bytes: s.bytes } : {}),
     jams: Array.isArray(s.jams) ? s.jams : [],
+    ...(s.keep === false ? { keep: false } : {}),
   };
 }
 
@@ -2145,8 +2146,6 @@ export class App {
   // picture on the server, so only the jams below re-render. Always
   // "through here": a jam's picture holds every jam above it.
 
-  /** The smush being asked about: how many of the jams it takes. */
-  smushAsk = $state<{ through: number } | null>(null);
   /** The server is rendering a smush. */
   smushing = $state(false);
   private rebuilding = false;
@@ -2186,13 +2185,10 @@ export class App {
     return end;
   }
 
-  /** Open the smush sheet for the first `through` jams. */
-  askSmush(through: number): void {
-    if (!this.doc || through < 1 || !this.recipe.steps.slice(0, through).some((s) => this.runs(s))) return;
-    this.smushAsk = { through };
-  }
-
-  /** A smush on top of a one-way smush cannot keep its jams: the ones before it are gone. */
+  /**
+   * A smush can keep its jams unless it sits on a one-way one (a project
+   * saved without them): the jams before it are gone.
+   */
   get smushCanKeep(): boolean {
     return !this.recipe.smush || this.recipe.smush.jams.length > 0;
   }
@@ -2205,52 +2201,52 @@ export class App {
   }
 
   /**
-   * What only the first `through` jams use (no jam below them does): the
-   * pictures and sounds a smush that keeps them keeps in the project, or
-   * one that does not lets go. Names and their size in bytes.
+   * The pictures and sounds only the smushed jams use (no jam below
+   * them does): what a project saved without them leaves out. Their ids,
+   * names and size in bytes.
    */
-  smushAssets(through: number): { names: string[]; bytes: number } {
-    const steps = this.recipe.steps;
-    const below = new Set(steps.slice(through).flatMap((s) => this.assetIds(s)));
-    const only = new Set(steps.slice(0, through).flatMap((s) => this.assetIds(s)).filter((id) => !below.has(id)));
+  keptAssets(): { ids: string[]; names: string[]; bytes: number } {
+    const kept = this.recipe.smush?.jams ?? [];
+    const live = new Set(this.recipe.steps.flatMap((s) => this.assetIds(s)));
+    const ids = [...new Set(kept.flatMap((s) => this.assetIds(s)))].filter((id) => !live.has(id));
     const names: string[] = [];
     let bytes = 0;
-    for (const id of only) {
+    for (const id of ids) {
       const name = this.recipe.pictures?.[id] ?? this.recipe.sounds?.[id];
       if (!name) continue;
       names.push(name);
       bytes += this.pictureInfo[id]?.size ?? this.soundInfo[id]?.size ?? 0;
     }
-    return { names, bytes };
+    return { ids, names, bytes };
   }
 
   /**
-   * Smush the jams asked about: the server renders them at full size and
-   * holds the picture; they leave the list, kept to unsmush (`keep`) or
-   * not. Not keeping them lets go of the pictures and sounds only they
-   * used. Undo brings everything back while the page is open.
+   * Smush the first `through` jams, at once (no sheet; undo takes it
+   * back): the server renders them at full size and holds the picture,
+   * and they leave the list. They are always kept while the page is open,
+   * so Unsmush always works; the smush's `keep` says only whether a
+   * saved project carries them (see saved()).
    */
-  async confirmSmush(keep: boolean): Promise<void> {
-    const ask = this.smushAsk;
-    if (!ask || !this.doc || this.smushing) return;
+  async smush(through: number): Promise<void> {
+    if (!this.doc || this.smushing || through < 1) return;
     const steps = this.recipe.steps;
-    const top = steps.slice(0, ask.through);
+    const top = steps.slice(0, through);
     const running = top.filter((s) => this.runs(s)).length;
+    if (!running) return;
     this.smushing = true;
     try {
       const made = await api.smush(this.doc.id, this.dto(), running);
       const old = this.recipe.smush;
       if (this.masking && top.some((s) => s.uid === this.masking || s.group === this.masking)) this.stopMasking();
-      this.recipe.steps = steps.slice(ask.through);
+      this.recipe.steps = steps.slice(through);
       this.recipe.smush = {
         picture: made.picture,
         count: (old?.count ?? 0) + running,
         bytes: made.bytes,
-        jams: keep && this.smushCanKeep ? [...(old?.jams ?? []), ...($state.snapshot(top) as StepState[])] : [],
+        jams: this.smushCanKeep ? [...(old?.jams ?? []), ...($state.snapshot(top) as StepState[])] : [],
+        ...(old?.keep === false ? { keep: false } : {}),
       };
-      if (!keep) this.letGo(top);
       this.picked = [];
-      this.smushAsk = null;
       this.changed();
       this.flash(`Smushed ${this.recipe.smush.count} ${this.recipe.smush.count === 1 ? 'jam' : 'jams'} into one picture`);
     } catch (e) {
@@ -2260,22 +2256,13 @@ export class App {
     }
   }
 
-  /** Take off the cards the pictures and sounds only these (smushed, not kept) jams used. */
-  private letGo(gone: StepState[]): void {
-    const still = new Set(this.recipe.steps.flatMap((s) => this.assetIds(s)));
-    for (const id of new Set(gone.flatMap((s) => this.assetIds(s)))) {
-      if (still.has(id)) continue;
-      if (this.recipe.pictures?.[id]) {
-        const { [id]: _p, ...rest } = this.recipe.pictures;
-        if (Object.keys(rest).length) this.recipe.pictures = rest;
-        else delete this.recipe.pictures;
-      }
-      if (this.recipe.sounds?.[id]) {
-        const { [id]: _s, ...rest } = this.recipe.sounds;
-        if (Object.keys(rest).length) this.recipe.sounds = rest;
-        else delete this.recipe.sounds;
-      }
-    }
+  /** Whether a saved project carries the smushed jams (on unless set off). Undoable. */
+  setSmushKeep(on: boolean): void {
+    const s = this.recipe.smush;
+    if (!s || (s.keep !== false) === on) return;
+    if (on) delete s.keep;
+    else s.keep = false;
+    this.changed();
   }
 
   /** Bring a smush's kept jams back on top. Undoable. */
@@ -3006,7 +2993,7 @@ export class App {
     const doc = this.doc;
     if (!doc || !(await this.current())) return;
     await this.exporting(opts, async (job, live) => {
-      const link = await api.exportLink(doc.id, this.saved(), opts, job);
+      const link = await api.exportLink(doc.id, this.saved(opts.project), opts, job);
       if (!live()) return;
       // A phone that can share it gets the share sheet; a phone that
       // cannot (plain HTTP, D-92) gets the viewer, as a download would open
@@ -3031,7 +3018,7 @@ export class App {
     const doc = this.doc;
     if (!doc || !(await this.current())) return;
     await this.exporting(opts, async (job, live) => {
-      const r = await api.saveAs(doc.id, this.saved(), opts, withRecipe, job);
+      const r = await api.saveAs(doc.id, this.saved(opts.project), opts, withRecipe, job);
       if (r && live()) {
         const names = r.saved.map((p) => p.split('/').pop());
         this.exported(`Saved ${names.join(', ')}`);
@@ -3104,14 +3091,14 @@ export class App {
     if (!doc || !(await this.current())) return;
     let checked: [ExportOptions, string[]] | null;
     try {
-      checked = await this.askingIfTaken(opts, (o) => api.saveOnServer(doc.id, this.saved(), o, withRecipe, undefined, true));
+      checked = await this.askingIfTaken(opts, (o) => api.saveOnServer(doc.id, this.saved(o.project), o, withRecipe, undefined, true));
     } catch (e) {
       this.fail(e);
       return;
     }
     if (!checked) return;
     await this.exporting(checked[0], async (job, live) => {
-      const done = await this.askingIfTaken(checked[0], (o) => api.saveOnServer(doc.id, this.saved(), o, withRecipe, job));
+      const done = await this.askingIfTaken(checked[0], (o) => api.saveOnServer(doc.id, this.saved(o.project), o, withRecipe, job));
       if (done && live()) this.exported(`Saved ${done[1].join(', ')}`);
     });
   }
@@ -3126,7 +3113,7 @@ export class App {
     const doc = this.doc;
     if (!doc || !(await this.current())) return;
     await this.exporting({ format: last.format, project: last.project }, async (job, live) => {
-      const saved = await api.saveOver(doc.id, this.saved(), location, job);
+      const saved = await api.saveOver(doc.id, this.saved(last.project), location, job);
       if (live()) this.exported(`Saved ${saved.join(', ')}`);
     });
   }
@@ -3137,14 +3124,14 @@ export class App {
     if (!doc || !(await this.current())) return;
     let checked: [ExportOptions, string[]] | null;
     try {
-      checked = await this.askingIfTaken(opts, (o) => api.saveTo(doc.id, this.saved(), o, folder, name, withRecipe, undefined, true));
+      checked = await this.askingIfTaken(opts, (o) => api.saveTo(doc.id, this.saved(o.project), o, folder, name, withRecipe, undefined, true));
     } catch (e) {
       this.fail(e);
       return;
     }
     if (!checked) return;
     await this.exporting(checked[0], async (job, live) => {
-      const done = await this.askingIfTaken(checked[0], (o) => api.saveTo(doc.id, this.saved(), o, folder, name, withRecipe, job));
+      const done = await this.askingIfTaken(checked[0], (o) => api.saveTo(doc.id, this.saved(o.project), o, folder, name, withRecipe, job));
       if (done && live()) this.exported(`Saved ${done[1].join(', ')}`);
     });
   }
@@ -3209,8 +3196,27 @@ export class App {
    * name, so opening that photo again offers to continue from it (D-51).
    * Not for presets, which belong to no photo.
    */
-  private saved(): RecipeDto {
-    return { ...this.dto(true), ...(this.doc ? { source: this.doc.name } : {}) };
+  /**
+   * The setlist as written out. A project of a smush set not to keep its
+   * jams leaves them out, with the pictures and sounds only they used:
+   * the open page keeps them all.
+   */
+  private saved(project = false): RecipeDto {
+    const source = this.doc ? { source: this.doc.name } : {};
+    if (!project || this.recipe.smush?.keep !== false) return { ...this.dto(true), ...source };
+    const r = $state.snapshot(this.recipe) as RecipeState;
+    const gone = new Set(this.keptAssets().ids);
+    const without = (m?: Record<string, string>) => {
+      const left = Object.fromEntries(Object.entries(m ?? {}).filter(([id]) => !gone.has(id)));
+      return Object.keys(left).length ? left : undefined;
+    };
+    const lean: RecipeState = {
+      ...r,
+      smush: r.smush && { ...r.smush, jams: [] },
+      pictures: without(r.pictures),
+      sounds: without(r.sounds),
+    };
+    return { ...this.dto(true, lean), ...source };
   }
 
   // -------------------------------------------------------------------------

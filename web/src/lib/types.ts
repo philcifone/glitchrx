@@ -415,13 +415,19 @@ export interface RecipeState {
  * A smush as the app holds it (0.10.0): the picture's fingerprint, how
  * many jams it holds, its PNG's size once known (what it adds to a
  * project), and the jams kept to unsmush, which never run while smushed
- * (none for a one-way smush).
+ * (none for a one-way smush, one reopened from a project saved without
+ * them).
  */
 export interface SmushState {
   picture: string;
   count: number;
   bytes?: number;
   jams: StepState[];
+  /**
+   * false: a saved project leaves the jams out (one-way once reopened).
+   * The open page keeps them either way.
+   */
+  keep?: boolean;
 }
 
 /** A saved preset, as listed. */
