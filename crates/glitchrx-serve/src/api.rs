@@ -67,6 +67,8 @@ pub struct AppState {
     pub pictures: crate::pictures::PictureStore,
     /// The setlists' sounds (0.10.0), by fingerprint.
     pub sounds: crate::sounds::SoundStore,
+    /// The pictures smushes pressed their jams into (0.10.0).
+    pub smushes: crate::smushes::Smushes,
     /// The canonical folder Open browses and Save next to original writes
     /// in: `--root`, else the library folder from Settings. None turns
     /// server browsing off.
@@ -117,6 +119,7 @@ impl AppState {
             store: Store::new(MAX_DOCS),
             pictures: crate::pictures::PictureStore::new(),
             sounds: crate::sounds::SoundStore::new(),
+            smushes: Default::default(),
             root_fixed: root.is_some(),
             root: RwLock::new(root),
             settings: None,
@@ -212,6 +215,7 @@ impl AppState {
         let mut r = dto.to_recipe()?;
         r.loaded = self.pictures.for_recipe(&r);
         r.loaded_sounds = self.sounds.for_recipe(&r);
+        self.smushes.load(&mut r);
         Ok(r)
     }
 
@@ -220,6 +224,12 @@ impl AppState {
     pub fn project_files(&self, recipe: &Recipe) -> Vec<(String, Arc<Vec<u8>>)> {
         let mut files = self.pictures.files_for(recipe);
         files.extend(self.sounds.files_for(recipe));
+        // And its smushed picture as a PNG (0.10.0), made when it was.
+        if let Some(s) = &recipe.smush
+            && let Some(Ok(png)) = self.smushes.png(&s.picture)
+        {
+            files.push((s.picture.clone(), png));
+        }
         files
     }
 
@@ -247,6 +257,7 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/{id}/preview", post(preview))
         .route("/docs/{id}/mask", post(mask_view))
         .route("/docs/{id}/histogram", post(histogram))
+        .route("/docs/{id}/smush", post(smush))
         .route("/docs/{id}/export", post(export))
         .route("/docs/{id}/save", post(save))
         .route("/docs/{id}/save-as", post(save_as))
@@ -792,7 +803,8 @@ fn open_doc(
     source: Option<PathBuf>,
     bytes: &[u8],
 ) -> ApiResult<DocDto> {
-    let (doc, recipe, pictures, sounds) = Doc::open(random_hex(8), file_name, source, bytes)?;
+    let (doc, recipe, pictures, sounds, smushed) =
+        Doc::open(random_hex(8), file_name, source, bytes)?;
     // A project's pictures, held under the names its setlist gives them.
     // One that does not decode stays missing; the jams using it say so.
     if let Some(r) = &recipe {
@@ -808,6 +820,13 @@ fn open_doc(
         for (id, wav) in sounds {
             let name = r.sounds.get(&id).cloned().unwrap_or_else(|| "sound".into());
             st.sounds.add_kept(&id, &name, wav);
+        }
+        // Its smushed picture, decoded on the way in.
+        if let Some(s) = &r.smush
+            && let Some(p) = &s.loaded.0
+        {
+            st.smushes
+                .insert(s.picture.clone(), p.clone(), smushed.map(Arc::new));
         }
     }
     let doc = st.store.insert(doc);
@@ -1025,7 +1044,8 @@ async fn preview(
                     Err(e) => return Err(e.into()),
                 }
             }
-            _ => shown(doc.canvas(&framing).view()),
+            // Before: the photo, even with jams smushed.
+            _ => shown(doc.canvas(&framing.unsmushed()).view()),
         };
         let jpeg = render::preview_jpeg(&raster, 88).map_err(ApiError::internal)?;
         let ms = t0.elapsed().as_millis();
@@ -1165,6 +1185,54 @@ async fn histogram(
             )),
             Err(e) => Err(e.into()),
         }
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct SmushRequest {
+    recipe: RecipeDto,
+    /// How many of the setlist's jams (`steps`) go into the picture: the
+    /// first `through` of them, on top of any smush already there.
+    through: usize,
+}
+
+#[derive(Serialize)]
+struct Smushed {
+    /// The picture's fingerprint, for the setlist's `[smush]`.
+    picture: String,
+    /// The size of its PNG, which a project holds.
+    bytes: usize,
+}
+
+/// Smush (0.10.0): render the setlist through jam `through` at full size,
+/// as an export does, and hold the picture for the setlists that name it
+/// (see `glitchrx_core::smush`). The GUI then sends the setlist with its
+/// `smush` and the jams below it.
+async fn smush(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+    Json(req): Json<SmushRequest>,
+) -> ApiResult<Json<Smushed>> {
+    let doc = find(&st, &id)?;
+    let recipe = st.recipe(&req.recipe)?;
+    if req.through == 0 || req.through > recipe.steps.len() {
+        return Err(ApiError::bad(format!(
+            "cannot smush through jam {} of {}",
+            req.through,
+            recipe.steps.len()
+        )));
+    }
+    let doc = developed(&st, doc, &recipe).await?;
+    let st2 = st.clone();
+    blocking(move || {
+        let top = recipe.upto(req.through);
+        let picture = doc.render_full(&top, &|| false)?;
+        let png = Arc::new(glitchrx_core::smush::encode(&picture)?);
+        let id = glitchrx_core::smush::fingerprint(&picture);
+        let bytes = png.len();
+        st2.smushes.insert(id.clone(), picture, Some(png));
+        Ok(Json(Smushed { picture: id, bytes }))
     })
     .await
 }
@@ -1365,7 +1433,7 @@ fn output_bytes(
     };
     let bytes = if req.project {
         let preview = project::preview(&picture.to_8(), doc.image.icc.as_deref())?;
-        Project::with_location(
+        let project = Project::with_location(
             recipe.clone(),
             &doc.name,
             &doc.file,
@@ -1385,8 +1453,18 @@ fn output_bytes(
                 .iter()
                 .filter(|(id, _)| recipe.sounds.contains_key(id))
                 .map(|(id, b)| (id.clone(), b.as_ref().clone())),
-        )?
-        .to_bytes()?
+        )?;
+        // The smushed picture's PNG, as the server keeps it (without it,
+        // the project encodes the picture itself).
+        let png = recipe
+            .smush
+            .as_ref()
+            .and_then(|s| files.iter().find(|(id, _)| *id == s.picture));
+        let project = match png {
+            Some((_, png)) => project.with_smushed(png.as_ref().clone()),
+            None => project,
+        };
+        project.to_bytes()?
     } else if dng {
         // The finished picture, with the photo's camera metadata; the
         // location only when asked (D-98, D-109).
@@ -1640,7 +1718,7 @@ async fn save(
                 auto_output(&source, req.ext()).map_err(|e| ApiError::internal(e.to_string()))?,
             ),
         };
-        let setlist = with_recipe.then(|| recipe.to_toml());
+        let setlist = with_recipe.then(|| recipe.unsmushed().to_toml());
         let paths = match write_save(
             &source,
             dest,
@@ -1763,7 +1841,7 @@ async fn save_over(
     let source = doc.source.clone().unwrap_or_default();
     blocking(move || {
         let bytes = output_bytes(&doc, &recipe, &files, &req, &settings, job.as_deref())?;
-        let setlist = last.with_recipe.then(|| recipe.to_toml());
+        let setlist = last.with_recipe.then(|| recipe.unsmushed().to_toml());
         let paths = write_save(
             &source,
             Dest::Replace(last.path.clone()),
@@ -2206,7 +2284,12 @@ async fn save_as(
         let mut skipped = Vec::new();
         if req.with_recipe && !req.project {
             let rpath = out.with_extension("setlist.toml");
-            match write_output(&source, &rpath, recipe.to_toml().as_bytes(), false) {
+            match write_output(
+                &source,
+                &rpath,
+                recipe.unsmushed().to_toml().as_bytes(),
+                false,
+            ) {
                 Ok(()) => saved.push(rpath.display().to_string()),
                 Err(e) => skipped.push(e.to_string()),
             }
@@ -2797,7 +2880,7 @@ async fn save_to(
     let job = export.track(&st)?;
     blocking(move || {
         let bytes = output_bytes(&doc, &recipe, &files, &export, &encode, job.as_deref())?;
-        let setlist = with_recipe.then(|| recipe.to_toml());
+        let setlist = with_recipe.then(|| recipe.unsmushed().to_toml());
         let paths = match write_save(
             &source,
             dest,
@@ -2947,7 +3030,9 @@ async fn recipe_to_toml(Json(dto): Json<RecipeDto>) -> ApiResult<Response> {
     let r = dto.to_recipe()?;
     Ok((
         [(header::CONTENT_TYPE, "application/toml; charset=utf-8")],
-        r.to_toml(),
+        // A setlist file cannot hold a smushed picture: the kept jams go
+        // back on top (see `Recipe::unsmushed`).
+        r.unsmushed().to_toml(),
     )
         .into_response())
 }

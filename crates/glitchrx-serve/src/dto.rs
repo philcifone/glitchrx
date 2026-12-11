@@ -16,6 +16,7 @@ use glitchrx_core::params::Kind;
 use glitchrx_core::raster::Depth;
 use glitchrx_core::raw::{self, Develop};
 use glitchrx_core::recipe::Crop;
+use glitchrx_core::smush::Smush;
 use glitchrx_core::{Encoding, Recipe, Result, Step};
 use serde::{Deserialize, Serialize};
 
@@ -64,8 +65,22 @@ pub struct RecipeDto {
     /// with `group`, counted from 1.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Group>,
+    /// The jams at the top pressed into one picture (`Recipe::smush`,
+    /// 0.10.0); `steps` are the jams below it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smush: Option<SmushDto>,
     #[serde(default)]
     pub steps: Vec<StepDto>,
+}
+
+/// A smush (`glitchrx_core::smush::Smush`): its picture by fingerprint,
+/// held by the server; how many jams went in; the kept ones.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SmushDto {
+    pub picture: String,
+    pub count: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jams: Vec<StepDto>,
 }
 
 fn one() -> usize {
@@ -98,6 +113,7 @@ impl Default for RecipeDto {
             pictures: BTreeMap::new(),
             sounds: BTreeMap::new(),
             groups: Vec::new(),
+            smush: None,
             steps: Vec::new(),
         }
     }
@@ -166,36 +182,16 @@ impl<'de> Deserialize<'de> for SeedText {
 impl RecipeDto {
     /// Build and validate a core recipe.
     pub fn to_recipe(&self) -> Result<Recipe> {
-        let steps = self
-            .steps
-            .iter()
-            .map(|s| {
-                let info = effects::lookup(&s.effect)?;
-                let mut step = Step {
-                    effect: s.effect.clone(),
-                    effect_version: s.effect_version.unwrap_or(info.version),
-                    seed: s.seed.0,
-                    // Blank means no name of its own.
-                    name: s
-                        .name
-                        .as_deref()
-                        .map(str::trim)
-                        .filter(|n| !n.is_empty())
-                        .map(str::to_string),
-                    params: s.params.clone(),
-                    mask: s.mask.clone(),
-                    pull: s
-                        .pull
-                        .iter()
-                        .cloned()
-                        .chain(s.pin.iter().cloned().map(Into::into))
-                        .collect(),
-                    group: s.group,
-                };
-                step.upgrade(); // an older step keeps its picture (D-56)
-                Ok(step)
-            })
-            .collect::<Result<Vec<_>>>()?;
+        let steps = Self::core_steps(&self.steps)?;
+        let smush = match &self.smush {
+            Some(s) => Some(Smush {
+                picture: s.picture.clone(),
+                count: s.count,
+                jams: Self::core_steps(&s.jams)?,
+                loaded: Default::default(),
+            }),
+            None => None,
+        };
         let r = Recipe {
             encoding: self.encoding,
             channels: self.channels,
@@ -223,6 +219,7 @@ impl RecipeDto {
                 .iter()
                 .map(|(id, n)| (id.clone(), source_name(n)))
                 .collect(),
+            smush,
             groups: self
                 .groups
                 .iter()
@@ -244,6 +241,40 @@ impl RecipeDto {
         Ok(r)
     }
 
+    /// The GUI's jams as core steps, each brought up to its effect's
+    /// current version.
+    fn core_steps(steps: &[StepDto]) -> Result<Vec<Step>> {
+        steps
+            .iter()
+            .map(|s| {
+                let info = effects::lookup(&s.effect)?;
+                let mut step = Step {
+                    effect: s.effect.clone(),
+                    effect_version: s.effect_version.unwrap_or(info.version),
+                    seed: s.seed.0,
+                    // Blank means no name of its own.
+                    name: s
+                        .name
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|n| !n.is_empty())
+                        .map(str::to_string),
+                    params: s.params.clone(),
+                    mask: s.mask.clone(),
+                    pull: s
+                        .pull
+                        .iter()
+                        .cloned()
+                        .chain(s.pin.iter().cloned().map(Into::into))
+                        .collect(),
+                    group: s.group,
+                };
+                step.upgrade(); // an older step keeps its picture (D-56)
+                Ok(step)
+            })
+            .collect()
+    }
+
     pub fn from_recipe(r: &Recipe) -> RecipeDto {
         RecipeDto {
             encoding: r.encoding,
@@ -259,21 +290,28 @@ impl RecipeDto {
             pictures: r.pictures.clone(),
             sounds: r.sounds.clone(),
             groups: r.groups.clone(),
-            steps: r
-                .steps
-                .iter()
-                .map(|s| StepDto {
-                    effect: s.effect.clone(),
-                    effect_version: Some(s.effect_version),
-                    seed: SeedText(s.seed),
-                    name: s.name.clone(),
-                    params: s.params.clone(),
-                    mask: s.mask.clone(),
-                    pull: s.pull.clone(),
-                    pin: Vec::new(),
-                    group: s.group,
-                })
-                .collect(),
+            smush: r.smush.as_ref().map(|s| SmushDto {
+                picture: s.picture.clone(),
+                count: s.count,
+                jams: s.jams.iter().map(StepDto::from_step).collect(),
+            }),
+            steps: r.steps.iter().map(StepDto::from_step).collect(),
+        }
+    }
+}
+
+impl StepDto {
+    fn from_step(s: &Step) -> StepDto {
+        StepDto {
+            effect: s.effect.clone(),
+            effect_version: Some(s.effect_version),
+            seed: SeedText(s.seed),
+            name: s.name.clone(),
+            params: s.params.clone(),
+            mask: s.mask.clone(),
+            pull: s.pull.clone(),
+            pin: Vec::new(),
+            group: s.group,
         }
     }
 }

@@ -43,7 +43,9 @@ use glitchrx_core::{Encoding, Raster, Recipe, Result, Step, Units};
 
 /// What decides a photo's canvas: work size and crop (`Recipe::framing`),
 /// and the depth it runs at.
-type Framing = ((Option<u32>, Option<Crop>), Depth);
+/// What decides the canvas: the work size and crop, the depth, and a
+/// smush's picture (by fingerprint), which stands in for the canvas.
+type Framing = ((Option<u32>, Option<Crop>), Depth, Option<String>);
 
 /// The longest side of a whole-canvas preview made larger for a crop of
 /// the result: a small frame on a large photo would otherwise ask for a
@@ -56,6 +58,16 @@ const STEP_CACHE_BYTES: usize = 96 << 20;
 
 /// A project's picture files, by fingerprint (0.10.0).
 pub type PictureFiles = std::collections::BTreeMap<String, Vec<u8>>;
+
+/// A photo or project opened: the doc, and from a project its setlist,
+/// picture and sound files, and smushed picture's PNG.
+pub type Opened = (
+    Doc,
+    Option<Recipe>,
+    PictureFiles,
+    PictureFiles,
+    Option<Vec<u8>>,
+);
 
 /// One open photo.
 pub struct Doc {
@@ -340,7 +352,7 @@ impl Doc {
             zoom_generation: AtomicU64::new(0),
             cache: Mutex::new(RenderCache::default()),
             full: Mutex::new(FullCache::default()),
-            canvas: Mutex::new((((None, None), Depth::Eight), None)),
+            canvas: Mutex::new((((None, None), Depth::Eight, None), None)),
             earlier: Mutex::new(VecDeque::new()),
             export_name: Mutex::new(None),
             last_save: Mutex::new(None),
@@ -356,20 +368,21 @@ impl Doc {
         file_name: String,
         source: Option<PathBuf>,
         bytes: &[u8],
-    ) -> Result<(Doc, Option<Recipe>, PictureFiles, PictureFiles)> {
+    ) -> Result<Opened> {
         if !project::is_project(bytes) {
             return Ok((
                 Doc::new(id, file_name, source, bytes)?,
                 None,
                 Default::default(),
                 Default::default(),
+                None,
             ));
         }
         let p = Project::from_bytes(bytes)?;
         let settings = p.recipe.develop_settings();
         let mut doc = Doc::developed(id, p.name, source, &p.original, &settings)?;
         doc.project = Some(file_name);
-        Ok((doc, Some(p.recipe), p.pictures, p.sounds))
+        Ok((doc, Some(p.recipe), p.pictures, p.sounds, p.smushed))
     }
 
     /// Whether `recipe` asks for this raw developed otherwise than it is
@@ -448,14 +461,18 @@ impl Doc {
     /// 3b); otherwise it starts with none.
     pub fn canvas(&self, recipe: &Recipe) -> Canvas<'_> {
         let mut c = self.canvas.lock().unwrap_or_else(|p| p.into_inner());
-        let framing = (recipe.framing(), recipe.depth);
+        let framing = (
+            recipe.framing(),
+            recipe.depth,
+            recipe.smush.as_ref().map(|s| s.picture.clone()),
+        );
         if c.0 != framing {
             let mut earlier = self.lock_earlier();
             // Set the current framing aside. The picture before the step
             // being edited is not kept: only the finished render is shown.
             let done = std::mem::take(&mut *self.lock_full()).done;
             earlier.push_front(Earlier {
-                framing: c.0,
+                framing: c.0.clone(),
                 canvas: c.1.take(),
                 cache: std::mem::take(&mut *self.lock()),
                 done,
@@ -470,6 +487,17 @@ impl Doc {
                     *c = (framing, e.canvas);
                     *self.lock() = e.cache;
                     self.lock_full().done = e.done;
+                }
+                None if recipe.smush.is_some() => {
+                    // The smushed picture is the canvas (checked by
+                    // `Doc::smushed` before any render). One that does not
+                    // fit leaves the photo's canvas, never a wrong size.
+                    let photo = self.photo_size();
+                    let made = recipe.smush.as_ref().and_then(|s| {
+                        s.picture_for(recipe.canvas_size(photo.0, photo.1), recipe.depth)
+                            .ok()
+                    });
+                    *c = (framing, made);
                 }
                 None => {
                     let img = &self.image;
@@ -496,9 +524,29 @@ impl Doc {
         }
         match (&c.1, &self.image.wide) {
             (Some(p), _) => Canvas::Made(p.clone()),
+            (None, _) if c.0.2.is_some() => {
+                // A smushed picture that did not fit: the photo's own
+                // canvas, made apart (the renders refuse it anyway).
+                let unsmushed = Recipe {
+                    smush: None,
+                    ..recipe.clone()
+                };
+                drop(c);
+                self.canvas(&unsmushed)
+            }
             (None, Some(wide)) if c.0.1 == Depth::Sixteen => Canvas::Sixteen(wide),
             (None, _) => Canvas::Eight(&self.image.raster),
         }
+    }
+
+    /// Check that `recipe`'s smush, if any, has its picture and still fits
+    /// the canvas (see `glitchrx_core::smush`).
+    fn smushed(&self, recipe: &Recipe) -> Result<()> {
+        if let Some(s) = &recipe.smush {
+            let (w, h) = self.photo_size();
+            s.picture_for(recipe.canvas_size(w, h), recipe.depth)?;
+        }
+        Ok(())
     }
 
     /// The photo's upright size, which masks are measured against.
@@ -534,6 +582,7 @@ impl Doc {
     ) -> Result<Raster> {
         // Validate every step before touching the cache.
         let prepared = recipe.prepare_for(self.photo_size())?;
+        self.smushed(recipe)?;
         let canvas = self.canvas(recipe);
         let size = canvas.fit(max_w, max_h);
 
@@ -716,6 +765,7 @@ impl Doc {
         progress: &dyn Fn(usize, usize),
     ) -> Result<Arc<Picture>> {
         let prepared = recipe.prepare_for(self.photo_size())?;
+        self.smushed(recipe)?;
         let canvas = self.canvas(recipe);
         let spans = recipe.spans_for(self.photo_size());
         let keys = step_keys(recipe, &prepared, &spans);
@@ -1145,6 +1195,38 @@ mod tests {
             );
             assert_eq!(d.preview(&r, 120, 120, NEVER).unwrap(), fresh(&r));
         }
+    }
+
+    #[test]
+    fn a_smush_renders_as_its_jams_did_and_unsmush_comes_back() {
+        use glitchrx_core::smush::Smush;
+        let d = doc("baseline-420.jpg");
+        let mut plain = recipe(
+            &[
+                ("echo", "", 1),
+                ("shift", "hits=6", 2),
+                ("echo", "delay=0.2rows", 3),
+            ],
+            Encoding::U8,
+        );
+        plain.work_size = Some(200);
+        let whole = d.render_full(&plain, NEVER).unwrap();
+        // Smush the first two, kept, as the endpoint does.
+        let top = d.render_full(&plain.upto(2), NEVER).unwrap();
+        let mut r = plain.clone();
+        r.smush = Some(Smush::new(top, 2, plain.steps[..2].to_vec()));
+        r.steps = plain.steps[2..].to_vec();
+        assert_eq!(*d.render_full(&r, NEVER).unwrap(), *whole);
+        // The preview runs the jam below on the smushed picture, shrunk.
+        let small = d.preview(&r, 120, 120, NEVER).unwrap();
+        assert!(small.width <= 120 && small.height <= 120);
+        // Unsmushed: the jams again, from the photo.
+        assert_eq!(*d.render_full(&r.unsmushed(), NEVER).unwrap(), *whole);
+        // A canvas that changed under the smush is refused.
+        let mut moved = r.clone();
+        moved.work_size = Some(100);
+        assert!(d.render_full(&moved, NEVER).is_err());
+        assert!(d.preview(&moved, 120, 120, NEVER).is_err());
     }
 
     #[test]
