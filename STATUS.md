@@ -4,7 +4,7 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-09.
+Updated 2026-12-10.
 
 ## Released
 
@@ -29,27 +29,20 @@ Updated 2026-12-09.
   systemctl --user enable --now glitchrx.service
   ```
 
-- **On the Mac:**
-
-  ```bash
-  # Get the 0.9.1 code. (DONE 2026-12-10 00:23)
-  cd ~/coding/glitchrx # repo name
-  git pull
-
-  # Check it builds there (the Mac-only code could not be checked from
-  # Linux; see Next up), then build glitchrx.app and its zip.
-  just check
-  just mac-app
-  ```
-
 ## In progress
 
 - **0.10.0** on branch `0.10.0` (scope in `docs/roadmap.md`).
   Compressor and Limiter are built (Distortion group), now with a
   lookahead. The vocoder and the Pictures card are built (SPEC 8.3),
   pictures kept on disk; Shapes and Texture shown as the two pictures.
-  Waiting on Phil's review on the 7878 dev server. Next: file types and
-  BMP (talk first), then groups of jams. For the CHANGELOG's "For
+  Waiting on Phil's review on the 7878 dev server. A sound in the
+  vocoder is prototyped on the command line only (`sound=FILE`,
+  `reach=loop|stretch`, `start=SECONDS`; `sound.rs`, MP3/M4A/FLAC/WAV/Ogg
+  decoded once to 16-bit mono PCM, fingerprinted), hidden from the app,
+  not saved in setlists or projects; waiting on Phil's verdict from the
+  contact sheet. Next: file types and BMP (talked through: a "pixel
+  layout" setting beside Encoding and Channels; normal, BMP with 8-bit
+  palette and padding options, planar), then groups of jams. For the CHANGELOG's "For
   code using glitchrx-core": `Recipe` gained `pictures` and `loaded`,
   `Project` gained `pictures`, `Effect` gained `picture()` and
   `run_with()`, and `Kind::Picture` / `Value::Picture` are new.
@@ -80,13 +73,6 @@ Updated 2026-12-09.
   means the running server predates the upgrade.
 - photoRx could use `glitchrx_core::exif` in place of its own
   `exif_out.rs` at its next glitchrx-core bump (a photoRx session's call).
-
-## Open questions
-
-- Versioning rule: 0.9.1 added a feature as a patch (0.10.0 was already
-  planned for groups). Phil leaned toward patch for tweaks and small
-  features, minor for big features and any format change. Not yet written
-  into either CLAUDE.md.
 
 ## Release runbook (desktop package)
 
