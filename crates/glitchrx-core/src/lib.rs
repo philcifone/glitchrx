@@ -9,6 +9,7 @@
 //! by importing TIFFs into Audacity as raw data.
 
 pub mod avif;
+pub mod bmp;
 pub mod codec;
 pub mod dsp;
 pub mod effects;
@@ -16,6 +17,7 @@ pub mod error;
 pub mod exif;
 pub mod fft;
 pub mod fill;
+pub mod layout;
 pub mod mask;
 pub mod meta;
 pub mod params;

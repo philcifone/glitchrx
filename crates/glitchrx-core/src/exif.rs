@@ -115,6 +115,7 @@ fn exif_block(b: &[u8]) -> Option<&[u8]> {
     match Format::sniff(b)? {
         Format::Jpeg => jpeg_exif(b),
         Format::Png => png_exif(b),
+        Format::Bmp => None,
         // CR2 and DNG are TIFF files, their metadata in the first directory.
         Format::Tiff | Format::Cr2 | Format::Dng => Some(b),
         // A RAF's camera JPEG holds its EXIF; offsets are big-endian at 84.
@@ -538,7 +539,8 @@ pub fn embed(bytes: Vec<u8>, format: Format, camera: &Camera, gps: Option<&Gps>)
         // A DNG from a raw carries the raw's own EXIF (rx-raw); one made
         // from anything else gets ours, as a TIFF does.
         Format::Dng => into_tiff(&bytes, camera, gps, true),
-        Format::Webp | Format::Avif | Format::Raf | Format::Cr2 => None,
+        // A bitmap has no place for metadata.
+        Format::Webp | Format::Avif | Format::Raf | Format::Cr2 | Format::Bmp => None,
     };
     out.unwrap_or(bytes)
 }

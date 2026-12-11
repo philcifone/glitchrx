@@ -87,6 +87,8 @@ pub enum FormatArg {
     /// DNG for Lightroom or darktable: a raw left as it is converted, its
     /// sensor data kept; anything else the finished picture, 16-bit linear.
     Dng,
+    /// A 24-bit Windows bitmap (BMP), uncompressed, for databending.
+    Bmp,
 }
 
 impl From<FormatArg> for Format {
@@ -98,6 +100,7 @@ impl From<FormatArg> for Format {
             FormatArg::Webp => Format::Webp,
             FormatArg::Avif => Format::Avif,
             FormatArg::Dng => Format::Dng,
+            FormatArg::Bmp => Format::Bmp,
         }
     }
 }
@@ -212,6 +215,14 @@ pub struct Cli {
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..=3))]
     pub channels: Option<u8>,
 
+    /// The order the jams read the photo's bytes in: normal (top-down RGB),
+    /// bmp (as a Windows bitmap: rows bottom-up, B G R, rows padded to 4
+    /// bytes), or planar (all red, then green, then blue). bmp takes +8bit
+    /// (a 256-color palette, one byte a pixel) and +nopad (no padding), as
+    /// `bmp+8bit`. A jam may have its own, `layout=planar` [default: normal].
+    #[arg(long, value_name = "LAYOUT", value_parser = parse_layout)]
+    pub layout: Option<glitchrx_core::layout::Layout>,
+
     /// Allow overwriting an existing output file (never the input, unless
     /// the input is a project and --project writes over it).
     #[arg(long)]
@@ -236,6 +247,10 @@ pub struct Cli {
     /// Print more detail (each jam's seed and encoding).
     #[arg(short, long, action = ArgAction::SetTrue)]
     pub verbose: bool,
+}
+
+fn parse_layout(s: &str) -> Result<glitchrx_core::layout::Layout, String> {
+    glitchrx_core::layout::Layout::parse(s).map_err(|e| e.to_string())
 }
 
 fn parse_depth(s: &str) -> Result<glitchrx_core::raster::Depth, String> {

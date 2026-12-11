@@ -12,7 +12,7 @@ use serde::Serialize;
 
 /// File extensions offered in the browser (case-insensitive).
 const PHOTO_EXTENSIONS: &[&str] = &[
-    "jpg", "jpeg", "jpe", "jfif", "png", "tif", "tiff", "raf", "cr2", "dng",
+    "jpg", "jpeg", "jpe", "jfif", "png", "tif", "tiff", "bmp", "raf", "cr2", "dng",
 ];
 
 #[derive(Debug, Serialize)]

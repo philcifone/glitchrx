@@ -153,13 +153,14 @@ fn run(cli: &Cli, effects: &[EffectArg]) -> Result<(), Fail> {
         let prepared = recipe.prepare_all()?;
         for (i, (s, p)) in recipe.steps.iter().zip(&prepared).enumerate() {
             eprintln!(
-                "jam {}: {} {} ({}, {} channel{}, seed {})",
+                "jam {}: {} {} ({}, {} channel{}, {} layout, seed {})",
                 i + 1,
                 s.effect,
                 s.params_list(),
                 p.encoding,
                 p.channels,
                 if p.channels == 1 { "" } else { "s" },
+                p.layout.name(),
                 s.seed
             );
         }
@@ -314,7 +315,7 @@ fn adjust(cli: &Cli, mut recipe: Recipe) -> Result<(Recipe, Option<u64>), Fail> 
     Ok((recipe, cli.seed))
 }
 
-/// `--encoding`, `--channels`, `--work-size`, `--scale-back`, `--crop`,
+/// `--encoding`, `--channels`, `--layout`, `--work-size`, `--scale-back`, `--crop`,
 /// `--crop-result`, `--depth`.
 fn overrides(cli: &Cli, recipe: &mut Recipe) -> Result<(), Fail> {
     if let Some(d) = cli.depth {
@@ -325,6 +326,9 @@ fn overrides(cli: &Cli, recipe: &mut Recipe) -> Result<(), Fail> {
     }
     if let Some(c) = cli.channels {
         recipe.channels = c as usize;
+    }
+    if let Some(l) = cli.layout {
+        recipe.layout = l;
     }
     if let Some(n) = cli.work_size {
         recipe.work_size = Some(n);
@@ -418,7 +422,7 @@ fn output_format(cli: &Cli, output: Option<&Path>) -> Result<Format, Fail> {
         }
         None => {
             return Err(Fail::Usage(format!(
-                "{}: unknown output extension (use .tif, .png, .jpg, .webp, .avif or .dng)",
+                "{}: unknown output extension (use .tif, .png, .jpg, .webp, .avif, .dng or .bmp)",
                 out.display()
             )));
         }

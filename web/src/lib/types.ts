@@ -54,7 +54,7 @@ export interface DocInfo {
   width: number;
   height: number;
   /** A raw (`raf`, `cr2`, `dng`) is developed on the server, at 16 bits (D-98). */
-  format: 'jpeg' | 'png' | 'tiff' | 'raf' | 'cr2' | 'dng';
+  format: 'jpeg' | 'png' | 'tiff' | 'bmp' | 'raf' | 'cr2' | 'dng';
   /** EXIF orientation that was applied (1 = none). */
   orientation: number;
   has_icc: boolean;
@@ -222,6 +222,8 @@ export interface RecipeDto {
   /** Recipe-wide encoding and channels; a step may override them in its params. */
   encoding: string;
   channels: Channels;
+  /** The order the jams read the bytes in (0.10.0; see lib/layout.ts): absent for normal. */
+  layout?: string;
   /** The longest side of the canvas the steps run on (none: full size). */
   work_size?: number;
   /** Enlarge the result back to full size, with hard pixel edges. */
@@ -332,12 +334,16 @@ export interface PresetGroup {
   preset: string;
   encoding: string;
   channels: Channels;
+  /** Absent for normal. */
+  layout?: string;
   base: StepDto[];
 }
 
 export interface RecipeState {
   encoding: string;
   channels: Channels;
+  /** See RecipeDto. */
+  layout?: string;
   /** See RecipeDto. */
   work_size?: number;
   scale_back?: boolean;
@@ -378,7 +384,7 @@ export interface Listing {
   files: BrowseEntry[];
 }
 
-export type ExportFormat = 'tiff' | 'png' | 'jpeg' | 'webp' | 'avif' | 'dng';
+export type ExportFormat = 'tiff' | 'png' | 'jpeg' | 'webp' | 'avif' | 'dng' | 'bmp';
 
 /** An export's format and, for the lossy ones, how to encode it. */
 export interface ExportOptions {

@@ -51,6 +51,7 @@ fn ext(bytes: &[u8]) -> &'static str {
     match Format::sniff(bytes) {
         Some(Format::Png) => "png",
         Some(Format::Tiff) => "tif",
+        Some(Format::Bmp) => "bmp",
         _ => "jpg",
     }
 }

@@ -132,8 +132,11 @@
     padding: 10px;
   }
 
+  /* Four round buttons since Sounds (0.10.0): on a narrow phone they
+     wrap rather than run out of the card. */
   .line {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 4px;
   }

@@ -13,6 +13,7 @@
 //! version = 8
 //! encoding = "u8"     # how steps read bytes as samples; a step may override
 //! channels = 1
+//! layout = "bmp"      # the order the bytes are read in (0.10.0); a step may override
 //! work_size = 2048    # optional: steps run on a copy this long (see below)
 //! scale_back = true   # optional: and the result is enlarged to full size
 //!
@@ -134,6 +135,7 @@ use serde::{Deserialize, Serialize};
 use crate::codec::Image;
 use crate::effects::{self, Effect, EffectInfo, Window};
 use crate::error::{Error, Result};
+use crate::layout::Layout;
 use crate::mask::{self, Mask};
 use crate::params::{Params, Units, parse_list};
 use crate::placement::{Placement, hit_rng};
@@ -156,6 +158,7 @@ pub const VERSION: u32 = 13;
 /// recipe's sample format, and how strongly the result is blended in.
 const ENCODING_KEY: &str = "encoding";
 const CHANNELS_KEY: &str = "channels";
+const LAYOUT_KEY: &str = "layout";
 const OPACITY_KEY: &str = "opacity";
 
 /// A render that can be abandoned: called between hits and between blocks
@@ -291,6 +294,14 @@ impl Step {
             .transpose()
     }
 
+    /// This step's pixel layout override, if any (see [`crate::layout`]).
+    pub fn layout(&self) -> Result<Option<Layout>> {
+        self.params
+            .get(LAYOUT_KEY)
+            .map(|l| Layout::parse(l).map_err(|err| self.param_error(err)))
+            .transpose()
+    }
+
     /// How strongly the result is blended over the step's input, 0..1.
     pub fn opacity(&self) -> Result<f64> {
         self.params
@@ -345,12 +356,15 @@ impl Step {
         let encoding = self.encoding()?.unwrap_or(encoding);
         let channels = self.channels()?.unwrap_or(channels);
         let opacity = self.opacity()?;
+        // The recipe's layout is set by `Recipe::prepare_all`.
+        let layout = self.layout()?.unwrap_or_default();
         if let Some(m) = &self.mask {
             m.validate().map_err(|err| self.param_error(err))?;
         }
         let mut given = self.params.clone();
         given.remove(ENCODING_KEY);
         given.remove(CHANNELS_KEY);
+        given.remove(LAYOUT_KEY);
         given.remove(OPACITY_KEY);
         if info.strokes {
             // Placement is not among its parameters, so `hits=` and the
@@ -384,6 +398,7 @@ impl Step {
             seed: self.seed,
             encoding,
             channels,
+            layout,
             opacity,
             // A mask switched off is kept in the recipe but not used.
             mask: self.mask.clone().filter(|m| !m.off),
@@ -402,6 +417,9 @@ pub struct Prepared {
     pub seed: u64,
     pub encoding: Encoding,
     pub channels: usize,
+    /// The order the jam reads the bytes in (0.10.0); used only by jams
+    /// that read samples.
+    pub layout: Layout,
     /// Blend of the result over the step's input (1 = all of it).
     pub opacity: f64,
     pub mask: Option<Mask>,
@@ -561,33 +579,96 @@ impl Prepared {
             .effect
             .picture()
             .and_then(|(id, how)| self.pictures.fitted(id, units.width, units.height, how));
-        // A sound (0.10.0 prototype) in its place, laid along the canvas
-        // in this jam's encoding (see `sound::lay`).
-        let picture = match self.effect.sound() {
-            Some((id, reach, start)) => match self.sounds.get(id) {
-                Some(s) => {
-                    // Seconds to a sample: basic operations only.
-                    let at = (start.max(0.0) * s.rate as f64) as usize;
-                    Some(std::sync::Arc::new(crate::sound::lay(
-                        s,
-                        units,
-                        self.encoding,
-                        self.channels,
-                        reach,
-                        at,
-                    )))
-                }
-                None => picture,
-            },
-            None => picture,
-        };
         let windows = self.placement.windows(units, self.frame(), self.seed);
+        let layout = self.sample_layout();
+        if layout.is_normal() {
+            let picture = self.sound_stream(units.len(), units.full_len()).or(picture);
+            return self.run_windows(
+                bytes,
+                picture.as_deref().map(|p| &p[..]),
+                windows,
+                units,
+                cancel,
+            );
+        }
+        // Another pixel layout (0.10.0): the jam runs on the raster laid
+        // out as that file would hold it, its windows the same share of
+        // the stream as of the raster, and the bytes go back after.
+        let (w, h) = (units.width, units.height);
+        let palette = layout.palette().then(|| crate::layout::Palette::of(bytes));
+        let mut stream = layout.forward(bytes, w, h, palette.as_ref());
+        let full = layout.stream_len(units.full_width, units.full_height);
+        let other = match self.sound_stream(stream.len(), full) {
+            Some(s) => Some(s),
+            None => {
+                picture.map(|p| std::sync::Arc::new(layout.forward(&p, w, h, palette.as_ref())))
+            }
+        };
+        let frame = self.frame();
+        let windows = windows
+            .into_iter()
+            .filter_map(|r| {
+                crate::layout::map_window(r.start, r.end, units.len(), stream.len(), frame)
+                    .map(|(a, b)| a..b)
+            })
+            .collect();
+        let laid = layout.units(units);
+        self.run_windows(
+            &mut stream,
+            other.as_deref().map(|p| &p[..]),
+            windows,
+            &laid,
+            cancel,
+        )?;
+        layout.back(&stream, bytes, w, h, palette.as_ref());
+        Ok(())
+    }
+
+    /// The layout this jam reads in: none for pixel effects, which work on
+    /// whole pixels in their places.
+    fn sample_layout(&self) -> Layout {
+        if self.info.group.on_pixels() || self.effect.on_pixels() {
+            Layout::Normal
+        } else {
+            self.layout
+        }
+    }
+
+    /// A sound (0.10.0) in the picture's place, laid along a stream of
+    /// `len` bytes (`full` at full size) in this jam's encoding (see
+    /// `sound::lay`); none when the jam has none, or it is not loaded.
+    fn sound_stream(&self, len: usize, full: usize) -> Option<std::sync::Arc<Vec<u8>>> {
+        let (id, reach, start) = self.effect.sound()?;
+        let s = self.sounds.get(id)?;
+        // Seconds to a sample: basic operations only.
+        let at = (start.max(0.0) * s.rate as f64) as usize;
+        Some(std::sync::Arc::new(crate::sound::lay_stream(
+            s,
+            len,
+            full,
+            self.encoding,
+            self.channels,
+            reach,
+            at,
+        )))
+    }
+
+    /// Run the effect on each window of `bytes`, with the same stretch of
+    /// the second input, if any.
+    fn run_windows(
+        &self,
+        bytes: &mut [u8],
+        picture: Option<&[u8]>,
+        windows: Vec<std::ops::Range<usize>>,
+        units: &Units,
+        cancel: Cancel<'_>,
+    ) -> Result<()> {
         for (h, w) in windows.into_iter().enumerate() {
             if cancel() {
                 return Err(Error::Cancelled);
             }
             let start = w.start;
-            let other = picture.as_ref().map(|p| &p[w.clone()]);
+            let other = picture.map(|p| &p[w.clone()]);
             let mut win = Window {
                 bytes: &mut bytes[w],
                 start,
@@ -621,6 +702,10 @@ pub struct Recipe {
     /// 1 (mono) or 2 (stereo), unless a step overrides it.
     #[serde(default = "default_channels")]
     pub channels: usize,
+    /// The order steps read the bytes in (0.10.0, version 13), unless a
+    /// step overrides it. See [`crate::layout`].
+    #[serde(default, skip_serializing_if = "Layout::is_normal")]
+    pub layout: Layout,
     /// Bits per channel while the steps run (D-97); 8 unless it says 16.
     #[serde(default, skip_serializing_if = "Depth::is_eight")]
     pub depth: Depth,
@@ -752,6 +837,7 @@ impl Default for Recipe {
             version: VERSION,
             encoding: Encoding::default(),
             channels: 1,
+            layout: Layout::Normal,
             depth: Depth::Eight,
             work_size: None,
             scale_back: false,
@@ -848,6 +934,8 @@ impl Recipe {
     /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures and sounds raise it.
     pub fn needed_version(&self) -> u32 {
         if !self.pictures.is_empty()
+            || !self.layout.is_normal()
+            || self.steps.iter().any(|s| s.params.contains_key(LAYOUT_KEY))
             || !self.picture_ids().is_empty()
             || !self.sounds.is_empty()
             || !self.sound_ids().is_empty()
@@ -1058,6 +1146,9 @@ impl Recipe {
             .iter()
             .map(|s| {
                 let mut p = s.prepare(self.encoding, self.channels)?;
+                if s.layout()?.is_none() {
+                    p.layout = self.layout;
+                }
                 p.pictures = self.loaded.clone();
                 p.sounds = self.loaded_sounds.clone();
                 Ok(p)
@@ -1287,6 +1378,56 @@ mod tests {
         assert!(text.contains("decay = 0.7"), "{text}");
         assert!(text.contains("delay = \"0.33rows\""), "{text}");
         assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+    }
+
+    /// Pixel layout (0.10.0): saved and read back, version 13; a region
+    /// is a share of the stream (in BMP, the bottom of the picture first);
+    /// pixel effects ignore it.
+    #[test]
+    fn layouts_are_kept_and_run_in_file_order() {
+        let photo = Raster::new(
+            30,
+            20,
+            (0..30 * 20 * 3).map(|i| (i * 7 % 251) as u8).collect(),
+        );
+        let mut r = Recipe {
+            layout: Layout::parse("bmp").unwrap(),
+            ..Recipe::default()
+        };
+        r.steps.push(Step::new("echo", "region=0%:50%", 1).unwrap());
+        // Only BMP has options.
+        assert!(Step::new("echo", "layout=planar+8bit", 2).is_err());
+        r.steps.push(Step::new("echo", "layout=planar", 2).unwrap());
+        let text = r.to_toml();
+        assert!(text.contains("layout = \"bmp\""), "{text}");
+        assert!(text.contains("layout = \"planar\""), "{text}");
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+        assert_eq!(r.needed_version(), 13);
+        let p = r.prepare_all().unwrap();
+        assert_eq!((p[0].layout, p[1].layout), (r.layout, Layout::Planar));
+
+        // The first half of a BMP stream is the bottom of the picture.
+        let mut only = r.clone();
+        only.steps.truncate(1);
+        let out = only.render(&photo).unwrap();
+        let half = photo.bytes.len() / 2;
+        assert_eq!(
+            out.bytes[..half],
+            photo.bytes[..half],
+            "the top is untouched"
+        );
+        assert_ne!(out.bytes[half..], photo.bytes[half..]);
+        only.layout = Layout::Normal;
+        let normal = only.render(&photo).unwrap();
+        assert_eq!(normal.bytes[half..], photo.bytes[half..]);
+
+        // A pixel effect works on pixels in their places, whatever the layout.
+        let mut px = Recipe::default();
+        px.steps
+            .push(Step::new("invert", "mode=negative", 3).unwrap());
+        let plain = px.render(&photo).unwrap();
+        px.layout = Layout::parse("bmp+8bit").unwrap();
+        assert_eq!(px.render(&photo).unwrap(), plain);
     }
 
     #[test]

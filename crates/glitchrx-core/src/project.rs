@@ -153,6 +153,7 @@ fn original_entry(f: Format) -> &'static str {
         Format::Raf => "original.raf",
         Format::Cr2 => "original.cr2",
         Format::Dng => "original.dng",
+        Format::Bmp => "original.bmp",
         _ => "original.jpg",
     }
 }

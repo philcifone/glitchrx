@@ -74,13 +74,13 @@ Removed from the live tree (tag `archive/jpeg-bytes`): `formats/jpeg.rs`, `resta
 | PNG | must | must | 8- and 16-bit in and out (0.6.0, D-97: a 16-bit PNG keeps its 16 bits). Alpha is dropped. |
 | TIFF | must | must (default) | Uncompressed, LZW and Deflate in; uncompressed RGB out, for Photoshop. 8- and 16-bit in and out (0.6.0, D-97). |
 | WebP, AVIF | later | later | Decode to raster; AVIF behind a feature flag (dav1d). |
+| BMP | yes (0.10.0) | yes (0.10.0) | Read by hand: 1, 4 and 8 bits through a palette (also RLE4 and RLE8), 16, 24 and 32 bits (with BI_BITFIELDS masks), bottom-up or top-down; alpha dropped; OS/2 headers and JPEG or PNG inside refused. Out: 24-bit, uncompressed, bottom-up, rows padded, no profile or metadata. |
 | RAF, CR2, DNG | must (0.7.0) | DNG (0.7.0) | Through photoRx's `rx-raw` (D-98): developed at 16 bits, as shot or by the setlist's `[develop]`. DNG out: a raw nothing changes as a raw DNG, anything else as a 16-bit linear DNG; camera, lens and date kept, location never. iPhone ProRAW in JPEG XL is refused with a message. |
 
 - Grayscale and CMYK inputs are converted to RGB.
 - **Orientation:** must. A portrait photo shot sideways is bent upright, so "rows" are what Phil sees.
 - **ICC profile:** should be carried from input to output, so colors match the original in Photoshop.
 - **Later:** a 16-bit raster, where 16-bit samples line up with 16-bit pixel channels.
-- **Later:** a BMP-style layout (BGR, rows bottom to top), which gives the mirrored look of bending BMP files.
 
 ## 5. Sample encodings (Audacity "Import Raw Data")
 
@@ -98,6 +98,27 @@ The recipe sets `encoding` and `channels` once; any step may override them (D-23
 - **Clipping:** after the effect, samples are clamped to the encoding's range and converted back to bytes. For `ulaw`/`alaw`, the companding curve is applied on the way back.
 - **Byte order** only exists for multi-byte samples. It decides which byte the effect treats as the loud part, which is why it mattered in Audacity.
 - **Channel phase.** A delay of a whole number of pixels keeps colors; one or two extra bytes rotate red into green into blue. Delays are therefore given as a size plus a `phase` of 0, 1 or 2 bytes (section 6.2).
+
+### 5.1 Pixel layout (0.10.0)
+
+The recipe sets `layout` too, and any step may override it: the order the bytes are in before the encoding reads them, as another file format holds the same picture. Applied in this order: layout, then encoding, then channels.
+
+| `layout` | The stream |
+| --- | --- |
+| `normal` (default) | The raster as held: top-down rows of R, G, B. |
+| `bmp` | A Windows bitmap's pixels: rows bottom-up (forward in the stream is up the picture), each pixel B, G, R, each row padded with zero bytes to a multiple of 4. The padding shifts which byte is which color from row to row, a diagonal drift, when the width is not a multiple of 4. |
+| `bmp+nopad` | The same without the padding. |
+| `bmp+8bit` (`+nopad`) | An 8-bit bitmap: the picture is reduced to a 256-color palette (median cut on 5 bits a channel, integer means, sorted dark to light by integer luma; unused entries black), and each pixel is one byte, its color's number. Bending changes which color a pixel points to; the jam's whole picture comes back in the palette's colors. |
+| `planar` | All the red, then all the green, then all the blue. |
+
+- Only jams that read samples use it; pixel effects and pull work on pixels in their places. It lasts for the jam: the bytes go back into the raster after it, the padding dropped.
+- Placement windows are the same share of the stream as of the raster (a region of 0% to 50% is the first half of the file: in BMP, the bottom half of the picture). Sizes in rows and pixels are the raster's; in 8-bit the stream counts as a picture a third as wide, so a row stays about a row.
+- Masks and opacity blend the result over the jam's input in the picture's own places.
+- A second picture is laid out the same way (8-bit through the photo's palette); a sound is laid along the stream.
+- A preview's stream is its own size's, so padding (which depends on the width) and the palette (from the preview's colors) can differ slightly from the export's.
+- Setlists with a layout other than normal are version 13.
+
+**In the GUI.** The Encoding card has a **Pixel layout** segmented control, Normal | BMP | Planar, under the channels; with BMP, two pill toggles, **8-bit** (the palette) and **Padding** (on by default). More info explains them. A jam's Toolbox has a **Pixel layout** menu beside Encoding and Channels, "Setlist (...)" first, then every form; a jam with its own shows it on its header, as an encoding override does.
 
 ## 6. Effects
 
@@ -202,12 +223,13 @@ glitchrx edit.glrx out.png                               renders a project with 
 | `--recipe FILE` | Apply a saved recipe instead of effect flags. |
 | `--save-recipe[=FILE]` | Write the recipe used. Default `<output-stem>.recipe.toml`. |
 | `--project[=FILE]` | Also write a project (8.1): the original without its location, the recipe and a preview. Default `<output-stem>.glrx`. With `--force` it may replace the project given as input (D-63). |
-| `--format tiff\|png\|jpeg\|webp\|avif` | Output format when OUTPUT is not given (default `tiff`); otherwise taken from OUTPUT's extension. |
+| `--format tiff\|png\|jpeg\|webp\|avif\|dng\|bmp` | Output format when OUTPUT is not given (default `tiff`); otherwise taken from OUTPUT's extension. |
 | `--crop X,Y,W,H` | Keep part of the photo before anything else, as shares of its width and height (D-50). |
 | `--crop-result` | With `--crop`: frame the finished picture instead; the steps run on the whole photo (D-69). |
 | `--work-size N`, `--scale-back` | Run the steps on a copy whose longer side is N px, and optionally enlarge the result back with hard pixel edges (D-48). |
 | `--quality N`, `--lossless`, `--avif-speed N` | Encoder settings (D-44): quality 1-100 for JPEG (95), lossy WebP (90) and AVIF (80); lossless WebP; AVIF speed 1-10 (6). |
 | `--encoding E`, `--channels 1\|2\|3` | Recipe-wide sample encoding and channel count (default `u8`, `1`). |
+| `--layout L` | Recipe-wide pixel layout (5.1): `normal` (default), `bmp`, `bmp+8bit`, `bmp+nopad`, `bmp+8bit+nopad` or `planar`; a jam may have its own, `layout=planar`. |
 | `--force` | Allow overwriting an existing output. Never the input, except a project saved over itself with `--project`. |
 | `--batch`, `--info`, `--list`, `-q`, `-v`, `--help` | As before. `--info` reports the format, size, orientation and color profile, and for a project also its original's name, steps and preview. |
 
@@ -226,6 +248,7 @@ format = "glitchrx-setlist"
 version = 4
 encoding = "u8"        # recipe-wide; a step may override
 channels = 1
+layout = "bmp+8bit"    # optional (0.10.0, section 5.1); a step may override
 work_size = 2048       # optional: steps run on a copy this long (D-48)
 scale_back = true      # optional: enlarge the result to full size, hard edges
 

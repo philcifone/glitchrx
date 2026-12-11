@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use glitchrx_core::codec::Image;
 use glitchrx_core::effects::{self, REGISTRY};
+use glitchrx_core::layout::Layout;
 use glitchrx_core::mask::Mask;
 use glitchrx_core::params::Kind;
 use glitchrx_core::raster::Depth;
@@ -25,6 +26,10 @@ pub struct RecipeDto {
     pub encoding: Encoding,
     #[serde(default = "one")]
     pub channels: usize,
+    /// The order steps read the bytes in (`Recipe::layout`, 0.10.0):
+    /// `bmp+8bit` and the like, absent for normal; a step may override it.
+    #[serde(default, skip_serializing_if = "Layout::is_normal")]
+    pub layout: Layout,
     /// The canvas the steps run on (see `Recipe::work_size`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work_size: Option<u32>,
@@ -77,6 +82,7 @@ impl Default for RecipeDto {
         RecipeDto {
             encoding: Encoding::default(),
             channels: 1,
+            layout: Layout::Normal,
             work_size: None,
             scale_back: false,
             source: None,
@@ -182,6 +188,7 @@ impl RecipeDto {
         let r = Recipe {
             encoding: self.encoding,
             channels: self.channels,
+            layout: self.layout,
             work_size: self.work_size,
             scale_back: self.scale_back,
             // A name only: anything with a folder in it is cut to its last part.
@@ -216,6 +223,7 @@ impl RecipeDto {
         RecipeDto {
             encoding: r.encoding,
             channels: r.channels,
+            layout: r.layout,
             work_size: r.work_size,
             scale_back: r.scale_back,
             source: r.source.clone(),

@@ -9,7 +9,8 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { app, CHANNELS_KEY, ENCODING_KEY } from '../lib/app.svelte';
+  import { app, CHANNELS_KEY, ENCODING_KEY, LAYOUT_KEY } from '../lib/app.svelte';
+  import { LAYOUTS, layoutLabel } from '../lib/layout';
   import { iconFor } from '../lib/icons';
   import { hold, tip } from '../lib/hold';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
@@ -66,6 +67,7 @@
   // Empty string = follow the recipe.
   const stepEncoding = $derived(step.params[ENCODING_KEY] ?? '');
   const stepChannels = $derived(step.params[CHANNELS_KEY] ?? '');
+  const stepLayout = $derived(step.params[LAYOUT_KEY] ?? '');
   const opacity = $derived(app.opacity(step));
   /** Something in the Toolbox differs from a new jam's (which has no
    *  params of its own): an encoding or channels of its own, placement off
@@ -76,6 +78,7 @@
       !!step.mask ||
       !!stepEncoding ||
       !!stepChannels ||
+      !!stepLayout ||
       (!drawn && placement.some((p) => step.params[p.name] !== undefined && step.params[p.name] !== p.default)),
   );
   // Open when first added. Collapsing is per card and not part of history;
@@ -106,6 +109,7 @@
         <span class="label serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
       {/if}
       {#if stepEncoding && samples}<span class="enc">{stepEncoding}</span>{/if}
+      {#if stepLayout && samples}<span class="enc">{layoutLabel(stepLayout)}</span>{/if}
     </button>
     <!-- The badge is the mask's switch (D-75). -->
     {#if step.mask}
@@ -178,6 +182,15 @@
               <option value="">Setlist ({channelName(app.recipe.channels)})</option>
               {#each CHANNEL_CHOICES as [n, name] (n)}
                 <option value={String(n)}>{name}</option>
+              {/each}
+            </select>
+          </label>
+          <label>
+            <span>Pixel layout</span>
+            <select value={stepLayout} onchange={(e) => app.setStepLayout(step.uid, e.currentTarget.value || null)}>
+              <option value="">Setlist ({layoutLabel(app.recipe.layout)})</option>
+              {#each LAYOUTS as l (l)}
+                <option value={l}>{layoutLabel(l)}</option>
               {/each}
             </select>
           </label>
@@ -404,13 +417,15 @@
     gap: 12px;
   }
 
+  /* Encoding, channels and pixel layout: a row that wraps on a phone. */
   .sample {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
   }
 
   .sample label {
-    flex: 1;
+    flex: 1 1 120px;
     min-width: 0;
     display: flex;
     flex-direction: column;

@@ -9,7 +9,7 @@ use thiserror::Error;
 #[derive(Debug, Error)]
 pub enum Error {
     /// The input is not a photo glitchrx opens.
-    #[error("not a JPEG, PNG, TIFF, RAF, CR2 or DNG file")]
+    #[error("not a JPEG, PNG, TIFF, BMP, RAF, CR2 or DNG file")]
     UnknownFormat,
 
     /// A valid file that uses a feature we do not handle.

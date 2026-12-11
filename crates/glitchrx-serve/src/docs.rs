@@ -818,6 +818,11 @@ fn step_keys(recipe: &Recipe, prepared: &[Prepared]) -> Vec<StepKey> {
             {
                 s.params.insert("\u{0}missing-sound".into(), id.to_string());
             }
+            // The pixel layout (0.10.0) the jam reads in, which may be
+            // the setlist's rather than its own.
+            if !p.layout.is_normal() {
+                s.params.insert("\u{0}layout".into(), p.layout.name());
+            }
             (s, p.encoding, p.channels)
         })
         .collect()
@@ -899,6 +904,7 @@ pub fn random_hex(bytes: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use glitchrx_core::layout::Layout;
     use glitchrx_core::recipe::NEVER;
 
     fn fixture(name: &str) -> Vec<u8> {
@@ -945,6 +951,26 @@ mod tests {
             ),
             recipe(&[], Encoding::U8),
             recipe(&[("backwards", "", 4)], Encoding::S16Le),
+            // The same jams in other pixel layouts (0.10.0): the
+            // setlist's, then a jam's own.
+            Recipe {
+                layout: Layout::parse("bmp+8bit").unwrap(),
+                ..recipe(
+                    &[("echo", "decay=0.9", 1), ("shift", "by=50", 2)],
+                    Encoding::U8,
+                )
+            },
+            Recipe {
+                layout: Layout::Planar,
+                ..recipe(
+                    &[("echo", "decay=0.9", 1), ("shift", "by=50", 2)],
+                    Encoding::U8,
+                )
+            },
+            recipe(
+                &[("echo", "decay=0.9,layout=bmp", 1), ("shift", "by=50", 2)],
+                Encoding::U8,
+            ),
         ];
         for (w, h) in [(120, 120), (480, 480), (120, 120)] {
             for r in &sequence {

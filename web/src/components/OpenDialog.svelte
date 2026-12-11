@@ -99,7 +99,7 @@
 
   <div class="body">
     <section>
-      <input bind:this={fileInput} type="file" accept={picture ? 'image/jpeg,image/png,image/tiff,.jpg,.jpeg,.png,.tif,.tiff' : 'image/jpeg,image/png,image/tiff,image/x-adobe-dng,image/x-fuji-raf,image/x-canon-cr2,.jpg,.jpeg,.png,.tif,.tiff,.raf,.cr2,.dng'} class="visually-hidden" onchange={() => pickFile(fileInput)} tabindex="-1" />
+      <input bind:this={fileInput} type="file" accept={picture ? 'image/jpeg,image/png,image/tiff,image/bmp,.jpg,.jpeg,.png,.tif,.tiff,.bmp' : 'image/jpeg,image/png,image/tiff,image/bmp,image/x-adobe-dng,image/x-fuji-raf,image/x-canon-cr2,.jpg,.jpeg,.png,.tif,.tiff,.bmp,.raf,.cr2,.dng'} class="visually-hidden" onchange={() => pickFile(fileInput)} tabindex="-1" />
       <!-- No accept filter: iOS knows no file type for .glrx and would grey
            projects out. The photo button keeps its filter, which is what
            makes iOS hand over a JPEG for a HEIC photo. The server checks
@@ -108,7 +108,7 @@
       <div class="pick" class:one={!!picture}>
         <!-- Two equal buttons, neither the obvious default (Phil, 2026-11-25):
              a project picked under the photo button is greyed out by iOS. -->
-        <button onclick={() => fileInput.click()} title="A photo from this device: JPEG, PNG, TIFF, or a raw (RAF, CR2, DNG)">
+        <button onclick={() => fileInput.click()} title="A photo from this device: JPEG, PNG, TIFF, BMP, or a raw (RAF, CR2, DNG)">
           <Upload size={18} strokeWidth={1.75} /> From Device
         </button>
         {#if !picture}
@@ -120,7 +120,7 @@
       {#if picture}
         <p class="dim small">Sent to this glitchrx server only. A JPEG, PNG or TIFF for jams that use a second picture; the open photo stays as it is.</p>
       {:else}
-        <p class="dim small">Sent to this glitchrx server only. A photo (JPEG, PNG, TIFF, or a raw: RAF, CR2, DNG), or a .glrx project to carry on with.</p>
+        <p class="dim small">Sent to this glitchrx server only. A photo (JPEG, PNG, TIFF, BMP, or a raw: RAF, CR2, DNG), or a .glrx project to carry on with.</p>
       {/if}
     </section>
 

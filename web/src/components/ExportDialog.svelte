@@ -152,6 +152,11 @@
         ? 'This raw is unedited: its sensor data goes out as a raw DNG, lossless, to develop in Lightroom or darktable. No location.'
         : '16-bit linear DNG, to take further in Lightroom or darktable. Very large: 50 to 125 MB for 26 MP. Camera details kept, never the location.',
     },
+    {
+      id: 'bmp',
+      label: 'BMP',
+      note: 'An uncompressed 24-bit Windows bitmap, for bending further in Audacity. No color profile or camera details.',
+    },
   ]);
 
   const doc = $derived(app.doc);
@@ -277,7 +282,8 @@
     </section>
     {:else}
     <section class="group">
-      <div class="segmented" role="radiogroup" aria-label="Format">
+      <!-- Seven formats: two rows of four, so they fit a phone. -->
+      <div class="segmented formats" role="radiogroup" aria-label="Format">
         {#each FORMATS as f (f.id)}
           <button role="radio" aria-checked={prefs.format === f.id} class:on={prefs.format === f.id} onclick={() => set({ format: f.id })}>
             {f.label}
@@ -371,7 +377,9 @@
       {#if carriesLocation(prefs)}
         GPS from the camera or phone. Off for photos you post. The camera, lens, date and exposure always go in.
       {:else}
-        WebP and AVIF carry no metadata yet: no location, no camera info.
+        {prefs.format === 'bmp'
+          ? 'A bitmap has no place for metadata: no location, no camera info.'
+          : 'WebP and AVIF carry no metadata yet: no location, no camera info.'}
       {/if}
     </p>
 
@@ -429,6 +437,15 @@
 <RecipePicker bind:this={recipes} />
 
 <style>
+  .formats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .formats button {
+    min-width: 0;
+  }
+
   .head {
     display: flex;
     align-items: center;

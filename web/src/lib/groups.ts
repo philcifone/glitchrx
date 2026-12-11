@@ -17,12 +17,18 @@ import type { Channels, PresetGroup, StepDto, StepState } from './types';
 /** Step parameter keys that override the recipe's encoding and channels. */
 export const ENCODING_KEY = 'encoding';
 export const CHANNELS_KEY = 'channels';
+/** And its pixel layout (0.10.0). */
+export const LAYOUT_KEY = 'layout';
 
 /** The recipe-wide sample settings a step falls back on. */
 export interface Samples {
   encoding: string;
   channels: Channels;
+  /** Absent for normal. */
+  layout?: string;
 }
+
+const layoutOf = (s: Samples) => s.layout ?? 'normal';
 
 /** Whether an effect reads samples (and so has an encoding to pin). */
 export type UsesSamples = (effect: string) => boolean;
@@ -41,6 +47,9 @@ export function presetForm(s: StepDto, group: Samples, recipe: Samples, samples:
     else params[ENCODING_KEY] = enc;
     if (ch === String(group.channels)) delete params[CHANNELS_KEY];
     else params[CHANNELS_KEY] = ch;
+    const lay = params[LAYOUT_KEY] ?? layoutOf(recipe);
+    if (lay === layoutOf(group)) delete params[LAYOUT_KEY];
+    else params[LAYOUT_KEY] = lay;
   }
   return {
     effect: s.effect,
@@ -60,6 +69,7 @@ export function stackForm(s: StepDto, group: Samples, recipe: Samples, samples: 
     params: {
       ...(group.encoding !== recipe.encoding ? { [ENCODING_KEY]: group.encoding } : {}),
       ...(group.channels !== recipe.channels ? { [CHANNELS_KEY]: String(group.channels) } : {}),
+      ...(layoutOf(group) !== layoutOf(recipe) ? { [LAYOUT_KEY]: layoutOf(group) } : {}),
       ...s.params,
     },
   };

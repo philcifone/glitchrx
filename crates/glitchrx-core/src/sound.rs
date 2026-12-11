@@ -256,20 +256,42 @@ pub fn lay(
     reach: Reach,
     start: usize,
 ) -> Vec<u8> {
+    lay_stream(
+        sound,
+        units.len(),
+        units.full_len(),
+        encoding,
+        channels,
+        reach,
+        start,
+    )
+}
+
+/// As [`lay`], along a stream of `len` bytes that is `full_len` at full
+/// size: a jam in another pixel layout (see `crate::layout`).
+pub fn lay_stream(
+    sound: &Sound,
+    len: usize,
+    full_len: usize,
+    encoding: Encoding,
+    channels: usize,
+    reach: Reach,
+    start: usize,
+) -> Vec<u8> {
     let width = encoding.width();
     let frame = width * channels.max(1);
-    let mut out = vec![0u8; units.len()];
+    let mut out = vec![0u8; len];
     // Silence first, so the bytes past the last whole frame are silent too.
     for s in out.chunks_exact_mut(width) {
         encoding.write(0.0, s);
     }
+    let frames = (len / frame) as u64;
+    let full = (full_len / frame).max(1) as u64;
     let len = sound.samples.len();
     if len == 0 {
         return out;
     }
     let start = start.min(len - 1);
-    let frames = (units.len() / frame) as u64;
-    let full = (units.full_len() / frame).max(1) as u64;
     for (j, f) in out.chunks_exact_mut(frame).enumerate() {
         // This frame's place on the full-size photo.
         let i = j as u64 * full / frames.max(1);

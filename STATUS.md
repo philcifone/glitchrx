@@ -32,20 +32,23 @@ Updated 2026-12-10.
 ## In progress
 
 - **0.10.0** on branch `0.10.0` (scope in `docs/roadmap.md`).
-  Compressor and Limiter are built (Distortion group), now with a
-  lookahead. The vocoder and the Pictures card are built (SPEC 8.3),
-  pictures kept on disk; Shapes and Texture shown as the two pictures.
-  Waiting on Phil's review on the 7878 dev server. A sound in the
-  vocoder is prototyped on the command line only (`sound=FILE`,
-  `reach=loop|stretch`, `start=SECONDS`; `sound.rs`, MP3/M4A/FLAC/WAV/Ogg
-  decoded once to 16-bit mono PCM, fingerprinted), hidden from the app,
-  not saved in setlists or projects; waiting on Phil's verdict from the
-  contact sheet. Next: file types and BMP (talked through: a "pixel
-  layout" setting beside Encoding and Channels; normal, BMP with 8-bit
-  palette and padding options, planar), then groups of jams. For the CHANGELOG's "For
-  code using glitchrx-core": `Recipe` gained `pictures` and `loaded`,
-  `Project` gained `pictures`, `Effect` gained `picture()` and
-  `run_with()`, and `Kind::Picture` / `Value::Picture` are new.
+  Built: Compressor and Limiter (with a lookahead); the vocoder and the
+  Pictures card (SPEC 8.3); Sounds (SPEC 8.4): a Sounds card in the
+  Canvas card, the vocoder's Picture | Sound switch, Reach and Start;
+  pixel layout (SPEC 5.1: normal, BMP with 8-bit and padding, planar,
+  setlist-wide with a per-jam override); BMP files in and out. Waiting
+  on Phil's review on the 7878 dev server, and three calls: whether to
+  offer the unsorted 8-bit palette too (sheet sent), the Canvas card's
+  four buttons on a narrow phone (they wrap for now), and the export
+  dialog's seven formats (two rows of four for now). Next: groups of
+  jams. Later, maybe: keep sounds as FLAC to halve project size.
+  For the CHANGELOG's "For code using glitchrx-core": `Recipe` gained
+  `pictures`, `loaded`, `sounds`, `loaded_sounds` and `layout`;
+  `Project` gained `pictures`, `sounds`, `with_sounds` and
+  `load_sounds`; `Effect` gained `picture()`, `run_with()` and
+  `sound()`; `Prepared` gained `sounds` and `layout`; `Format` gained
+  `Bmp`; `Kind::Picture`, `Value::Picture`, `Kind::Sound`,
+  `Value::Sound` and the `sound`, `layout` and `bmp` modules are new.
 
 ## Next up (no order)
 

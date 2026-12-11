@@ -37,7 +37,8 @@ import { storageGet, storageSet } from './storage';
 import * as groups from './groups';
 import { effectLabel, numberSteps, stepName, stepNumber } from './stepnames';
 import { cropRect, fitSize } from './canvas';
-import { CHANNELS_KEY, ENCODING_KEY } from './groups';
+import { CHANNELS_KEY, ENCODING_KEY, LAYOUT_KEY } from './groups';
+import { layoutName, parseLayout } from './layout';
 import { toggleSmooth } from './shapes';
 import { FIT, clampView, geometry, isZoomed, toggle, visible, type Geometry, type Point, type Rect, type Size, type View } from './view';
 import type {
@@ -72,7 +73,7 @@ import { cleanDevelop, isRawFormat } from './raw';
 /** Recipe-wide encoding for new recipes, matching the CLI default. */
 export const DEFAULT_ENCODING = 'u8';
 /** Step parameter keys that override the recipe's encoding and channels. */
-export { ENCODING_KEY, CHANNELS_KEY };
+export { ENCODING_KEY, CHANNELS_KEY, LAYOUT_KEY };
 /** Step key for how strongly the result is blended over the step's input. */
 export const OPACITY_KEY = 'opacity';
 /** How long the region band stays on the preview after a drag ends. */
@@ -166,6 +167,7 @@ function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo |
   return {
     encoding: typeof r.encoding === 'string' ? r.encoding : DEFAULT_ENCODING,
     channels: r.channels === 2 || r.channels === 3 ? r.channels : 1,
+    ...(typeof r.layout === 'string' && r.layout !== 'normal' ? { layout: layoutName(parseLayout(r.layout)) } : {}),
     ...(work ? { work_size: work } : {}),
     ...(work && r.scale_back === true ? { scale_back: true } : {}),
     ...(validCrop(r.crop) ? { crop: { ...r.crop } } : {}),
@@ -922,6 +924,7 @@ export class App {
     return {
       encoding: r.encoding,
       channels: r.channels,
+      ...(r.layout ? { layout: r.layout } : {}),
       ...(r.work_size ? { work_size: r.work_size } : {}),
       ...(r.scale_back ? { scale_back: true } : {}),
       ...(r.crop ? { crop: { ...r.crop } } : {}),
@@ -1200,6 +1203,18 @@ export class App {
   setEncoding(encoding: string): void {
     this.recipe.encoding = encoding;
     this.changed();
+  }
+
+  /** The setlist's pixel layout (0.10.0); normal is written as none. */
+  setLayout(layout: string): void {
+    if (layout === 'normal') delete this.recipe.layout;
+    else this.recipe.layout = layout;
+    this.changed();
+  }
+
+  /** Override a step's pixel layout (null follows the recipe). */
+  setStepLayout(uid: string, layout: string | null): void {
+    this.setParam(uid, LAYOUT_KEY, layout);
   }
 
   setChannels(channels: Channels): void {
@@ -1796,6 +1811,7 @@ export class App {
       {
         encoding: dto.encoding,
         channels: dto.channels,
+        layout: dto.layout,
         work_size: dto.work_size,
         scale_back: dto.scale_back,
         crop: dto.crop,
@@ -1856,6 +1872,7 @@ export class App {
       preset,
       encoding: dto.encoding,
       channels: dto.channels,
+      ...(dto.layout && dto.layout !== 'normal' ? { layout: dto.layout } : {}),
       base: dto.steps.map((s) => groups.presetForm(s, dto, dto, this.samples)),
     };
   }
@@ -1928,7 +1945,12 @@ export class App {
     const n = steps.length === 1 ? '1 jam' : `${steps.length} jams`;
     if (!confirm(`Replace the setlist "${g.preset}" with these ${n}?`)) return;
     try {
-      const recipe: RecipeDto = { encoding: g.encoding, channels: g.channels, steps: $state.snapshot(steps) as StepDto[] };
+      const recipe: RecipeDto = {
+        encoding: g.encoding,
+        channels: g.channels,
+        ...(g.layout ? { layout: g.layout } : {}),
+        steps: $state.snapshot(steps) as StepDto[],
+      };
       await api.savePreset(g.preset, recipe, true);
       g.base = recipe.steps;
       this.changed();
