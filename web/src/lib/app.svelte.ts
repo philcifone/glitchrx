@@ -450,7 +450,9 @@ export class App {
 
   /** Fold every card shut, or open them all. */
   setAllCollapsed(shut: boolean): void {
-    this.collapsed = shut ? Object.fromEntries(this.recipe.steps.map((s) => [s.uid, true])) : {};
+    // The smushed jams too, so they come back from Unsmush as the rest are.
+    const all = [...(this.recipe.smush?.jams ?? []), ...this.recipe.steps];
+    this.collapsed = shut ? Object.fromEntries(all.map((s) => [s.uid, true])) : {};
   }
   /**
    * The mask component being edited (its index in the mask), or null.
@@ -2269,6 +2271,9 @@ export class App {
   unsmush(): void {
     const s = this.recipe.smush;
     if (!s?.jams.length) return;
+    // Back folded as they went in (their uids keep their fold); and folded
+    // whatever they were, when every card in the list is folded now.
+    if (this.allCollapsed) for (const j of s.jams) this.collapsed[j.uid] = true;
     this.recipe.steps = [...s.jams, ...this.recipe.steps];
     delete this.recipe.smush;
     this.changed();
