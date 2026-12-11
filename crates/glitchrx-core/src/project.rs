@@ -19,6 +19,8 @@
 //! pictures/       the setlist's pictures (0.10.0), each as its file
 //!                 (`pictures/HEX.jpg`, named by its fingerprint), its
 //!                 location removed
+//! smushed.png     the picture the setlist's smush pressed its jams into
+//!                 (0.10.0, see [`crate::smush`]), at the setlist's depth
 //! ```
 //!
 //! Reading takes only these entries, by exact name, into memory: nothing is
@@ -57,8 +59,8 @@ const OLD_FORMAT: &str = "glitcharaxia-project";
 /// projects do); every other project is still written as version 1, so
 /// glitchRx 0.6 opens it, and refuses a version 2 one with its
 /// newer-project message rather than failing on the raw inside. Version 3
-/// (0.10.0) holds pictures and sounds; only a project with either is
-/// written as 3.
+/// (0.10.0) holds pictures, sounds and a smushed picture; only a project
+/// with one of them is written as 3.
 pub const VERSION: u32 = 3;
 
 /// The entry names an original may have.
@@ -76,6 +78,11 @@ const ORIGINALS: &[&str] = &[
 const MAX_ORIGINAL: u64 = 256 << 20; // the server's upload limit
 const MAX_TEXT: u64 = 1 << 20;
 const MAX_PREVIEW: u64 = 8 << 20;
+/// A smushed picture is a PNG of the whole canvas, 16 bits deep at most:
+/// for a 100 MP canvas, up to about 600 MB.
+const MAX_SMUSHED: u64 = 1 << 30;
+/// Its entry.
+const SMUSHED: &str = "smushed.png";
 /// A project has five entries and its pictures; a zip with far more is
 /// not one of ours.
 const MAX_ENTRIES: usize = 64;
@@ -121,6 +128,11 @@ pub struct Project {
     /// samples ([`crate::sound::to_wav`]). Decoded with
     /// [`Project::load_sounds`].
     pub sounds: std::collections::BTreeMap<String, Vec<u8>>,
+    /// The smushed picture as a PNG ([`crate::smush::encode`]), when the
+    /// setlist has a smush. Without it, [`Project::to_bytes`] encodes the
+    /// one loaded in the setlist. Reading fills the setlist's
+    /// [`crate::smush::Smush::loaded`] from it.
+    pub smushed: Option<Vec<u8>>,
 }
 
 /// `project.toml`.
@@ -140,6 +152,9 @@ struct Manifest {
     /// The entries holding the sounds (`sounds/HEX.wav`), version 3.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     sounds: Vec<String>,
+    /// The entry holding the smushed picture (`smushed.png`), version 3.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    smushed: Option<String>,
 }
 
 fn bad(msg: impl Into<String>) -> Error {
@@ -199,7 +214,15 @@ impl Project {
             writer: None,
             pictures: Default::default(),
             sounds: Default::default(),
+            smushed: None,
         })
+    }
+
+    /// The project with its smushed picture already encoded as a PNG
+    /// (a server keeps it so; see [`Project::smushed`]).
+    pub fn with_smushed(mut self, png: Vec<u8>) -> Project {
+        self.smushed = Some(png);
+        self
     }
 
     /// The project with these pictures (file bytes by fingerprint), each
@@ -299,9 +322,22 @@ impl Project {
                 .ok_or_else(|| bad(format!("`{id}` is not a sound's fingerprint")))?;
             sounds.push((format!("sounds/{hex}.wav"), bytes));
         }
+        // The smushed picture: as given, or encoded from the setlist's.
+        let smushed = match (&self.smushed, &self.recipe.smush) {
+            (_, None) => None,
+            (Some(png), Some(_)) => Some(std::borrow::Cow::Borrowed(png)),
+            (None, Some(s)) => match &s.loaded.0 {
+                Some(p) => Some(std::borrow::Cow::Owned(crate::smush::encode(p)?)),
+                None => return Err(bad("the smushed picture is missing")),
+            },
+        };
         // A BMP original (0.10.0) is version 3 too: an older glitchRx then
         // says the project is newer instead of naming an odd entry.
-        let version = if !pictures.is_empty() || !sounds.is_empty() || format == Format::Bmp {
+        let version = if !pictures.is_empty()
+            || !sounds.is_empty()
+            || smushed.is_some()
+            || format == Format::Bmp
+        {
             3
         } else if format.is_raw() {
             2
@@ -316,6 +352,7 @@ impl Project {
             writer: Some(format!("glitchrx {}", env!("CARGO_PKG_VERSION"))),
             pictures: pictures.iter().map(|(e, _)| e.clone()).collect(),
             sounds: sounds.iter().map(|(e, _)| e.clone()).collect(),
+            smushed: smushed.is_some().then(|| SMUSHED.into()),
         };
         let manifest = toml::to_string(&manifest).expect("manifest serialization cannot fail");
 
@@ -349,6 +386,11 @@ impl Project {
         for (name, bytes) in &sounds {
             z.start_file(name.as_str(), deflated).map_err(zip_err)?;
             z.write_all(bytes).map_err(io_err)?;
+        }
+        // A PNG is compressed already.
+        if let Some(png) = &smushed {
+            z.start_file(SMUSHED, stored).map_err(zip_err)?;
+            z.write_all(png).map_err(io_err)?;
         }
         Ok(z.finish().map_err(zip_err)?.into_inner())
     }
@@ -388,7 +430,7 @@ impl Project {
         } else {
             "recipe.toml"
         };
-        let recipe = Recipe::from_toml(&text(&mut z, entry_name)?)?;
+        let mut recipe = Recipe::from_toml(&text(&mut z, entry_name)?)?;
         let original = entry(&mut z, &m.original, MAX_ORIGINAL)?;
         if Format::sniff(&original).is_none_or(|f| !f.readable()) {
             return Err(Error::UnknownFormat);
@@ -433,6 +475,20 @@ impl Project {
                 sounds.insert(id, entry(&mut z, name, MAX_ORIGINAL)?);
             }
         }
+        // The smushed picture, decoded into the setlist's smush when it is
+        // the one the setlist names; otherwise left out, so a render says
+        // it is missing.
+        let smushed = match &m.smushed {
+            Some(name) if name == SMUSHED => Some(entry(&mut z, SMUSHED, MAX_SMUSHED)?),
+            Some(name) => return Err(bad(format!("unexpected smushed entry `{name}`"))),
+            None => None,
+        };
+        if let (Some(png), Some(s)) = (&smushed, &mut recipe.smush)
+            && let Ok((id, picture)) = crate::smush::decode(png)
+            && id == s.picture
+        {
+            s.loaded = crate::smush::Loaded(Some(std::sync::Arc::new(picture)));
+        }
         Ok(Project {
             recipe,
             name: m.name,
@@ -441,6 +497,7 @@ impl Project {
             writer: m.writer,
             pictures,
             sounds,
+            smushed,
         })
     }
 }
@@ -588,6 +645,40 @@ mod tests {
             // The same project writes the same bytes.
             assert_eq!(p.to_bytes().unwrap(), bytes);
         }
+    }
+
+    #[test]
+    fn a_smushed_picture_goes_inside_and_comes_back() {
+        use crate::raster::Picture;
+        use crate::smush::Smush;
+        let original = photo(Format::Png);
+        let img = codec::decode(&original).unwrap();
+        let mut r = recipe();
+        r.depth = crate::raster::Depth::Sixteen;
+        let canvas = Picture::Sixteen(r.render(&img.raster.to_16()).unwrap());
+        r.smush = Some(Smush::new(
+            std::sync::Arc::new(canvas.clone()),
+            1,
+            r.steps.clone(),
+        ));
+        r.steps.clear();
+        let p = Project::new(r, "a.png", &original, None).unwrap();
+        let bytes = p.to_bytes().unwrap();
+        let back = Project::from_bytes(&bytes).unwrap();
+        assert_eq!(back.recipe, p.recipe);
+        let s = back.recipe.smush.as_ref().unwrap();
+        assert_eq!(s.loaded.0.as_deref(), Some(&canvas), "16 bits, kept");
+        assert_eq!(
+            back.smushed.as_deref(),
+            Some(crate::smush::encode(&canvas).unwrap().as_slice())
+        );
+        // Saved again from what it read: the same bytes.
+        assert_eq!(back.to_bytes().unwrap(), bytes);
+
+        // Without the picture, a smushed setlist cannot be saved.
+        let mut lost = p.clone();
+        lost.recipe.smush.as_mut().unwrap().loaded = Default::default();
+        assert!(lost.to_bytes().is_err());
     }
 
     #[test]

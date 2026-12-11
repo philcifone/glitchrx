@@ -143,6 +143,7 @@ use crate::placement::{Placement, hit_rng};
 use crate::raster::{Depth, Picture, Raster, Sample, Samples, to_8};
 use crate::rng::derive;
 use crate::samples::Encoding;
+use crate::smush::Smush;
 use rayon::prelude::*;
 
 /// Magic string identifying a recipe (setlist) file.
@@ -761,6 +762,11 @@ pub struct Recipe {
     /// The sounds themselves, decoded, for rendering. Not part of the file.
     #[serde(skip)]
     pub loaded_sounds: crate::sound::Sounds,
+    /// The jams at the top pressed into one picture (0.10.0, version 13),
+    /// `[smush]`: the jams in `steps` run on that picture instead of the
+    /// canvas. See [`crate::smush`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smush: Option<Smush>,
     /// Groups of jams (0.10.0, version 13), `[[group]]`; a jam names its
     /// own with `group = N`. See [`crate::group`].
     #[serde(rename = "group", default, skip_serializing_if = "Vec::is_empty")]
@@ -860,6 +866,7 @@ impl Default for Recipe {
             loaded: crate::picture::Pictures::default(),
             sounds: BTreeMap::new(),
             loaded_sounds: crate::sound::Sounds::default(),
+            smush: None,
             groups: Vec::new(),
             steps: Vec::new(),
         }
@@ -942,7 +949,7 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures, sounds, pixel layouts and groups raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures, sounds, pixel layouts, groups and smush raise it.
     pub fn needed_version(&self) -> u32 {
         if !self.pictures.is_empty()
             || !self.layout.is_normal()
@@ -952,6 +959,7 @@ impl Recipe {
             || !self.sound_ids().is_empty()
             || !self.groups.is_empty()
             || self.steps.iter().any(|s| s.group.is_some())
+            || self.smush.is_some()
         {
             13
         } else if self.has_develop() {
@@ -1033,7 +1041,27 @@ impl Recipe {
             check_picture_name(name)?;
         }
         self.check_groups()?;
+        if let Some(smush) = &self.smush {
+            smush.check()?;
+            // The kept jams never run while smushed, but must be sound to
+            // unsmush.
+            self.unsmushed().prepare_all()?;
+        }
         self.prepare_all().map(|_| ())
+    }
+
+    /// The setlist with a smush's kept jams back on top (see
+    /// [`crate::smush`]): what Unsmush gives, and what a setlist file
+    /// saves, since it cannot hold the picture. A one-way smush loses its
+    /// picture and leaves only the jams below it.
+    pub fn unsmushed(&self) -> Recipe {
+        let mut r = self.clone();
+        if let Some(s) = r.smush.take() {
+            let mut steps = s.jams;
+            steps.append(&mut r.steps);
+            r.steps = steps;
+        }
+        r
     }
 
     /// Each jam's group must exist, and a group's jams must be next to each
@@ -1047,7 +1075,9 @@ impl Recipe {
         }
         let mut done = Vec::new();
         let mut prev = None;
-        for (i, s) in self.steps.iter().enumerate() {
+        // A smush's kept jams come first, as they will after an unsmush.
+        let kept = self.smush.iter().flat_map(|s| &s.jams);
+        for (i, s) in kept.chain(&self.steps).enumerate() {
             if let Some(g) = s.group {
                 if g == 0 || g > self.groups.len() {
                     return Err(Error::Recipe(format!(
@@ -1187,6 +1217,15 @@ impl Recipe {
             original.resize(w, h)
         } else {
             original.crop(x, y, cw, ch).resize(w, h)
+        }
+    }
+
+    /// The picture the jams start from: the canvas, or a smush's picture
+    /// (which must still fit the canvas; see [`crate::smush`]).
+    pub fn start<S: Sample>(&self, original: &Raster<S>) -> Result<Raster<S>> {
+        match &self.smush {
+            Some(s) => s.start(self.canvas_size(original.width, original.height)),
+            None => Ok(self.canvas(original)),
         }
     }
 
@@ -1376,7 +1415,7 @@ impl Recipe {
 
     /// The whole run on a photo: canvas, steps, finish.
     fn run_on<S: Sample>(&self, original: &Raster<S>) -> Result<Raster<S>> {
-        let mut canvas = self.canvas(original);
+        let mut canvas = self.start(original)?;
         let units = Units::full(canvas.width, canvas.height);
         let photo = (original.width, original.height);
         let spans = self.spans_for(photo);
@@ -1512,6 +1551,80 @@ mod tests {
     /// Pixel layout (0.10.0): saved and read back, version 13; a region
     /// is a share of the stream (in BMP, the bottom of the picture first);
     /// pixel effects ignore it.
+    #[test]
+    fn a_smush_renders_as_its_jams_did() {
+        use crate::smush::Smush;
+        use std::sync::Arc;
+        let photo = Raster::new(
+            30,
+            20,
+            (0..30 * 20 * 3).map(|i| (i * 7 % 251) as u8).collect(),
+        );
+        let plain = Recipe {
+            steps: vec![
+                Step::new("invert", "mode=negative", 1).unwrap(),
+                Step::new("echo", "", 2).unwrap(),
+                Step::new("echo", "delay=0.1rows", 3).unwrap(),
+            ],
+            work_size: Some(64),
+            crop: Some(Crop {
+                x: 0.1,
+                y: 0.0,
+                w: 0.8,
+                h: 1.0,
+            }),
+            ..Recipe::default()
+        };
+        for depth in [Depth::Eight, Depth::Sixteen] {
+            let plain = Recipe {
+                depth,
+                ..plain.clone()
+            };
+            // The whole run at this depth.
+            let run = |r: &Recipe| -> Result<Picture> {
+                Ok(match depth {
+                    Depth::Eight => Picture::Eight(r.render(&photo)?),
+                    Depth::Sixteen => Picture::Sixteen(r.render(&photo.to_16())?),
+                })
+            };
+            let whole = run(&plain).unwrap();
+            // The first two jams, kept, pressed into their picture.
+            let top = plain.upto(2);
+            let canvas = run(&top).unwrap();
+            let mut r = plain.clone();
+            r.smush = Some(Smush::new(Arc::new(canvas), 2, plain.steps[..2].to_vec()));
+            r.steps = plain.steps[2..].to_vec();
+            assert_eq!(run(&r).unwrap(), whole);
+            assert_eq!(r.unsmushed(), plain);
+            assert_eq!(r.needed_version(), 13);
+
+            // In a file: the kept jams under `[[smush.jam]]`, the picture
+            // by its fingerprint only.
+            let text = r.to_toml();
+            assert!(
+                text.contains("[smush]") && text.contains("[[smush.jam]]"),
+                "{text}"
+            );
+            let back = Recipe::from_toml(&text).unwrap();
+            assert_eq!(back, r);
+            assert!(back.smush.as_ref().unwrap().loaded.0.is_none());
+            let err = run(&back).unwrap_err();
+            assert!(err.to_string().contains("missing"), "{err}");
+
+            // One-way: the same picture, no jams to bring back.
+            let mut one_way = r.clone();
+            one_way.smush.as_mut().unwrap().jams.clear();
+            assert!(one_way.validate().is_ok());
+            assert_eq!(run(&one_way).unwrap(), whole);
+            assert_eq!(one_way.unsmushed().steps, plain.steps[2..].to_vec());
+
+            // A canvas that changed since is refused.
+            let mut moved = r.clone();
+            moved.crop = None;
+            assert!(run(&moved).is_err());
+        }
+    }
+
     #[test]
     fn groups_blend_their_jams_as_one() {
         let photo = Raster::new(
