@@ -15,6 +15,10 @@
 //!   diagonal drift). With **8-bit** (the palette), the picture is first
 //!   reduced to 256 colors and each pixel is one byte, the number of its
 //!   color in the palette: bending changes which color a pixel points to.
+//!   The palette is sorted dark to light (a bend moves a pixel to a color
+//!   of about its brightness), or with **unsorted** left in the order the
+//!   colors were found, as an image editor leaves them (a bend jumps to
+//!   any color: speckle).
 //! - **Planar**: as some TIFFs store pixels: all the red, then all the
 //!   green, then all the blue.
 //!
@@ -40,6 +44,9 @@ pub enum Layout {
         palette: bool,
         /// Rows padded to a multiple of 4 bytes, as the format has them.
         padding: bool,
+        /// With the palette: its colors in the order found, not dark to
+        /// light.
+        unsorted: bool,
     },
     Planar,
 }
@@ -49,28 +56,38 @@ impl Layout {
     pub const NAMES: [&'static str; 3] = ["normal", "bmp", "planar"];
 
     /// Read `normal`, `planar`, or `bmp` with options after `+`: `8bit`
-    /// (the palette) and `nopad` (rows not padded), as `bmp+8bit+nopad`.
+    /// (the palette), `unsorted` (with `8bit`: the palette's colors in the
+    /// order found) and `nopad` (rows not padded), as `bmp+8bit+nopad`.
     pub fn parse(s: &str) -> Result<Layout> {
         let s = s.trim();
         let mut parts = s.split('+').map(str::trim);
         let bad = || {
             Error::Recipe(format!(
-                "layout must be normal, planar, or bmp with +8bit and +nopad, not `{s}`"
+                "layout must be normal, planar, or bmp with +8bit, +unsorted and +nopad, not `{s}`"
             ))
         };
         match parts.next() {
             Some("normal") if s == "normal" => Ok(Layout::Normal),
             Some("planar") if s == "planar" => Ok(Layout::Planar),
             Some("bmp") => {
-                let (mut palette, mut padding) = (false, true);
+                let (mut palette, mut padding, mut unsorted) = (false, true, false);
                 for p in parts {
                     match p {
                         "8bit" if !palette => palette = true,
                         "nopad" if padding => padding = false,
+                        "unsorted" if !unsorted => unsorted = true,
                         _ => return Err(bad()),
                     }
                 }
-                Ok(Layout::Bmp { palette, padding })
+                // Unsorted is the palette's order: no palette, no order.
+                if unsorted && !palette {
+                    return Err(bad());
+                }
+                Ok(Layout::Bmp {
+                    palette,
+                    padding,
+                    unsorted,
+                })
             }
             _ => Err(bad()),
         }
@@ -81,10 +98,17 @@ impl Layout {
         match self {
             Layout::Normal => "normal".into(),
             Layout::Planar => "planar".into(),
-            Layout::Bmp { palette, padding } => {
+            Layout::Bmp {
+                palette,
+                padding,
+                unsorted,
+            } => {
                 let mut s = String::from("bmp");
                 if palette {
                     s.push_str("+8bit");
+                }
+                if unsorted {
+                    s.push_str("+unsorted");
                 }
                 if !padding {
                     s.push_str("+nopad");
@@ -101,6 +125,18 @@ impl Layout {
     /// Whether the picture goes through a 256-color palette.
     pub fn palette(self) -> bool {
         matches!(self, Layout::Bmp { palette: true, .. })
+    }
+
+    /// Whether the palette's colors are left in the order found.
+    pub fn unsorted(self) -> bool {
+        matches!(
+            self,
+            Layout::Bmp {
+                palette: true,
+                unsorted: true,
+                ..
+            }
+        )
     }
 
     /// Bytes a pixel takes in the stream.
@@ -254,7 +290,9 @@ fn bin_color(i: usize) -> [u32; 3] {
 
 /// A picture's 256 colors (fewer when it has fewer), found by median cut,
 /// and sorted dark to light, so a small bend of a pixel's number moves it
-/// to a color of about the same brightness and a large one jumps.
+/// to a color of about the same brightness and a large one jumps; or,
+/// unsorted, in the order median cut leaves its boxes, where neighbors
+/// have little to do with each other.
 /// Unused places hold black, as in an 8-bit BMP's table.
 pub struct Palette {
     /// Always 256 entries.
@@ -264,8 +302,13 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// The palette of a top-down RGB raster.
+    /// The palette of a top-down RGB raster, sorted dark to light.
     pub fn of(raster: &[u8]) -> Palette {
+        Palette::ordered(raster, true)
+    }
+
+    /// The palette of a top-down RGB raster, sorted or in the order found.
+    pub fn ordered(raster: &[u8], sorted: bool) -> Palette {
         let mut counts = vec![0u32; BINS];
         for px in raster.chunks_exact(3) {
             let c = &mut counts[bin(px[0], px[1], px[2])];
@@ -274,12 +317,14 @@ impl Palette {
         let used: Vec<usize> = (0..BINS).filter(|&i| counts[i] > 0).collect();
         let mut colors = median_cut(used, &counts);
         // Dark to light by integer luma; ties by the color itself.
-        colors.sort_by_key(|c| {
-            (
-                299 * c[0] as u32 + 587 * c[1] as u32 + 114 * c[2] as u32,
-                *c,
-            )
-        });
+        if sorted {
+            colors.sort_by_key(|c| {
+                (
+                    299 * c[0] as u32 + 587 * c[1] as u32 + 114 * c[2] as u32,
+                    *c,
+                )
+            });
+        }
         let found = colors.len().max(1);
         colors.resize(256, [0, 0, 0]);
         // Each bin's nearest color among those found (ties: the first).
@@ -412,6 +457,8 @@ mod tests {
             "bmp+8bit",
             "bmp+nopad",
             "bmp+8bit+nopad",
+            "bmp+8bit+unsorted",
+            "bmp+8bit+unsorted+nopad",
         ] {
             assert_eq!(Layout::parse(s).unwrap().name(), s);
         }
@@ -419,7 +466,19 @@ mod tests {
             Layout::parse("bmp+nopad+8bit").unwrap().name(),
             "bmp+8bit+nopad"
         );
-        for bad in ["", "bmp+8bit+8bit", "planar+8bit", "normal+nopad", "tiff"] {
+        assert_eq!(
+            Layout::parse("bmp+unsorted+8bit").unwrap().name(),
+            "bmp+8bit+unsorted"
+        );
+        for bad in [
+            "",
+            "bmp+8bit+8bit",
+            "planar+8bit",
+            "normal+nopad",
+            "tiff",
+            "bmp+unsorted",
+            "bmp+8bit+unsorted+unsorted",
+        ] {
             assert!(Layout::parse(bad).is_err(), "{bad}");
         }
     }
@@ -465,6 +524,21 @@ mod tests {
         let mut back = vec![0; p.len()];
         l.back(&s, &mut back, 5, 6, Some(&pal));
         assert_eq!(back, p);
+    }
+
+    #[test]
+    fn unsorted_keeps_the_colors_in_the_order_found() {
+        let p: Vec<u8> = (0..60_000u32)
+            .flat_map(|i| [(i % 251) as u8, (i / 7 % 241) as u8, (i / 61 % 239) as u8])
+            .collect();
+        let (sorted, found) = (Palette::of(&p), Palette::ordered(&p, false));
+        assert_ne!(sorted.colors, found.colors);
+        let (mut a, mut b) = (sorted.colors.clone(), found.colors.clone());
+        a.sort();
+        b.sort();
+        assert_eq!(a, b, "the same colors, in another order");
+        assert!(Layout::parse("bmp+8bit+unsorted").unwrap().unsorted());
+        assert!(!Layout::parse("bmp+8bit").unwrap().unsorted());
     }
 
     #[test]

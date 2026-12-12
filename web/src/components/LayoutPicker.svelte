@@ -1,6 +1,7 @@
 <script lang="ts">
   // The pixel layout picker (0.10.0): Normal, BMP or Planar as a segmented
-  // control, and BMP's two options (8-bit, padding) as pills under it. The
+  // control, and BMP's options (8-bit, and with it Unsorted; padding) as
+  // pills under it. The
   // Encoding card sets the setlist's; a jam's Toolbox sets its own, with a
   // Setlist segment first that follows the setlist's (`inherit`).
   import { LAYOUT_CHOICES, layoutLabel, layoutName, parseLayout } from '../lib/layout';
@@ -62,6 +63,18 @@
     >
       8-bit
     </button>
+    {#if now.palette}
+      <button
+        class="chip"
+        class:on={now.unsorted}
+        aria-pressed={now.unsorted}
+        onclick={() => onchange(layoutName({ ...now, unsorted: !now.unsorted }))}
+        title="Unsorted: the 256 colors in the order they were found, not dark to light; a bend jumps a pixel to any color, and the picture breaks into speckle"
+        aria-label="Unsorted palette"
+      >
+        Unsorted
+      </button>
+    {/if}
     <button
       class="chip"
       class:on={now.padding}
@@ -88,7 +101,7 @@
     font-size: 0.85rem;
   }
 
-  /* BMP's two options: pills that light up when on. */
+  /* BMP's options: pills that light up when on. */
   .bmp {
     display: flex;
     gap: 6px;

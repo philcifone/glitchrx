@@ -64,14 +64,13 @@ Updated 2026-12-10.
   opacity, and a mask, on a green panel) and Edit mode's count up top; smush (SPEC 8.6: Edit mode's
   Smush menu, the save dialog's Keep the smushed jams, the smushed card, `smushed.png`
   in projects, and the smush line in the card view). Next: per
-  `docs/roadmap.md`. Waiting on Phil: whether to offer the unsorted
-  8-bit palette too
-  (sheet sent); photoRx's word for smush.
+  `docs/roadmap.md`. The 8-bit palette can be unsorted
+  too (`bmp+8bit+unsorted`, the Unsorted pill).
   For the CHANGELOG's "For code using glitchrx-core": `Recipe` gained
   `pictures`, `loaded`, `sounds`, `loaded_sounds` and `layout`;
   `Project` gained `pictures`, `sounds`, `with_sounds` and
   `load_sounds`; `Effect` gained `picture()`, `run_with()` and
-  `sound()`; `Prepared` gained `sounds` and `layout`; `Format` gained
+  `sound()`; `Prepared` gained `sounds` and `layout`; `layout::Palette` gained `ordered`; `Format` gained
   `Bmp`; `Kind::Picture`, `Value::Picture`, `Kind::Sound`,
   `Value::Sound` and the `sound`, `layout`, `bmp` and `group` modules
   are new; `Step` gained `group` and `Recipe` gained `groups`,

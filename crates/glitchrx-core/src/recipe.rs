@@ -602,7 +602,9 @@ impl Prepared {
         // out as that file would hold it, its windows the same share of
         // the stream as of the raster, and the bytes go back after.
         let (w, h) = (units.width, units.height);
-        let palette = layout.palette().then(|| crate::layout::Palette::of(bytes));
+        let palette = layout
+            .palette()
+            .then(|| crate::layout::Palette::ordered(bytes, !layout.unsorted()));
         let mut stream = layout.forward(bytes, w, h, palette.as_ref());
         let full = layout.stream_len(units.full_width, units.full_height);
         let other = match self.sound_stream(stream.len(), full) {

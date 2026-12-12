@@ -97,8 +97,9 @@ In this order (Phil, 2026-12-09):
     project. The smushed picture shows as a card at the top of the list.
     A setlist file cannot hold the picture, so it saves the kept jams
     unsmushed.
-  - photoRx takes both with its glitchrx-core pin, with its own word for
-    smush (Merge or Flatten, Phil to decide).
+  - photoRx takes both with its glitchrx-core pin. The word is smush in
+    both apps (and in the code), unless it feels wrong in photoRx's GUI;
+    the GUI's word can change on its own, the file's and the code's stay.
 
 ## 0.11.0: the .glrx format made official
 

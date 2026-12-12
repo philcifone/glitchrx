@@ -218,8 +218,9 @@ pub struct Cli {
     /// The order the jams read the photo's bytes in: normal (top-down RGB),
     /// bmp (as a Windows bitmap: rows bottom-up, B G R, rows padded to 4
     /// bytes), or planar (all red, then green, then blue). bmp takes +8bit
-    /// (a 256-color palette, one byte a pixel) and +nopad (no padding), as
-    /// `bmp+8bit`. A jam may have its own, `layout=planar` [default: normal].
+    /// (a 256-color palette, one byte a pixel), +unsorted (with +8bit: the
+    /// palette's colors in the order found, not dark to light) and +nopad
+    /// (no padding), as `bmp+8bit`. A jam may have its own, `layout=planar` [default: normal].
     #[arg(long, value_name = "LAYOUT", value_parser = parse_layout)]
     pub layout: Option<glitchrx_core::layout::Layout>,
 

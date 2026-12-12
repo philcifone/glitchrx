@@ -109,6 +109,7 @@ The recipe sets `layout` too, and any step may override it: the order the bytes 
 | `bmp` | A Windows bitmap's pixels: rows bottom-up (forward in the stream is up the picture), each pixel B, G, R, each row padded with zero bytes to a multiple of 4. The padding shifts which byte is which color from row to row, a diagonal drift, when the width is not a multiple of 4. |
 | `bmp+nopad` | The same without the padding. |
 | `bmp+8bit` (`+nopad`) | An 8-bit bitmap: the picture is reduced to a 256-color palette (median cut on 5 bits a channel, integer means, sorted dark to light by integer luma; unused entries black), and each pixel is one byte, its color's number. Bending changes which color a pixel points to; the jam's whole picture comes back in the palette's colors. |
+| `bmp+8bit+unsorted` (`+nopad`) | 8-bit with the palette's colors left in the order median cut finds them, as an image editor leaves them: neighboring numbers are unrelated colors, so a bend jumps a pixel to any color and the picture breaks into speckle. |
 | `planar` | All the red, then all the green, then all the blue. |
 
 - Only jams that read samples use it; pixel effects and pull work on pixels in their places. It lasts for the jam: the bytes go back into the raster after it, the padding dropped.
@@ -118,7 +119,7 @@ The recipe sets `layout` too, and any step may override it: the order the bytes 
 - A preview's stream is its own size's, so padding (which depends on the width) and the palette (from the preview's colors) can differ slightly from the export's.
 - Setlists with a layout other than normal are version 13.
 
-**In the GUI.** The Encoding card has a **Pixel layout** segmented control, Normal | BMP | Planar, under the channels; with BMP, two pill toggles, **8-bit** (the palette) and **Padding** (on by default). More info explains them. A jam's Toolbox has a **Pixel layout** menu beside Encoding and Channels, "Setlist (...)" first, then every form; a jam with its own shows it on its header, as an encoding override does.
+**In the GUI.** The Encoding card has a **Pixel layout** segmented control, Normal | BMP | Planar, under the channels; with BMP, pill toggles, **8-bit** (the palette), **Unsorted** (shown with 8-bit) and **Padding** (on by default). More info explains them. A jam's Toolbox has a **Pixel layout** menu beside Encoding and Channels, "Setlist (...)" first, then every form; a jam with its own shows it on its header, as an encoding override does.
 
 ## 6. Effects
 
