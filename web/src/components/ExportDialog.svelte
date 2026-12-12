@@ -16,7 +16,7 @@
   // Once the photo has been saved on the server, Save over sits on top
   // (D-96, Phil's option A): the same file, format and settings, with the
   // current jams, at one tap. Everything under it is exporting as.
-  import Check from '@lucide/svelte/icons/check';
+  import X from '@lucide/svelte/icons/x';
   import Download from '@lucide/svelte/icons/download';
   import Save from '@lucide/svelte/icons/save';
   import { shownFolder } from '../lib/folders';
@@ -215,7 +215,7 @@
 <dialog bind:this={dialog} aria-labelledby="export-title">
   <div class="head">
     <h2 id="export-title">Export</h2>
-    <button class="icon" onclick={() => dialog.close()} title="Done" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
+    <button class="icon" onclick={() => dialog.close()} title="Close" aria-label="Close"><X size={20} strokeWidth={1.75} /></button>
   </div>
 
   <div class="body">
