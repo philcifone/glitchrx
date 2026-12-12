@@ -39,6 +39,7 @@ import { effectLabel, numberSteps, stepName, stepNumber } from './stepnames';
 import { cropRect, fitSize } from './canvas';
 import { CHANNELS_KEY, ENCODING_KEY, LAYOUT_KEY } from './groups';
 import { layoutName, parseLayout } from './layout';
+import { onlyKept, savesJams, withoutKeptJams } from './smush';
 import { toggleSmooth } from './shapes';
 import { FIT, clampView, geometry, isZoomed, toggle, visible, type Geometry, type Point, type Rect, type Size, type View } from './view';
 import type {
@@ -2208,9 +2209,7 @@ export class App {
    * names and size in bytes.
    */
   keptAssets(): { ids: string[]; names: string[]; bytes: number } {
-    const kept = this.recipe.smush?.jams ?? [];
-    const live = new Set(this.recipe.steps.flatMap((s) => this.assetIds(s)));
-    const ids = [...new Set(kept.flatMap((s) => this.assetIds(s)))].filter((id) => !live.has(id));
+    const ids = onlyKept(this.recipe.smush?.jams ?? [], this.recipe.steps, (s) => this.assetIds(s));
     const names: string[] = [];
     let bytes = 0;
     for (const id of ids) {
@@ -3197,30 +3196,16 @@ export class App {
   }
 
   /**
-   * The recipe as saved beside an export or downloaded: with the photo's
-   * name, so opening that photo again offers to continue from it (D-51).
-   * Not for presets, which belong to no photo.
-   */
-  /**
-   * The setlist as written out. A project of a smush set not to keep its
-   * jams leaves them out, with the pictures and sounds only they used:
-   * the open page keeps them all.
+   * The setlist as written out: with the photo's name, so opening that
+   * photo again offers to continue from it (D-51); not for presets, which
+   * belong to no photo. A project of a smush set not to keep its jams
+   * leaves them out, with the pictures and sounds only they used (see
+   * smush.ts): the open page keeps them all.
    */
   private saved(project = false): RecipeDto {
     const source = this.doc ? { source: this.doc.name } : {};
-    if (!project || this.recipe.smush?.keep !== false) return { ...this.dto(true), ...source };
-    const r = $state.snapshot(this.recipe) as RecipeState;
-    const gone = new Set(this.keptAssets().ids);
-    const without = (m?: Record<string, string>) => {
-      const left = Object.fromEntries(Object.entries(m ?? {}).filter(([id]) => !gone.has(id)));
-      return Object.keys(left).length ? left : undefined;
-    };
-    const lean: RecipeState = {
-      ...r,
-      smush: r.smush && { ...r.smush, jams: [] },
-      pictures: without(r.pictures),
-      sounds: without(r.sounds),
-    };
+    if (!project || savesJams(this.recipe)) return { ...this.dto(true), ...source };
+    const lean = withoutKeptJams($state.snapshot(this.recipe) as RecipeState, this.keptAssets().ids);
     return { ...this.dto(true, lean), ...source };
   }
 

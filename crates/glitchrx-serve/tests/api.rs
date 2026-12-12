@@ -3064,3 +3064,103 @@ async fn pictures_render_travel_in_projects_and_come_back() {
     .await;
     assert_eq!(s, StatusCode::OK);
 }
+
+/// Smush (0.10.0) end to end, as the GUI drives it: the smushed setlist
+/// exports the same picture as its jams did; a project saved with the jams
+/// kept, or without them (Keep the smushed jams off: one-way), opens on a
+/// fresh server (a restart) and exports the same picture again; and a
+/// fresh server asked for a smush it does not hold says the smushed
+/// picture is missing, in the words the GUI watches for to make it again
+/// (web/src/lib/app.svelte.ts, `fail`).
+#[tokio::test]
+async fn a_smush_survives_projects_kept_or_not_and_a_restart() {
+    use glitchrx_core::project::Project;
+    let original = fixture("baseline-444.jpg");
+    let app = app(None, None);
+    let doc = upload(&app, "photo.jpg", original.clone()).await;
+    let id = doc["id"].as_str().unwrap().to_string();
+    let jams = json!([
+        {"effect": "echo", "seed": "1", "params": {}},
+        {"effect": "shift", "seed": "2", "params": {"hits": "6"}},
+        {"effect": "echo", "seed": "3", "params": {"delay": "0.2rows"}}
+    ]);
+    let plain = json!({"encoding": "u8", "steps": jams});
+    let export = |app: Router, id: String, recipe: Value, project: bool| async move {
+        let (s, _, b) = send(
+            &app,
+            post_json(
+                &format!("/api/docs/{id}/export"),
+                json!({"recipe": recipe, "format": "png", "project": project}),
+            ),
+        )
+        .await;
+        (s, b)
+    };
+    let (s, whole) = export(app.clone(), id.clone(), plain.clone(), false).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&whole));
+
+    // Smush the first two.
+    let (s, _, b) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/smush"),
+            json!({"recipe": plain, "through": 2}),
+        ),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    let picture = json_of(&b)["picture"].as_str().unwrap().to_string();
+    let smushed = |kept: Value| {
+        json!({"encoding": "u8",
+               "smush": {"picture": picture, "count": 2, "jams": kept},
+               "steps": [jams[2].clone()]})
+    };
+    let kept = smushed(json!([jams[0].clone(), jams[1].clone()]));
+    let one_way = smushed(json!([]));
+    let (s, b) = export(app.clone(), id.clone(), kept.clone(), false).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert!(b == whole, "the smushed setlist exports the same picture");
+
+    // Download setlist: a setlist file cannot hold the picture, so the
+    // kept jams go back on top, all three, with no [smush].
+    let (s, _, toml) = send(&app, post_json("/api/recipe/to-toml", kept.clone())).await;
+    assert_eq!(s, StatusCode::OK);
+    let setlist = Recipe::from_toml(&String::from_utf8(toml).unwrap()).unwrap();
+    assert!(setlist.smush.is_none());
+    assert_eq!(setlist.steps.len(), 3);
+
+    for (recipe, n) in [(kept.clone(), 2), (one_way, 0)] {
+        let (s, glrx) = export(app.clone(), id.clone(), recipe, true).await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&glrx));
+        let p = Project::from_bytes(&glrx).unwrap();
+        assert!(p.smushed.is_some(), "the picture goes in either way");
+        assert_eq!(p.recipe.smush.as_ref().unwrap().jams.len(), n);
+        // Opened on a fresh server: the smush and its jams (or none) come
+        // back, and it exports the same picture.
+        let fresh = app_fresh();
+        let opened = upload(&fresh, "edit.glrx", glrx).await;
+        let smush = &opened["recipe"]["smush"];
+        assert_eq!(smush["count"], 2);
+        assert_eq!(smush["jams"].as_array().map_or(0, Vec::len), n);
+        let oid = opened["id"].as_str().unwrap().to_string();
+        let (s, b) = export(fresh, oid, opened["recipe"].clone(), false).await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        assert!(b == whole, "reopened with {n} kept jams: the same picture");
+    }
+
+    // A restart with the page still open: the server holds no picture.
+    let fresh = app_fresh();
+    let doc = upload(&fresh, "photo.jpg", original).await;
+    let fid = doc["id"].as_str().unwrap().to_string();
+    let (s, b) = export(fresh, fid, kept, false).await;
+    assert!(!s.is_success());
+    let msg = json_of(&b)["error"].as_str().unwrap().to_string();
+    assert!(
+        msg.contains("smushed picture (") && msg.contains(") is missing"),
+        "the GUI's /smushed picture .* is missing/ must match: {msg}"
+    );
+}
+
+fn app_fresh() -> Router {
+    app(None, None)
+}

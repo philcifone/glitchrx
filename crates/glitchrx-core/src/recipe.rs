@@ -1627,6 +1627,88 @@ mod tests {
         }
     }
 
+    /// A smush through a group with a brightness mask and opacity (the
+    /// mask reads the picture going into the group) renders as the jams
+    /// did, at both depths, kept or one-way (no jams to bring back).
+    #[test]
+    fn a_smush_through_a_masked_group_renders_as_its_jams_did() {
+        use crate::mask::{MaskOp, Mode, Shape};
+        use crate::smush::Smush;
+        use std::sync::Arc;
+        let photo = Raster::new(
+            30,
+            20,
+            (0..30 * 20 * 3).map(|i| (i * 7 % 251) as u8).collect(),
+        );
+        let mut plain = Recipe {
+            steps: vec![
+                Step::new("invert", "mode=negative", 1).unwrap(),
+                Step::new("echo", "", 2).unwrap(),
+                Step::new("echo", "delay=0.1rows", 3).unwrap(),
+                Step::new("invert", "mode=negative", 4).unwrap(),
+            ],
+            ..Recipe::default()
+        };
+        plain.groups.push(Group {
+            opacity: 0.6,
+            mask: Some(Mask {
+                invert: false,
+                off: false,
+                ops: vec![MaskOp::new(
+                    Shape::Brightness {
+                        low: 0.3,
+                        high: 1.0,
+                        soft: 0.1,
+                    },
+                    Mode::Add,
+                )],
+            }),
+            ..Group::default()
+        });
+        plain.steps[1].group = Some(1);
+        plain.steps[2].group = Some(1);
+        for depth in [Depth::Eight, Depth::Sixteen] {
+            let plain = Recipe {
+                depth,
+                ..plain.clone()
+            };
+            let run = |r: &Recipe| -> Result<Picture> {
+                Ok(match depth {
+                    Depth::Eight => Picture::Eight(r.render(&photo)?),
+                    Depth::Sixteen => Picture::Sixteen(r.render(&photo.to_16())?),
+                })
+            };
+            let whole = run(&plain).unwrap();
+            // The group blends: it is not the same without its mask.
+            let mut bare = plain.clone();
+            bare.groups[0].mask = None;
+            assert_ne!(run(&bare).unwrap(), whole, "the mask matters");
+            // Smushed through the group's last jam: it is whole, and blends.
+            let canvas = Arc::new(run(&plain.upto(3)).unwrap());
+            for keep in [true, false] {
+                let jams = if keep {
+                    plain.steps[..3].to_vec()
+                } else {
+                    Vec::new()
+                };
+                let mut r = plain.clone();
+                r.smush = Some(Smush::new(canvas.clone(), 3, jams));
+                r.steps = plain.steps[3..].to_vec();
+                assert_eq!(run(&r).unwrap(), whole, "{depth:?}, keep {keep}");
+                // Read back from TOML (as a project would), the same.
+                let mut back = Recipe::from_toml(&r.to_toml()).unwrap();
+                back.smush.as_mut().unwrap().loaded = r.smush.as_ref().unwrap().loaded.clone();
+                assert_eq!(back, r);
+                if keep {
+                    assert_eq!(r.unsmushed(), plain);
+                } else {
+                    // One-way: nothing comes back but the jams below.
+                    assert_eq!(r.unsmushed().steps, plain.steps[3..].to_vec());
+                }
+            }
+        }
+    }
+
     #[test]
     fn groups_blend_their_jams_as_one() {
         let photo = Raster::new(

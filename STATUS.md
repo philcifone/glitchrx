@@ -31,26 +31,21 @@ Updated 2026-12-10.
 > DONE 2026-12-11
 
 ### 0.10.0 manual tests before release
-- [ ] The smush line on your phone. I only dragged it with a mouse. Check that:
-	- [ ] dragging down past a few jams works, and the list scrolls when your finger nears the bottom;
-	- [ ] dragging up past the smushed card unsmushes;
-	- [ ] tapping the handle opens the menu, and the page doesn't scroll instead of the line moving.
-- [ ]  Reopening projects. Save a .glrx with Keep on, reopen it, and Unsmush. Save one with it off, reopen it, and check that the card reads "one-way" with no Unsmush. Then smush more on top of that one: the new jams can't be kept, and the switch shouldn't appear.
-- [ ] Server restart while smushed. Smush, restart the server, then reload or change a jam below. The app should quietly rebuild the picture. I wired this up but never watched it happen in the browser.
-- [ ] The desktop app. Save As a project with Keep on and with it off. I only tested the browser's Download button.
-- [ ] Jams with a picture or sound. Smush a Picture jam or a sound jam with Keep off, then save and reopen. The jams below should still have their own pictures and sounds, and only the smushed ones' should be gone.
-- [ ] Other photo types: a 16-bit TIFF or PNG, and a raw. I only smushed 8-bit JPEGs.
-- [ ] Group masks:
-	- [ ] painting one on the phone;
-	- [ ] a Brightness mask, which reads the picture going into the group;
-	- [ ] a group mask with a crop on;
-	- [ ] undo and Ungroup while you're painting it;
-	- [ ] smushing through a group that has a mask.
-- [ ] Quick sanity checks:
-	- [ ] while smushed, crop and work size are locked;
-	- [ ] opening a new photo puts the kept jams back;
-	- [ ] before/after shows the original photo;
-	- [ ] Download setlist while smushed includes the smushed jams, even with Keep off.
+
+Before release (only a person can check these):
+- [ ] The smush line on your phone: hold and drag down past a few jams; hold at the bottom edge and the list scrolls after a moment, with the line under your finger; drag up past the smushed card to unsmush; a tap opens the menu; a swipe starting on the handle just scrolls.
+- [ ] The desktop app: Save As a project with Keep the smushed jams on and off, and open each again. (The server side is tested; the desktop's own save path is not.)
+- [ ] Reopening, in the GUI: a project saved with Keep off reads "one-way", with no Unsmush; smush more on top of it, and the save dialog's switch is gone. (That such a project opens and renders the same is tested.)
+
+Can wait for real use (covered by tests, or low risk):
+- [x] Smushed exports match the jams', kept or one-way projects reopen on a fresh server and match, 8 and 16 bits (tests).
+- [x] Smushing through a group with a Brightness mask and opacity (test).
+- [x] Download setlist while smushed has all the jams, no [smush] (test).
+- [x] Keep off leaves out only the pictures and sounds the smushed jams alone used (web unit test).
+- [ ] Server restart while smushed: the app should rebuild the picture by itself. The server's half is tested (it says the picture is missing, in the words the app watches for); the rebuild itself has not been watched.
+- [ ] A raw: smush runs after the develop, as for any 16-bit photo.
+- [ ] Group masks by hand: painting one on the phone, with a crop on, undo and Ungroup while painting.
+- [ ] Sanity: crop and work size locked while smushed; a new photo puts the kept jams back; before/after shows the photo.
 ## In progress
 
 - **0.10.0** on branch `0.10.0` (scope in `docs/roadmap.md`).
