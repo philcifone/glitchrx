@@ -58,7 +58,7 @@ Run `just check` (or `scripts/check.sh`) before calling any work done. It prints
 
 ## Dev servers
 
-- The LAN server: `./target/release/glitchrx serve --host 0.0.0.0 --port 7878` with a token (the app's own default is 2323). Check for a running one first. Rebuild and restart it after each finished piece of work, and give Phil the full LAN URL with the token.
+- The LAN server: `XDG_CONFIG_HOME=~/.local/share/glitchrx-dev/config XDG_DATA_HOME=~/.local/share/glitchrx-dev/data ./target/release/glitchrx serve --host 0.0.0.0 --port 7878` with a token (the app's own default is 2323). The XDG paths keep it off prod's settings, library and export folders, setlists, pictures and sounds (`~/.config/glitchrx`, `~/.local/share/glitchrx`), which the installed app uses. Check for a running one first. Rebuild and restart it after each finished piece of work, and give Phil the full LAN URL with the token.
 - The site: `just site-dev` (port 4340, 0.0.0.0).
 - `samples/` holds Phil's own photos: never show or screenshot them.
 
