@@ -33,8 +33,8 @@ Updated 2026-12-10.
 ### 0.10.0 manual tests before release
 
 Before release (only a person can check these):
-- [ ] The smush line on your phone: hold and drag down past a few jams; hold at the bottom edge and the list scrolls after a moment, with the line under your finger; drag up past the smushed card to unsmush; a tap opens the menu; a swipe starting on the handle just scrolls.
-- [ ] The desktop app: Save As a project with Keep the smushed jams on and off, and open each again. (The server side is tested; the desktop's own save path is not.)
+- [x] The smush line on your phone: hold and drag down past a few jams; hold at the bottom edge and the list scrolls after a moment, with the line under your finger; drag up past the smushed card to unsmush; a tap opens the menu; a swipe starting on the handle just scrolls.
+- [ ] After release, with the installed desktop app: Save As a project with Keep the smushed jams on and off, and open each again (the desktop's own save path is not tested). A problem means a 0.10.1.
 - [ ] Reopening, in the GUI: a project saved with Keep off reads "one-way", with no Unsmush; smush more on top of it, and the save dialog's switch is gone. (That such a project opens and renders the same is tested.)
 
 Can wait for real use (covered by tests, or low risk):
