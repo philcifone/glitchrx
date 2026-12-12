@@ -193,6 +193,15 @@ dimmed dialogs. Left for later:
 
 ## Later, in no set order
 
+- **Drag to group, in Edit mode** (Phil, 2026-12-12; a point release
+  after 0.10.0). As in iOS Reminders: hold a row anywhere and it lifts
+  under the finger (Done then leaves Edit mode, not a hold). Between rows
+  it reorders, as the grip does now; held a moment (about 0.4 s) over the
+  middle of a jam, that jam lights green ("Group with Echo") and letting
+  go groups the two; over a group, "Add to Wash"; dragged past a group's
+  edge, the jam leaves it. Groups stay one level, preset groups as they
+  are; the bar's Group buttons stay. Reuses the smush line's hold, the
+  line kept under the finger, and the waiting edge scroll.
 - **The name tab's menu** (from 0.4.2, Phil, 2026-12-01: "I don't think we
   have the options really to utilize it well"). A tap on "glitchRx" opens
   a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
