@@ -256,12 +256,20 @@
         The original photo, every jam and a preview, in one .glrx file: open it again on any device and carry on, as with a .psd.
       </p>
       <p class="dim small">The photo goes in as it is, where it was taken only if Include location is on.</p>
-      <!-- The smushed card's switch, again where it matters (0.10.0). -->
+      <!-- Whether the project carries the smushed jams (0.10.0), and the
+           pictures and sounds only they use. -->
       {#if app.recipe.smush?.jams.length}
+        {@const only = app.keptAssets()}
+        {@const on = app.recipe.smush.keep !== false}
         <label class="opt">
           <span>
             Keep the smushed jams
-            <span class="dim small block">So you can unsmush after reopening it.</span>
+            <span class="dim small block">
+              So you can unsmush after reopening it.{#if only.names.length}
+                {on ? 'Keeps' : 'Leaves out'} {only.names.join(', ')}{on && only.bytes
+                  ? ` (${only.bytes >= 1e6 ? `${(only.bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(only.bytes / 1e3))} KB`})`
+                  : ''}.{/if}
+            </span>
           </span>
           <input
             class="switch"

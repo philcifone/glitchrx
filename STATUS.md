@@ -62,7 +62,7 @@ Updated 2026-12-10.
   BMP files in and out; Shake beside a jam's More info; groups of jams
   (SPEC 8.5: Edit mode's Group, a panel with a name, switch and
   opacity, and a mask, on a green panel) and Edit mode's count up top; smush (SPEC 8.6: Edit mode's
-  Smush menu, the Keep the jams sheet, the smushed card, `smushed.png`
+  Smush menu, the save dialog's Keep the smushed jams, the smushed card, `smushed.png`
   in projects, and the smush line in the card view). Next: per
   `docs/roadmap.md`. Waiting on Phil: whether to offer the unsorted
   8-bit palette too

@@ -90,12 +90,13 @@ In this order (Phil, 2026-12-09):
     it, so it is "smush through here". Edit mode's bar gets Smush with a
     menu (Smush through the lowest selected jam, Smush all, Unsmush),
     and the card view a **smush line** with a handle, dragged down to
-    smush and back up to unsmush. A confirm sheet with **Keep the jams**,
-    on by default: on, the `.glrx` keeps the smushed jams and what they
-    use (the MB it adds shown); off, only the picture, and sounds and
-    pictures only those jams used leave the project. The smushed picture
-    shows as a card at the top of the list. A setlist file cannot hold
-    the picture, so it saves the kept jams unsmushed.
+    smush and back up to unsmush. Either smushes at once (undo takes it
+    back). The save dialog's **Keep the smushed jams**, on by default: on,
+    the `.glrx` keeps the smushed jams and what they use; off, only the
+    picture, and sounds and pictures only those jams used leave the
+    project. The smushed picture shows as a card at the top of the list.
+    A setlist file cannot hold the picture, so it saves the kept jams
+    unsmushed.
   - photoRx takes both with its glitchrx-core pin, with its own word for
     smush (Merge or Flatten, Phil to decide).
 
