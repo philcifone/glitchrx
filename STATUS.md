@@ -8,21 +8,17 @@ Updated 2026-12-12.
 
 ## Released
 
-- **0.10.0** (2026-12-12), tagged and pushed; GitHub Actions builds the
-  Release. Compressor and Limiter, the vocoder with pictures and sounds,
+- **0.10.0** (2026-12-12), tagged and pushed; the GitHub Release is up. Compressor and Limiter, the vocoder with pictures and sounds,
   pixel layout and BMP, groups of jams, smush, and large TIFFs (see
   `CHANGELOG.md`).
-- **Your desktop (prod) has 0.9.1 installed**, with pacman from
-  `~/aur/glitchrx` (`glitchrx` and `glitchrx-desktop`), with Keep running
-  on (2026-12-11).
+- **Your desktop (prod) has 0.10.0 installed**, with pacman from
+  `~/aur/glitchrx` (`glitchrx` and `glitchrx-desktop`, 2026-12-12); Keep
+  running serves it.
 - The old Arch LXC runs an older version and is retiring.
 
 ## Waiting on Phil
 
-- **Install 0.10.0 on the desktop** once the GitHub Release is up: the
-  release runbook below (`just aur 0.10.0`, then `makepkg -si`, restart
-  the service, commit the PKGBUILD).
-- **Then, with the installed desktop app:** Save As a project with Keep
+- **With the installed desktop app:** Save As a project with Keep
   the smushed jams on and off, and open each again (the desktop's own
   save path is not tested). A problem means a 0.10.1.
 - **photoRx 0.15.3**, alongside: the pin moved to `v0.10.0`, the export
