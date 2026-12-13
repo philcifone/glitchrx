@@ -35,9 +35,12 @@ use crate::recipes;
 use crate::render::{self, Format};
 use crate::settings::{Settings, SettingsStore};
 
-/// Largest upload accepted. Full-frame camera JPEGs are 10-40 MB, and
-/// uncompressed TIFFs of the same photos 70-150 MB.
-const MAX_UPLOAD: usize = 256 << 20;
+/// Largest upload accepted: 1.5 GB. Full-frame camera JPEGs are 10-40 MB,
+/// uncompressed TIFFs of the same photos 70-300 MB, and film scans 500 MB
+/// and more; a project holds an original of up to 1 GB
+/// (`project::MAX_ORIGINAL`) with its preview, pictures and sounds
+/// beside it. An upload is held in memory while it is read.
+const MAX_UPLOAD: usize = 3 << 29;
 /// How many photos stay open at once (least recently used is closed).
 const MAX_DOCS: usize = 4;
 /// Largest file the page itself may put behind a download link (a recipe).

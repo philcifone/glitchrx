@@ -360,13 +360,32 @@ fn decode_png(bytes: &[u8]) -> Result<(Both, Option<Vec<u8>>, u8)> {
     Ok((both, icc, 1))
 }
 
+/// The tiff crate's own limits, raised to [`MAX_PIXELS`]. Its defaults
+/// refuse any picture over 256 MB decoded: a 16-bit TIFF of about 44
+/// megapixels, below many cameras and film scans. The header's size is
+/// checked against `MAX_PIXELS` before anything is decoded, so these
+/// only have to let a picture under that through: 4 samples of 2 bytes a
+/// pixel at most (16-bit with alpha), and a strip or tile as large as the
+/// whole picture (an uncompressed TIFF may hold it in one strip).
+fn tiff_limits() -> tiff::decoder::Limits {
+    let mut l = tiff::decoder::Limits::default();
+    l.decoding_buffer_size = MAX_PIXELS * 8;
+    l.intermediate_buffer_size = MAX_PIXELS * 8;
+    // Tag values: strip offsets for a tall picture in one-row strips, a
+    // large color profile or XMP block.
+    l.ifd_value_size = 64 << 20;
+    l
+}
+
 fn decode_tiff(bytes: &[u8]) -> Result<(Both, Option<Vec<u8>>, u8)> {
     use tiff::ColorType as C;
     use tiff::decoder::{Decoder, DecodingResult};
     use tiff::tags::Tag;
 
     let bad = |e: tiff::TiffError| Error::Malformed(format!("tiff: {e}"));
-    let mut dec = Decoder::new(Cursor::new(bytes)).map_err(bad)?;
+    let mut dec = Decoder::new(Cursor::new(bytes))
+        .map_err(bad)?
+        .with_limits(tiff_limits());
     let (w, h) = dec.dimensions().map_err(bad)?;
     check_pixels(w as usize, h as usize)?;
     let color = dec.colortype().map_err(bad)?;

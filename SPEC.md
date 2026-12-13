@@ -72,7 +72,7 @@ Removed from the live tree (tag `archive/jpeg-bytes`): `formats/jpeg.rs`, `resta
 | --- | --- | --- | --- |
 | JPEG | must | must | libjpeg-turbo. Output quality 95, 4:4:4. |
 | PNG | must | must | 8- and 16-bit in and out (0.6.0, D-97: a 16-bit PNG keeps its 16 bits). Alpha is dropped. |
-| TIFF | must | must (default) | Uncompressed, LZW and Deflate in; uncompressed RGB out, for Photoshop. 8- and 16-bit in and out (0.6.0, D-97). |
+| TIFF | must | must (default) | Uncompressed, LZW and Deflate in; uncompressed RGB out, for Photoshop. 8- and 16-bit in and out (0.6.0, D-97). Any size up to the 200-megapixel cap (a film scan of 500 MB and more). |
 | WebP, AVIF | later | later | Decode to raster; AVIF behind a feature flag (dav1d). |
 | BMP | yes (0.10.0) | yes (0.10.0) | Read by hand: 1, 4 and 8 bits through a palette (also RLE4 and RLE8), 16, 24 and 32 bits (with BI_BITFIELDS masks), bottom-up or top-down; alpha dropped; OS/2 headers and JPEG or PNG inside refused. Out: 24-bit, uncompressed, bottom-up, rows padded, no profile or metadata. |
 | RAF, CR2, DNG | must (0.7.0) | DNG (0.7.0) | Through photoRx's `rx-raw` (D-98): developed at 16 bits, as shot or by the setlist's `[develop]`. DNG out: a raw nothing changes as a raw DNG, anything else as a 16-bit linear DNG; camera, lens and date kept, location never. iPhone ProRAW in JPEG XL is refused with a message. |
@@ -334,7 +334,7 @@ A project file is what a `.psd` is to Photoshop: everything needed to open an ed
 | `preview.jpg` | stored | The finished picture at preview size (1024 px on the longer side), as a JPEG: a thumbnail for the Open dialog, a picture to show while the exact render runs, and something to look at for anyone without the app. Not needed to replay. JPEG because every file manager, unzip tool and phone shows it, and the GUI's previews are JPEGs already; WebP would be a little smaller and less widely shown. |
 
 **Rules.**
-- Readers take only the entries above, by exact name, and ignore anything else; entry paths with `..`, absolute paths or links are refused (zip slip). Sizes are capped before anything is unpacked (zip bombs): the original by the server's upload limit, the TOML files at 1 MB, the preview at 8 MB.
+- Readers take only the entries above, by exact name, and ignore anything else; entry paths with `..`, absolute paths or links are refused (zip slip). Sizes are capped before anything is unpacked (zip bombs): the original at 1 GB, the TOML files at 1 MB, the preview at 8 MB.
 - `version` in the manifest lets the format change later: a reader refuses a version it does not know, with a message, as recipes do. Version 1 is written until something needs a change.
 - Writing is atomic: a temporary file next to the target, then a rename, so a crash never leaves half a project.
 - **A project can be saved over** (Phil, 2026-11-24): it is a working file, like a `.psd`. The GUI asks first, the CLI needs `--force`. Photos are still never written (section 11).

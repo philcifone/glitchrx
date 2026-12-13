@@ -75,7 +75,10 @@ const ORIGINALS: &[&str] = &[
 ];
 
 /// Size caps for reading.
-const MAX_ORIGINAL: u64 = 256 << 20; // the server's upload limit
+/// An original up to 1 GB: a 16-bit TIFF of about 170 megapixels, or a
+/// film scan. The server's upload limit leaves room for a project's other
+/// entries around it.
+pub const MAX_ORIGINAL: u64 = 1 << 30;
 const MAX_TEXT: u64 = 1 << 20;
 const MAX_PREVIEW: u64 = 8 << 20;
 /// A smushed picture is a PNG of the whole canvas, 16 bits deep at most:

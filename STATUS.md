@@ -65,7 +65,7 @@ Can wait for real use (covered by tests, or low risk):
   `pictures`, `loaded`, `sounds`, `loaded_sounds` and `layout`;
   `Project` gained `pictures`, `sounds`, `with_sounds` and
   `load_sounds`; `Effect` gained `picture()`, `run_with()` and
-  `sound()`; `Prepared` gained `sounds` and `layout`; `layout::Palette` gained `ordered`; `Format` gained
+  `sound()`; `Prepared` gained `sounds` and `layout`; `layout::Palette` gained `ordered`; `project::MAX_ORIGINAL` is public (1 GB); `Format` gained
   `Bmp`; `Kind::Picture`, `Value::Picture`, `Kind::Sound`,
   `Value::Sound` and the `sound`, `layout`, `bmp` and `group` modules
   are new; `Step` gained `group` and `Recipe` gained `groups`,

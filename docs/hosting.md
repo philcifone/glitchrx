@@ -32,7 +32,7 @@ Proxmox, see [section 10](#10-a-beta-testers-container-step-by-step).
   each other's photos out. Photo ids are 128-bit random, so nobody can
   guess someone else's, but nothing ties a photo to the person who
   uploaded it either.
-- **Limits that exist:** uploads up to 256 MB; live previews give up after
+- **Limits that exist:** uploads up to 1.5 GB (a project's original up to 1 GB); live previews give up after
   3 seconds; preview images at most 4096 px a side.
 - **Limits that do not exist yet:** no cap on a picture's pixel count (a
   small file can claim 60,000 x 60,000 pixels and make the server try to
