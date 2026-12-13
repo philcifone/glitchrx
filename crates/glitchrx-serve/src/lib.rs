@@ -23,11 +23,14 @@ pub mod docs;
 pub mod downloads;
 pub mod dto;
 pub mod jobs;
+pub mod pictures;
 pub mod presets;
 pub mod recipes;
 pub mod render;
 pub mod serving;
 pub mod settings;
+pub mod smushes;
+pub mod sounds;
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -56,6 +59,8 @@ pub struct Config {
     pub reveal_token: bool,
     /// Where saved presets live; none turns presets off.
     pub presets: Option<PathBuf>,
+    /// Where the setlists' pictures are kept; none keeps them in memory only.
+    pub pictures: Option<PathBuf>,
     /// The settings file (library and export folders); none turns the
     /// Settings sheet's folders off.
     pub settings: Option<PathBuf>,
@@ -124,6 +129,9 @@ pub fn serve(config: Config) -> io::Result<()> {
             .with_serving(port, !host.is_loopback());
         if let Some(dir) = &config.presets {
             state = state.with_presets(dir.clone());
+        }
+        if let Some(dir) = &config.pictures {
+            state = state.with_picture_dir(dir.clone());
         }
         if let Some(store) = store {
             state = state.with_settings(store);

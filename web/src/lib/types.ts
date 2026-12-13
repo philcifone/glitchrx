@@ -1,6 +1,6 @@
 // Shapes shared with the server (see crates/glitchrx-serve/src/dto.rs).
 
-export type ParamKind = 'int' | 'float' | 'size' | 'region' | 'choice' | 'set' | 'curve' | 'eq-curve';
+export type ParamKind = 'int' | 'float' | 'size' | 'region' | 'choice' | 'set' | 'curve' | 'eq-curve' | 'picture' | 'sound';
 
 export interface ParamInfo {
   name: string;
@@ -54,7 +54,7 @@ export interface DocInfo {
   width: number;
   height: number;
   /** A raw (`raf`, `cr2`, `dng`) is developed on the server, at 16 bits (D-98). */
-  format: 'jpeg' | 'png' | 'tiff' | 'raf' | 'cr2' | 'dng';
+  format: 'jpeg' | 'png' | 'tiff' | 'bmp' | 'raf' | 'cr2' | 'dng';
   /** EXIF orientation that was applied (1 = none). */
   orientation: number;
   has_icc: boolean;
@@ -222,6 +222,8 @@ export interface RecipeDto {
   /** Recipe-wide encoding and channels; a step may override them in its params. */
   encoding: string;
   channels: Channels;
+  /** The order the jams read the bytes in (0.10.0; see lib/layout.ts): absent for normal. */
+  layout?: string;
   /** The longest side of the canvas the steps run on (none: full size). */
   work_size?: number;
   /** Enlarge the result back to full size, with hard pixel edges. */
@@ -239,7 +241,55 @@ export interface RecipeDto {
   depth?: 16;
   /** How a raw is developed (D-98): absent for as shot. Kept from a loaded setlist or project; no controls. */
   develop?: Develop;
-  steps: StepDto[];
+  /**
+   * The setlist's pictures (0.10.0): fingerprint to file name. Jams name a
+   * picture by its fingerprint; the server holds the pixels.
+   */
+  pictures?: Record<string, string>;
+  /** The setlist's sounds (0.10.0): fingerprint to file name, as pictures. */
+  sounds?: Record<string, string>;
+  /** Groups of jams (0.10.0); a step names its own with `group`, from 1. */
+  groups?: GroupDto[];
+  /** The jams at the top pressed into one picture (0.10.0); `steps` are the ones below it. */
+  smush?: SmushDto;
+  steps: WireStep[];
+}
+
+/**
+ * A smush (0.10.0): its picture by fingerprint (the server holds it), how
+ * many jams went into it, and the ones kept to unsmush (none: one-way).
+ * Kept jams number their groups with the jams below, from the top.
+ */
+export interface SmushDto {
+  picture: string;
+  count: number;
+  jams?: WireStep[];
+}
+
+/** A picture the server holds, as `/api/pictures` describes it. */
+export interface PictureInfo {
+  /** Its fingerprint (`blake3:...`). */
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  /** The file's size in bytes. */
+  size: number;
+}
+
+/** A sound the server holds, as `/api/sounds` describes it (0.10.0). */
+export interface SoundInfo {
+  /** Its fingerprint (`blake3:...`), taken from its decoded samples. */
+  id: string;
+  name: string;
+  /** Its length in seconds. */
+  seconds: number;
+  /** Samples per second. */
+  rate: number;
+  /** What it adds to a project, in bytes. */
+  size: number;
+  /** The loudest sample in each of 200 stretches, 0 to 32767: its waveform. */
+  peaks: number[];
 }
 
 /**
@@ -284,7 +334,7 @@ export interface StepState extends StepDto {
   uid: string;
   /** Disabled steps stay in the stack but are left out of the render. */
   enabled: boolean;
-  /** The preset group this step came in with (see groups.ts). */
+  /** The group this step is in: a preset's or the user's own (see groups.ts). */
   group?: string;
   /** Its number among steps of the same effect (echo-0, echo-1; see stepnames.ts). */
   n?: number;
@@ -299,12 +349,47 @@ export interface PresetGroup {
   preset: string;
   encoding: string;
   channels: Channels;
+  /** Absent for normal. */
+  layout?: string;
   base: StepDto[];
+}
+
+/**
+ * A group of jams the user made (0.10.0): jams kept together under a
+ * name, switched off and on as one, and blended as one over the picture
+ * they get. Unlike a preset group, it is part of the setlist and saved.
+ */
+export interface JamGroup {
+  id: string;
+  /** Always set in the app (a new group gets "Group 1" and so on). */
+  name: string;
+  /** Switched off: its jams are left out of the render, as a jam's switch does. */
+  off?: boolean;
+  /** 0..1; absent for 1. */
+  opacity?: number;
+  mask?: Mask;
+}
+
+/** Either kind of group a step can be in: one per step, one level only. */
+export type AnyGroup = PresetGroup | JamGroup;
+
+/** A group in the setlist as sent and saved (`[[group]]`). */
+export interface GroupDto {
+  name?: string;
+  opacity?: number;
+  mask?: Mask;
+}
+
+/** A step as sent and saved: in a group, its place in `groups`, from 1. */
+export interface WireStep extends StepDto {
+  group?: number;
 }
 
 export interface RecipeState {
   encoding: string;
   channels: Channels;
+  /** See RecipeDto. */
+  layout?: string;
   /** See RecipeDto. */
   work_size?: number;
   scale_back?: boolean;
@@ -312,9 +397,37 @@ export interface RecipeState {
   crop_result?: boolean;
   /** See RecipeDto. Belongs to the photo it came with, as a crop does. */
   develop?: Develop;
+  /** See RecipeDto. The Pictures card's; undo covers adding and removing. */
+  pictures?: Record<string, string>;
+  /** See RecipeDto. */
+  sounds?: Record<string, string>;
   steps: StepState[];
-  /** Preset groups; UI only, never sent to the server or saved in recipes. */
-  groups?: PresetGroup[];
+  /**
+   * Groups: preset groups (UI only, never sent to the server or saved in
+   * recipes) and the user's own (saved, see JamGroup).
+   */
+  groups?: AnyGroup[];
+  /** The jams at the top, smushed into one picture (see SmushState). */
+  smush?: SmushState;
+}
+
+/**
+ * A smush as the app holds it (0.10.0): the picture's fingerprint, how
+ * many jams it holds, its PNG's size once known (what it adds to a
+ * project), and the jams kept to unsmush, which never run while smushed
+ * (none for a one-way smush, one reopened from a project saved without
+ * them).
+ */
+export interface SmushState {
+  picture: string;
+  count: number;
+  bytes?: number;
+  jams: StepState[];
+  /**
+   * false: a saved project leaves the jams out (one-way once reopened).
+   * The open page keeps them either way.
+   */
+  keep?: boolean;
 }
 
 /** A saved preset, as listed. */
@@ -341,7 +454,7 @@ export interface Listing {
   files: BrowseEntry[];
 }
 
-export type ExportFormat = 'tiff' | 'png' | 'jpeg' | 'webp' | 'avif' | 'dng';
+export type ExportFormat = 'tiff' | 'png' | 'jpeg' | 'webp' | 'avif' | 'dng' | 'bmp';
 
 /** An export's format and, for the lossy ones, how to encode it. */
 export interface ExportOptions {

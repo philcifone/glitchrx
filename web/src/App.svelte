@@ -172,7 +172,7 @@
     const uid = app.masking!;
     const k = e.key.toLowerCase();
     if (k === 'b' || k === 'e') {
-      const ops = app.maskTarget?.step.mask?.op ?? [];
+      const ops = app.maskTarget?.mask?.op ?? [];
       if (app.activeOp === null || ops[app.activeOp]?.shape !== 'brush') {
         let last = ops.length - 1;
         while (last >= 0 && ops[last].shape !== 'brush') last--;

@@ -1,6 +1,6 @@
-//! Image files in and out: decode JPEG, PNG, TIFF or a raw photo (RAF,
+//! Image files in and out: decode JPEG, PNG, TIFF, BMP or a raw photo (RAF,
 //! CR2, DNG; see [`crate::raw`]) to a [`Raster`], encode a raster as TIFF,
-//! PNG, JPEG, WebP or AVIF (DNG through [`crate::raw`]).
+//! PNG, JPEG, WebP, AVIF or BMP (DNG through [`crate::raw`]).
 //!
 //! Decoding applies the EXIF orientation (so the raster is upright) and
 //! keeps the ICC color profile, which is written into the output so the
@@ -27,6 +27,8 @@ pub enum Format {
     Raf,
     Cr2,
     Dng,
+    /// Windows bitmap (0.10.0), both ways: see [`crate::bmp`].
+    Bmp,
 }
 
 /// Whether this build reads and writes raws (the `raw` feature).
@@ -43,6 +45,7 @@ impl Format {
             Format::Raf => "raf",
             Format::Cr2 => "cr2",
             Format::Dng => "dng",
+            Format::Bmp => "bmp",
         }
     }
 
@@ -57,6 +60,7 @@ impl Format {
             Format::Raf => "raf",
             Format::Cr2 => "cr2",
             Format::Dng => "dng",
+            Format::Bmp => "bmp",
         }
     }
 
@@ -70,11 +74,12 @@ impl Format {
             Format::Raf => "image/x-fuji-raf",
             Format::Cr2 => "image/x-canon-cr2",
             Format::Dng => "image/x-adobe-dng",
+            Format::Bmp => "image/bmp",
         }
     }
 
     /// `tiff`, `tif`, `png`, `jpeg`, `jpg`, `webp`, `avif`, `raf`, `cr2`,
-    /// `dng` (any case).
+    /// `dng`, `bmp` (any case).
     pub fn parse(s: &str) -> Option<Format> {
         match s.trim().to_ascii_lowercase().as_str() {
             "tiff" | "tif" => Some(Format::Tiff),
@@ -85,6 +90,7 @@ impl Format {
             "raf" => Some(Format::Raf),
             "cr2" => Some(Format::Cr2),
             "dng" => Some(Format::Dng),
+            "bmp" | "dib" => Some(Format::Bmp),
             _ => None,
         }
     }
@@ -93,7 +99,7 @@ impl Format {
     /// export only; the raws need the `raw` feature).
     pub fn readable(self) -> bool {
         match self {
-            Format::Tiff | Format::Png | Format::Jpeg => true,
+            Format::Tiff | Format::Png | Format::Jpeg | Format::Bmp => true,
             Format::Webp | Format::Avif => false,
             Format::Raf | Format::Cr2 | Format::Dng => RAW,
         }
@@ -117,7 +123,9 @@ impl Format {
     /// Whether some detail is thrown away when encoding with `settings`.
     pub fn lossy(self, settings: &EncodeSettings) -> bool {
         match self {
-            Format::Tiff | Format::Png | Format::Raf | Format::Cr2 | Format::Dng => false,
+            Format::Tiff | Format::Png | Format::Bmp | Format::Raf | Format::Cr2 | Format::Dng => {
+                false
+            }
             Format::Webp => !settings.lossless,
             Format::Jpeg | Format::Avif => true,
         }
@@ -134,6 +142,8 @@ impl Format {
             Some(Format::Png)
         } else if bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*") {
             Some(Format::Tiff)
+        } else if crate::bmp::sniff(bytes) {
+            Some(Format::Bmp)
         } else {
             None
         }
@@ -237,6 +247,7 @@ pub fn decode_scaled(bytes: &[u8], max: Option<(usize, usize)>) -> Result<Image>
         }
         Format::Png => decode_png(bytes)?,
         Format::Tiff => decode_tiff(bytes)?,
+        Format::Bmp => ((crate::bmp::decode(bytes)?, None), None, 1),
         // sniff only names formats it can read; raws are handled above.
         Format::Webp | Format::Avif | Format::Raf | Format::Cr2 | Format::Dng => {
             return Err(Error::UnknownFormat);
@@ -349,13 +360,32 @@ fn decode_png(bytes: &[u8]) -> Result<(Both, Option<Vec<u8>>, u8)> {
     Ok((both, icc, 1))
 }
 
+/// The tiff crate's own limits, raised to [`MAX_PIXELS`]. Its defaults
+/// refuse any picture over 256 MB decoded: a 16-bit TIFF of about 44
+/// megapixels, below many cameras and film scans. The header's size is
+/// checked against `MAX_PIXELS` before anything is decoded, so these
+/// only have to let a picture under that through: 4 samples of 2 bytes a
+/// pixel at most (16-bit with alpha), and a strip or tile as large as the
+/// whole picture (an uncompressed TIFF may hold it in one strip).
+fn tiff_limits() -> tiff::decoder::Limits {
+    let mut l = tiff::decoder::Limits::default();
+    l.decoding_buffer_size = MAX_PIXELS * 8;
+    l.intermediate_buffer_size = MAX_PIXELS * 8;
+    // Tag values: strip offsets for a tall picture in one-row strips, a
+    // large color profile or XMP block.
+    l.ifd_value_size = 64 << 20;
+    l
+}
+
 fn decode_tiff(bytes: &[u8]) -> Result<(Both, Option<Vec<u8>>, u8)> {
     use tiff::ColorType as C;
     use tiff::decoder::{Decoder, DecodingResult};
     use tiff::tags::Tag;
 
     let bad = |e: tiff::TiffError| Error::Malformed(format!("tiff: {e}"));
-    let mut dec = Decoder::new(Cursor::new(bytes)).map_err(bad)?;
+    let mut dec = Decoder::new(Cursor::new(bytes))
+        .map_err(bad)?
+        .with_limits(tiff_limits());
     let (w, h) = dec.dimensions().map_err(bad)?;
     check_pixels(w as usize, h as usize)?;
     let color = dec.colortype().map_err(bad)?;
@@ -508,6 +538,8 @@ pub fn encode_with<S: Sample>(
     match format {
         Format::Tiff => encode_tiff(raster, icc),
         Format::Png => encode_png(raster, icc),
+        // No profile: a bitmap of the picture alone.
+        Format::Bmp => crate::bmp::encode(raster),
         Format::Webp => crate::webp::encode(
             raster,
             quality(EncodeSettings::WEBP_QUALITY),

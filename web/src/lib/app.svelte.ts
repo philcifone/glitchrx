@@ -37,7 +37,9 @@ import { storageGet, storageSet } from './storage';
 import * as groups from './groups';
 import { effectLabel, numberSteps, stepName, stepNumber } from './stepnames';
 import { cropRect, fitSize } from './canvas';
-import { CHANNELS_KEY, ENCODING_KEY } from './groups';
+import { CHANNELS_KEY, ENCODING_KEY, LAYOUT_KEY } from './groups';
+import { layoutName, parseLayout } from './layout';
+import { onlyKept, savesJams, withoutKeptJams } from './smush';
 import { toggleSmooth } from './shapes';
 import { FIT, clampView, geometry, isZoomed, toggle, visible, type Geometry, type Point, type Rect, type Size, type View } from './view';
 import type {
@@ -48,6 +50,8 @@ import type {
   EffectInfo,
   ExportOptions,
   FolderSettings,
+  GroupDto,
+  JamGroup,
   LastSave,
   Mask,
   MaskMode,
@@ -59,18 +63,23 @@ import type {
   PullMark,
   PullPin,
   PullStroke,
+  PictureInfo,
+  SoundInfo,
   RecipeDto,
   RecipeState,
+  SmushDto,
+  SmushState,
   ServerConfig,
   StepDto,
   StepState,
+  WireStep,
 } from './types';
 import { cleanDevelop, isRawFormat } from './raw';
 
 /** Recipe-wide encoding for new recipes, matching the CLI default. */
 export const DEFAULT_ENCODING = 'u8';
 /** Step parameter keys that override the recipe's encoding and channels. */
-export { ENCODING_KEY, CHANNELS_KEY };
+export { ENCODING_KEY, CHANNELS_KEY, LAYOUT_KEY };
 /** Step key for how strongly the result is blended over the step's input. */
 export const OPACITY_KEY = 'opacity';
 /** How long the region band stays on the preview after a drag ends. */
@@ -87,6 +96,8 @@ const DISCRETE_IDLE_MS = 120;
 /** A zoomed view that holds still this long asks for its sharp patch. */
 const VIEW_SETTLE_MS = 150;
 const RECIPE_KEY = 'glitchrx.recipe';
+const PICTURES_OPEN_KEY = 'glitchrx.picturesOpen';
+const SOUNDS_OPEN_KEY = 'glitchrx.soundsOpen';
 
 /** An export under way (D-85), as the server last reported it. */
 export interface ExportRun {
@@ -153,22 +164,69 @@ const emptyRecipe = (): RecipeState => ({ encoding: DEFAULT_ENCODING, channels: 
  * operation per brush stroke; those become brushes.
  */
 function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo | undefined): RecipeState {
-  const steps = (r.steps ?? [])
-    .filter((s) => effect(s.effect))
-    .map((s) => upgrade(s, effect(s.effect)!))
-    .map((s) => (s.mask ? { ...s, mask: migrateMask(s.mask) } : s))
-    .map(pinsAmongStrokes);
+  const clean = (list: StepState[]) =>
+    list
+      .filter((s) => effect(s.effect))
+      .map((s) => upgrade(s, effect(s.effect)!))
+      .map((s) => (s.mask ? { ...s, mask: migrateMask(s.mask) } : s))
+      .map(pinsAmongStrokes);
+  const smush = cleanSmush(r.smush);
+  // A smush's kept jams come first, as they will after an unsmush: their
+  // groups are tidied with the jams below.
+  const kept = smush ? clean(smush.jams) : [];
+  const tidied = groups.tidy([...kept, ...clean(r.steps ?? [])], groups.cleanGroups(r.groups));
   const work = typeof r.work_size === 'number' && r.work_size >= 64 ? Math.round(r.work_size) : undefined;
   return {
     encoding: typeof r.encoding === 'string' ? r.encoding : DEFAULT_ENCODING,
     channels: r.channels === 2 || r.channels === 3 ? r.channels : 1,
+    ...(typeof r.layout === 'string' && r.layout !== 'normal' ? { layout: layoutName(parseLayout(r.layout)) } : {}),
     ...(work ? { work_size: work } : {}),
     ...(work && r.scale_back === true ? { scale_back: true } : {}),
     ...(validCrop(r.crop) ? { crop: { ...r.crop } } : {}),
     ...(validCrop(r.crop) && r.crop_result === true ? { crop_result: true } : {}),
     ...(cleanDevelop(r.develop) ? { develop: cleanDevelop(r.develop) } : {}),
-    ...groups.tidy(steps, groups.cleanGroups(r.groups)),
+    ...(cleanPictures(r.pictures) ? { pictures: cleanPictures(r.pictures) } : {}),
+    ...(cleanPictures(r.sounds) ? { sounds: cleanPictures(r.sounds) } : {}),
+    steps: tidied.steps.slice(kept.length),
+    groups: tidied.groups,
+    ...(smush ? { smush: { ...smush, jams: tidied.steps.slice(0, kept.length) } } : {}),
   };
+}
+
+/** A smush read back from storage, or nothing when it is not one. */
+function cleanSmush(v: unknown): SmushState | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const s = v as Partial<SmushState>;
+  if (typeof s.picture !== 'string' || !s.picture.startsWith('blake3:')) return undefined;
+  if (typeof s.count !== 'number' || !Number.isInteger(s.count) || s.count < 1) return undefined;
+  return {
+    picture: s.picture,
+    count: s.count,
+    ...(typeof s.bytes === 'number' && s.bytes > 0 ? { bytes: s.bytes } : {}),
+    jams: Array.isArray(s.jams) ? s.jams : [],
+    ...(s.keep === false ? { keep: false } : {}),
+  };
+}
+
+/** A group read from a setlist (0.10.0) as the app holds it, named if it was not. */
+function jamGroupFrom(g: GroupDto, i: number): JamGroup {
+  const o = g.opacity;
+  return {
+    id: newUid(),
+    name: typeof g.name === 'string' && g.name.trim() ? g.name.trim() : `Group ${i + 1}`,
+    ...(typeof o === 'number' && o >= 0 && o < 1 ? { opacity: o } : {}),
+    ...(g.mask ? { mask: g.mask } : {}),
+  };
+}
+
+/** A recipe's pictures (or sounds), fingerprint to name, or nothing when it has none. */
+function cleanPictures(p: unknown): Record<string, string> | undefined {
+  if (!p || typeof p !== 'object') return undefined;
+  const out: Record<string, string> = {};
+  for (const [id, name] of Object.entries(p as Record<string, unknown>)) {
+    if (id.startsWith('blake3:') && typeof name === 'string') out[id] = name;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /**
@@ -291,6 +349,40 @@ export class App {
   error = $state<string | null>(null);
   notice = $state<string | null>(null);
   /**
+   * What the server holds of each picture the setlist names (0.10.0):
+   * null when it does not hold it (missing), absent until asked.
+   */
+  pictureInfo = $state<Record<string, PictureInfo | null>>({});
+  /** The Pictures card is open (under the Encoding and Canvas cards);
+   *  remembered on this device. */
+  picturesOpen = $state(storageGet(PICTURES_OPEN_KEY) === '1');
+  /** Bumped when a picture is added while the card is folded: the
+   *  button's count gives a small pop. */
+  picturesPop = $state(0);
+  /**
+   * Asking for a picture to add (the Open dialog in its Add Picture form);
+   * `forStep` is the jam that gets it, when asked from a jam's picker.
+   */
+  pictureAsk = $state<{ forStep?: string } | null>(null);
+  /** Pictures being added right now, for the card's placeholders. */
+  picturesAdding = $state(0);
+  /** What the server holds of each sound the setlist names, as pictureInfo. */
+  soundInfo = $state<Record<string, SoundInfo | null>>({});
+  /** The Sounds card is open (it and the Pictures card take turns). */
+  soundsOpen = $state(storageGet(SOUNDS_OPEN_KEY) === '1' && storageGet(PICTURES_OPEN_KEY) !== '1');
+  /** As picturesPop, for the Sounds button. */
+  soundsPop = $state(0);
+  /** Sounds being decoded right now, by file name, for the card's placeholders. */
+  soundsAdding = $state<string[]>([]);
+  /**
+   * The second input each jam with a choice of one shows (the vocoder's
+   * Picture | Sound switch), when it is not given by the jam: a jam with
+   * a sound picked is on Sound whatever this says. Not part of history.
+   */
+  secondInput = $state<Record<string, 'picture' | 'sound'>>({});
+  /** A jam's sound put aside by switching it to Picture, for switching back. */
+  private parkedSound: Record<string, string> = {};
+  /**
    * A finished export waiting for a tap to open the share sheet. Sharing
    * must start from a tap, and a full-resolution render outlasts the one
    * that started it, so the status bar offers a Save button instead.
@@ -359,7 +451,9 @@ export class App {
 
   /** Fold every card shut, or open them all. */
   setAllCollapsed(shut: boolean): void {
-    this.collapsed = shut ? Object.fromEntries(this.recipe.steps.map((s) => [s.uid, true])) : {};
+    // The smushed jams too, so they come back from Unsmush as the rest are.
+    const all = [...(this.recipe.smush?.jams ?? []), ...this.recipe.steps];
+    this.collapsed = shut ? Object.fromEntries(all.map((s) => [s.uid, true])) : {};
   }
   /**
    * The mask component being edited (its index in the mask), or null.
@@ -441,6 +535,8 @@ export class App {
       try {
         this.recipe = normalize(JSON.parse(saved), (e) => this.effect(e));
         this.history = new History(this.snapshot());
+        void this.checkPictures();
+        void this.checkSounds();
       } catch {
         // A stale or corrupt saved recipe is simply ignored.
       }
@@ -524,6 +620,228 @@ export class App {
   }
 
   // -------------------------------------------------------------------------
+  // Pictures (0.10.0): the setlist's other pictures, for jams such as the
+  // vocoder. The setlist names them by fingerprint; the server holds them.
+
+  /** The setlist's pictures, in the order they were added. */
+  get pictures(): { id: string; name: string }[] {
+    return Object.entries(this.recipe.pictures ?? {}).map(([id, name]) => ({ id, name }));
+  }
+
+  /** Whether the server does not hold this picture (known missing). */
+  pictureMissing(id: string): boolean {
+    return this.pictureInfo[id] === null;
+  }
+
+  /** The jams using a picture, by name ("vocoder, vocoder-2"), or '' when none does. */
+  pictureUsers(id: string): string {
+    const steps = this.recipe.steps;
+    return steps
+      .filter((s) => this.effect(s.effect)?.params.some((p) => p.kind === 'picture' && s.params[p.name] === id))
+      .map((s) => stepName(s, steps))
+      .join(', ');
+  }
+
+  togglePictures(open = !this.picturesOpen): void {
+    this.picturesOpen = open;
+    storageSet(PICTURES_OPEN_KEY, open ? '1' : '0');
+    if (open && this.soundsOpen) this.toggleSounds(false);
+  }
+
+  /** Open the Add Picture dialog; from a jam's picker, that jam gets it. */
+  askForPicture(forStep?: string): void {
+    this.pictureAsk = forStep ? { forStep } : {};
+  }
+
+  /** Add a picture from this device (Add Picture's From Device). */
+  async addPictureFile(file: File, forStep?: string): Promise<void> {
+    await this.addingPicture(() => api.uploadPicture(file), forStep);
+  }
+
+  /** Add a picture from the server's library. */
+  async addPicturePath(path: string, forStep?: string): Promise<void> {
+    await this.addingPicture(() => api.openServerPicture(path), forStep);
+  }
+
+  private async addingPicture(load: () => Promise<PictureInfo>, forStep?: string): Promise<void> {
+    this.picturesAdding++;
+    try {
+      const info = await load();
+      this.pictureInfo[info.id] = info;
+      // The same picture twice is one entry, under its first name.
+      if (!this.recipe.pictures?.[info.id]) {
+        this.recipe.pictures = { ...(this.recipe.pictures ?? {}), [info.id]: info.name };
+        if (!this.picturesOpen) this.picturesPop++;
+      }
+      const step = forStep ? this.step(forStep) : undefined;
+      const spec = step && this.effect(step.effect)?.params.find((p) => p.kind === 'picture');
+      if (step && spec) step.params[spec.name] = info.id;
+      this.changed();
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.picturesAdding--;
+    }
+  }
+
+  /**
+   * Take a picture off the card. Not while a jam uses it: the jam would
+   * have nothing to work with. Undo brings it back.
+   */
+  removePicture(id: string): void {
+    if (this.pictureUsers(id) || !this.recipe.pictures?.[id]) return;
+    const { [id]: _gone, ...rest } = this.recipe.pictures;
+    if (Object.keys(rest).length) this.recipe.pictures = rest;
+    else delete this.recipe.pictures;
+    this.changed();
+  }
+
+  /**
+   * Ask the server about every picture the setlist names that it has not
+   * been asked about: it may have it from earlier, or from the project
+   * just opened. The rest are missing.
+   */
+  async checkPictures(): Promise<void> {
+    const ids = new Set(Object.keys(this.recipe.pictures ?? {}));
+    for (const s of this.recipe.steps) {
+      for (const p of this.effect(s.effect)?.params ?? []) {
+        if (p.kind === 'picture' && s.params[p.name]) ids.add(s.params[p.name]);
+      }
+    }
+    for (const id of ids) {
+      if (id in this.pictureInfo) continue;
+      try {
+        this.pictureInfo[id] = await api.getPicture(id);
+      } catch {
+        // Unreachable server: ask again next time.
+      }
+    }
+  }
+
+  /** A render said these pictures are missing (the server was restarted, say). */
+  private notePictures(missing: string[]): void {
+    for (const id of missing) if (this.pictureInfo[id] !== null) this.pictureInfo[id] = null;
+  }
+
+  // -------------------------------------------------------------------------
+  // Sounds (0.10.0): songs and recordings a jam can use in place of its
+  // second picture (the vocoder's). Kept as pictures are: the setlist
+  // names them by fingerprint, the server holds their samples.
+
+  /** The setlist's sounds, in the order they were added. */
+  get sounds(): { id: string; name: string }[] {
+    return Object.entries(this.recipe.sounds ?? {}).map(([id, name]) => ({ id, name }));
+  }
+
+  /** Whether the server does not hold this sound (known missing). */
+  soundMissing(id: string): boolean {
+    return this.soundInfo[id] === null;
+  }
+
+  /** The jams using a sound, by name, or '' when none does. */
+  soundUsers(id: string): string {
+    const steps = this.recipe.steps;
+    return steps
+      .filter((s) => this.effect(s.effect)?.params.some((p) => p.kind === 'sound' && s.params[p.name] === id))
+      .map((s) => stepName(s, steps))
+      .join(', ');
+  }
+
+  toggleSounds(open = !this.soundsOpen): void {
+    this.soundsOpen = open;
+    storageSet(SOUNDS_OPEN_KEY, open ? '1' : '0');
+    if (open && this.picturesOpen) this.togglePictures(false);
+  }
+
+  /**
+   * Add a sound from this device; from a jam's picker, that jam gets it.
+   * Decoding a long MP3 takes the server a few seconds.
+   */
+  async addSoundFile(file: File, forStep?: string): Promise<void> {
+    this.soundsAdding = [...this.soundsAdding, file.name];
+    try {
+      const info = await api.uploadSound(file);
+      this.soundInfo[info.id] = info;
+      if (!this.recipe.sounds?.[info.id]) {
+        this.recipe.sounds = { ...(this.recipe.sounds ?? {}), [info.id]: info.name };
+        if (!this.soundsOpen) this.soundsPop++;
+      }
+      const step = forStep ? this.step(forStep) : undefined;
+      const spec = step && this.effect(step.effect)?.params.find((p) => p.kind === 'sound');
+      if (step && spec) step.params[spec.name] = info.id;
+      this.changed();
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      const i = this.soundsAdding.indexOf(file.name);
+      this.soundsAdding = this.soundsAdding.filter((_, k) => k !== i);
+    }
+  }
+
+  /** Take a sound off the card, as removePicture. */
+  removeSound(id: string): void {
+    if (this.soundUsers(id) || !this.recipe.sounds?.[id]) return;
+    const { [id]: _gone, ...rest } = this.recipe.sounds;
+    if (Object.keys(rest).length) this.recipe.sounds = rest;
+    else delete this.recipe.sounds;
+    this.changed();
+  }
+
+  /** Ask the server about the sounds the setlist names, as checkPictures. */
+  async checkSounds(): Promise<void> {
+    const ids = new Set(Object.keys(this.recipe.sounds ?? {}));
+    for (const s of this.recipe.steps) {
+      for (const p of this.effect(s.effect)?.params ?? []) {
+        if (p.kind === 'sound' && s.params[p.name]) ids.add(s.params[p.name]);
+      }
+    }
+    for (const id of ids) {
+      if (id in this.soundInfo) continue;
+      try {
+        this.soundInfo[id] = await api.getSound(id);
+      } catch {
+        // Unreachable server: ask again next time.
+      }
+    }
+  }
+
+  /** A render said these sounds are missing. */
+  private noteSounds(missing: string[]): void {
+    for (const id of missing) if (this.soundInfo[id] !== null) this.soundInfo[id] = null;
+  }
+
+  /** The name of a step's sound parameter, if its effect takes one. */
+  soundParam(step: StepState | undefined): string | undefined {
+    return step && this.effect(step.effect)?.params.find((p) => p.kind === 'sound')?.name;
+  }
+
+  /** The second input a jam shows: Sound whenever it has a sound picked. */
+  inputOf(step: StepState): 'picture' | 'sound' {
+    const name = this.soundParam(step);
+    if (name && step.params[name]) return 'sound';
+    return this.secondInput[step.uid] ?? 'picture';
+  }
+
+  /**
+   * Switch a jam between its picture and a sound. Since a sound beats a
+   * picture, going to Picture takes the sound off the jam (one history
+   * entry); it is put aside, and coming back to Sound brings it back.
+   */
+  setSecondInput(uid: string, which: 'picture' | 'sound'): void {
+    const step = this.step(uid);
+    const name = this.soundParam(step);
+    if (!step || !name) return;
+    this.secondInput[uid] = which;
+    const current = step.params[name];
+    if (which === 'picture' && current) {
+      this.parkedSound[uid] = current;
+      this.setParam(uid, name, null);
+    } else if (which === 'sound' && !current && this.parkedSound[uid] && this.recipe.sounds?.[this.parkedSound[uid]]) {
+      this.setParam(uid, name, this.parkedSound[uid]);
+    }
+  }
+
+  // -------------------------------------------------------------------------
   // Opening photos
 
   async openFile(file: File): Promise<void> {
@@ -582,6 +900,7 @@ export class App {
         // uncropped, even when it keeps the steps (Phil, 2026-11-25).
         this.dropCrop();
         this.dropDevelop();
+        this.dropSmush();
         // Steps from the last photo: keep them, clear them, or ask.
         if (carried && this.newPhoto === 'fresh') this.startFresh();
         else if (carried && this.newPhoto === 'ask') this.askNewPhoto = carried;
@@ -643,11 +962,11 @@ export class App {
    * dropped. Jams' own names only when it is kept (`names`): a render does
    * not need them, so renaming never re-renders.
    */
-  dto(names = false): RecipeDto {
-    const r = $state.snapshot(this.recipe);
+  dto(names = false, r: RecipeState = $state.snapshot(this.recipe) as RecipeState): RecipeDto {
     return {
       encoding: r.encoding,
       channels: r.channels,
+      ...(r.layout ? { layout: r.layout } : {}),
       ...(r.work_size ? { work_size: r.work_size } : {}),
       ...(r.scale_back ? { scale_back: true } : {}),
       ...(r.crop ? { crop: { ...r.crop } } : {}),
@@ -659,9 +978,48 @@ export class App {
       // A raw's settings, kept from a loaded setlist or project (D-98);
       // other photos have no use for them.
       ...(r.develop && isRawFormat(this.doc?.format) ? { develop: { ...r.develop } } : {}),
-      steps: r.steps
-        .filter((s) => s.enabled)
-        .map(({ effect, effect_version, seed, name, params, mask, pull }) => ({
+      ...(r.pictures && Object.keys(r.pictures).length ? { pictures: { ...r.pictures } } : {}),
+      ...(r.sounds && Object.keys(r.sounds).length ? { sounds: { ...r.sounds } } : {}),
+      ...this.wireGroups(r, names),
+    };
+  }
+
+  /**
+   * The steps that run, and the user's groups among them (0.10.0): a
+   * group switched off leaves its jams out, as a jam's own switch does,
+   * and a group with no jams running is left out. Each step in a group
+   * names it by its place in `groups`, from 1. The names go only where
+   * names do (`names`); preset groups are UI only.
+   */
+  private wireGroups(
+    r: RecipeState,
+    names: boolean,
+  ): { steps: WireStep[]; groups?: GroupDto[]; smush?: SmushDto } {
+    const mine = new Map(
+      (r.groups ?? []).filter((g): g is JamGroup => !groups.isPreset(g)).map((g) => [g.id, g]),
+    );
+    const out: GroupDto[] = [];
+    const number = new Map<string, number>();
+    // A smush's kept jams first, numbering groups with the jams below.
+    const wire = (list: StepState[]): WireStep[] => {
+      const steps: WireStep[] = [];
+      for (const { effect, effect_version, seed, name, params, mask, pull, enabled, group } of list) {
+        const g = group ? mine.get(group) : undefined;
+        if (!enabled || g?.off) continue;
+        let n: number | undefined;
+        if (g) {
+          n = number.get(g.id);
+          if (n === undefined) {
+            out.push({
+              ...(names ? { name: g.name } : {}),
+              ...(g.opacity !== undefined && g.opacity < 1 ? { opacity: g.opacity } : {}),
+              ...(g.mask ? { mask: g.mask } : {}),
+            });
+            n = out.length;
+            number.set(g.id, n);
+          }
+        }
+        steps.push({
           effect,
           ...(effect_version === undefined ? {} : { effect_version }),
           seed,
@@ -669,8 +1027,19 @@ export class App {
           params,
           ...(mask ? { mask } : {}),
           ...(pull?.length ? { pull } : {}),
-        })),
+          ...(n ? { group: n } : {}),
+        });
+      }
+      return steps;
     };
+    const kept = r.smush ? wire(r.smush.jams) : [];
+    const steps = wire(r.steps);
+    const smush = r.smush && {
+      picture: r.smush.picture,
+      count: r.smush.count,
+      ...(kept.length ? { jams: kept } : {}),
+    };
+    return { steps, ...(out.length ? { groups: out } : {}), ...(smush ? { smush } : {}) };
   }
 
   private snapshot(): string {
@@ -721,7 +1090,7 @@ export class App {
     // Undoing past "Add mask" ends editing; undoing an added component
     // moves the selection to the one before it.
     if (this.masking) {
-      const n = this.step(this.masking)?.mask?.op?.length;
+      const n = this.maskHolder(this.masking)?.mask?.op?.length;
       if (n === undefined) this.stopMasking();
       else {
         if (this.activeOp !== null && this.activeOp >= n) this.activeOp = n ? n - 1 : null;
@@ -926,6 +1295,18 @@ export class App {
     this.changed();
   }
 
+  /** The setlist's pixel layout (0.10.0); normal is written as none. */
+  setLayout(layout: string): void {
+    if (layout === 'normal') delete this.recipe.layout;
+    else this.recipe.layout = layout;
+    this.changed();
+  }
+
+  /** Override a step's pixel layout (null follows the recipe). */
+  setStepLayout(uid: string, layout: string | null): void {
+    this.setParam(uid, LAYOUT_KEY, layout);
+  }
+
   setChannels(channels: Channels): void {
     this.recipe.channels = channels;
     this.changed();
@@ -962,7 +1343,7 @@ export class App {
    * it the active one and start editing.
    */
   addComponent(uid: string, shape: MaskShape): void {
-    const s = this.step(uid);
+    const s = this.maskHolder(uid);
     if (!s) return;
     s.mask ??= emptyMask();
     const ops = s.mask.op ?? [];
@@ -991,7 +1372,7 @@ export class App {
   /** The component being edited, if any. */
   get activeMaskOp(): MaskOp | null {
     if (this.activeOp === null) return null;
-    return this.maskTarget?.step.mask?.op?.[this.activeOp] ?? null;
+    return this.maskTarget?.mask?.op?.[this.activeOp] ?? null;
   }
 
   /** A newly active path with too few points to enclose anything carries on being drawn. */
@@ -1052,14 +1433,14 @@ export class App {
 
   /** The components that copy, cut and the sliders act on. */
   private targets(uid: string): number[] {
-    const n = this.step(uid)?.mask?.op?.length ?? 0;
+    const n = this.maskHolder(uid)?.mask?.op?.length ?? 0;
     if (this.masking !== uid) return [];
     return this.selected.filter((i) => i < n);
   }
 
   /** Set opacity or feather on every selected component. */
   setOpsBlend(uid: string, patch: { opacity?: number; feather?: number }, commit = true): void {
-    const ops = this.step(uid)?.mask?.op;
+    const ops = this.maskHolder(uid)?.mask?.op;
     if (!ops) return;
     for (const i of this.targets(uid)) {
       const op = ops[i];
@@ -1078,7 +1459,7 @@ export class App {
 
   /** Copy the selected components (or, when not editing, the whole mask). */
   copyMaskOps(uid: string): void {
-    const ops = this.step(uid)?.mask?.op ?? [];
+    const ops = this.maskHolder(uid)?.mask?.op ?? [];
     const pick = this.masking === uid ? this.targets(uid) : ops.map((_, i) => i);
     this.maskClipboard = $state.snapshot(pick.map((i) => ops[i])) as MaskOp[];
   }
@@ -1093,7 +1474,7 @@ export class App {
 
   /** Paste copied components into a step's mask and select them. */
   pasteMaskOps(uid: string): void {
-    const s = this.step(uid);
+    const s = this.maskHolder(uid);
     if (!s || !this.maskClipboard.length) return;
     s.mask ??= emptyMask();
     // A plain copy: structuredClone cannot copy the reactive proxies.
@@ -1116,7 +1497,7 @@ export class App {
    * mask comes back on with only that component on, as the list showed.
    */
   toggleMaskOff(uid: string, index?: number): void {
-    const m = this.step(uid)?.mask;
+    const m = this.maskHolder(uid)?.mask;
     if (!m) return;
     if (index !== undefined && m.off) {
       if (!m.op?.[index]) return;
@@ -1136,7 +1517,7 @@ export class App {
 
   /** Change mask-wide settings (invert, feather). */
   updateMask(uid: string, patch: Partial<Mask>, commit = true): void {
-    const s = this.step(uid);
+    const s = this.maskHolder(uid);
     if (!s?.mask) return;
     Object.assign(s.mask, patch);
     this.changed(commit);
@@ -1144,7 +1525,7 @@ export class App {
 
   /** Add a stroke to a brush component. */
   addStroke(uid: string, index: number, stroke: Stroke): void {
-    const op = this.step(uid)?.mask?.op?.[index];
+    const op = this.maskHolder(uid)?.mask?.op?.[index];
     if (op?.shape !== 'brush') return;
     op.stroke.push(stroke);
     this.changed();
@@ -1152,14 +1533,14 @@ export class App {
 
   /** Change one component's values (a radial's ends, a brightness range). */
   updateMaskOp(uid: string, index: number, patch: Partial<MaskOp>, commit = true): void {
-    const ops = this.step(uid)?.mask?.op;
+    const ops = this.maskHolder(uid)?.mask?.op;
     if (!ops?.[index]) return;
     Object.assign(ops[index], patch);
     this.changed(commit);
   }
 
   setMaskOpMode(uid: string, index: number, mode: MaskMode): void {
-    const m = this.step(uid)?.mask;
+    const m = this.maskHolder(uid)?.mask;
     if (!m?.op?.[index]) return;
     const { ops, order } = withMode(m.op, index, mode);
     m.op = ops;
@@ -1175,7 +1556,7 @@ export class App {
    * empty mask would hide the step everywhere), which ends editing.
    */
   removeMaskOps(uid: string, indices: number[]): void {
-    const s = this.step(uid);
+    const s = this.maskHolder(uid);
     const m = s?.mask;
     if (!s || !m?.op) return;
     m.op = m.op.filter((_, i) => !indices.includes(i));
@@ -1194,10 +1575,34 @@ export class App {
     this.changed();
   }
 
-  /** The step being edited and its number in the stack (from 1). */
-  get maskTarget(): { n: number; step: StepState } | null {
+  /**
+   * What holds the mask `uid` names: a jam, or one of the user's groups
+   * (0.10.0), whose mask blends the group's result as a jam's does its own.
+   */
+  maskHolder(uid: string | null): { mask?: Mask } | undefined {
+    return uid ? (this.step(uid) ?? this.jamGroup(uid)) : undefined;
+  }
+
+  /**
+   * The mask being edited: its holder, a jam (with its number in the
+   * stack, from 1) or a group, and how the top bar names it.
+   */
+  get maskTarget(): {
+    n: number;
+    mask?: Mask;
+    step?: StepState;
+    group?: JamGroup;
+    title: string;
+    off: boolean;
+  } | null {
     const i = this.recipe.steps.findIndex((s) => s.uid === this.masking);
-    return i < 0 ? null : { n: i + 1, step: this.recipe.steps[i] };
+    if (i >= 0) {
+      const step = this.recipe.steps[i];
+      return { n: i + 1, mask: step.mask, step, title: `Jam ${i + 1}: ${this.stepName(step)}`, off: !step.enabled };
+    }
+    const group = this.masking ? this.jamGroup(this.masking) : undefined;
+    if (!group || !this.recipe.steps.some((s) => s.group === group.id)) return null;
+    return { n: 0, mask: group.mask, group, title: `Group: ${group.name}`, off: !!group.off };
   }
 
   /**
@@ -1205,7 +1610,7 @@ export class App {
    * (by default the last one, usually the newest).
    */
   startMasking(uid: string, index?: number): void {
-    const n = this.step(uid)?.mask?.op?.length ?? 0;
+    const n = this.maskHolder(uid)?.mask?.op?.length ?? 0;
     this.pulling = null;
     this.masking = uid;
     this.activeOp = index ?? (n ? n - 1 : null);
@@ -1250,20 +1655,22 @@ export class App {
     const uid = this.masking;
     if (!doc || !uid || !this.tool.show) return;
     const recipe = this.dto();
-    // The step's position among the steps sent (enabled ones only).
-    const index = this.recipe.steps.filter((s) => s.enabled).findIndex((s) => s.uid === uid);
-    if (index < 0) {
+    // The step's position among the steps sent (the ones that run), or
+    // a group's number among the groups sent.
+    const index = this.recipe.steps.filter((s) => this.runs(s)).findIndex((s) => s.uid === uid);
+    const group = index < 0 ? this.wireGroupNumber(uid) : undefined;
+    if (index < 0 && !group) {
       this.setMaskUrl(null);
       return;
     }
     const { w, h } = this.target('fast');
-    const key = JSON.stringify([doc.id, index, w, h, recipe]);
+    const key = JSON.stringify([doc.id, index, group, w, h, recipe]);
     if (key === this.maskKey) return;
     this.maskKey = key;
     const rev = this.revision;
     this.maskQueue.request(async () => {
       try {
-        const blob = await api.maskView(doc.id, recipe, index, w, h, MASK_TINT);
+        const blob = await api.maskView(doc.id, recipe, Math.max(0, index), w, h, MASK_TINT, group);
         if (this.doc?.id !== doc.id || this.masking !== uid) return;
         const url = URL.createObjectURL(blob);
         await preload(url);
@@ -1415,17 +1822,29 @@ export class App {
   editingSteps = $state(false);
   /** The step held to start Edit mode: it starts out selected. */
   editFirst: string | null = null;
+  /**
+   * The steps selected in Edit mode, by uid. Kept here so the pane's
+   * header can count them (0.10.0); see StepEditList for the rest.
+   */
+  picked = $state<string[]>([]);
 
   startEditingSteps(uid?: string): void {
     if (!this.recipe.steps.length) return;
     this.stopMasking();
     this.stopPulling();
     this.editFirst = uid ?? null;
+    this.picked = [];
     this.editingSteps = true;
   }
 
   stopEditingSteps(): void {
     this.editingSteps = false;
+    this.picked = [];
+  }
+
+  /** The selected steps that still exist (undo may have taken some). */
+  get pickedLive(): string[] {
+    return this.picked.filter((u) => this.recipe.steps.some((s) => s.uid === u));
   }
 
   /** The marks as they were before the change under way, kept aside meanwhile. */
@@ -1516,27 +1935,37 @@ export class App {
   loadRecipe(dto: RecipeDto, preset?: string): void {
     this.stopMasking(); // every step is replaced
     const group = preset ? this.newGroup(preset, dto) : undefined;
+    // The setlist's own groups (0.10.0), unless it comes in as a preset:
+    // then its jams are the preset's group, one level only.
+    const own: JamGroup[] = group ? [] : (dto.groups ?? []).map((g, i) => jamGroupFrom(g, i));
+    const toState = ({ group: n, ...s }: WireStep): StepState => {
+      const g = group?.id ?? (n ? own[n - 1]?.id : undefined);
+      return { ...s, params: { ...s.params }, uid: newUid(), enabled: true, ...(g ? { group: g } : {}) };
+    };
     this.recipe = normalize(
       {
         encoding: dto.encoding,
         channels: dto.channels,
+        layout: dto.layout,
         work_size: dto.work_size,
         scale_back: dto.scale_back,
         crop: dto.crop,
         crop_result: dto.crop_result,
         develop: dto.develop,
-        steps: dto.steps.map((s) => ({
-          ...s,
-          params: { ...s.params },
-          uid: newUid(),
-          enabled: true,
-          ...(group ? { group: group.id } : {}),
-        })),
-        groups: group ? [group] : [],
+        pictures: dto.pictures,
+        sounds: dto.sounds,
+        steps: dto.steps.map(toState),
+        groups: group ? [group] : own,
+        // A project's smush (a setlist file has none; a preset never).
+        ...(dto.smush && !group
+          ? { smush: { picture: dto.smush.picture, count: dto.smush.count, jams: (dto.smush.jams ?? []).map(toState) } }
+          : {}),
       },
       (e) => this.effect(e), // the server already checked and upgraded them
     );
     this.changed();
+    void this.checkPictures();
+    void this.checkSounds();
   }
 
   /** Add a recipe's steps after the current ones; from a preset, as a group. */
@@ -1544,7 +1973,7 @@ export class App {
     // The added steps keep the sample format they were saved with, even if
     // this recipe's differs. (Pixel effects have none to keep.)
     const group = preset ? this.newGroup(preset, dto) : undefined;
-    for (const s of dto.steps) {
+    for (const { group: _own, ...s } of dto.steps) {
       this.recipe.steps.push({
         ...groups.stackForm(s, dto, this.recipe, this.samples),
         uid: newUid(),
@@ -1553,7 +1982,14 @@ export class App {
       });
     }
     if (group) this.recipe.groups = [...(this.recipe.groups ?? []), group];
+    // Its pictures join the card (the same picture is one entry).
+    const brought = cleanPictures(dto.pictures);
+    if (brought) this.recipe.pictures = { ...brought, ...(this.recipe.pictures ?? {}) };
+    const sounds = cleanPictures(dto.sounds);
+    if (sounds) this.recipe.sounds = { ...sounds, ...(this.recipe.sounds ?? {}) };
     this.changed();
+    void this.checkPictures();
+    void this.checkSounds();
   }
 
   // -------------------------------------------------------------------------
@@ -1569,19 +2005,26 @@ export class App {
       preset,
       encoding: dto.encoding,
       channels: dto.channels,
+      ...(dto.layout && dto.layout !== 'normal' ? { layout: dto.layout } : {}),
       base: dto.steps.map((s) => groups.presetForm(s, dto, dto, this.samples)),
     };
   }
 
   /** Drop group marks that no longer hold (a step removed, the stack cleared). */
   private tidyGroups(): void {
-    const t = groups.tidy(this.recipe.steps, this.recipe.groups);
-    if (t.steps.some((s, i) => s !== this.recipe.steps[i])) this.recipe.steps = t.steps;
+    // A smush's kept jams keep their groups (see normalize).
+    const kept = this.recipe.smush?.jams ?? [];
+    const t = groups.tidy([...kept, ...this.recipe.steps], this.recipe.groups);
+    const live = t.steps.slice(kept.length);
+    if (live.some((s, i) => s !== this.recipe.steps[i])) this.recipe.steps = live;
+    if (this.recipe.smush && t.steps.slice(0, kept.length).some((s, i) => s !== kept[i]))
+      this.recipe.smush.jams = t.steps.slice(0, kept.length);
     if (t.groups.length !== (this.recipe.groups?.length ?? 0)) this.recipe.groups = t.groups;
   }
 
   groupOf(id: string): PresetGroup | undefined {
-    return this.recipe.groups?.find((g) => g.id === id);
+    const g = this.recipe.groups?.find((g) => g.id === id);
+    return g && groups.isPreset(g) ? g : undefined;
   }
 
   /** The group's steps differ from the preset's settings. */
@@ -1620,10 +2063,258 @@ export class App {
     this.changed();
   }
 
-  /** Keep the steps but drop the label. Undoable. */
+  /** Keep the steps but drop the label (either kind of group). Undoable. */
   ungroup(id: string): void {
+    // The group's mask goes with it.
+    if (this.masking === id) this.stopMasking();
     this.recipe.groups = (this.recipe.groups ?? []).filter((g) => g.id !== id);
     this.changed();
+  }
+
+  // -------------------------------------------------------------------------
+  // Groups of the user's own (0.10.0): see JamGroup and groups.ts.
+
+  jamGroup(id: string): JamGroup | undefined {
+    const g = this.recipe.groups?.find((g) => g.id === id);
+    return g && !groups.isPreset(g) ? g : undefined;
+  }
+
+  /** Whether `uids` can become a group: two or more, none grouped already. */
+  canGroup(uids: string[]): boolean {
+    return groups.gather(this.recipe.steps, uids, '') !== null;
+  }
+
+  /**
+   * Group the steps `uids`, gathered where the first of them is. Returns
+   * the new group's id, or null if they cannot be grouped.
+   */
+  groupSteps(uids: string[]): string | null {
+    const id = newUid();
+    const steps = groups.gather(this.recipe.steps, uids, id);
+    if (!steps) return null;
+    const moved = steps.some((s, i) => s.uid !== this.recipe.steps[i].uid);
+    const name = groups.groupName(this.recipe.groups);
+    this.recipe.groups = [...(this.recipe.groups ?? []), { id, name }];
+    this.recipe.steps = steps;
+    this.changed();
+    if (moved) this.flash(`${name}: its jams moved together`);
+    return id;
+  }
+
+  /** The group whose steps are exactly `uids`, if they are one of the user's. */
+  groupOfAll(uids: string[]): JamGroup | undefined {
+    const first = this.recipe.steps.find((s) => s.uid === uids[0]);
+    const g = first?.group ? this.jamGroup(first.group) : undefined;
+    if (!g) return undefined;
+    const mine = this.recipe.steps.filter((s) => s.group === g.id).map((s) => s.uid);
+    return mine.length === uids.length && mine.every((u) => uids.includes(u)) ? g : undefined;
+  }
+
+  /** Name a group; blank keeps the one it has. */
+  renameGroup(id: string, name: string): void {
+    const g = this.jamGroup(id);
+    const n = name.trim().slice(0, MAX_JAM_NAME);
+    if (!g || !n || n === g.name) return;
+    g.name = n;
+    this.changed();
+  }
+
+  /** Switch a group off (its jams leave the render) or back on. */
+  toggleGroupOff(id: string): void {
+    const g = this.jamGroup(id);
+    if (!g) return;
+    if (g.off) delete g.off;
+    else g.off = true;
+    this.changed();
+  }
+
+  /** A group's opacity, 0..1 (1 unless set). */
+  groupOpacity(g: JamGroup): number {
+    const v = g.opacity;
+    return typeof v === 'number' && v >= 0 && v <= 1 ? v : 1;
+  }
+
+  /** Set a group's opacity; 1 removes it. */
+  setGroupOpacity(id: string, value: number, commit = true): void {
+    const g = this.jamGroup(id);
+    if (!g) return;
+    const v = Math.round(Math.min(1, Math.max(0, value)) * 100) / 100;
+    if (v >= 1) delete g.opacity;
+    else g.opacity = v;
+    this.changed(commit);
+  }
+
+  // -------------------------------------------------------------------------
+  // Smushing (0.10.0, SPEC 8.6): the jams at the top pressed into one
+  // picture on the server, so only the jams below re-render. Always
+  // "through here": a jam's picture holds every jam above it.
+
+  /** The server is rendering a smush. */
+  smushing = $state(false);
+  private rebuilding = false;
+
+  /**
+   * A group's number as sent (from 1), as wireGroups numbers them: in
+   * order of their first jam that runs, kept smushed jams first. None for
+   * a group that does not run.
+   */
+  private wireGroupNumber(id: string): number | undefined {
+    const seen: string[] = [];
+    for (const s of [...(this.recipe.smush?.jams ?? []), ...this.recipe.steps]) {
+      if (!s.group || !this.runs(s) || !this.jamGroup(s.group) || seen.includes(s.group)) continue;
+      seen.push(s.group);
+    }
+    const i = seen.indexOf(id);
+    return i < 0 ? undefined : i + 1;
+  }
+
+  /** A jam that runs: on, and not in a group switched off. */
+  private runs(s: StepState): boolean {
+    return s.enabled && !(s.group && this.jamGroup(s.group)?.off);
+  }
+
+  /**
+   * How many jams a smush through these takes: every one down to the
+   * lowest of them, and the rest of its group (a group is never cut).
+   */
+  smushThrough(uids: string[]): number {
+    const steps = this.recipe.steps;
+    let end = 0;
+    steps.forEach((s, i) => {
+      if (uids.includes(s.uid)) end = i + 1;
+    });
+    const g = end ? steps[end - 1].group : undefined;
+    while (g && end < steps.length && steps[end].group === g) end++;
+    return end;
+  }
+
+  /**
+   * A smush can keep its jams unless it sits on a one-way one (a project
+   * saved without them): the jams before it are gone.
+   */
+  get smushCanKeep(): boolean {
+    return !this.recipe.smush || this.recipe.smush.jams.length > 0;
+  }
+
+  /** The pictures and sounds a jam names. */
+  private assetIds(s: StepDto): string[] {
+    return (this.effect(s.effect)?.params ?? [])
+      .filter((p) => (p.kind === 'picture' || p.kind === 'sound') && s.params[p.name])
+      .map((p) => s.params[p.name]);
+  }
+
+  /**
+   * The pictures and sounds only the smushed jams use (no jam below
+   * them does): what a project saved without them leaves out. Their ids,
+   * names and size in bytes.
+   */
+  keptAssets(): { ids: string[]; names: string[]; bytes: number } {
+    const ids = onlyKept(this.recipe.smush?.jams ?? [], this.recipe.steps, (s) => this.assetIds(s));
+    const names: string[] = [];
+    let bytes = 0;
+    for (const id of ids) {
+      const name = this.recipe.pictures?.[id] ?? this.recipe.sounds?.[id];
+      if (!name) continue;
+      names.push(name);
+      bytes += this.pictureInfo[id]?.size ?? this.soundInfo[id]?.size ?? 0;
+    }
+    return { ids, names, bytes };
+  }
+
+  /**
+   * Smush the first `through` jams, at once (no sheet; undo takes it
+   * back): the server renders them at full size and holds the picture,
+   * and they leave the list. They are always kept while the page is open,
+   * so Unsmush always works; the smush's `keep` says only whether a
+   * saved project carries them (see saved()).
+   */
+  async smush(through: number): Promise<void> {
+    if (!this.doc || this.smushing || through < 1) return;
+    const steps = this.recipe.steps;
+    const top = steps.slice(0, through);
+    const running = top.filter((s) => this.runs(s)).length;
+    if (!running) return;
+    this.smushing = true;
+    try {
+      const made = await api.smush(this.doc.id, this.dto(), running);
+      const old = this.recipe.smush;
+      if (this.masking && top.some((s) => s.uid === this.masking || s.group === this.masking)) this.stopMasking();
+      this.recipe.steps = steps.slice(through);
+      this.recipe.smush = {
+        picture: made.picture,
+        count: (old?.count ?? 0) + running,
+        bytes: made.bytes,
+        jams: this.smushCanKeep ? [...(old?.jams ?? []), ...($state.snapshot(top) as StepState[])] : [],
+        ...(old?.keep === false ? { keep: false } : {}),
+      };
+      this.picked = [];
+      this.changed();
+      this.flash(`Smushed ${this.recipe.smush.count} ${this.recipe.smush.count === 1 ? 'jam' : 'jams'} into one picture`);
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.smushing = false;
+    }
+  }
+
+  /** Whether a saved project carries the smushed jams (on unless set off). Undoable. */
+  setSmushKeep(on: boolean): void {
+    const s = this.recipe.smush;
+    if (!s || (s.keep !== false) === on) return;
+    if (on) delete s.keep;
+    else s.keep = false;
+    this.changed();
+  }
+
+  /** Bring a smush's kept jams back on top. Undoable. */
+  unsmush(): void {
+    const s = this.recipe.smush;
+    if (!s?.jams.length) return;
+    // Back folded as they went in (their uids keep their fold); and folded
+    // whatever they were, when every card in the list is folded now.
+    if (this.allCollapsed) for (const j of s.jams) this.collapsed[j.uid] = true;
+    this.recipe.steps = [...s.jams, ...this.recipe.steps];
+    delete this.recipe.smush;
+    this.changed();
+    this.flash(`Unsmushed: ${s.jams.length === 1 ? 'the jam is' : `${s.jams.length} jams are`} back`);
+  }
+
+  /**
+   * A new photo keeps the jams but not a smush, which is a picture of the
+   * last one: kept jams come back, a one-way smush is let go.
+   */
+  private dropSmush(): void {
+    const s = this.recipe.smush;
+    if (!s) return;
+    if (s.jams.length) this.recipe.steps = [...s.jams, ...this.recipe.steps];
+    delete this.recipe.smush;
+    this.changed();
+  }
+
+  /**
+   * Make the smushed picture again from its kept jams, when the server no
+   * longer holds it (restarted since, or a reload). Rendering is
+   * deterministic, so it is the same picture, under the same fingerprint.
+   */
+  private async rebuildSmush(): Promise<void> {
+    const s = this.recipe.smush;
+    if (!s?.jams.length || !this.doc || this.rebuilding) return;
+    this.rebuilding = true;
+    try {
+      const r = $state.snapshot(this.recipe) as RecipeState;
+      const whole: RecipeState = { ...r, steps: [...(r.smush?.jams ?? []), ...r.steps], smush: undefined };
+      const made = await api.smush(this.doc.id, this.dto(false, whole), s.jams.filter((j) => this.runs(j)).length);
+      if (this.recipe.smush) {
+        this.recipe.smush.picture = made.picture;
+        this.recipe.smush.bytes = made.bytes;
+      }
+      this.error = null;
+      this.changed(false);
+    } catch (e) {
+      this.error = e instanceof Error ? e.message : String(e);
+    } finally {
+      this.rebuilding = false;
+    }
   }
 
   /**
@@ -1641,7 +2332,12 @@ export class App {
     const n = steps.length === 1 ? '1 jam' : `${steps.length} jams`;
     if (!confirm(`Replace the setlist "${g.preset}" with these ${n}?`)) return;
     try {
-      const recipe: RecipeDto = { encoding: g.encoding, channels: g.channels, steps: $state.snapshot(steps) as StepDto[] };
+      const recipe: RecipeDto = {
+        encoding: g.encoding,
+        channels: g.channels,
+        ...(g.layout ? { layout: g.layout } : {}),
+        steps: $state.snapshot(steps) as StepDto[],
+      };
       await api.savePreset(g.preset, recipe, true);
       g.base = recipe.steps;
       this.changed();
@@ -2128,7 +2824,11 @@ export class App {
       if (!res || this.doc?.id !== docId) return; // superseded or switched photo
       // A newer picture is already showing (one remembered, below).
       if (rev < this.imageRevision) return;
-      if (quality === 'exact' || whole) this.results.put(this.resultKey(docId, recipe), res.blob);
+      // A render without some picture is not the setlist's picture: not
+      // kept, so it never stands in once the picture is back.
+      this.notePictures(res.missing);
+      this.noteSounds(res.missingSounds);
+      if ((quality === 'exact' || whole) && !res.missing.length && !res.missingSounds.length) this.results.put(this.resultKey(docId, recipe), res.blob);
       const url = URL.createObjectURL(res.blob);
       await preload(url);
       this.setImage(url);
@@ -2297,7 +2997,7 @@ export class App {
     const doc = this.doc;
     if (!doc || !(await this.current())) return;
     await this.exporting(opts, async (job, live) => {
-      const link = await api.exportLink(doc.id, this.saved(), opts, job);
+      const link = await api.exportLink(doc.id, this.saved(opts.project), opts, job);
       if (!live()) return;
       // A phone that can share it gets the share sheet; a phone that
       // cannot (plain HTTP, D-92) gets the viewer, as a download would open
@@ -2322,7 +3022,7 @@ export class App {
     const doc = this.doc;
     if (!doc || !(await this.current())) return;
     await this.exporting(opts, async (job, live) => {
-      const r = await api.saveAs(doc.id, this.saved(), opts, withRecipe, job);
+      const r = await api.saveAs(doc.id, this.saved(opts.project), opts, withRecipe, job);
       if (r && live()) {
         const names = r.saved.map((p) => p.split('/').pop());
         this.exported(`Saved ${names.join(', ')}`);
@@ -2395,14 +3095,14 @@ export class App {
     if (!doc || !(await this.current())) return;
     let checked: [ExportOptions, string[]] | null;
     try {
-      checked = await this.askingIfTaken(opts, (o) => api.saveOnServer(doc.id, this.saved(), o, withRecipe, undefined, true));
+      checked = await this.askingIfTaken(opts, (o) => api.saveOnServer(doc.id, this.saved(o.project), o, withRecipe, undefined, true));
     } catch (e) {
       this.fail(e);
       return;
     }
     if (!checked) return;
     await this.exporting(checked[0], async (job, live) => {
-      const done = await this.askingIfTaken(checked[0], (o) => api.saveOnServer(doc.id, this.saved(), o, withRecipe, job));
+      const done = await this.askingIfTaken(checked[0], (o) => api.saveOnServer(doc.id, this.saved(o.project), o, withRecipe, job));
       if (done && live()) this.exported(`Saved ${done[1].join(', ')}`);
     });
   }
@@ -2417,7 +3117,7 @@ export class App {
     const doc = this.doc;
     if (!doc || !(await this.current())) return;
     await this.exporting({ format: last.format, project: last.project }, async (job, live) => {
-      const saved = await api.saveOver(doc.id, this.saved(), location, job);
+      const saved = await api.saveOver(doc.id, this.saved(last.project), location, job);
       if (live()) this.exported(`Saved ${saved.join(', ')}`);
     });
   }
@@ -2428,14 +3128,14 @@ export class App {
     if (!doc || !(await this.current())) return;
     let checked: [ExportOptions, string[]] | null;
     try {
-      checked = await this.askingIfTaken(opts, (o) => api.saveTo(doc.id, this.saved(), o, folder, name, withRecipe, undefined, true));
+      checked = await this.askingIfTaken(opts, (o) => api.saveTo(doc.id, this.saved(o.project), o, folder, name, withRecipe, undefined, true));
     } catch (e) {
       this.fail(e);
       return;
     }
     if (!checked) return;
     await this.exporting(checked[0], async (job, live) => {
-      const done = await this.askingIfTaken(checked[0], (o) => api.saveTo(doc.id, this.saved(), o, folder, name, withRecipe, job));
+      const done = await this.askingIfTaken(checked[0], (o) => api.saveTo(doc.id, this.saved(o.project), o, folder, name, withRecipe, job));
       if (done && live()) this.exported(`Saved ${done[1].join(', ')}`);
     });
   }
@@ -2496,12 +3196,17 @@ export class App {
   }
 
   /**
-   * The recipe as saved beside an export or downloaded: with the photo's
-   * name, so opening that photo again offers to continue from it (D-51).
-   * Not for presets, which belong to no photo.
+   * The setlist as written out: with the photo's name, so opening that
+   * photo again offers to continue from it (D-51); not for presets, which
+   * belong to no photo. A project of a smush set not to keep its jams
+   * leaves them out, with the pictures and sounds only they used (see
+   * smush.ts): the open page keeps them all.
    */
-  private saved(): RecipeDto {
-    return { ...this.dto(true), ...(this.doc ? { source: this.doc.name } : {}) };
+  private saved(project = false): RecipeDto {
+    const source = this.doc ? { source: this.doc.name } : {};
+    if (!project || savesJams(this.recipe)) return { ...this.dto(true), ...source };
+    const lean = withoutKeptJams($state.snapshot(this.recipe) as RecipeState, this.keptAssets().ids);
+    return { ...this.dto(true, lean), ...source };
   }
 
   // -------------------------------------------------------------------------
@@ -2542,6 +3247,9 @@ export class App {
       this.dropCrops();
     }
     this.error = e instanceof Error ? e.message : String(e);
+    // The server no longer holds the smushed picture (it was restarted):
+    // with the jams kept, it is made again, to the same bytes.
+    if (/smushed picture .* is missing/.test(this.error) && this.recipe.smush?.jams.length) void this.rebuildSmush();
   }
 
   /** Download a file, or offer it to the share sheet on a phone. */

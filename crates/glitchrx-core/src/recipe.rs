@@ -13,6 +13,7 @@
 //! version = 8
 //! encoding = "u8"     # how steps read bytes as samples; a step may override
 //! channels = 1
+//! layout = "bmp"      # the order the bytes are read in (0.10.0); a step may override
 //! work_size = 2048    # optional: steps run on a copy this long (see below)
 //! scale_back = true   # optional: and the result is enlarged to full size
 //!
@@ -134,12 +135,15 @@ use serde::{Deserialize, Serialize};
 use crate::codec::Image;
 use crate::effects::{self, Effect, EffectInfo, Window};
 use crate::error::{Error, Result};
+use crate::group::{Group, Span};
+use crate::layout::Layout;
 use crate::mask::{self, Mask};
 use crate::params::{Params, Units, parse_list};
 use crate::placement::{Placement, hit_rng};
 use crate::raster::{Depth, Picture, Raster, Sample, Samples, to_8};
 use crate::rng::derive;
 use crate::samples::Encoding;
+use crate::smush::Smush;
 use rayon::prelude::*;
 
 /// Magic string identifying a recipe (setlist) file.
@@ -150,12 +154,13 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 12;
+pub const VERSION: u32 = 13;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
 const ENCODING_KEY: &str = "encoding";
 const CHANNELS_KEY: &str = "channels";
+const LAYOUT_KEY: &str = "layout";
 const OPACITY_KEY: &str = "opacity";
 
 /// A render that can be abandoned: called between hits and between blocks
@@ -198,6 +203,23 @@ fn check_name(n: &str) -> Result<()> {
     Ok(())
 }
 
+/// A picture's file name in `[pictures]`: a plain name, found beside the
+/// setlist, never a path that could reach elsewhere.
+fn check_picture_name(n: &str) -> Result<()> {
+    let bad = n.trim().is_empty()
+        || n.len() > 255
+        || n.contains(['/', '\\'])
+        || n == "."
+        || n == ".."
+        || n.chars().any(char::is_control);
+    if bad {
+        return Err(Error::Recipe(format!(
+            "[pictures]: `{n}` is not a plain file name"
+        )));
+    }
+    Ok(())
+}
+
 fn parse_opacity(s: &str) -> Result<f64> {
     match s.trim().parse::<f64>() {
         Ok(v) if (0.0..=1.0).contains(&v) => Ok(v),
@@ -228,6 +250,10 @@ pub struct Step {
     /// A `pull` step's strokes and pins, in the order made (`[[step.pull]]`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pull: Vec<crate::pull::Mark>,
+    /// The group the jam is in (0.10.0, version 13): its `[[group]]`,
+    /// counted from 1. See [`crate::group`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<usize>,
 }
 
 impl Step {
@@ -242,6 +268,7 @@ impl Step {
             params: parse_list(effect, params)?,
             mask: None,
             pull: Vec::new(),
+            group: None,
         };
         // Validate now, not halfway through a batch.
         step.prepare(Encoding::default(), 1)?;
@@ -271,6 +298,14 @@ impl Step {
         self.params
             .get(CHANNELS_KEY)
             .map(|c| parse_channels(c).map_err(|err| self.param_error(err)))
+            .transpose()
+    }
+
+    /// This step's pixel layout override, if any (see [`crate::layout`]).
+    pub fn layout(&self) -> Result<Option<Layout>> {
+        self.params
+            .get(LAYOUT_KEY)
+            .map(|l| Layout::parse(l).map_err(|err| self.param_error(err)))
             .transpose()
     }
 
@@ -328,12 +363,15 @@ impl Step {
         let encoding = self.encoding()?.unwrap_or(encoding);
         let channels = self.channels()?.unwrap_or(channels);
         let opacity = self.opacity()?;
+        // The recipe's layout is set by `Recipe::prepare_all`.
+        let layout = self.layout()?.unwrap_or_default();
         if let Some(m) = &self.mask {
             m.validate().map_err(|err| self.param_error(err))?;
         }
         let mut given = self.params.clone();
         given.remove(ENCODING_KEY);
         given.remove(CHANNELS_KEY);
+        given.remove(LAYOUT_KEY);
         given.remove(OPACITY_KEY);
         if info.strokes {
             // Placement is not among its parameters, so `hits=` and the
@@ -367,10 +405,13 @@ impl Step {
             seed: self.seed,
             encoding,
             channels,
+            layout,
             opacity,
             // A mask switched off is kept in the recipe but not used.
             mask: self.mask.clone().filter(|m| !m.off),
             pull,
+            pictures: crate::picture::Pictures::default(),
+            sounds: crate::sound::Sounds::default(),
         })
     }
 }
@@ -383,11 +424,19 @@ pub struct Prepared {
     pub seed: u64,
     pub encoding: Encoding,
     pub channels: usize,
+    /// The order the jam reads the bytes in (0.10.0); used only by jams
+    /// that read samples.
+    pub layout: Layout,
     /// Blend of the result over the step's input (1 = all of it).
     pub opacity: f64,
     pub mask: Option<Mask>,
     /// A pull step's strokes, ready to run on the whole raster.
     pub pull: Option<crate::pull::Pull>,
+    /// The pictures this step may use (the setlist's, see
+    /// [`Recipe::loaded`]); empty for a step prepared on its own.
+    pub pictures: crate::picture::Pictures,
+    /// The sounds this step may use (see [`Recipe::loaded_sounds`]).
+    pub sounds: crate::sound::Sounds,
 }
 
 impl Prepared {
@@ -529,12 +578,106 @@ impl Prepared {
             units.width,
             units.height
         );
+        // A second picture (0.10.0), fitted to this canvas: each window
+        // sees the same stretch of it as of the canvas. A jam whose picture
+        // is not loaded runs without it, which leaves its windows as they
+        // are (see `Recipe::missing_pictures`).
+        let picture = self
+            .effect
+            .picture()
+            .and_then(|(id, how)| self.pictures.fitted(id, units.width, units.height, how));
         let windows = self.placement.windows(units, self.frame(), self.seed);
+        let layout = self.sample_layout();
+        if layout.is_normal() {
+            let picture = self.sound_stream(units.len(), units.full_len()).or(picture);
+            return self.run_windows(
+                bytes,
+                picture.as_deref().map(|p| &p[..]),
+                windows,
+                units,
+                cancel,
+            );
+        }
+        // Another pixel layout (0.10.0): the jam runs on the raster laid
+        // out as that file would hold it, its windows the same share of
+        // the stream as of the raster, and the bytes go back after.
+        let (w, h) = (units.width, units.height);
+        let palette = layout
+            .palette()
+            .then(|| crate::layout::Palette::ordered(bytes, !layout.unsorted()));
+        let mut stream = layout.forward(bytes, w, h, palette.as_ref());
+        let full = layout.stream_len(units.full_width, units.full_height);
+        let other = match self.sound_stream(stream.len(), full) {
+            Some(s) => Some(s),
+            None => {
+                picture.map(|p| std::sync::Arc::new(layout.forward(&p, w, h, palette.as_ref())))
+            }
+        };
+        let frame = self.frame();
+        let windows = windows
+            .into_iter()
+            .filter_map(|r| {
+                crate::layout::map_window(r.start, r.end, units.len(), stream.len(), frame)
+                    .map(|(a, b)| a..b)
+            })
+            .collect();
+        let laid = layout.units(units);
+        self.run_windows(
+            &mut stream,
+            other.as_deref().map(|p| &p[..]),
+            windows,
+            &laid,
+            cancel,
+        )?;
+        layout.back(&stream, bytes, w, h, palette.as_ref());
+        Ok(())
+    }
+
+    /// The layout this jam reads in: none for pixel effects, which work on
+    /// whole pixels in their places.
+    fn sample_layout(&self) -> Layout {
+        if self.info.group.on_pixels() || self.effect.on_pixels() {
+            Layout::Normal
+        } else {
+            self.layout
+        }
+    }
+
+    /// A sound (0.10.0) in the picture's place, laid along a stream of
+    /// `len` bytes (`full` at full size) in this jam's encoding (see
+    /// `sound::lay`); none when the jam has none, or it is not loaded.
+    fn sound_stream(&self, len: usize, full: usize) -> Option<std::sync::Arc<Vec<u8>>> {
+        let (id, reach, start) = self.effect.sound()?;
+        let s = self.sounds.get(id)?;
+        // Seconds to a sample: basic operations only.
+        let at = (start.max(0.0) * s.rate as f64) as usize;
+        Some(std::sync::Arc::new(crate::sound::lay_stream(
+            s,
+            len,
+            full,
+            self.encoding,
+            self.channels,
+            reach,
+            at,
+        )))
+    }
+
+    /// Run the effect on each window of `bytes`, with the same stretch of
+    /// the second input, if any.
+    fn run_windows(
+        &self,
+        bytes: &mut [u8],
+        picture: Option<&[u8]>,
+        windows: Vec<std::ops::Range<usize>>,
+        units: &Units,
+        cancel: Cancel<'_>,
+    ) -> Result<()> {
         for (h, w) in windows.into_iter().enumerate() {
             if cancel() {
                 return Err(Error::Cancelled);
             }
             let start = w.start;
+            let other = picture.map(|p| &p[w.clone()]);
             let mut win = Window {
                 bytes: &mut bytes[w],
                 start,
@@ -543,7 +686,11 @@ impl Prepared {
                 units,
                 cancel,
             };
-            self.effect.run(&mut win, &mut hit_rng(self.seed, h))?;
+            let rng = &mut hit_rng(self.seed, h);
+            match other {
+                Some(p) => self.effect.run_with(&mut win, p, rng)?,
+                None => self.effect.run(&mut win, rng)?,
+            }
         }
         Ok(())
     }
@@ -564,6 +711,10 @@ pub struct Recipe {
     /// 1 (mono) or 2 (stereo), unless a step overrides it.
     #[serde(default = "default_channels")]
     pub channels: usize,
+    /// The order steps read the bytes in (0.10.0, version 13), unless a
+    /// step overrides it. See [`crate::layout`].
+    #[serde(default, skip_serializing_if = "Layout::is_normal")]
+    pub layout: Layout,
     /// Bits per channel while the steps run (D-97); 8 unless it says 16.
     #[serde(default, skip_serializing_if = "Depth::is_eight")]
     pub depth: Depth,
@@ -594,6 +745,34 @@ pub struct Recipe {
     #[cfg(feature = "raw")]
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub develop: Option<crate::raw::Develop>,
+    /// The setlist's pictures (0.10.0, version 13): fingerprint to file
+    /// name, `[pictures]`. Jams name a picture by its fingerprint; the name
+    /// is where the command line looks for it, beside the setlist, and
+    /// what the app shows. A picture may be here with no jam using it yet.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pictures: BTreeMap<String, String>,
+    /// The pictures themselves, decoded, for rendering: filled by whoever
+    /// loads the setlist (the command line from files, the server from
+    /// uploads and projects). Not part of the file.
+    #[serde(skip)]
+    pub loaded: crate::picture::Pictures,
+    /// The setlist's sounds (0.10.0, version 13): fingerprint to file
+    /// name, `[sounds]`, as `[pictures]` is for pictures. A sound is kept
+    /// as a WAV of its decoded samples (see [`crate::sound`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sounds: BTreeMap<String, String>,
+    /// The sounds themselves, decoded, for rendering. Not part of the file.
+    #[serde(skip)]
+    pub loaded_sounds: crate::sound::Sounds,
+    /// The jams at the top pressed into one picture (0.10.0, version 13),
+    /// `[smush]`: the jams in `steps` run on that picture instead of the
+    /// canvas. See [`crate::smush`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smush: Option<Smush>,
+    /// Groups of jams (0.10.0, version 13), `[[group]]`; a jam names its
+    /// own with `group = N`. See [`crate::group`].
+    #[serde(rename = "group", default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
     /// Written `[[jam]]`; `[[step]]` (before 0.4.0) still reads.
     #[serde(rename = "jam", alias = "step", default)]
     pub steps: Vec<Step>,
@@ -676,6 +855,7 @@ impl Default for Recipe {
             version: VERSION,
             encoding: Encoding::default(),
             channels: 1,
+            layout: Layout::Normal,
             depth: Depth::Eight,
             work_size: None,
             scale_back: false,
@@ -684,6 +864,12 @@ impl Default for Recipe {
             crop_result: false,
             #[cfg(feature = "raw")]
             develop: None,
+            pictures: BTreeMap::new(),
+            loaded: crate::picture::Pictures::default(),
+            sounds: BTreeMap::new(),
+            loaded_sounds: crate::sound::Sounds::default(),
+            smush: None,
+            groups: Vec::new(),
             steps: Vec::new(),
         }
     }
@@ -718,7 +904,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=12) => {}
+            Some(2..=13) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -765,9 +951,20 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16` and version 12's `[develop]` raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures, sounds, pixel layouts, groups and smush raise it.
     pub fn needed_version(&self) -> u32 {
-        if self.has_develop() {
+        if !self.pictures.is_empty()
+            || !self.layout.is_normal()
+            || self.steps.iter().any(|s| s.params.contains_key(LAYOUT_KEY))
+            || !self.picture_ids().is_empty()
+            || !self.sounds.is_empty()
+            || !self.sound_ids().is_empty()
+            || !self.groups.is_empty()
+            || self.steps.iter().any(|s| s.group.is_some())
+            || self.smush.is_some()
+        {
+            13
+        } else if self.has_develop() {
             12
         } else if !self.depth.is_eight() {
             11
@@ -829,7 +1026,138 @@ impl Recipe {
             d.check()
                 .map_err(|e| Error::Recipe(format!("[develop]: {e}")))?;
         }
+        for (id, name) in &self.sounds {
+            if !crate::picture::is_id(id) {
+                return Err(Error::Recipe(format!(
+                    "[sounds]: `{id}` is not a sound's fingerprint"
+                )));
+            }
+            check_picture_name(name)?;
+        }
+        for (id, name) in &self.pictures {
+            if !crate::picture::is_id(id) {
+                return Err(Error::Recipe(format!(
+                    "[pictures]: `{id}` is not a picture's fingerprint"
+                )));
+            }
+            check_picture_name(name)?;
+        }
+        self.check_groups()?;
+        if let Some(smush) = &self.smush {
+            smush.check()?;
+            // The kept jams never run while smushed, but must be sound to
+            // unsmush.
+            self.unsmushed().prepare_all()?;
+        }
         self.prepare_all().map(|_| ())
+    }
+
+    /// The setlist with a smush's kept jams back on top (see
+    /// [`crate::smush`]): what Unsmush gives, and what a setlist file
+    /// saves, since it cannot hold the picture. A one-way smush loses its
+    /// picture and leaves only the jams below it.
+    pub fn unsmushed(&self) -> Recipe {
+        let mut r = self.clone();
+        if let Some(s) = r.smush.take() {
+            let mut steps = s.jams;
+            steps.append(&mut r.steps);
+            r.steps = steps;
+        }
+        r
+    }
+
+    /// Each jam's group must exist, and a group's jams must be next to each
+    /// other. A group with no jams is allowed (it does nothing).
+    fn check_groups(&self) -> Result<()> {
+        for g in &self.groups {
+            g.check()?;
+            if let Some(n) = &g.name {
+                check_name(n)?;
+            }
+        }
+        let mut done = Vec::new();
+        let mut prev = None;
+        // A smush's kept jams come first, as they will after an unsmush.
+        let kept = self.smush.iter().flat_map(|s| &s.jams);
+        for (i, s) in kept.chain(&self.steps).enumerate() {
+            if let Some(g) = s.group {
+                if g == 0 || g > self.groups.len() {
+                    return Err(Error::Recipe(format!(
+                        "jam {}: there is no group {g} (the setlist has {})",
+                        i + 1,
+                        self.groups.len()
+                    )));
+                }
+                if prev != Some(g) && done.contains(&g) {
+                    return Err(Error::Recipe(format!(
+                        "jam {}: group {g}'s jams must be next to each other",
+                        i + 1
+                    )));
+                }
+            }
+            if let Some(p) = prev
+                && prev != s.group
+            {
+                done.push(p);
+            }
+            prev = s.group;
+        }
+        Ok(())
+    }
+
+    /// The groups that blend, as runs of jams (see [`crate::group`]), their
+    /// masks moved onto the canvas cut from a photo of `photo` pixels as
+    /// jams' masks are.
+    pub fn spans_for(&self, photo: (usize, usize)) -> Vec<Span> {
+        self.spans_with(self.mask_frame(photo))
+    }
+
+    /// The blending groups, their masks moved by `frame` if any.
+    fn spans_with(&self, frame: Option<crate::mask::Frame>) -> Vec<Span> {
+        let mut out = Vec::new();
+        let mut i = 0;
+        while i < self.steps.len() {
+            let Some(g) = self.steps[i].group else {
+                i += 1;
+                continue;
+            };
+            let end = i + self.steps[i..]
+                .iter()
+                .take_while(|s| s.group == Some(g))
+                .count();
+            if let Some(group) = self.groups.get(g - 1)
+                && group.blends()
+            {
+                out.push(Span {
+                    start: i,
+                    end,
+                    opacity: group.opacity,
+                    mask: group.mask.as_ref().map(|m| match &frame {
+                        Some(f) => m.reframed(f),
+                        None => m.clone(),
+                    }),
+                });
+            }
+            i = end;
+        }
+        out
+    }
+
+    /// The setlist up to (not including) jam `index`: what the picture is
+    /// as it arrives at that jam. A group cut in two loses its mark on the
+    /// jams left, so it does not blend: inside a group, the picture is the
+    /// jams' own until the group's last jam.
+    pub fn upto(&self, index: usize) -> Recipe {
+        let mut steps = self.steps[..index.min(self.steps.len())].to_vec();
+        if let Some(g) = self.steps.get(index).and_then(|s| s.group) {
+            for s in steps.iter_mut().rev().take_while(|s| s.group == Some(g)) {
+                s.group = None;
+            }
+        }
+        Recipe {
+            steps,
+            ..self.clone()
+        }
     }
 
     /// Everything that decides the canvas, for telling when it changes. A
@@ -894,6 +1222,15 @@ impl Recipe {
         }
     }
 
+    /// The picture the jams start from: the canvas, or a smush's picture
+    /// (which must still fit the canvas; see [`crate::smush`]).
+    pub fn start<S: Sample>(&self, original: &Raster<S>) -> Result<Raster<S>> {
+        match &self.smush {
+            Some(s) => s.start(self.canvas_size(original.width, original.height)),
+            None => Ok(self.canvas(original)),
+        }
+    }
+
     /// What the bent canvas becomes in the file: itself, or with
     /// `scale_back`, enlarged to the crop's size (the size before the
     /// work size); then, when the crop frames the result, that crop of it.
@@ -954,8 +1291,103 @@ impl Recipe {
         }
         self.steps
             .iter()
-            .map(|s| s.prepare(self.encoding, self.channels))
+            .map(|s| {
+                let mut p = s.prepare(self.encoding, self.channels)?;
+                if s.layout()?.is_none() {
+                    p.layout = self.layout;
+                }
+                p.pictures = self.loaded.clone();
+                p.sounds = self.loaded_sounds.clone();
+                Ok(p)
+            })
             .collect()
+    }
+
+    /// The fingerprints of the pictures the jams use, in jam order without
+    /// repeats.
+    pub fn picture_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = Vec::new();
+        for s in &self.steps {
+            let Ok(info) = effects::lookup(&s.effect) else {
+                continue;
+            };
+            for p in info.params {
+                if matches!(p.kind, crate::params::Kind::Picture)
+                    && let Some(id) = s.params.get(p.name)
+                    && !id.is_empty()
+                    && !ids.contains(id)
+                {
+                    ids.push(id.clone());
+                }
+            }
+        }
+        ids
+    }
+
+    /// The pictures the jams use that are not loaded: a render passes
+    /// those jams' pictures through unchanged, so the command line and
+    /// exports refuse to render while any is missing.
+    /// The fingerprints of the sounds the jams use, in jam order without
+    /// repeats.
+    pub fn sound_ids(&self) -> Vec<String> {
+        let mut ids: Vec<String> = Vec::new();
+        for s in &self.steps {
+            let Ok(info) = effects::lookup(&s.effect) else {
+                continue;
+            };
+            for p in info.params {
+                if matches!(p.kind, crate::params::Kind::Sound)
+                    && let Some(id) = s.params.get(p.name)
+                    && !id.is_empty()
+                    && !ids.contains(id)
+                {
+                    ids.push(id.clone());
+                }
+            }
+        }
+        ids
+    }
+
+    /// The sounds the jams use that are not loaded.
+    pub fn missing_sounds(&self) -> Vec<String> {
+        self.sound_ids()
+            .into_iter()
+            .filter(|id| !self.loaded_sounds.contains(id))
+            .collect()
+    }
+
+    pub fn missing_pictures(&self) -> Vec<String> {
+        self.picture_ids()
+            .into_iter()
+            .filter(|id| !self.loaded.contains(id))
+            .collect()
+    }
+
+    /// A message naming the missing pictures, for refusing a render.
+    pub fn missing_message(&self) -> Option<String> {
+        let sounds = self.missing_sounds();
+        if !sounds.is_empty() {
+            let named: Vec<String> = sounds
+                .iter()
+                .map(|id| match self.sounds.get(id) {
+                    Some(name) => format!("{name} ({id})"),
+                    None => id.clone(),
+                })
+                .collect();
+            return Some(format!("sound missing: {}", named.join(", ")));
+        }
+        let missing = self.missing_pictures();
+        if missing.is_empty() {
+            return None;
+        }
+        let named: Vec<String> = missing
+            .iter()
+            .map(|id| match self.pictures.get(id) {
+                Some(name) => format!("{name} ({id})"),
+                None => id.clone(),
+            })
+            .collect();
+        Some(format!("picture missing: {}", named.join(", ")))
     }
 
     /// How masks drawn on a `w` x `h` photo land on this recipe's canvas
@@ -985,12 +1417,18 @@ impl Recipe {
 
     /// The whole run on a photo: canvas, steps, finish.
     fn run_on<S: Sample>(&self, original: &Raster<S>) -> Result<Raster<S>> {
-        let mut canvas = self.canvas(original);
+        let mut canvas = self.start(original)?;
         let units = Units::full(canvas.width, canvas.height);
-        for s in self.prepare_for((original.width, original.height))? {
-            s.apply(&mut canvas.bytes, &units, NEVER)?;
-        }
-        Ok(self.finish(canvas, (original.width, original.height)))
+        let photo = (original.width, original.height);
+        let spans = self.spans_for(photo);
+        run_all(
+            &self.prepare_for(photo)?,
+            &spans,
+            &mut canvas.bytes,
+            &units,
+            NEVER,
+        )?;
+        Ok(self.finish(canvas, photo))
     }
 
     /// Bend a raster at full resolution. The raster is the canvas itself
@@ -1008,11 +1446,28 @@ impl Recipe {
         units: &Units,
         cancel: Cancel<'_>,
     ) -> Result<()> {
-        for s in self.prepare_all()? {
-            s.apply(bytes, units, cancel)?;
-        }
-        Ok(())
+        // The raster is the canvas: masks need no moving.
+        let spans = self.spans_with(None);
+        run_all(&self.prepare_all()?, &spans, bytes, units, cancel)
     }
+}
+
+/// Run every prepared jam on `bytes`, with the blends of the groups among
+/// them (see [`crate::group::Runner`]).
+pub fn run_all<S: Sample>(
+    prepared: &[Prepared],
+    spans: &[Span],
+    bytes: &mut [S],
+    units: &Units,
+    cancel: Cancel<'_>,
+) -> Result<()> {
+    let mut run = crate::group::Runner::new(spans);
+    for (i, s) in prepared.iter().enumerate() {
+        run.before(i, bytes);
+        s.apply(bytes, units, cancel)?;
+        run.after(i, bytes, units, cancel)?;
+    }
+    Ok(())
 }
 
 /// TOML (de)serialization of parameter values.
@@ -1093,6 +1548,307 @@ mod tests {
         assert!(text.contains("decay = 0.7"), "{text}");
         assert!(text.contains("delay = \"0.33rows\""), "{text}");
         assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+    }
+
+    /// Pixel layout (0.10.0): saved and read back, version 13; a region
+    /// is a share of the stream (in BMP, the bottom of the picture first);
+    /// pixel effects ignore it.
+    #[test]
+    fn a_smush_renders_as_its_jams_did() {
+        use crate::smush::Smush;
+        use std::sync::Arc;
+        let photo = Raster::new(
+            30,
+            20,
+            (0..30 * 20 * 3).map(|i| (i * 7 % 251) as u8).collect(),
+        );
+        let plain = Recipe {
+            steps: vec![
+                Step::new("invert", "mode=negative", 1).unwrap(),
+                Step::new("echo", "", 2).unwrap(),
+                Step::new("echo", "delay=0.1rows", 3).unwrap(),
+            ],
+            work_size: Some(64),
+            crop: Some(Crop {
+                x: 0.1,
+                y: 0.0,
+                w: 0.8,
+                h: 1.0,
+            }),
+            ..Recipe::default()
+        };
+        for depth in [Depth::Eight, Depth::Sixteen] {
+            let plain = Recipe {
+                depth,
+                ..plain.clone()
+            };
+            // The whole run at this depth.
+            let run = |r: &Recipe| -> Result<Picture> {
+                Ok(match depth {
+                    Depth::Eight => Picture::Eight(r.render(&photo)?),
+                    Depth::Sixteen => Picture::Sixteen(r.render(&photo.to_16())?),
+                })
+            };
+            let whole = run(&plain).unwrap();
+            // The first two jams, kept, pressed into their picture.
+            let top = plain.upto(2);
+            let canvas = run(&top).unwrap();
+            let mut r = plain.clone();
+            r.smush = Some(Smush::new(Arc::new(canvas), 2, plain.steps[..2].to_vec()));
+            r.steps = plain.steps[2..].to_vec();
+            assert_eq!(run(&r).unwrap(), whole);
+            assert_eq!(r.unsmushed(), plain);
+            assert_eq!(r.needed_version(), 13);
+
+            // In a file: the kept jams under `[[smush.jam]]`, the picture
+            // by its fingerprint only.
+            let text = r.to_toml();
+            assert!(
+                text.contains("[smush]") && text.contains("[[smush.jam]]"),
+                "{text}"
+            );
+            let back = Recipe::from_toml(&text).unwrap();
+            assert_eq!(back, r);
+            assert!(back.smush.as_ref().unwrap().loaded.0.is_none());
+            let err = run(&back).unwrap_err();
+            assert!(err.to_string().contains("missing"), "{err}");
+
+            // One-way: the same picture, no jams to bring back.
+            let mut one_way = r.clone();
+            one_way.smush.as_mut().unwrap().jams.clear();
+            assert!(one_way.validate().is_ok());
+            assert_eq!(run(&one_way).unwrap(), whole);
+            assert_eq!(one_way.unsmushed().steps, plain.steps[2..].to_vec());
+
+            // A canvas that changed since is refused.
+            let mut moved = r.clone();
+            moved.crop = None;
+            assert!(run(&moved).is_err());
+        }
+    }
+
+    /// A smush through a group with a brightness mask and opacity (the
+    /// mask reads the picture going into the group) renders as the jams
+    /// did, at both depths, kept or one-way (no jams to bring back).
+    #[test]
+    fn a_smush_through_a_masked_group_renders_as_its_jams_did() {
+        use crate::mask::{MaskOp, Mode, Shape};
+        use crate::smush::Smush;
+        use std::sync::Arc;
+        let photo = Raster::new(
+            30,
+            20,
+            (0..30 * 20 * 3).map(|i| (i * 7 % 251) as u8).collect(),
+        );
+        let mut plain = Recipe {
+            steps: vec![
+                Step::new("invert", "mode=negative", 1).unwrap(),
+                Step::new("echo", "", 2).unwrap(),
+                Step::new("echo", "delay=0.1rows", 3).unwrap(),
+                Step::new("invert", "mode=negative", 4).unwrap(),
+            ],
+            ..Recipe::default()
+        };
+        plain.groups.push(Group {
+            opacity: 0.6,
+            mask: Some(Mask {
+                invert: false,
+                off: false,
+                ops: vec![MaskOp::new(
+                    Shape::Brightness {
+                        low: 0.3,
+                        high: 1.0,
+                        soft: 0.1,
+                    },
+                    Mode::Add,
+                )],
+            }),
+            ..Group::default()
+        });
+        plain.steps[1].group = Some(1);
+        plain.steps[2].group = Some(1);
+        for depth in [Depth::Eight, Depth::Sixteen] {
+            let plain = Recipe {
+                depth,
+                ..plain.clone()
+            };
+            let run = |r: &Recipe| -> Result<Picture> {
+                Ok(match depth {
+                    Depth::Eight => Picture::Eight(r.render(&photo)?),
+                    Depth::Sixteen => Picture::Sixteen(r.render(&photo.to_16())?),
+                })
+            };
+            let whole = run(&plain).unwrap();
+            // The group blends: it is not the same without its mask.
+            let mut bare = plain.clone();
+            bare.groups[0].mask = None;
+            assert_ne!(run(&bare).unwrap(), whole, "the mask matters");
+            // Smushed through the group's last jam: it is whole, and blends.
+            let canvas = Arc::new(run(&plain.upto(3)).unwrap());
+            for keep in [true, false] {
+                let jams = if keep {
+                    plain.steps[..3].to_vec()
+                } else {
+                    Vec::new()
+                };
+                let mut r = plain.clone();
+                r.smush = Some(Smush::new(canvas.clone(), 3, jams));
+                r.steps = plain.steps[3..].to_vec();
+                assert_eq!(run(&r).unwrap(), whole, "{depth:?}, keep {keep}");
+                // Read back from TOML (as a project would), the same.
+                let mut back = Recipe::from_toml(&r.to_toml()).unwrap();
+                back.smush.as_mut().unwrap().loaded = r.smush.as_ref().unwrap().loaded.clone();
+                assert_eq!(back, r);
+                if keep {
+                    assert_eq!(r.unsmushed(), plain);
+                } else {
+                    // One-way: nothing comes back but the jams below.
+                    assert_eq!(r.unsmushed().steps, plain.steps[3..].to_vec());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn groups_blend_their_jams_as_one() {
+        let photo = Raster::new(
+            30,
+            20,
+            (0..30 * 20 * 3).map(|i| (i * 7 % 251) as u8).collect(),
+        );
+        let jams = || {
+            vec![
+                Step::new("invert", "mode=negative", 1).unwrap(),
+                Step::new("echo", "", 2).unwrap(),
+                Step::new("echo", "delay=0.1rows", 3).unwrap(),
+                Step::new("invert", "mode=negative", 4).unwrap(),
+            ]
+        };
+        let plain = Recipe {
+            steps: jams(),
+            ..Recipe::default()
+        };
+        // Jams 2 and 3 in a group.
+        let mut r = plain.clone();
+        r.groups.push(Group {
+            name: Some("Wash".into()),
+            ..Group::default()
+        });
+        r.steps[1].group = Some(1);
+        r.steps[2].group = Some(1);
+        let text = r.to_toml();
+        assert!(
+            text.contains("[[group]]") && text.contains("group = 1"),
+            "{text}"
+        );
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+        assert_eq!(r.needed_version(), 13);
+
+        // Whole, a group changes nothing.
+        assert!(r.spans_for((30, 20)).is_empty());
+        assert_eq!(r.render(&photo).unwrap(), plain.render(&photo).unwrap());
+
+        // At opacity 0 its jams vanish: as if only jams 1 and 4 ran.
+        r.groups[0].opacity = 0.0;
+        let outer = Recipe {
+            steps: vec![jams()[0].clone(), jams()[3].clone()],
+            ..Recipe::default()
+        };
+        assert_eq!(r.render(&photo).unwrap(), outer.render(&photo).unwrap());
+
+        // Halfway: between the two, and the same through `apply` (a
+        // raster that is the canvas already).
+        r.groups[0].opacity = 0.5;
+        let half = r.render(&photo).unwrap();
+        assert_ne!(half, plain.render(&photo).unwrap());
+        assert_ne!(half, outer.render(&photo).unwrap());
+        let mut applied = photo.clone();
+        r.apply(&mut applied).unwrap();
+        assert_eq!(applied, half);
+
+        // Up to jam 3 (inside the group): the jams' own picture, no blend.
+        let upto = r.upto(2);
+        assert_eq!(upto.steps.len(), 2);
+        assert!(upto.steps.iter().all(|s| s.group.is_none()));
+        let upto_plain = Recipe {
+            steps: jams()[..2].to_vec(),
+            ..Recipe::default()
+        };
+        assert_eq!(
+            upto.render(&photo).unwrap(),
+            upto_plain.render(&photo).unwrap()
+        );
+        // Up to jam 4 (after it): the group is whole and blends.
+        assert_eq!(r.upto(3).spans_for((30, 20)).len(), 1);
+
+        // A group's jams sit together, and name a group there is.
+        let mut apart = r.clone();
+        apart.steps[2].group = None;
+        apart.steps[3].group = Some(1);
+        assert!(
+            apart
+                .validate()
+                .unwrap_err()
+                .to_string()
+                .contains("next to each other")
+        );
+        let mut none = r.clone();
+        none.steps[1].group = Some(2);
+        assert!(
+            none.validate()
+                .unwrap_err()
+                .to_string()
+                .contains("no group 2")
+        );
+        r.groups[0].opacity = 1.5;
+        assert!(r.validate().is_err());
+    }
+
+    #[test]
+    fn layouts_are_kept_and_run_in_file_order() {
+        let photo = Raster::new(
+            30,
+            20,
+            (0..30 * 20 * 3).map(|i| (i * 7 % 251) as u8).collect(),
+        );
+        let mut r = Recipe {
+            layout: Layout::parse("bmp").unwrap(),
+            ..Recipe::default()
+        };
+        r.steps.push(Step::new("echo", "region=0%:50%", 1).unwrap());
+        // Only BMP has options.
+        assert!(Step::new("echo", "layout=planar+8bit", 2).is_err());
+        r.steps.push(Step::new("echo", "layout=planar", 2).unwrap());
+        let text = r.to_toml();
+        assert!(text.contains("layout = \"bmp\""), "{text}");
+        assert!(text.contains("layout = \"planar\""), "{text}");
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+        assert_eq!(r.needed_version(), 13);
+        let p = r.prepare_all().unwrap();
+        assert_eq!((p[0].layout, p[1].layout), (r.layout, Layout::Planar));
+
+        // The first half of a BMP stream is the bottom of the picture.
+        let mut only = r.clone();
+        only.steps.truncate(1);
+        let out = only.render(&photo).unwrap();
+        let half = photo.bytes.len() / 2;
+        assert_eq!(
+            out.bytes[..half],
+            photo.bytes[..half],
+            "the top is untouched"
+        );
+        assert_ne!(out.bytes[half..], photo.bytes[half..]);
+        only.layout = Layout::Normal;
+        let normal = only.render(&photo).unwrap();
+        assert_eq!(normal.bytes[half..], photo.bytes[half..]);
+
+        // A pixel effect works on pixels in their places, whatever the layout.
+        let mut px = Recipe::default();
+        px.steps
+            .push(Step::new("invert", "mode=negative", 3).unwrap());
+        let plain = px.render(&photo).unwrap();
+        px.layout = Layout::parse("bmp+8bit").unwrap();
+        assert_eq!(px.render(&photo).unwrap(), plain);
     }
 
     #[test]
@@ -1495,7 +2251,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 13")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 14")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.
@@ -1760,5 +2516,45 @@ mod tests {
         assert_eq!(r.steps[0].params["red"], "12");
         assert_eq!(r.steps[0].params["blue"], "5");
         assert!(!r.steps[0].params.contains_key("green"));
+    }
+
+    #[test]
+    fn pictures_travel_by_fingerprint() {
+        // A picture and a photo, 64 x 32.
+        let photo = Raster::new(64, 32, (0..64 * 32 * 3).map(|i| (i * 13) as u8).collect());
+        let picture = Raster::new(
+            40,
+            40,
+            (0..40 * 40 * 3).map(|i| (i * 7 + i / 50) as u8).collect(),
+        );
+        let mut r = Recipe::default();
+        let id = r.loaded.add(picture);
+        r.pictures.insert(id.clone(), "texture.png".into());
+        r.steps
+            .push(Step::new("vocoder", &format!("picture={id},frame=256"), 3).unwrap());
+        assert_eq!(r.missing_pictures(), Vec::<String>::new());
+        let with = r.render(&photo).unwrap();
+        assert_ne!(with.bytes, photo.bytes);
+        assert_eq!(with.bytes, r.render(&photo).unwrap().bytes);
+
+        // The table and the jam's fingerprint survive the file, which is
+        // marked version 13; the pictures themselves do not.
+        let text = r.to_toml();
+        assert!(
+            text.contains("version = 13") && text.contains("[pictures]"),
+            "{text}"
+        );
+        let back = Recipe::from_toml(&text).unwrap();
+        assert_eq!(back.pictures, r.pictures);
+        assert_eq!(back.picture_ids(), vec![id.clone()]);
+        // Not loaded: named as missing, and the jam passes the photo through.
+        assert_eq!(back.missing_pictures(), vec![id.clone()]);
+        assert!(back.missing_message().unwrap().contains("texture.png"));
+        assert_eq!(back.render(&photo).unwrap().bytes, photo.bytes);
+
+        // A name that is a path is refused.
+        let mut bad = r.clone();
+        bad.pictures.insert(id, "../texture.png".into());
+        assert!(Recipe::from_toml(&bad.to_toml()).is_err());
     }
 }

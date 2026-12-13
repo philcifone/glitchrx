@@ -36,12 +36,12 @@ export interface Group {
 
 const GROUPS: { id: Shelf; label: string; about: string }[] = [
   { id: 'audio', label: 'Delay', about: 'Repeats and echoes: echo, delay, reverb, a plucked string, a drag' },
-  { id: 'distortion', label: 'Distortion', about: 'Gain and grit: amplify, distort, bitcrush' },
+  { id: 'distortion', label: 'Distortion', about: 'Gain and grit: amplify, distort, bitcrush, compressor, limiter' },
   { id: 'modulation', label: 'Modulation', about: 'Swept by a wave: phaser, wah, tremolo, ring modulation, flanger, chorus' },
   { id: 'tempo', label: 'Tempo', about: 'Detail moved in time: faster, slower, higher, lower, stretched' },
   { id: 'eq', label: 'EQ', about: 'Boost or cut detail by its size: bass and treble, or a curve you draw' },
   { id: 'filter', label: 'Filters', about: 'Keep or remove detail by its size: low, high, band and notch' },
-  { id: 'spectral', label: 'Spectral', about: 'Taken apart into frequencies and rebuilt: gated, shifted, frozen, crossed' },
+  { id: 'spectral', label: 'Spectral', about: 'Taken apart into frequencies and rebuilt: gated, shifted, frozen, crossed, vocoded' },
   { id: 'data', label: 'Data', about: 'The bytes as data: reversed, moved around, or made anew' },
   { id: 'pixel', label: 'Pixel', about: 'Whole pixels and whole rows, in two dimensions' },
   { id: 'adjust', label: 'Photo', about: 'Photo tools: levels, curves, hue and saturation, color balance, invert' },
@@ -65,6 +65,8 @@ const SHELF: Record<string, Shelf> = {
   amplify: 'distortion',
   distort: 'distortion',
   bitcrush: 'distortion',
+  compressor: 'distortion',
+  limiter: 'distortion',
   basstreble: 'eq',
   eq: 'eq',
   speed: 'tempo',
@@ -76,6 +78,7 @@ const SHELF: Record<string, Shelf> = {
   freqshift: 'spectral',
   freeze: 'spectral',
   crossrow: 'spectral',
+  vocoder: 'spectral',
   // Delays with feedback, beside echo and delay.
   pluck: 'audio',
   drag: 'audio',
@@ -87,14 +90,14 @@ export const shelfOf = (e: EffectInfo): Shelf => SHELF[e.id] ?? e.group ?? 'audi
 /** Picker order inside each group; effects not listed go last. */
 const ORDER = [
   'echo', 'delay', 'reverb', 'pluck', 'drag',
-  'amplify', 'distort', 'bitcrush',
+  'amplify', 'compressor', 'limiter', 'distort', 'bitcrush',
   'phaser', 'wahwah', 'tremolo', 'ringmod', 'flanger', 'chorus',
   'backwards', 'shift', 'shuffle', 'noise', 'tone',
   'basstreble', 'eq',
   'lowpass', 'highpass', 'bandpass', 'notch',
   // Paulstretch in the middle: its long name crowded the row's open end.
   'speed', 'tempo', 'paulstretch', 'pitch', 'slide',
-  'denoise', 'freqshift', 'freeze', 'crossrow',
+  'denoise', 'freqshift', 'freeze', 'crossrow', 'vocoder',
   'pixelsort', 'pull', 'stutter',
   'levels', 'curves', 'hsl', 'balance', 'invert',
 ];

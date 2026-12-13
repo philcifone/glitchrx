@@ -26,8 +26,8 @@
 use crate::codec::Format;
 use crate::error::{Error, Result};
 
-/// A copy of `bytes` (a JPEG, PNG or TIFF file, or a raw: RAF, CR2 or
-/// DNG) without its location.
+/// A copy of `bytes` (a JPEG, PNG, TIFF or BMP file, or a raw: RAF, CR2
+/// or DNG) without its location.
 pub fn remove_location(bytes: &[u8]) -> Result<Vec<u8>> {
     let mut out = bytes.to_vec();
     match Format::sniff(bytes) {
@@ -37,6 +37,8 @@ pub fn remove_location(bytes: &[u8]) -> Result<Vec<u8>> {
         // directory, as a TIFF's (0.7.0, D-98).
         Some(Format::Tiff | Format::Cr2 | Format::Dng) => tiff_file(&mut out)?,
         Some(Format::Raf) => raf(&mut out)?,
+        // A BMP holds no metadata at all: nothing to remove.
+        Some(Format::Bmp) => {}
         _ => return Err(Error::UnknownFormat),
     }
     Ok(out)

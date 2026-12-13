@@ -89,7 +89,7 @@
   const copyPoints = (op: PathOp) => $state.snapshot(op.points) as number[][];
 
   const uid = $derived(app.masking);
-  const ops = $derived(app.maskTarget?.step.mask?.op ?? []);
+  const ops = $derived(app.maskTarget?.mask?.op ?? []);
   const active = $derived(app.activeOp === null ? null : (ops[app.activeOp] ?? null));
   const brushy = $derived(active?.shape === 'brush');
   /** Components with handles, with their geometry read here (sig) so a change redraws. */

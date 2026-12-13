@@ -120,6 +120,7 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
             .is_some_and(|t| t.source == Source::Generated),
         token: token.map(|t| t.secret),
         presets: cli.presets.or_else(glitchrx_serve::presets::default_dir),
+        pictures: glitchrx_serve::pictures::default_dir(),
         settings: cli.config.or_else(glitchrx_serve::settings::default_file),
         desktop: desktop.map(|(d, _)| d),
     };

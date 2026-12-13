@@ -236,3 +236,19 @@ fn files_in_and_out_at_16_bits() {
     assert_eq!(photo.depth(), Depth::Eight);
     assert_eq!(r.render_image(&photo).unwrap().depth(), Depth::Sixteen);
 }
+
+/// A 16-bit TIFF over 256 MB decoded opens (the tiff crate refused one by
+/// default: about 44 megapixels, below many cameras and film scans). This
+/// one is 7600 x 6000, 45.6 megapixels, 274 MB of samples, as a Nikon Z7
+/// or Sony A7R makes.
+#[test]
+fn a_large_16_bit_tiff_opens() {
+    let (w, h) = (7600, 6000);
+    let samples: Vec<u16> = (0..w * h * 3).map(|i| (i % 65_521) as u16).collect();
+    let tiff = codec::encode(&Raster16::new16(w, h, samples), Format::Tiff, None).unwrap();
+    assert!(tiff.len() > 256 << 20, "over the old limit");
+    let img = codec::decode(&tiff).unwrap();
+    assert_eq!((img.raster.width, img.raster.height), (w, h));
+    let wide = img.wide.expect("kept at 16 bits");
+    assert_eq!(wide.bytes[w * h * 3 - 1], ((w * h * 3 - 1) % 65_521) as u16);
+}

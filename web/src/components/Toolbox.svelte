@@ -21,8 +21,11 @@
     uid,
     set,
     held,
+    tag,
     children,
   }: {
+    /** A word after the heading, as "group" on a group's Toolbox. */
+    tag?: string;
     uid: string;
     /** Something inside differs from a new jam's. */
     set: boolean;
@@ -38,6 +41,7 @@
   <button class="head" class:set onclick={() => app.toggleToolbox(uid)} aria-expanded={open} disabled={held}>
     <ToolboxIcon size={16} strokeWidth={1.75} />
     <span class="section-label">Toolbox</span>
+    {#if tag}<span class="section-label tag">· {tag}</span>{/if}
     <span class="grow"></span>
     <span class="chev" class:open><ChevronDown size={16} strokeWidth={1.75} /></span>
   </button>
@@ -95,6 +99,10 @@
 
   .head .section-label {
     color: inherit;
+  }
+
+  .head .tag {
+    opacity: 0.75;
   }
 
   .grow {

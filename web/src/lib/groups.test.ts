@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { blockAt, isModified, moveGroup, moveStep, presetForm, stable, stackForm, tidy } from './groups';
+import {
+  blockAt,
+  blocksOf,
+  cleanGroups,
+  gather,
+  groupName,
+  isModified,
+  moveGroup,
+  moveStep,
+  presetForm,
+  stable,
+  stackForm,
+  tidy,
+} from './groups';
 import type { PresetGroup, StepState } from './types';
 
 // Echo reads samples; pixelsort does not.
@@ -81,5 +94,39 @@ describe('preset groups', () => {
     // A new recipe-wide encoding changes what the steps do.
     expect(isModified(g, [s], { ...recipe, encoding: 'alaw' }, samples)).toBe(true);
     expect(stable({ b: 1, a: [{ d: 2, c: undefined }] })).toBe('{"a":[{"d":2}],"b":1}');
+  });
+});
+
+describe("groups of the user's own (0.10.0)", () => {
+  it('gathers the picked jams where the first of them is', () => {
+    const stack = [step('a'), step('b'), step('c'), step('d'), step('e')];
+    const out = gather(stack, ['b', 'd'], 'G');
+    expect(uids(out)).toBe('abdce');
+    expect(out?.filter((s) => s.group === 'G').map((s) => s.uid)).toEqual(['b', 'd']);
+    // In the stack's order, whatever order they were picked in.
+    expect(uids(gather(stack, ['e', 'a'], 'G'))).toBe('aebcd');
+  });
+
+  it('needs two loose jams: one level of groups', () => {
+    const stack = [step('a'), step('b', 'P'), step('c')];
+    expect(gather(stack, ['a'], 'G')).toBeNull();
+    expect(gather(stack, ['a', 'b'], 'G')).toBeNull();
+    expect(uids(gather(stack, ['a', 'c'], 'G'))).toBe('acb');
+  });
+
+  it('names a new group with the next free number', () => {
+    expect(groupName([])).toBe('Group 1');
+    expect(groupName([{ id: 'x', name: 'Group 1' }, { id: 'y', name: 'Group 3' }])).toBe('Group 2');
+  });
+
+  it('reads both kinds back, and lays a group of either kind out as a block', () => {
+    const preset: PresetGroup = { id: 'P', preset: 'p', encoding: 'u8', channels: 1, base: [] };
+    const kept = cleanGroups([preset, { id: 'G', name: 'Wash' }, { id: 'H' }, null]);
+    expect(kept.map((g) => g.id)).toEqual(['P', 'G']);
+    const stack = [step('a', 'G'), step('b', 'G'), step('c', 'P')];
+    const blocks = blocksOf(stack, kept);
+    expect(blocks.map((b) => (b.kind === 'group' ? b.group.id + b.steps.length : 'step'))).toEqual(['G2', 'P1']);
+    // Tidy drops a group with no jams, of either kind.
+    expect(tidy([step('a', 'G')], kept).groups.map((g) => g.id)).toEqual(['G']);
   });
 });

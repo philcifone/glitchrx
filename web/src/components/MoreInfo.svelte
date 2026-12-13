@@ -7,14 +7,22 @@
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import type { Snippet } from 'svelte';
 
-  let { children }: { children: Snippet } = $props();
+  // `aside`: a control on the same line, at the right (a jam's Shake).
+  let { children, aside }: { children: Snippet; aside?: Snippet } = $props();
   let open = $state(false);
 </script>
 
-<button class="more" onclick={() => (open = !open)} aria-expanded={open}>
-  More info
-  {#if open}<ChevronUp size={14} strokeWidth={1.75} />{:else}<ChevronDown size={14} strokeWidth={1.75} />{/if}
-</button>
+{#snippet toggle()}
+  <button class="more" onclick={() => (open = !open)} aria-expanded={open}>
+    More info
+    {#if open}<ChevronUp size={14} strokeWidth={1.75} />{:else}<ChevronDown size={14} strokeWidth={1.75} />{/if}
+  </button>
+{/snippet}
+{#if aside}
+  <div class="row">{@render toggle()}{@render aside()}</div>
+{:else}
+  {@render toggle()}
+{/if}
 {#if open}
   <p class="note">{@render children()}</p>
 {/if}
@@ -29,6 +37,13 @@
     color: var(--accent);
     font-size: 0.8rem;
     font-weight: 500;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
   }
 
   .more:hover:not(:disabled) {

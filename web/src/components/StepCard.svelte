@@ -1,5 +1,5 @@
 <script lang="ts">
-  // One step of the recipe: header (icon, name, on/off, shake, re-roll)
+  // One step of the recipe: header (icon, name, on/off)
   // and, when open, its parameters, sample settings, placement (always
   // shown: it is where most of the variety comes from), seed and
   // arrangement buttons.
@@ -9,13 +9,17 @@
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Copy from '@lucide/svelte/icons/copy';
   import Trash2 from '@lucide/svelte/icons/trash-2';
-  import { app, CHANNELS_KEY, ENCODING_KEY } from '../lib/app.svelte';
+  import { app, CHANNELS_KEY, ENCODING_KEY, LAYOUT_KEY } from '../lib/app.svelte';
+  import { layoutLabel } from '../lib/layout';
+  import LayoutPicker from './LayoutPicker.svelte';
   import { iconFor } from '../lib/icons';
   import { hold, tip } from '../lib/hold';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
   import type { Channels, StepState } from '../lib/types';
   import ParamField from './ParamField.svelte';
+  import SecondInput from './SecondInput.svelte';
+  import { BY_INPUT } from '../lib/sounds';
   import LevelsField from './LevelsField.svelte';
   import BlendSection from './BlendSection.svelte';
   import Toolbox from './Toolbox.svelte';
@@ -34,9 +38,14 @@
   const levels = $derived(step.effect === 'levels' ? own.filter((p) => LEVEL_POINTS.includes(p.name)) : []);
   // Settings that apply in the step's current mode only (invert's channel
   // and threshold, D-84) hide in the others.
+  /** A second input of either kind (the vocoder's picture or sound, 0.10.0):
+   *  the one in use, whose picker and settings show. */
+  const input = $derived(
+    own.some((p) => p.kind === 'picture') && own.some((p) => p.kind === 'sound') ? app.inputOf(step) : null,
+  );
   const fields = $derived(
-    (levels.length ? own.filter((p) => !LEVEL_POINTS.includes(p.name)) : own).filter((p) =>
-      paramShown(info!, p.name, step.params),
+    (levels.length ? own.filter((p) => !LEVEL_POINTS.includes(p.name)) : own).filter(
+      (p) => paramShown(info!, p.name, step.params) && (!input || !BY_INPUT[p.name] || BY_INPUT[p.name] === input),
     ),
   );
   /** The notes for the values picked (invert: its mode's), for More info. */
@@ -59,6 +68,7 @@
   // Empty string = follow the recipe.
   const stepEncoding = $derived(step.params[ENCODING_KEY] ?? '');
   const stepChannels = $derived(step.params[CHANNELS_KEY] ?? '');
+  const stepLayout = $derived(step.params[LAYOUT_KEY] ?? '');
   const opacity = $derived(app.opacity(step));
   /** Something in the Toolbox differs from a new jam's (which has no
    *  params of its own): an encoding or channels of its own, placement off
@@ -69,6 +79,7 @@
       !!step.mask ||
       !!stepEncoding ||
       !!stepChannels ||
+      !!stepLayout ||
       (!drawn && placement.some((p) => step.params[p.name] !== undefined && step.params[p.name] !== p.default)),
   );
   // Open when first added. Collapsing is per card and not part of history;
@@ -85,6 +96,13 @@
 <!-- Text with `backticked` names set as code (the effects' write-ups). -->
 {#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
 
+<!-- Random settings for this jam (placement stays). -->
+{#snippet shake()}
+  <button class="plain shake" onclick={() => app.shake(step.uid)} title="Random settings for this jam (placement stays)" aria-label="Shake settings">
+    <Shuffle size={16} strokeWidth={1.75} /> Shake
+  </button>
+{/snippet}
+
 <article class:off={!step.enabled}>
   <!-- Held (not on the switch): Edit mode for the whole list. -->
   <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
@@ -99,6 +117,7 @@
         <span class="label serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
       {/if}
       {#if stepEncoding && samples}<span class="enc">{stepEncoding}</span>{/if}
+      {#if stepLayout && samples}<span class="enc">{layoutLabel(stepLayout)}</span>{/if}
     </button>
     <!-- The badge is the mask's switch (D-75). -->
     {#if step.mask}
@@ -116,23 +135,18 @@
     <div class="body">
       {#if info}
         <section class="group">
-          <!-- Inside the card, not on its header, where it was easy to bump.
-               No "Settings" heading (Phil, 2026-12-05, in photoRx: "it's
-               obvious what these are"); Shake sits alone at the right. -->
-          {#if own.length && shakes(info) && !drawn}<div class="shake-row">
-            <button class="plain" onclick={() => app.shake(step.uid)} title="Random settings for this jam (placement stays)" aria-label="Shake settings">
-              <Shuffle size={16} strokeWidth={1.75} /> Shake
-            </button>
-          </div>{/if}
+          {#if input}<SecondInput uid={step.uid} />{/if}
           {#each fields as spec (spec.name)}
-            <ParamField uid={step.uid} {spec} value={step.params[spec.name]} />
+            <ParamField uid={step.uid} {spec} value={step.params[spec.name]} bare={!!input && (spec.kind === 'picture' || spec.kind === 'sound')} />
           {/each}
           {#if levels.length}
             <LevelsField uid={step.uid} specs={levels} params={step.params} />
           {/if}
           <!-- What the effect does and how its settings play (2026-11-27):
                the same write-up as docs/effects.md, folded away. -->
-          <MoreInfo>
+          <!-- Shake shares More info's line, at the right, under the
+               settings it changes (Phil, 2026-12-11). -->
+          <MoreInfo aside={own.length && shakes(info) && !drawn ? shake : undefined}>
             {@render coded(`${info.summary} ${info.details}`)}
             <!-- The picked mode's own note, on its own line (Phil, 2026-11-27). -->
             {#each picked as n (n.param)}<span class="picked">{@render coded(`\`${n.value}\`: ${n.text}`)}</span>{/each}
@@ -173,6 +187,11 @@
               {/each}
             </select>
           </label>
+          <!-- Tabs, as in the Encoding card, with Setlist first. -->
+          <div class="layout">
+            <span id="layout-{step.uid}">Pixel layout</span>
+            <LayoutPicker value={stepLayout || null} inherit={app.recipe.layout ?? 'normal'} label="layout-{step.uid}" onchange={(l) => app.setStepLayout(step.uid, l)} />
+          </div>
         </div>
         {:else if usesSamples(info)}
         <!-- Invert in a color mode (D-84): say why the pickers went away. -->
@@ -258,14 +277,7 @@
     font-size: 0.9em;
   }
 
-  .shake-row {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    margin: -4px 0 2px;
-  }
-
-  .shake-row .plain {
+  .shake {
     gap: 6px;
     font-size: 0.9rem;
     min-height: 34px;
@@ -396,14 +408,24 @@
     gap: 12px;
   }
 
+  /* Encoding, channels and pixel layout: a row that wraps on a phone. */
   .sample {
     display: flex;
+    flex-wrap: wrap;
     gap: 10px;
   }
 
   .sample label {
-    flex: 1;
+    flex: 1 1 120px;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  /* The pixel layout takes a line of its own under the two pickers. */
+  .layout {
+    flex: 1 1 100%;
     display: flex;
     flex-direction: column;
     gap: 5px;

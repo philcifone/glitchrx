@@ -54,15 +54,52 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.10.0: groups of jams, and freezing
+## 0.10.0: new effects, groups of jams, and freezing
 
-- **Groups of jams:** a parent jam holding others, with its own on/off,
-  mask and opacity. A file format change; full design first.
-- **Freezing** ("smushing", Phil, 2026-11-28): a group rendered into one
-  picture and worked on top of, with its jams kept in the setlist so it
-  can be unfrozen. Stored in a `.glrx` it saves re-rendering after
-  reopening, at the cost of a full-size picture in the file. Designed
-  together with groups.
+In this order (Phil, 2026-12-09):
+
+- **Compressor and Limiter** (built on branch `0.10.0`, for Phil to
+  try): two effects in the Distortion group, one engine
+  (`effects/dynamics.rs`), with a lookahead. Settings as sliders for now;
+  a drawn transfer curve (level in against level out) is a possible
+  later card. More ideas under More Audacity effects below.
+- **Vocoder, with a second picture** (built on branch `0.10.0`, for Phil
+  to try): the Spectral group, and the project-wide Pictures card it
+  picks from (SPEC 8.3); Shapes and Texture shown as the two pictures,
+  with a swap. Later, other jams may use the same pictures (a
+  Picture jam, a mask from a picture). Still open: opening a second
+  photo should not throw away the one already open, and later, tabs to
+  move between open photos.
+- **File types, and BMP** (after the effects; talk it through first). A
+  beta tester asked how file types change the result: in Audacity
+  databending, BMPs come out duller and washed out but more versatile,
+  TIFFs oversaturated. glitchRx bends the decoded pixels, so today the
+  file type changes nothing (but 16 bits); what the tester describes
+  comes from how each format lays out its bytes. The BMP layout note
+  under Reference is one answer; opening and exporting `.bmp` is
+  another, smaller piece.
+- **Groups of jams and smushing** (options round 2026-12-11, in
+  photoRx's repo: `docs/options/2026-12-11-groups-and-smush.html`;
+  Phil picked layout A with the smush line).
+  - **Groups** (built, SPEC 8.5): Edit mode's Group gathers the
+    selected jams; one level; a name, one switch, opacity. Preset groups
+    stay as they are. The group's mask and the green panel (A2, from
+    the group Toolbox options page) are built too.
+  - **Smush** (built, SPEC 8.6, with the smush line): the jams above a point become one picture, and
+    only the jams below re-render. A smush always takes everything above
+    it, so it is "smush through here". Edit mode's bar gets Smush with a
+    menu (Smush through the lowest selected jam, Smush all, Unsmush),
+    and the card view a **smush line** with a handle, dragged down to
+    smush and back up to unsmush. Either smushes at once (undo takes it
+    back). The save dialog's **Keep the smushed jams**, on by default: on,
+    the `.glrx` keeps the smushed jams and what they use; off, only the
+    picture, and sounds and pictures only those jams used leave the
+    project. The smushed picture shows as a card at the top of the list.
+    A setlist file cannot hold the picture, so it saves the kept jams
+    unsmushed.
+  - photoRx takes both with its glitchrx-core pin. The word is smush in
+    both apps (and in the code), unless it feels wrong in photoRx's GUI;
+    the GUI's word can change on its own, the file's and the code's stay.
 
 ## 0.11.0: the .glrx format made official
 
@@ -156,6 +193,32 @@ dimmed dialogs. Left for later:
 
 ## Later, in no set order
 
+- **Full size with the work size's look** (Phil, 2026-12-12: the 1K
+  render looked better than the full one, "is there a way to resample a
+  smaller effect during export so that it's the full res but it retains
+  the same look?"). Settings in rows or % scale with the canvas; those
+  that work sample by sample (reverb's room and damping, filter cutoffs
+  and smoothing, grain) reach about 10 times further across the picture
+  at 1K than on a 10,000 px scan. Two parts:
+  - **A. Enlarged at export** (a point release): the work-size render,
+    enlarged to full size with a smooth filter, as an export size
+    ("Full, enlarged from 1K"). Exactly the look, as soft as the work
+    size enlarged. About a day.
+  - **B. Keep the look** (its own release, brief and options round
+    first): render at full size with every sample-based setting scaled
+    by the ratio to the work size, as audio sounds alike at 44.1 and
+    96 kHz. Full detail and nearly the look (grain comes out finer;
+    effects with sharp thresholds drift). Opt-in on the setlist, so old
+    setlists render as they did. Every effect's settings gone through.
+- **Drag to group, in Edit mode** (Phil, 2026-12-12; a point release
+  after 0.10.0). As in iOS Reminders: hold a row anywhere and it lifts
+  under the finger (Done then leaves Edit mode, not a hold). Between rows
+  it reorders, as the grip does now; held a moment (about 0.4 s) over the
+  middle of a jam, that jam lights green ("Group with Echo") and letting
+  go groups the two; over a group, "Add to Wash"; dragged past a group's
+  edge, the jam leaves it. Groups stay one level, preset groups as they
+  are; the bar's Group buttons stay. Reuses the smush line's hold, the
+  line kept under the finger, and the waiting edge scroll.
 - **The name tab's menu** (from 0.4.2, Phil, 2026-12-01: "I don't think we
   have the options really to utilize it well"). A tap on "glitchRx" opens
   a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
@@ -508,7 +571,7 @@ Filters palette group.
 
 **Second priority: recommended, less common in the community**
 
-1. **Vocoder, with a second picture.** One photo's texture carried by
+1. **Vocoder, with a second picture.** (Planned for 0.10.0.) One photo's texture carried by
    another's shapes. The first two-input effect: it needs a way to pick
    the second picture (a recipe path, a project asset) and a home for it
    in `.glrx` projects.
@@ -528,9 +591,23 @@ Filters palette group.
 
 **Low priority: rarely wanted results, listed for completeness**
 
-- **Compressor and Limiter.** Mostly move contrast, which levels and
+- **Compressor and Limiter.** (Built in 0.10.0, with a lookahead.) Mostly move contrast, which levels and
   curves do with more control; the compressor's attack and release give a
-  smeared contrast along the rows that levels cannot.
+  smeared contrast along the rows that levels cannot. The useful window is
+  narrow: loudness is distance from mid-grey, so only deep shadows and
+  bright highlights reach the threshold, and the timings are short beside a
+  whole row. Ideas for later, each a real compressor control:
+  - *Sidechain from a picture:* a picture from the Pictures card decides
+    where the photo is turned down (ducking, the classic pumping). Likely
+    the most visible; the most work.
+  - *Channel link:* in RGB each color is already compressed on its own
+    (unlinked); a link setting would add one gain for all three.
+  - *Peak or RMS detection:* RMS follows the average level, so it
+    squashes in smoother, broader bands.
+  - *Timings as a share of the row,* so the same setting looks alike at
+    any size.
+  - *A gain-reduction overlay* on the photo, like the mask overlay, showing
+    where it acts.
 - **Normalize and Loudness Normalization.** Stretch contrast to the full
   range; close to auto levels.
 - **Fade In, Fade Out, Adjustable Fade.** A brightness ramp, mostly

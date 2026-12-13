@@ -36,6 +36,12 @@ pub enum Kind {
     /// [`Kind::Curve`], read as `SIZE:GAIN` (128 is no change). Its own kind
     /// so front ends draw it with a flat middle line and fixed ends.
     EqCurve,
+    /// One of the setlist's pictures (0.10.0), by fingerprint
+    /// (`blake3:...`, see [`crate::picture`]); empty for none yet.
+    Picture,
+    /// A sound (0.10.0 prototype, command line only), by fingerprint
+    /// (see [`crate::sound`]); empty for none.
+    Sound,
 }
 
 /// The most points a curve may have.
@@ -255,6 +261,10 @@ enum Value {
     /// Positions in the list, in list order without repeats; empty for `all`.
     Set(Vec<usize>),
     Curve(Vec<(u8, u8)>),
+    /// A picture's fingerprint, or none.
+    Picture(Option<String>),
+    /// A sound's fingerprint, or none.
+    Sound(Option<String>),
 }
 
 /// Validated parameters for one effect instance, with defaults filled in.
@@ -352,6 +362,22 @@ impl Params {
         }
     }
 
+    /// A picture's fingerprint, or `None` when none is chosen yet.
+    pub fn picture(&self, name: &str) -> Option<&str> {
+        match self.get(name) {
+            Value::Picture(v) => v.as_deref(),
+            other => panic!("{name} is not a picture: {other:?}"),
+        }
+    }
+
+    /// A sound's fingerprint, or `None` when none is chosen.
+    pub fn sound(&self, name: &str) -> Option<&str> {
+        match self.get(name) {
+            Value::Sound(v) => v.as_deref(),
+            other => panic!("{name} is not a sound: {other:?}"),
+        }
+    }
+
     /// A curve's points, inputs rising.
     pub fn curve(&self, name: &str) -> &[(u8, u8)] {
         match self.get(name) {
@@ -415,6 +441,17 @@ fn parse_value(spec: &ParamSpec, text: &str) -> std::result::Result<Value, Strin
         }
         Kind::Set(options) => parse_set(t, options).map(Value::Set),
         Kind::Curve | Kind::EqCurve => parse_curve(t).map(Value::Curve),
+        Kind::Picture if t.is_empty() => Ok(Value::Picture(None)),
+        Kind::Picture if crate::picture::is_id(t) => Ok(Value::Picture(Some(t.to_string()))),
+        Kind::Picture => Err(format!(
+            "`{t}` is not a picture's fingerprint (blake3: and 32 hex digits); \
+             on the command line, give the picture's file"
+        )),
+        Kind::Sound if t.is_empty() => Ok(Value::Sound(None)),
+        Kind::Sound if crate::picture::is_id(t) => Ok(Value::Sound(Some(t.to_string()))),
+        Kind::Sound => Err(format!(
+            "`{t}` is not a sound's fingerprint; on the command line, give the sound's file"
+        )),
     }
 }
 

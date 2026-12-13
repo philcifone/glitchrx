@@ -6,6 +6,7 @@
 // is a shell (Phil, 2026-11-22), for its spiralling warp.
 
 import Mountain from '@lucide/svelte/icons/mountain';
+import MicVocal from '@lucide/svelte/icons/mic-vocal';
 import Copy from '@lucide/svelte/icons/copy';
 import IterationCw from '@lucide/svelte/icons/iteration-cw';
 import Megaphone from '@lucide/svelte/icons/megaphone';
@@ -55,6 +56,8 @@ import Wind from '@lucide/svelte/icons/wind';
 import Users from '@lucide/svelte/icons/users';
 import TvMinimal from '@lucide/svelte/icons/tv-minimal';
 import BellRing from '@lucide/svelte/icons/bell-ring';
+import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
+import ArrowUpToLine from '@lucide/svelte/icons/arrow-up-to-line';
 
 export type IconComponent = typeof Mountain;
 
@@ -74,6 +77,10 @@ const ICONS: Record<string, IconComponent> = {
   phaser: Tornado,
   wahwah: Footprints,
   distort: Shell,
+  // 0.10.0, provisional: squeezed together for the compressor, a ceiling
+  // for the limiter.
+  compressor: ChevronsDownUp,
+  limiter: ArrowUpToLine,
   speed: Rabbit,
   // Phase 3: the sort glyph, wide to narrow, as pixels settle by brightness.
   pixelsort: ArrowDownWideNarrow,
@@ -113,6 +120,7 @@ const ICONS: Record<string, IconComponent> = {
   // a guitar for the plucked string.
   freeze: Snowflake,
   crossrow: BetweenHorizontalStart,
+  vocoder: MicVocal, // provisional (0.10.0)
   pluck: Guitar,
   // 0.4.0, provisional until Phil picks: a buzzing phone for tremolo, a
   // radio's carrier for ring modulation, wind for the flanger's whoosh,

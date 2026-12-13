@@ -35,17 +35,23 @@
   import { app } from '../lib/app.svelte';
   import { SLIDER_STEPS } from '../lib/slider';
   import { SHAPE_LABEL, brushScale, featherScale, opDetail, opFeather, opOpacity, percent } from '../lib/mask';
-  import type { MaskMode, MaskOp, MaskShape, StepState } from '../lib/types';
+  import type { JamGroup, MaskMode, MaskOp, MaskShape, StepState } from '../lib/types';
   import DualRange from './DualRange.svelte';
 
-  let { step }: { step: StepState } = $props();
+  // A jam's blend, or a group's (0.10.0): the same section, the same
+  // mask tools; the group's blends the result of all its jams.
+  let { step, group }: { step?: StepState; group?: JamGroup } = $props();
 
-  const uid = $derived(step.uid);
-  const mask = $derived(step.mask);
+  const uid = $derived(step?.uid ?? group?.id ?? '');
+  const mask = $derived(step ? step.mask : group?.mask);
   const ops = $derived(mask?.op ?? []);
-  const editing = $derived(app.masking === step.uid);
-  const opacity = $derived(app.opacity(step));
-  const usable = $derived(step.enabled && !!app.doc);
+  const editing = $derived(app.masking === uid);
+  const opacity = $derived(step ? app.opacity(step) : group ? app.groupOpacity(group) : 1);
+  const usable = $derived((step ? step.enabled : !group?.off) && !!app.doc);
+  function setOpacity(v: number) {
+    if (step) app.setOpacity(uid, v, false);
+    else app.setGroupOpacity(uid, v, false);
+  }
 
   const ICON: Record<MaskShape, typeof Paintbrush> = {
     brush: Paintbrush,
@@ -170,7 +176,7 @@
 {/snippet}
 
 <!-- Inside the jam card's Toolbox (Toolbox.svelte), which folds it. -->
-<section class="group" aria-label="Blend" bind:this={section}>
+<section class="group" aria-label={group ? 'Group blend' : 'Blend'} bind:this={section}>
   <h3 class="section-label">Blend</h3>
 
   <div class="row">
@@ -182,7 +188,7 @@
       step="1"
       value={Math.round(opacity * 100)}
       style:--pct="{opacity * 100}%"
-      oninput={(e) => app.setOpacity(uid, Number(e.currentTarget.value) / 100, false)}
+      oninput={(e) => setOpacity(Number(e.currentTarget.value) / 100)}
       onchange={() => app.commit()}
       aria-label="Opacity"
     />

@@ -37,6 +37,10 @@ zip.workspace = true
 flate2.workspace = true
 crc32fast.workspace = true
 rayon.workspace = true
+# Pictures' fingerprints (0.10.0, `picture.rs`).
+blake3.workspace = true
+# Sounds (0.10.0 prototype, `sound.rs`): audio files decoded to PCM.
+symphonia.workspace = true
 tempfile = { workspace = true, optional = true }
 same-file = { workspace = true, optional = true }
 rx-raw = { workspace = true, optional = true }
@@ -53,5 +57,4 @@ turbojpeg-sys = { workspace = true, features = ["cmake"] }
 [dev-dependencies]
 proptest.workspace = true
 insta.workspace = true
-blake3.workspace = true
 tempfile.workspace = true

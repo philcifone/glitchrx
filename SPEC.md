@@ -72,15 +72,15 @@ Removed from the live tree (tag `archive/jpeg-bytes`): `formats/jpeg.rs`, `resta
 | --- | --- | --- | --- |
 | JPEG | must | must | libjpeg-turbo. Output quality 95, 4:4:4. |
 | PNG | must | must | 8- and 16-bit in and out (0.6.0, D-97: a 16-bit PNG keeps its 16 bits). Alpha is dropped. |
-| TIFF | must | must (default) | Uncompressed, LZW and Deflate in; uncompressed RGB out, for Photoshop. 8- and 16-bit in and out (0.6.0, D-97). |
+| TIFF | must | must (default) | Uncompressed, LZW and Deflate in; uncompressed RGB out, for Photoshop. 8- and 16-bit in and out (0.6.0, D-97). Any size up to the 200-megapixel cap (a film scan of 500 MB and more). |
 | WebP, AVIF | later | later | Decode to raster; AVIF behind a feature flag (dav1d). |
+| BMP | yes (0.10.0) | yes (0.10.0) | Read by hand: 1, 4 and 8 bits through a palette (also RLE4 and RLE8), 16, 24 and 32 bits (with BI_BITFIELDS masks), bottom-up or top-down; alpha dropped; OS/2 headers and JPEG or PNG inside refused. Out: 24-bit, uncompressed, bottom-up, rows padded, no profile or metadata. |
 | RAF, CR2, DNG | must (0.7.0) | DNG (0.7.0) | Through photoRx's `rx-raw` (D-98): developed at 16 bits, as shot or by the setlist's `[develop]`. DNG out: a raw nothing changes as a raw DNG, anything else as a 16-bit linear DNG; camera, lens and date kept, location never. iPhone ProRAW in JPEG XL is refused with a message. |
 
 - Grayscale and CMYK inputs are converted to RGB.
 - **Orientation:** must. A portrait photo shot sideways is bent upright, so "rows" are what Phil sees.
 - **ICC profile:** should be carried from input to output, so colors match the original in Photoshop.
 - **Later:** a 16-bit raster, where 16-bit samples line up with 16-bit pixel channels.
-- **Later:** a BMP-style layout (BGR, rows bottom to top), which gives the mirrored look of bending BMP files.
 
 ## 5. Sample encodings (Audacity "Import Raw Data")
 
@@ -98,6 +98,28 @@ The recipe sets `encoding` and `channels` once; any step may override them (D-23
 - **Clipping:** after the effect, samples are clamped to the encoding's range and converted back to bytes. For `ulaw`/`alaw`, the companding curve is applied on the way back.
 - **Byte order** only exists for multi-byte samples. It decides which byte the effect treats as the loud part, which is why it mattered in Audacity.
 - **Channel phase.** A delay of a whole number of pixels keeps colors; one or two extra bytes rotate red into green into blue. Delays are therefore given as a size plus a `phase` of 0, 1 or 2 bytes (section 6.2).
+
+### 5.1 Pixel layout (0.10.0)
+
+The recipe sets `layout` too, and any step may override it: the order the bytes are in before the encoding reads them, as another file format holds the same picture. Applied in this order: layout, then encoding, then channels.
+
+| `layout` | The stream |
+| --- | --- |
+| `normal` (default) | The raster as held: top-down rows of R, G, B. |
+| `bmp` | A Windows bitmap's pixels: rows bottom-up (forward in the stream is up the picture), each pixel B, G, R, each row padded with zero bytes to a multiple of 4. The padding shifts which byte is which color from row to row, a diagonal drift, when the width is not a multiple of 4. |
+| `bmp+nopad` | The same without the padding. |
+| `bmp+8bit` (`+nopad`) | An 8-bit bitmap: the picture is reduced to a 256-color palette (median cut on 5 bits a channel, integer means, sorted dark to light by integer luma; unused entries black), and each pixel is one byte, its color's number. Bending changes which color a pixel points to; the jam's whole picture comes back in the palette's colors. |
+| `bmp+8bit+unsorted` (`+nopad`) | 8-bit with the palette's colors left in the order median cut finds them, as an image editor leaves them: neighboring numbers are unrelated colors, so a bend jumps a pixel to any color and the picture breaks into speckle. |
+| `planar` | All the red, then all the green, then all the blue. |
+
+- Only jams that read samples use it; pixel effects and pull work on pixels in their places. It lasts for the jam: the bytes go back into the raster after it, the padding dropped.
+- Placement windows are the same share of the stream as of the raster (a region of 0% to 50% is the first half of the file: in BMP, the bottom half of the picture). Sizes in rows and pixels are the raster's; in 8-bit the stream counts as a picture a third as wide, so a row stays about a row.
+- Masks and opacity blend the result over the jam's input in the picture's own places.
+- A second picture is laid out the same way (8-bit through the photo's palette); a sound is laid along the stream.
+- A preview's stream is its own size's, so padding (which depends on the width) and the palette (from the preview's colors) can differ slightly from the export's.
+- Setlists with a layout other than normal are version 13.
+
+**In the GUI.** The Encoding card has a **Pixel layout** segmented control, Normal | BMP | Planar, under the channels; with BMP, pill toggles, **8-bit** (the palette), **Unsorted** (shown with 8-bit) and **Padding** (on by default). More info explains them. A jam's Toolbox has a **Pixel layout** menu beside Encoding and Channels, "Setlist (...)" first, then every form; a jam with its own shows it on its header, as an encoding override does.
 
 ## 6. Effects
 
@@ -202,12 +224,13 @@ glitchrx edit.glrx out.png                               renders a project with 
 | `--recipe FILE` | Apply a saved recipe instead of effect flags. |
 | `--save-recipe[=FILE]` | Write the recipe used. Default `<output-stem>.recipe.toml`. |
 | `--project[=FILE]` | Also write a project (8.1): the original without its location, the recipe and a preview. Default `<output-stem>.glrx`. With `--force` it may replace the project given as input (D-63). |
-| `--format tiff\|png\|jpeg\|webp\|avif` | Output format when OUTPUT is not given (default `tiff`); otherwise taken from OUTPUT's extension. |
+| `--format tiff\|png\|jpeg\|webp\|avif\|dng\|bmp` | Output format when OUTPUT is not given (default `tiff`); otherwise taken from OUTPUT's extension. |
 | `--crop X,Y,W,H` | Keep part of the photo before anything else, as shares of its width and height (D-50). |
 | `--crop-result` | With `--crop`: frame the finished picture instead; the steps run on the whole photo (D-69). |
 | `--work-size N`, `--scale-back` | Run the steps on a copy whose longer side is N px, and optionally enlarge the result back with hard pixel edges (D-48). |
 | `--quality N`, `--lossless`, `--avif-speed N` | Encoder settings (D-44): quality 1-100 for JPEG (95), lossy WebP (90) and AVIF (80); lossless WebP; AVIF speed 1-10 (6). |
 | `--encoding E`, `--channels 1\|2\|3` | Recipe-wide sample encoding and channel count (default `u8`, `1`). |
+| `--layout L` | Recipe-wide pixel layout (5.1): `normal` (default), `bmp`, `bmp+8bit`, `bmp+nopad`, `bmp+8bit+nopad` or `planar`; a jam may have its own, `layout=planar`. |
 | `--force` | Allow overwriting an existing output. Never the input, except a project saved over itself with `--project`. |
 | `--batch`, `--info`, `--list`, `-q`, `-v`, `--help` | As before. `--info` reports the format, size, orientation and color profile, and for a project also its original's name, steps and preview. |
 
@@ -226,6 +249,7 @@ format = "glitchrx-setlist"
 version = 4
 encoding = "u8"        # recipe-wide; a step may override
 channels = 1
+layout = "bmp+8bit"    # optional (0.10.0, section 5.1); a step may override
 work_size = 2048       # optional: steps run on a copy this long (D-48)
 scale_back = true      # optional: enlarge the result to full size, hard edges
 
@@ -305,10 +329,12 @@ A project file is what a `.psd` is to Photoshop: everything needed to open an ed
 | `project.toml` | deflated | The manifest: `format = "glitchrx-project"` (`glitcharaxia-project` before 0.4.0, still read), `version = 1`, the original's entry name and file name, the glitchrx version that wrote it. |
 | `setlist.toml` | deflated | The recipe (a setlist in the app), exactly as section 8, with `source` naming the original. `recipe.toml` before 0.4.0, still read (D-79). |
 | `original.jpg` (or `.png`, `.tif`) | stored | The original file, never re-encoded, so it decodes to the same raster and the recipe replays to the same bytes (D-25). Only its location data is removed (below). |
+| `pictures/HEX.jpg` (or `.png`, `.tif`) | stored | The setlist's pictures (8.3), each file as it came, named by its fingerprint's hex digits; location removed as from the original. Only in version 3 projects, which a project with pictures is (a raw's is version 2, others version 1). At most 32. A missing entry leaves that picture missing; the project still opens. |
+| `smushed.png` | stored | The picture a smush (8.6) pressed its jams into, at the setlist's depth (16-bit PNG at 16 bits). Version 3. Decoded on reading and checked against the fingerprint the setlist names; one that differs is left out, and the render says the smushed picture is missing. Capped at 1 GB. |
 | `preview.jpg` | stored | The finished picture at preview size (1024 px on the longer side), as a JPEG: a thumbnail for the Open dialog, a picture to show while the exact render runs, and something to look at for anyone without the app. Not needed to replay. JPEG because every file manager, unzip tool and phone shows it, and the GUI's previews are JPEGs already; WebP would be a little smaller and less widely shown. |
 
 **Rules.**
-- Readers take only the entries above, by exact name, and ignore anything else; entry paths with `..`, absolute paths or links are refused (zip slip). Sizes are capped before anything is unpacked (zip bombs): the original by the server's upload limit, the TOML files at 1 MB, the preview at 8 MB.
+- Readers take only the entries above, by exact name, and ignore anything else; entry paths with `..`, absolute paths or links are refused (zip slip). Sizes are capped before anything is unpacked (zip bombs): the original at 1 GB, the TOML files at 1 MB, the preview at 8 MB.
 - `version` in the manifest lets the format change later: a reader refuses a version it does not know, with a message, as recipes do. Version 1 is written until something needs a change.
 - Writing is atomic: a temporary file next to the target, then a rename, so a crash never leaves half a project.
 - **A project can be saved over** (Phil, 2026-11-24): it is a working file, like a `.psd`. The GUI asks first, the CLI needs `--force`. Photos are still never written (section 11).
@@ -360,6 +386,49 @@ Only pulling for now (Phil, 2026-11-24). Other tools (twirl, pinch, bloat) can c
 
 **One list, brushes, the card** (D-68, Phil, 2026-11-24). Strokes and pins run in the order made: a stroke drawn after a pin goes over it, and a pin dragged again moves to the end of the list (a tap only selects it). Each stroke belongs to a **brush**, a number kept with it (`brush = n`, which rendering ignores): while a brush is selected, new strokes join it with its size and strength; with none selected, the next stroke starts a new brush with the tool's settings and selects it, so the strokes after it join it until New. Strokes from before brushes count as brushes of one, and get a number when another joins them. A marker sits where each stroke ends; tapping it selects its brush (its markers turn green and show their reach), and a tap elsewhere (a press that never moves 8 px) selects none. Size and Strength then change every stroke of the selected brush, live, one undo per change. In Pins the pin last touched is selected in the same way. The card keeps its shape: Draw or Pins (picking one starts pulling), a line saying what the sliders change, New (labelled, since the add-effect button is a plus too; dimmed while nothing is selected), then Size, Strength and a Markers switch, or Size, Grid and Show. Only while something is selected, a red "Delete this brush" (all its strokes) or "Delete this pin" follows, under the settings so nothing above it moves; the Delete key does the same. There is no Delete all. With Markers off (per device) no markers show, and a tap only selects none, since nothing hidden can be picked. After Done the card keeps the tool and its settings, and says to tap Draw or Pins. The one thing that shows the mode is the tool's segment: filled with the accent while pulling (a drag on the photo pulls), the plain selected look after Done (Phil, 2026-11-24). Markers, pins and the grid show only while pulling: outside it the photo is for looking at the result, and their presence is itself a sign of the mode. Undo keeps a selected brush (its number is stable) and clears a selected pin. **Recipe version 7**: version 6 recipes load with their pins after their strokes, and are written back as version 7.
 
+### 8.3 Pictures (0.10.0)
+
+Some jams use a second picture beside the photo: the vocoder first. A setlist names each picture by its **fingerprint**, `blake3:` and 32 hex digits of the BLAKE3 hash of its decoded 8-bit pixels (width and height as little-endian u64, then the bytes), so a picture with its location removed, or saved again without change, is the same picture. A jam's picture setting holds a fingerprint (or nothing); `[pictures]` maps each fingerprint to a plain file name, found beside the setlist on the command line. Setlists with pictures are version 13.
+
+```toml
+[pictures]
+"blake3:3f9a..." = "concrete.jpg"
+
+[[jam]]
+effect = "vocoder"
+picture = "blake3:3f9a..."
+```
+
+A picture is fitted to the canvas each jam runs on, by the jam's `fit`: fill (crop the centre, then scale), fit (pad with mid-grey) or stretch, with integer-only scaling. Raws and projects cannot be pictures.
+
+**Missing pictures.** A fingerprint nothing supplies is missing. A preview passes that jam's input through and says "Picture missing: NAME"; the CLI and exports refuse, naming it, so a file is never made with a different picture. Adding the same file again (the same fingerprint) restores the jam exactly.
+
+**In the GUI.** The Canvas card has a round **Pictures** button beside crop and zoom, with a count; it opens the **Pictures** card under the Encoding and Canvas row (open or folded remembered on the device), which opens out of its button: the row eases open, a circle grows from under the button, the tiles settle one after another; reduced motion shows it at once. The card's tiles count the jams using each picture; a tap shows its name, size and users, and Remove, which waits until no jam uses it. **+** opens the Open dialog as **Add Picture** (no Open .glrx, projects and raws greyed out); picking adds a picture and never replaces the open photo, and the same picture twice is one entry. A jam's picture setting is a strip of the setlist's pictures (12px apart, so a picked one's ring never touches its neighbor) with its own **+**, which adds a picture and picks it for that jam; a new vocoder changes nothing until a picture is picked. The vocoder's `shapes` shows as two columns, **Shapes** and **Texture**, each holding the picture that plays that part (the open photo as "This photo", or the picked picture with its name), with a raised round swap button between them; on a swap the two glide past each other (none with reduced motion). The server keeps every picture it is given in `~/.local/share/glitchrx/pictures` (under `$XDG_DATA_HOME`), as the file came, named `HEX.jpg` (`.png`, `.tif`) by its fingerprint, so pictures outlast a restart and every setlist on that server finds them; it never deletes them, since another setlist may use one. It holds up to 48 in memory, letting go of the one used longest ago. A file there that no longer matches its name is not used. A project opened on the server brings its pictures into the folder.
+
+### 8.4 Sounds (0.10.0)
+
+A jam with a second picture may take a **sound** in its place: the vocoder's `sound`. A sound file (MP3, M4A/AAC, FLAC, WAV, Ogg; up to 20 minutes) is decoded once, when it is read, to 16-bit samples mixed to mono (the integer mean of its channels), and only those are used from then on. Its **fingerprint** is `blake3:` and 32 hex digits of the BLAKE3 hash of `sound`, the sample rate and length, then the samples, so two decoders that disagree on an MP3 give two different sounds, never a quietly different picture. `[sounds]` maps fingerprints to file names, as `[pictures]` does; setlists with sounds are version 13, projects version 3, which keep each sound as `sounds/HEX.wav`, a WAV of its samples.
+
+A sound beats a picture: a jam with both uses the sound. Its samples are laid along the canvas one per frame (every channel of a frame gets the same sample), in the jam's encoding, from `start` seconds in. `reach` decides how it covers the photo: `loop` plays it at its own pace and starts over at its end; `stretch` spreads what follows `start` over the whole photo once. A preview takes the samples a full-size render would at the same places. `shapes=picture` means the sound gives the shapes. Missing sounds work as missing pictures do ("Sound missing: NAME").
+
+**In the GUI.** The Canvas card has a round **Sounds** button after Pictures, with a count; it opens the **Sounds** card the way Pictures does (the two take turns). Each sound is a row: its waveform, its name, its length and how many jams use it; a tap shows its sample rate, what it adds to a project, its users, and Remove, which waits until no jam uses it. **Add a sound** picks files on this device. A jam that takes either has a **Second input** switch, **Picture | Sound**, which shows that input's picker and settings (Picture: the picture strip and `fit`; Sound: a strip of waveforms with its own **+**, then `reach` and `start`, a slider over the sound's length shown as m:ss). Switching to Picture takes the sound off the jam; switching back brings it back. In **Shapes** and **Texture** a sound shows as its waveform. The server keeps every sound in `~/.local/share/glitchrx/sounds` as `HEX.wav` (8 in memory at once), as it keeps pictures.
+
+### 8.5 Groups of jams (0.10.0)
+
+Jams can be grouped: a `[[group]]` table (its `name`, an `opacity` from 0 to 1, 1 if absent, and a `mask` as a jam's), and `group = N` on each of its jams, N counting the tables from 1. A group's jams are next to each other; a jam names a group that exists; a group with no jams does nothing. Setlists with groups are version 13. One level: a group holds jams, not groups.
+
+A group's jams run one after another as always; with an opacity under 1 or a mask, the picture out of its last jam is then blended over the picture going into its first, as a jam's own blend works (9.3), so a group changes nothing in the picture unless it blends. The picture as it arrives at a jam inside a group (the mask view, histograms) is the jams' own, before the blend. A switched-off group leaves its jams out, as a jam's switch does, so neither is saved.
+
+**In the GUI.** In Edit mode, Group gathers the selected jams (two or more, none in a group) at the first one's place, as a group named "Group N"; with one group selected whole, the button is Ungroup. Its header row has its own circle and grip, and with it selected, a pencil to rename it. In the stack a group is a panel tinted green: a header with a fold chevron, its name, how many jams, the mask badge (its switch, as on a jam's header) when it has a mask, its opacity when under 100%, and one switch; its jams' cards; then a card in a deeper green holding its Toolbox, headed "Toolbox · group", and Ungroup. The Toolbox has the same Blend section as a jam's: opacity and a mask, edited on the photo with the same tools (the top bar reads "Group: name"). The group's mask reads the picture going into its first jam. Preset groups (SPEC 4e) stay as they are; a jam is in one group of either kind at most.
+
+### 8.6 Smush (0.10.0)
+
+A smush presses the jams at the top of the setlist into one picture, so only the jams below it run. A jam's picture holds every jam above it, so a smush is always "everything through here", never a run in the middle. In a setlist it is a `[smush]` table: `picture` (the fingerprint of the picture: its size, depth and samples, hashed as a picture's is) and `count` (how many jams went in), then the kept jams as `[[smush.jam]]`, to unsmush later; without them the smush is one-way. The jams in `[[jam]]` run on the smushed picture instead of the canvas, which must still have the canvas's size: a render refuses a smush once the crop or work size has changed. Groups number their tables over the kept jams and the jams below as one list; a smush never cuts a group. Setlists with a smush are version 13.
+
+The picture is not in the setlist: a project holds it (`smushed.png`, 8.1), and a server holds the latest few in memory. A setlist file cannot hold it, so saving a setlist (or a preset, or the setlist beside an export) writes the kept jams back on top, unsmushed; a one-way smush leaves only the jams below. Rendering is deterministic, so the kept jams make the same picture again: the app rebuilds it when the server no longer has it.
+
+**In the GUI.** The card view has a **smush line**: a thin green line with a handle above the first jam (under the smushed card). On touch the line moves after a short hold (a swipe that starts on it scrolls the list); a mouse drags it at once. Dragging it down presses the jams it passes (a jam, or a group whole, counts once the line is below its middle; once the line has sat at the top or bottom edge a moment, the pane scrolls, slowly at first), the line staying under the finger, and letting go smushes them; dragging it up past the smushed card unsmushes, when the jams were kept. A tap on the handle opens a menu: Smush through each jam (the last is Smush all), and Unsmush. Edit mode's bar has **Smush** with a menu: Smush through the lowest selected jam (and the rest of its group), Smush all, and Unsmush when the jams are kept. Either way the smush happens at once, with no sheet (undo takes it back), and the open page keeps the smushed jams, so Unsmush works until it is closed. **Keep the jams in the project** (on by default) decides only what a saved project carries: on, the jams and what only they use; off, the picture alone, without the pictures and sounds only those jams used. It is a switch in the save dialog's Project tab ("Keep the smushed jams"), with the pictures and sounds only those jams use and their size. A smush on top of a one-way one (a project reopened without its jams) cannot keep its jams. The server renders the jams at full size, as an export does. The smushed jams become a card at the top of the list: how many, kept, jams not saved or one-way, the size of its picture, Unsmush, and the kept jams' names. While smushed, the crop and work size are fixed. Undo covers smush and unsmush. Folded cards stay folded through a smush and unsmush, and fold all folds the smushed jams too. A new photo keeps the jams but not a smush: kept jams come back, a one-way smush goes. Before/after shows the photo, not the smushed picture.
+
 ## 9. GUI
 
 ### 9.1 Changes from 2a
@@ -395,8 +464,8 @@ A Presets button in the top bar: save the recipe under a name, use a preset (rep
 ### 9.5 Step card
 
 - **Header:** number, effect icon and name, tags (encoding override, the venetian-mask switch when masked (D-75), opacity below 100%), and the on/off switch. Effect names are lower case, as on the command line. When an effect is in the stack more than once, each step is numbered (`echo-0`, `echo-1`, ...); a step keeps its number when moved, a new one takes the next after the highest in use, and duplicates get a new number (Phil, 2026-11-23).
-- **Edit mode** (D-47, D-66): holding a step shows every step on one line, with a circle to select and a grip to drag; holding a row (or Done) goes back. Its bar, icons only: select all, the count, re-roll (the selection, or every step), Duplicate and Remove.
-- **Body:** the effect's settings, headed by Shake (moved off the header, where it was easy to bump; Phil, 2026-11-23); Samples (encoding, channels); Placement, ending with the seed and the dice that re-rolls it (the seed only decides where hits land, so it belongs there); Blend (9.3); then the step's own actions in a row of their own, as icons (hold one for its name, D-66): Up, Down, Duplicate, Remove.
+- **Edit mode** (D-47, D-66): holding a step shows every step on one line, with a circle to select and a grip to drag; holding a row (or Done) goes back. A selected row has a pencil after its name, to rename it. The header counts the selected jams beside Jams. Its bar: select all, Group or Ungroup (8.5), Smush (8.6), then as icons Done, Duplicate and Remove.
+- **Body:** the effect's settings, with Shake at the right of the More info line under them (moved off the header, where it was easy to bump); Samples (encoding, channels); Placement, ending with the seed and the dice that re-rolls it (the seed only decides where hits land, so it belongs there); Blend (9.3); then the step's own actions in a row of their own, as icons (hold one for its name, D-66): Up, Down, Duplicate, Remove.
 
 ### 9.6 Zoom (Phase 4a, D-42)
 

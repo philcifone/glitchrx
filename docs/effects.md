@@ -527,6 +527,63 @@ Example:
 glitchrx --distort curve=fold,drive=18 photo.jpg
 ```
 
+## compressor
+
+Turn the shadows and highlights down where they run long, leaving smeared contrast along the rows.
+
+A sample's loudness is its distance from mid-grey, followed by an envelope that rises over `attack` and falls over `release`. Above `threshold` (dB) the level is reduced by `ratio` (4 turns every 4 dB over into 1), eased in over `knee` dB; `makeup` (dB) then raises the whole result. A long release trails flattened contrast to the right of bright and dark areas; a long attack lets the leading edge of each one through before the gain comes down, a fringe. With makeup, the quiet midtones rise and their texture with them, a gritty local-contrast look. A `lookahead` brings the gain down that much before each loud area, so the flattening reaches ahead of it too.
+
+Follows Audacity's Compressor. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `threshold` | `-18` | level above which the gain comes down, in dB (0 is full scale) |
+| `ratio` | `6` | how hard: every RATIO dB over the threshold comes out as 1 |
+| `knee` | `6` | width in dB over which the compression eases in around the threshold |
+| `attack` | `2px` | how quickly the gain comes down at a loud area (rows, px, % or bytes) |
+| `release` | `60px` | how slowly the gain recovers after it: the length of the trail (rows, px, % or bytes) |
+| `lookahead` | `1px` | how far ahead the gain looks: it comes down this early before a loud area (rows, px, % or bytes) |
+| `makeup` | `12` | gain added after compressing, in dB |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --compressor threshold=-24,ratio=10,release=2rows photo.jpg
+```
+
+## limiter
+
+Hold the shadows and highlights under a limit, and lift everything below it.
+
+A compressor with no way past the limit: the gain drops at once to keep every sample within `limit` (dB) of mid-grey, eased in over `knee` dB around it, stays down for `hold`, then recovers over `release`. With `makeup=on` the result is raised by the limit, so the limited extremes reach full scale again and everything quieter gains contrast. Where the hold and release run on past a bright or dark area, the midtones after it stay flat, a trail to the right. A `lookahead` starts the limiting that much early, flattening a band before each area as well.
+
+Follows Audacity's Limiter. Version: 1.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `limit` | `-9` | the most any sample may reach, in dB (0 is full scale) |
+| `knee` | `2` | width in dB over which the limiting eases in around the limit |
+| `hold` | `1px` | how long the gain stays down after a peak before it recovers (rows, px, % or bytes) |
+| `release` | `20px` | how slowly the gain recovers: the length of the trail (rows, px, % or bytes) |
+| `lookahead` | `1px` | how far ahead the gain looks: it comes down this early before a loud area (rows, px, % or bytes) |
+| `makeup` | `on` | raise the result by the limit, so the loudest samples reach full scale |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --limiter limit=-15,hold=10px,release=1row photo.jpg
+```
+
 ## speed
 
 Play each window faster or slower, wrapping around to keep its length: shears and stretches.
@@ -951,6 +1008,38 @@ Example:
 
 ```
 glitchrx --crossrow up=40rows,take=magnitudes photo.jpg
+```
+
+## vocoder
+
+One picture's texture carried by another's shapes: the photo and one of the setlist's pictures.
+
+`picture` is one of the setlist's pictures (on the command line, its file), fitted to the canvas by `fit`: `fill` covers it and crops the rest evenly, `fit` shows all of it on mid-grey, `stretch` ignores its proportions. `shapes` says which of the two gives the shapes; the other gives the texture. Along the rows, each frame of the texture is split into `bands` bands, and each band is set to the shapes' strength in it, with the shapes' broad brightness. Few bands give blocky, posterized shapes; many follow them closely. `frame` is the FFT's frame length in samples: longer frames hold longer shapes. Until a picture is chosen, the jam changes nothing.
+
+Follows Audacity's Vocoder. Version: 1.
+
+Live previews of this effect are approximate; the GUI renders it at full resolution when you pause.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `picture` | `` | the second picture, one of the setlist's pictures (on the command line, its file) |
+| `sound` | `` | a sound file (MP3, M4A, FLAC, WAV, Ogg) in place of the picture: `shapes=picture` means the sound's |
+| `reach` | `loop` | how the sound covers the photo: at its own pace, starting over (loop), or slowed to cover it once (stretch) |
+| `start` | `0` | where in the sound to begin, in seconds |
+| `shapes` | `photo` | which one gives the shapes; the other gives the texture |
+| `bands` | `16` | frequency bands: few are blocky, many follow the shapes closely |
+| `fit` | `fill` | how a picture of another shape fits: cover and crop, fit on grey, or stretch |
+| `frame` | `1024` | FFT frame length in samples: longer holds longer shapes |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --vocoder picture=texture.jpg,shapes=photo,bands=12 photo.jpg
 ```
 
 ## pluck

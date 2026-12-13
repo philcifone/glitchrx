@@ -8,9 +8,11 @@
 mod args;
 mod serve_cmd;
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use clap::{CommandFactory, FromArgMatches};
 use glitchrx_core::codec::{self, Format};
@@ -19,9 +21,13 @@ use glitchrx_core::io::{
 };
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raw;
-use glitchrx_core::{Error, Recipe, Step};
+use glitchrx_core::{Error, Recipe, Step, picture};
 
 use args::{Cli, EffectArg};
+
+/// The setlist's picture files as read and its sounds as kept WAVs
+/// (0.10.0), by fingerprint: what a `--project` puts inside.
+type Files = BTreeMap<String, Vec<u8>>;
 
 /// Why the program stopped, mapped onto the documented exit codes.
 enum Fail {
@@ -143,17 +149,18 @@ fn run(cli: &Cli, effects: &[EffectArg]) -> Result<(), Fail> {
         ));
     }
 
-    if let (true, Some((recipe, _))) = (cli.verbose, &base) {
+    if let (true, Some((recipe, _, _))) = (cli.verbose, &base) {
         let prepared = recipe.prepare_all()?;
         for (i, (s, p)) in recipe.steps.iter().zip(&prepared).enumerate() {
             eprintln!(
-                "jam {}: {} {} ({}, {} channel{}, seed {})",
+                "jam {}: {} {} ({}, {} channel{}, {} layout, seed {})",
                 i + 1,
                 s.effect,
                 s.params_list(),
                 p.encoding,
                 p.channels,
                 if p.channels == 1 { "" } else { "s" },
+                p.layout.name(),
                 s.seed
             );
         }
@@ -184,7 +191,8 @@ fn run(cli: &Cli, effects: &[EffectArg]) -> Result<(), Fail> {
 /// Build the recipe from `--recipe` or the effect flags, with `--encoding`
 /// and `--channels` applied recipe-wide. Returns the recipe and the master
 /// seed (None when replaying a recipe file's own seeds).
-fn build_recipe(cli: &Cli, effects: &[EffectArg]) -> Result<(Recipe, Option<u64>), Fail> {
+fn build_recipe(cli: &Cli, effects: &[EffectArg]) -> Result<(Recipe, Option<u64>, Files), Fail> {
+    let mut files = Files::new();
     let (mut recipe, master) = if let Some(path) = &cli.recipe {
         if !effects.is_empty() {
             return Err(Fail::Usage(
@@ -193,7 +201,31 @@ fn build_recipe(cli: &Cli, effects: &[EffectArg]) -> Result<(Recipe, Option<u64>
         }
         let text = fs::read_to_string(path)
             .map_err(|e| Fail::Runtime(format!("{}: {e}", path.display())))?;
-        return adjust(cli, Recipe::from_toml(&text)?);
+        let mut recipe = Recipe::from_toml(&text)?;
+        // Its pictures, by the names in `[pictures]`, beside the setlist.
+        // One that is not there stays missing, and rendering says so.
+        let dir = path.parent().unwrap_or(Path::new(""));
+        for (id, name) in recipe.pictures.clone() {
+            if let Ok(bytes) = fs::read(dir.join(&name))
+                && let Ok((found, raster)) = picture::decode(&bytes)
+                && found == id
+            {
+                recipe.loaded.insert(id.clone(), Arc::new(raster));
+                files.insert(id, bytes);
+            }
+        }
+        // Its sounds the same way, kept as WAVs of their samples.
+        for (id, name) in recipe.sounds.clone() {
+            if let Ok(bytes) = fs::read(dir.join(&name))
+                && let Ok((found, sound)) = glitchrx_core::sound::decode(&bytes)
+                && found == id
+            {
+                files.insert(id.clone(), glitchrx_core::sound::to_wav(&sound));
+                recipe.loaded_sounds.insert(id, Arc::new(sound));
+            }
+        }
+        let (recipe, master) = adjust(cli, recipe)?;
+        return Ok((recipe, master, files));
     } else {
         if effects.is_empty() {
             return Err(Fail::Usage(
@@ -201,21 +233,76 @@ fn build_recipe(cli: &Cli, effects: &[EffectArg]) -> Result<(Recipe, Option<u64>
             ));
         }
         let master = cli.seed.unwrap_or_else(random_seed);
-        let steps = effects
-            .iter()
-            .enumerate()
-            .map(|(i, e)| Step::new(e.id, &e.params, Recipe::step_seed(master, i)))
-            .collect::<Result<Vec<_>, _>>()?;
-        (
-            Recipe {
-                steps,
-                ..Recipe::default()
-            },
-            Some(master),
-        )
+        let mut recipe = Recipe::default();
+        for (i, e) in effects.iter().enumerate() {
+            let params = picture_files(e, &mut recipe, &mut files)?;
+            recipe
+                .steps
+                .push(Step::new(e.id, &params, Recipe::step_seed(master, i))?);
+        }
+        (recipe, Some(master))
     };
     overrides(cli, &mut recipe)?;
-    Ok((recipe, master))
+    Ok((recipe, master, files))
+}
+
+/// An effect flag's parameters with each picture given as a file
+/// (`--vocoder picture=texture.jpg`) read, added to the setlist's pictures
+/// and replaced by its fingerprint.
+fn picture_files(e: &EffectArg, recipe: &mut Recipe, files: &mut Files) -> Result<String, Fail> {
+    let info = glitchrx_core::effects::lookup(e.id)?;
+    let mut given = glitchrx_core::params::parse_list(e.id, &e.params)?;
+    for p in info.params {
+        // A sound: read and decoded, added to the setlist's sounds by its
+        // file name, and kept as a WAV of its samples for a project.
+        if matches!(p.kind, glitchrx_core::params::Kind::Sound) {
+            let Some(value) = given.get_mut(p.name) else {
+                continue;
+            };
+            if value.is_empty() || picture::is_id(value) {
+                continue;
+            }
+            let path = PathBuf::from(value.as_str());
+            let bytes = fs::read(&path)
+                .map_err(|err| Fail::Runtime(format!("{}: {err}", path.display())))?;
+            let (id, sound) = glitchrx_core::sound::decode(&bytes)
+                .map_err(|err| Fail::Runtime(format!("{}: {err}", path.display())))?;
+            let name = path
+                .file_name()
+                .map_or_else(|| "sound".into(), |n| n.to_string_lossy().into_owned());
+            recipe.sounds.insert(id.clone(), name);
+            files.insert(id.clone(), glitchrx_core::sound::to_wav(&sound));
+            recipe.loaded_sounds.insert(id.clone(), Arc::new(sound));
+            *value = id;
+            continue;
+        }
+        if !matches!(p.kind, glitchrx_core::params::Kind::Picture) {
+            continue;
+        }
+        let Some(value) = given.get_mut(p.name) else {
+            continue;
+        };
+        if value.is_empty() || picture::is_id(value) {
+            continue;
+        }
+        let path = PathBuf::from(value.as_str());
+        let bytes =
+            fs::read(&path).map_err(|err| Fail::Runtime(format!("{}: {err}", path.display())))?;
+        let (id, raster) = picture::decode(&bytes)
+            .map_err(|err| Fail::Runtime(format!("{}: {err}", path.display())))?;
+        let name = path
+            .file_name()
+            .map_or_else(|| "picture".into(), |n| n.to_string_lossy().into_owned());
+        recipe.pictures.insert(id.clone(), name);
+        recipe.loaded.insert(id.clone(), Arc::new(raster));
+        files.insert(id.clone(), bytes);
+        *value = id;
+    }
+    Ok(given
+        .iter()
+        .map(|(k, v)| format!("{k}={v}"))
+        .collect::<Vec<_>>()
+        .join(","))
 }
 
 /// A recipe read from a file or a project: new seeds with `--seed`, then
@@ -228,7 +315,7 @@ fn adjust(cli: &Cli, mut recipe: Recipe) -> Result<(Recipe, Option<u64>), Fail> 
     Ok((recipe, cli.seed))
 }
 
-/// `--encoding`, `--channels`, `--work-size`, `--scale-back`, `--crop`,
+/// `--encoding`, `--channels`, `--layout`, `--work-size`, `--scale-back`, `--crop`,
 /// `--crop-result`, `--depth`.
 fn overrides(cli: &Cli, recipe: &mut Recipe) -> Result<(), Fail> {
     if let Some(d) = cli.depth {
@@ -239,6 +326,9 @@ fn overrides(cli: &Cli, recipe: &mut Recipe) -> Result<(), Fail> {
     }
     if let Some(c) = cli.channels {
         recipe.channels = c as usize;
+    }
+    if let Some(l) = cli.layout {
+        recipe.layout = l;
     }
     if let Some(n) = cli.work_size {
         recipe.work_size = Some(n);
@@ -332,7 +422,7 @@ fn output_format(cli: &Cli, output: Option<&Path>) -> Result<Format, Fail> {
         }
         None => {
             return Err(Fail::Usage(format!(
-                "{}: unknown output extension (use .tif, .png, .jpg, .webp, .avif or .dng)",
+                "{}: unknown output extension (use .tif, .png, .jpg, .webp, .avif, .dng or .bmp)",
                 out.display()
             )));
         }
@@ -346,7 +436,7 @@ fn output_format(cli: &Cli, output: Option<&Path>) -> Result<Format, Fail> {
     }
 }
 
-fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result<(), Fail> {
+fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>, Files)>, job: &Job) -> Result<(), Fail> {
     let input = &job.input;
     let format = output_format(cli, job.output.as_deref())?;
     let bytes = fs::read(input).map_err(|e| Fail::Runtime(format!("{}: {e}", input.display())))?;
@@ -356,14 +446,19 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
     // photo's depth (D-97); a setlist file or a project keeps its own.
     let is_project = project::is_project(&bytes);
     let from_flags = cli.recipe.is_none() && cli.depth.is_none() && !is_project;
-    let (original, name, mut recipe, master_seed) = if is_project {
+    let (original, name, mut recipe, master_seed, files) = if is_project {
         let p = Project::from_bytes(&bytes)?;
-        let (recipe, seed) = adjust(cli, p.recipe)?;
-        (p.original, p.name, recipe, seed)
+        let mut recipe = p.recipe.clone();
+        recipe.loaded = p.load_pictures();
+        recipe.loaded_sounds = p.load_sounds();
+        let (recipe, seed) = adjust(cli, recipe)?;
+        let mut files = p.pictures;
+        files.extend(p.sounds);
+        (p.original, p.name, recipe, seed, files)
     } else if is_project_path(input) {
         return Err(Error::Project("not a glitchRx project".into()).into());
     } else {
-        let Some((recipe, seed)) = base else {
+        let Some((recipe, seed, files)) = base else {
             return Err(Fail::Usage(
                 "no effect given, e.g. `glitchrx --echo photo.jpg` (see --list)".into(),
             ));
@@ -371,8 +466,12 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
         let name = input
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        (bytes, name, recipe.clone(), *seed)
+        (bytes, name, recipe.clone(), *seed, files.clone())
     };
+    // Never a different picture: a jam whose picture is missing stops it.
+    if let Some(m) = recipe.missing_message() {
+        return Err(Fail::Runtime(m));
+    }
     // A raw develops with the setlist's `[develop]` table, if it has one
     // (D-98); other photos have no use for it, and their setlists drop it.
     let image = codec::decode_developed(&original, &recipe.develop_settings())?;
@@ -453,12 +552,25 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>)>, job: &Job) -> Result
             None => output.with_extension(project::EXTENSION),
         };
         let preview = project::preview(&picture.to_8(), image.icc.as_deref())?;
+        // The setlist's pictures go inside, as files.
+        let pictures = files
+            .iter()
+            .filter(|(id, _)| recipe.pictures.contains_key(*id))
+            .map(|(id, b)| (id.clone(), b.clone()));
         let p = Project::with_location(
             recipe.clone(),
             &name,
             &original,
             Some(preview),
             cli.include_location,
+        )?
+        .with_pictures(pictures, cli.include_location)?
+        // And its sounds, as WAVs of their samples.
+        .with_sounds(
+            files
+                .iter()
+                .filter(|(id, _)| recipe.sounds.contains_key(*id))
+                .map(|(id, b)| (id.clone(), b.clone())),
         )?;
         write_project(input, &path, &p.to_bytes()?, cli.force)?;
         extra.push(format!("project {}", path.display()));
@@ -519,6 +631,27 @@ fn print_project(bytes: &[u8]) -> Result<(), Fail> {
         recipe.push_str(&format!("; raw {}", raw::describe(d)));
     }
     println!("  setlist      {recipe}");
+    if !p.pictures.is_empty() {
+        let names: Vec<&str> = p
+            .pictures
+            .keys()
+            .map(|id| {
+                p.recipe
+                    .pictures
+                    .get(id)
+                    .map_or(id.as_str(), String::as_str)
+            })
+            .collect();
+        println!("  pictures     {}", names.join(", "));
+    }
+    if !p.sounds.is_empty() {
+        let names: Vec<&str> = p
+            .sounds
+            .keys()
+            .map(|id| p.recipe.sounds.get(id).map_or(id.as_str(), String::as_str))
+            .collect();
+        println!("  sounds       {}", names.join(", "));
+    }
     if let Some(pv) = &p.preview {
         let img = codec::decode(pv)?;
         println!(

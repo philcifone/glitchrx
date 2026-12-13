@@ -4,7 +4,7 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-09.
+Updated 2026-12-10.
 
 ## Released
 
@@ -28,23 +28,52 @@ Updated 2026-12-09.
   # Same as the Keep running switch: serves from login, window or not.
   systemctl --user enable --now glitchrx.service
   ```
+> DONE 2026-12-11
 
-- **On the Mac:**
+### 0.10.0 manual tests before release
 
-  ```bash
-  # Get the 0.9.1 code.
-  cd ~/coding/glitcharaxia
-  git pull
+Before release (only a person can check these):
+- [x] The smush line on your phone: hold and drag down past a few jams; hold at the bottom edge and the list scrolls after a moment, with the line under your finger; drag up past the smushed card to unsmush; a tap opens the menu; a swipe starting on the handle just scrolls.
+- [ ] After release, with the installed desktop app: Save As a project with Keep the smushed jams on and off, and open each again (the desktop's own save path is not tested). A problem means a 0.10.1.
+- [ ] Reopening, in the GUI: a project saved with Keep off reads "one-way", with no Unsmush; smush more on top of it, and the save dialog's switch is gone. (That such a project opens and renders the same is tested.)
 
-  # Check it builds there (the Mac-only code could not be checked from
-  # Linux; see Next up), then build glitchrx.app and its zip.
-  just check
-  just mac-app
-  ```
-
+Can wait for real use (covered by tests, or low risk):
+- [x] Smushed exports match the jams', kept or one-way projects reopen on a fresh server and match, 8 and 16 bits (tests).
+- [x] Smushing through a group with a Brightness mask and opacity (test).
+- [x] Download setlist while smushed has all the jams, no [smush] (test).
+- [x] Keep off leaves out only the pictures and sounds the smushed jams alone used (web unit test).
+- [ ] Server restart while smushed: the app should rebuild the picture by itself. The server's half is tested (it says the picture is missing, in the words the app watches for); the rebuild itself has not been watched.
+- [ ] A raw: smush runs after the develop, as for any 16-bit photo.
+- [ ] Group masks by hand: painting one on the phone, with a crop on, undo and Ungroup while painting.
+- [ ] Sanity: crop and work size locked while smushed; a new photo puts the kept jams back; before/after shows the photo.
 ## In progress
 
-- Nothing on a branch.
+- **0.10.0** on branch `0.10.0` (scope in `docs/roadmap.md`).
+  Built: Compressor and Limiter (with a lookahead); the vocoder and the
+  Pictures card (SPEC 8.3); Sounds (SPEC 8.4): a Sounds card in the
+  Canvas card, the vocoder's Picture | Sound switch, Reach and Start;
+  pixel layout (SPEC 5.1: normal, BMP with 8-bit and padding, planar,
+  setlist-wide with a per-jam override, as tabs in the Toolbox too);
+  BMP files in and out; Shake beside a jam's More info; groups of jams
+  (SPEC 8.5: Edit mode's Group, a panel with a name, switch and
+  opacity, and a mask, on a green panel) and Edit mode's count up top; smush (SPEC 8.6: Edit mode's
+  Smush menu, the save dialog's Keep the smushed jams, the smushed card, `smushed.png`
+  in projects, and the smush line in the card view). Next: per
+  `docs/roadmap.md`. The 8-bit palette can be unsorted
+  too (`bmp+8bit+unsorted`, the Unsorted pill).
+  For the CHANGELOG's "For code using glitchrx-core": `Recipe` gained
+  `pictures`, `loaded`, `sounds`, `loaded_sounds` and `layout`;
+  `Project` gained `pictures`, `sounds`, `with_sounds` and
+  `load_sounds`; `Effect` gained `picture()`, `run_with()` and
+  `sound()`; `Prepared` gained `sounds` and `layout`; `layout::Palette` gained `ordered`; `project::MAX_ORIGINAL` is public (1 GB); `Format` gained
+  `Bmp`; `Kind::Picture`, `Value::Picture`, `Kind::Sound`,
+  `Value::Sound` and the `sound`, `layout`, `bmp` and `group` modules
+  are new; `Step` gained `group` and `Recipe` gained `groups`,
+  `spans_for` and `upto`, with `recipe::run_all` (a jam made with
+  struct syntax needs `group: None`); the `smush` module is new,
+  `Recipe` gained `smush`, `start` and `unsmushed`, and `Project`
+  gained `smushed` and `with_smushed` (a recipe made with struct syntax
+  needs `smush: None`).
 
 ## Next up (no order)
 
@@ -61,15 +90,17 @@ Updated 2026-12-09.
   other projects may be the same.
 - exiftool's `-validate` gives located TIFF exports one warning (no
   GPSProcessingMethod tag); photoRx's are the same.
+- The version in `systemctl --user status glitchrx`, from the next release
+  on (no branch yet; photoRx's STATUS has the same item). Way: the
+  server sends systemd a status line, `STATUS=glitchRx 0.9.2, serving`
+  (sd_notify, `Type=notify` in the unit), which shows as a `Status:`
+  line and is the running process's own version. Not the unit's
+  Description: that is the installed package, wrong when the server
+  was not restarted after an upgrade. Until then, by hand:
+  `glitchrx --version`, and `ls -l /proc/<pid>/exe` showing `(deleted)`
+  means the running server predates the upgrade.
 - photoRx could use `glitchrx_core::exif` in place of its own
   `exif_out.rs` at its next glitchrx-core bump (a photoRx session's call).
-
-## Open questions
-
-- Versioning rule: 0.9.1 added a feature as a patch (0.10.0 was already
-  planned for groups). Phil leaned toward patch for tweaks and small
-  features, minor for big features and any format change. Not yet written
-  into either CLAUDE.md.
 
 ## Release runbook (desktop package)
 

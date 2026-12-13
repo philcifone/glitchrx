@@ -10,6 +10,8 @@ import type {
   FolderListing,
   FolderSettings,
   Listing,
+  PictureInfo,
+  SoundInfo,
   PresetInfo,
   RecipeDto,
   SavedRecipe,
@@ -109,6 +111,50 @@ export async function browse(path: string): Promise<Listing> {
 
 export const thumbUrl = (path: string) => `/api/thumb?path=${encodeURIComponent(path)}`;
 
+/** Add a picture from this device to the setlists' pictures (0.10.0). */
+export async function uploadPicture(file: File): Promise<PictureInfo> {
+  const res = await fetch(`/api/pictures?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  return json<PictureInfo>(res);
+}
+
+/** Add a picture from the server's library. */
+export async function openServerPicture(path: string): Promise<PictureInfo> {
+  return json<PictureInfo>(await postJson('/api/pictures/open', { path }));
+}
+
+/** What the server holds of a picture; null when it is missing. */
+export async function getPicture(id: string): Promise<PictureInfo | null> {
+  const res = await fetch(`/api/pictures/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  return json<PictureInfo>(res);
+}
+
+export const pictureThumbUrl = (id: string) => `/api/pictures/${encodeURIComponent(id)}/thumb`;
+
+/**
+ * Add a sound from this device to the setlists' sounds (0.10.0). The
+ * server decodes it (MP3, M4A, FLAC, WAV, Ogg) and keeps its samples.
+ */
+export async function uploadSound(file: File): Promise<SoundInfo> {
+  const res = await fetch(`/api/sounds?name=${encodeURIComponent(file.name)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/octet-stream' },
+    body: file,
+  });
+  return json<SoundInfo>(res);
+}
+
+/** What the server holds of a sound; null when it is missing. */
+export async function getSound(id: string): Promise<SoundInfo | null> {
+  const res = await fetch(`/api/sounds/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  return json<SoundInfo>(res);
+}
+
 export interface PreviewResult {
   blob: Blob;
   width: number;
@@ -116,6 +162,10 @@ export interface PreviewResult {
   ms: number;
   /** For a crop: the full-resolution pixels it shows (x, y, w, h). */
   crop: { x: number; y: number; w: number; h: number } | null;
+  /** Pictures the jams use that the server does not hold (passed through). */
+  missing: string[];
+  /** Sounds the same way. */
+  missingSounds: string[];
 }
 
 /**
@@ -167,6 +217,8 @@ export async function preview(
     height: Number(h.get('x-height') ?? 0),
     ms: Number(h.get('x-render-ms') ?? 0),
     crop: parseCrop(h.get('x-crop')),
+    missing: (h.get('x-missing-pictures') ?? '').split(' ').filter(Boolean),
+    missingSounds: (h.get('x-missing-sounds') ?? '').split(' ').filter(Boolean),
   };
 }
 
@@ -181,8 +233,17 @@ export async function maskView(
   maxW: number,
   maxH: number,
   tint: [number, number, number],
+  /** A group's mask instead (0.10.0): its number in the setlist, from 1. */
+  group?: number,
 ): Promise<Blob> {
-  const res = await postJson(`/api/docs/${docId}/mask`, { recipe, step, max_w: maxW, max_h: maxH, tint });
+  const res = await postJson(`/api/docs/${docId}/mask`, {
+    recipe,
+    step,
+    ...(group ? { group } : {}),
+    max_w: maxW,
+    max_h: maxH,
+    tint,
+  });
   if (!res.ok) await fail(res);
   return res.blob();
 }
@@ -197,6 +258,14 @@ export interface Histogram {
 
 export async function histogram(docId: string, recipe: RecipeDto, step: number, maxW: number, maxH: number): Promise<Histogram> {
   return json<Histogram>(await postJson(`/api/docs/${docId}/histogram`, { recipe, step, max_w: maxW, max_h: maxH }));
+}
+
+/**
+ * Smush (0.10.0): the server renders the setlist through its first
+ * `through` jams at full size and holds the picture.
+ */
+export async function smush(docId: string, recipe: RecipeDto, through: number): Promise<{ picture: string; bytes: number }> {
+  return json(await postJson(`/api/docs/${docId}/smush`, { recipe, through }));
 }
 
 const presetUrl = (name: string) => `/api/presets/${encodeURIComponent(name)}`;

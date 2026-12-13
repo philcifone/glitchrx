@@ -32,7 +32,7 @@ export const DEFAULT_PREFS: ExportPrefs = {
   location: false,
 };
 
-const FORMATS: ExportFormat[] = ['tiff', 'png', 'jpeg', 'webp', 'avif', 'dng'];
+const FORMATS: ExportFormat[] = ['tiff', 'png', 'jpeg', 'webp', 'avif', 'dng', 'bmp'];
 
 const whole = (v: unknown, lo: number, hi: number, fallback: number) =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : fallback;
@@ -55,9 +55,10 @@ export function cleanPrefs(saved: unknown): ExportPrefs {
 
 /** Whether the export can carry where the photo was taken, and so whether
  *  Include location applies (D-109): every kind but WebP and AVIF, which
- *  carry no metadata yet. As photoRx's (its D-87). */
+ *  carry no metadata yet, and BMP, which has no place for it. As
+ *  photoRx's (its D-87). */
 export const carriesLocation = (p: ExportPrefs) =>
-  p.kind === 'project' || (p.format !== 'webp' && p.format !== 'avif');
+  p.kind === 'project' || (p.format !== 'webp' && p.format !== 'avif' && p.format !== 'bmp');
 
 /** What to send for an export. */
 export function optionsOf(p: ExportPrefs): ExportOptions {

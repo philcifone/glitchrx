@@ -207,7 +207,7 @@ impl Presets {
         let path = self.path(name)?;
         let name = check_name(name)?.to_string();
         fs::create_dir_all(&self.dir)?;
-        let text = recipe.to_toml();
+        let text = recipe.unsmushed().to_toml();
         if replace {
             let tmp = self.dir.join(format!(".{name}.toml.tmp"));
             fs::write(&tmp, &text)?;

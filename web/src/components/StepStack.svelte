@@ -10,7 +10,8 @@
   import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
   import Pencil from '@lucide/svelte/icons/pencil';
   import { tip } from '../lib/hold';
-  import { blocksOf } from '../lib/groups';
+  import { blocksOf, isPreset } from '../lib/groups';
+  import JamGroupPanel from './JamGroupPanel.svelte';
   import { tick } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { revealIn } from '../lib/scroll';
@@ -19,8 +20,13 @@
   import { edgeTab } from '../lib/edgetab.svelte';
   import StepCard from './StepCard.svelte';
   import StepEditList from './StepEditList.svelte';
+  import SmushedCard from './SmushedCard.svelte';
+  import SmushLine from './SmushLine.svelte';
   import PhotoTools from './PhotoTools.svelte';
+  import PicturesCard from './PicturesCard.svelte';
+  import SoundsCard from './SoundsCard.svelte';
   import MoreInfo from './MoreInfo.svelte';
+  import LayoutPicker from './LayoutPicker.svelte';
 
   const encodings = $derived(app.config?.encodings ?? []);
   const current = $derived(encodings.find((e) => e.id === app.recipe.encoding));
@@ -98,10 +104,23 @@
           </button>
         {/each}
       </div>
+      <!-- Pixel layout (0.10.0): the order the bytes are read in, as
+           another file format holds them. BMP has two options of its own. -->
+      <span class="sub" id="layout-label">Pixel layout</span>
+      <LayoutPicker value={app.recipe.layout ?? 'normal'} label="layout-label" onchange={(l) => app.setLayout(l ?? 'normal')} />
       {#if current}
         <MoreInfo>
           {cap(current.describe)}. {ORIGIN[current.id] ?? ''} The encoding decides which bytes make one audio sample and
           where its silence sits, so the same jam looks different in each. Any jam can override it.
+          <span class="para">
+            The pixel layout is the order the jams read the bytes in, as another file format holds them. Normal is
+            top-down rows of red, green and blue. BMP is a Windows bitmap's order: rows bottom-up, so what moves forward
+            moves up the picture; blue, green, red; and each row padded to a multiple of 4 bytes, which shifts the colors
+            from row to row when the width calls for it. With 8-bit, the picture is first cut to 256 colors and each
+            pixel is the number of its color, so bending jumps between colors, and the whole picture comes back in
+            those 256. Planar is all the red, then all the green, then all the blue. Masks and opacity still apply in
+            the picture's own places. Any jam can override it.
+          </span>
         </MoreInfo>
       {/if}
     </section>
@@ -110,11 +129,18 @@
       <PhotoTools />
     {/if}
   </div>
+  {#if app.doc}
+    <PicturesCard />
+    <SoundsCard />
+  {/if}
 
   {/if}
 
   <div class="head">
     <h2 class="section-label">Jams</h2>
+    <!-- How many are selected in Edit mode (0.10.0: up here, which left
+         the bar room for Group). -->
+    {#if editing && app.pickedLive.length}<span class="count">· {app.pickedLive.length} selected</span>{/if}
     {#if editing}
       <button class="icon" onclick={() => app.stopEditingSteps()} title="Done: back to the cards (or hold a jam)" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
     {:else if app.recipe.steps.length}
@@ -146,18 +172,24 @@
     <StepEditList />
   {:else}
 
+  {#if app.recipe.smush}<SmushedCard />{/if}
+  <!-- The smush line (0.10.0): drag it down past jams to smush them. -->
+  <SmushLine {list} />
   <ol class="steps" bind:this={list}>
     {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
       {#if b.kind === 'step'}
         <li><StepCard step={b.step} index={b.i} /></li>
+      {:else if !isPreset(b.group)}
+        <JamGroupPanel group={b.group} steps={b.steps} />
       {:else}
         {@const id = b.group.id}
+        {@const preset = b.group.preset}
         {@const modified = app.groupModified(id)}
-        <li class="group" aria-label="From setlist {b.group.preset}">
+        <li class="group" aria-label="From setlist {preset}">
           <div class="ghead">
             <span class="gname">
               <span class="from">From setlist</span>
-              <span class="serif pname">{b.group.preset}</span>
+              <span class="serif pname">{preset}</span>
             </span>
             {#if modified}<span class="badge">Modified</span>{/if}
             <button class="icon" onclick={() => app.moveGroup(id, -1)} disabled={!app.canMoveGroup(id, -1)} title="Move the group up" aria-label="Move the group up">
@@ -178,7 +210,7 @@
               class="plain"
               onclick={() => app.updatePreset(id)}
               disabled={!modified || !app.config?.presets}
-              title="Save these jams as the setlist {b.group.preset}"
+              title="Save these jams as the setlist {preset}"
             >
               Update setlist
             </button>
@@ -272,6 +304,17 @@
     display: flex;
   }
 
+  .sample .sub {
+    margin: 2px 2px -4px;
+    font-size: 0.75rem;
+    color: var(--fg-dim);
+  }
+
+  .para {
+    display: block;
+    margin-top: 6px;
+  }
+
   .sample .segmented button {
     flex: 1;
     min-width: 0;
@@ -341,6 +384,19 @@
 
   .head h2 {
     flex: 1;
+  }
+
+  /* The count sits right after "Jams", in the accent: h2 gives up its
+     stretch while it shows. */
+  .head h2:has(+ .count) {
+    flex: none;
+  }
+
+  .head .count {
+    flex: 1;
+    margin-left: 6px;
+    font-size: 0.8rem;
+    color: var(--accent);
   }
 
   /* In focus mode the Jams bar stays at the top of the panel while the

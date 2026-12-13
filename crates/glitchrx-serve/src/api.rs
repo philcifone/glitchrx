@@ -26,7 +26,7 @@ use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
 
 use crate::browse::{self, BrowseError};
-use crate::docs::{Doc, LastSave, Store, View, random_hex};
+use crate::docs::{Doc, LastSave, MaskOf, Store, View, random_hex};
 use crate::downloads::Downloads;
 use crate::dto::{self, DocDto, RecipeDto};
 use crate::jobs::{self, Job, JobGuard, Jobs};
@@ -35,9 +35,12 @@ use crate::recipes;
 use crate::render::{self, Format};
 use crate::settings::{Settings, SettingsStore};
 
-/// Largest upload accepted. Full-frame camera JPEGs are 10-40 MB, and
-/// uncompressed TIFFs of the same photos 70-150 MB.
-const MAX_UPLOAD: usize = 256 << 20;
+/// Largest upload accepted: 1.5 GB. Full-frame camera JPEGs are 10-40 MB,
+/// uncompressed TIFFs of the same photos 70-300 MB, and film scans 500 MB
+/// and more; a project holds an original of up to 1 GB
+/// (`project::MAX_ORIGINAL`) with its preview, pictures and sounds
+/// beside it. An upload is held in memory while it is read.
+const MAX_UPLOAD: usize = 3 << 29;
 /// How many photos stay open at once (least recently used is closed).
 const MAX_DOCS: usize = 4;
 /// Largest file the page itself may put behind a download link (a recipe).
@@ -63,6 +66,12 @@ const DESKTOP_COOKIE: &str = "glitchrx_desktop";
 /// Shared server state.
 pub struct AppState {
     pub store: Store,
+    /// The setlists' pictures (0.10.0), by fingerprint.
+    pub pictures: crate::pictures::PictureStore,
+    /// The setlists' sounds (0.10.0), by fingerprint.
+    pub sounds: crate::sounds::SoundStore,
+    /// The pictures smushes pressed their jams into (0.10.0).
+    pub smushes: crate::smushes::Smushes,
     /// The canonical folder Open browses and Save next to original writes
     /// in: `--root`, else the library folder from Settings. None turns
     /// server browsing off.
@@ -111,6 +120,9 @@ impl AppState {
     pub fn new(root: Option<PathBuf>, token: Option<String>) -> AppState {
         AppState {
             store: Store::new(MAX_DOCS),
+            pictures: crate::pictures::PictureStore::new(),
+            sounds: crate::sounds::SoundStore::new(),
+            smushes: Default::default(),
             root_fixed: root.is_some(),
             root: RwLock::new(root),
             settings: None,
@@ -130,6 +142,14 @@ impl AppState {
     }
 
     /// Keep presets in `dir` (created on the first save).
+    /// Keep the setlists' pictures in `dir`, so they outlast a restart,
+    /// and their sounds in `sounds` beside it.
+    pub fn with_picture_dir(mut self, dir: PathBuf) -> AppState {
+        self.sounds = crate::sounds::SoundStore::in_dir(dir.with_file_name("sounds"));
+        self.pictures = crate::pictures::PictureStore::in_dir(dir);
+        self
+    }
+
     pub fn with_presets(mut self, dir: PathBuf) -> AppState {
         self.presets = Some(Presets::new(dir));
         self
@@ -192,6 +212,30 @@ impl AppState {
         self
     }
 
+    /// A request's setlist as a core recipe, with the pictures it names
+    /// that this server holds, ready to render.
+    pub fn recipe(&self, dto: &RecipeDto) -> ApiResult<Recipe> {
+        let mut r = dto.to_recipe()?;
+        r.loaded = self.pictures.for_recipe(&r);
+        r.loaded_sounds = self.sounds.for_recipe(&r);
+        self.smushes.load(&mut r);
+        Ok(r)
+    }
+
+    /// The files a project of `recipe` carries beside the original: its
+    /// pictures as they came, its sounds as kept WAVs, by fingerprint.
+    pub fn project_files(&self, recipe: &Recipe) -> Vec<(String, Arc<Vec<u8>>)> {
+        let mut files = self.pictures.files_for(recipe);
+        files.extend(self.sounds.files_for(recipe));
+        // And its smushed picture as a PNG (0.10.0), made when it was.
+        if let Some(s) = &recipe.smush
+            && let Some(Ok(png)) = self.smushes.png(&s.picture)
+        {
+            files.push((s.picture.clone(), png));
+        }
+        files
+    }
+
     /// Does this request come from the desktop app's own window (D-101)?
     pub fn from_app(&self, headers: &HeaderMap) -> bool {
         match (&self.desktop_key, cookie(headers, DESKTOP_COOKIE)) {
@@ -212,9 +256,11 @@ pub fn router(state: AppState) -> Router {
         .route("/docs", post(upload))
         .route("/docs/open", post(open))
         .route("/docs/{id}", get(doc_info))
+        .route("/docs/{id}/thumb", get(doc_thumb))
         .route("/docs/{id}/preview", post(preview))
         .route("/docs/{id}/mask", post(mask_view))
         .route("/docs/{id}/histogram", post(histogram))
+        .route("/docs/{id}/smush", post(smush))
         .route("/docs/{id}/export", post(export))
         .route("/docs/{id}/save", post(save))
         .route("/docs/{id}/save-as", post(save_as))
@@ -249,6 +295,12 @@ pub fn router(state: AppState) -> Router {
         .route("/recipe/to-toml", post(recipe_to_toml))
         .route("/browse", get(browse_dir))
         .route("/thumb", get(thumb))
+        .route("/pictures", post(add_picture))
+        .route("/pictures/open", post(open_picture))
+        .route("/pictures/{id}", get(picture_info))
+        .route("/pictures/{id}/thumb", get(picture_thumb))
+        .route("/sounds", post(add_sound))
+        .route("/sounds/{id}", get(sound_info))
         .fallback(|| async { ApiError::new(StatusCode::NOT_FOUND, "no such API route") });
     Router::new()
         .nest("/api", api)
@@ -269,10 +321,10 @@ impl ApiError {
     fn new(code: StatusCode, msg: impl Into<String>) -> ApiError {
         ApiError(code, msg.into())
     }
-    fn bad(msg: impl Into<String>) -> ApiError {
+    pub(crate) fn bad(msg: impl Into<String>) -> ApiError {
         ApiError::new(StatusCode::BAD_REQUEST, msg)
     }
-    fn internal(msg: impl Into<String>) -> ApiError {
+    pub(crate) fn internal(msg: impl Into<String>) -> ApiError {
         ApiError::new(StatusCode::INTERNAL_SERVER_ERROR, msg)
     }
 }
@@ -322,7 +374,7 @@ impl From<PresetError> for ApiError {
     }
 }
 
-type ApiResult<T> = Result<T, ApiError>;
+pub(crate) type ApiResult<T> = Result<T, ApiError>;
 
 /// Run CPU-heavy work off the async workers.
 async fn blocking<T: Send + 'static>(
@@ -754,7 +806,32 @@ fn open_doc(
     source: Option<PathBuf>,
     bytes: &[u8],
 ) -> ApiResult<DocDto> {
-    let (doc, recipe) = Doc::open(random_hex(8), file_name, source, bytes)?;
+    let (doc, recipe, pictures, sounds, smushed) =
+        Doc::open(random_hex(8), file_name, source, bytes)?;
+    // A project's pictures, held under the names its setlist gives them.
+    // One that does not decode stays missing; the jams using it say so.
+    if let Some(r) = &recipe {
+        for (id, file) in pictures {
+            let name = r
+                .pictures
+                .get(&id)
+                .cloned()
+                .unwrap_or_else(|| "picture".into());
+            let _ = st.pictures.add(&name, file);
+        }
+        // Its sounds the same way (kept as WAVs of their samples).
+        for (id, wav) in sounds {
+            let name = r.sounds.get(&id).cloned().unwrap_or_else(|| "sound".into());
+            st.sounds.add_kept(&id, &name, wav);
+        }
+        // Its smushed picture, decoded on the way in.
+        if let Some(s) = &r.smush
+            && let Some(p) = &s.loaded.0
+        {
+            st.smushes
+                .insert(s.picture.clone(), p.clone(), smushed.map(Arc::new));
+        }
+    }
     let doc = st.store.insert(doc);
     let mut dto = doc_dto(st, &doc);
     dto.recipe = recipe.as_ref().map(RecipeDto::from_recipe);
@@ -899,7 +976,7 @@ async fn preview(
     let doc = find(&st, &id)?;
     // The recipe comes with an original request too: its work size decides
     // the canvas, so before and after show the same pixels.
-    let framing = req.recipe.to_recipe()?;
+    let framing = st.recipe(&req.recipe)?;
     let doc = developed(&st, doc, &framing).await?;
     let (cw, ch) = doc.canvas(&framing).size();
     // The picture shown: the canvas, or the part a crop of the result
@@ -910,6 +987,10 @@ async fn preview(
         None => None,
     };
     let recipe = (!req.original).then(|| framing.clone());
+    // Pictures the jams use that this server does not hold: those jams
+    // pass the picture through, and the GUI says so.
+    let missing = framing.missing_pictures().join(" ");
+    let missing_sounds = framing.missing_sounds().join(" ");
     // Only bend renders compete; an original (before/after) request must
     // not cancel the render it is being compared with. Crops compete only
     // with crops.
@@ -966,7 +1047,8 @@ async fn preview(
                     Err(e) => return Err(e.into()),
                 }
             }
-            _ => shown(doc.canvas(&framing).view()),
+            // Before: the photo, even with jams smushed.
+            _ => shown(doc.canvas(&framing.unsmushed()).view()),
         };
         let jpeg = render::preview_jpeg(&raster, 88).map_err(ApiError::internal)?;
         let ms = t0.elapsed().as_millis();
@@ -985,6 +1067,12 @@ async fn preview(
             }
         };
         set("x-render-ms", ms.to_string());
+        if !missing.is_empty() {
+            set("x-missing-pictures", missing);
+        }
+        if !missing_sounds.is_empty() {
+            set("x-missing-sounds", missing_sounds);
+        }
         set("x-width", raster.width.to_string());
         set("x-height", raster.height.to_string());
         if let Some((x, y, w, h)) = crop {
@@ -1002,6 +1090,10 @@ struct MaskRequest {
     recipe: RecipeDto,
     /// Which step's mask, from 0.
     step: usize,
+    /// A group's mask instead (0.10.0): its number in the setlist, from
+    /// 1. `step` is then ignored.
+    #[serde(default)]
+    group: Option<usize>,
     max_w: u32,
     max_h: u32,
     /// Overlay color; the GUI passes its theme's.
@@ -1013,7 +1105,7 @@ fn mask_tint() -> [u8; 3] {
     [204, 36, 29]
 }
 
-/// Show a step's mask: an RGBA PNG at preview size, the tint with the
+/// Show a step's (or a group's) mask: an RGBA PNG at preview size, the tint with the
 /// mask's coverage as alpha. It reuses the preview's cache for the picture
 /// arriving at the step, but does not take part in the preview's
 /// latest-wins rule: the GUI asks for both at once after each stroke, and
@@ -1024,7 +1116,7 @@ async fn mask_view(
     Json(req): Json<MaskRequest>,
 ) -> ApiResult<Response> {
     let doc = find(&st, &id)?;
-    let recipe = req.recipe.to_recipe()?;
+    let recipe = st.recipe(&req.recipe)?;
     let doc = developed(&st, doc, &recipe).await?;
     let max_w = req.max_w.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
     let max_h = req.max_h.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
@@ -1032,7 +1124,11 @@ async fn mask_view(
     blocking(move || {
         let t0 = Instant::now();
         let stop = || t0.elapsed() > budget;
-        let (w, h, coverage) = match doc.mask(&recipe, req.step, max_w, max_h, &stop) {
+        let which = match req.group {
+            Some(g) => MaskOf::Group(g),
+            None => MaskOf::Step(req.step),
+        };
+        let (w, h, coverage) = match doc.mask(&recipe, which, max_w, max_h, &stop) {
             Ok(m) => m,
             Err(Error::Cancelled) => {
                 return Err(ApiError::new(
@@ -1079,7 +1175,7 @@ async fn histogram(
     Json(req): Json<HistogramRequest>,
 ) -> ApiResult<Json<Histogram>> {
     let doc = find(&st, &id)?;
-    let recipe = req.recipe.to_recipe()?;
+    let recipe = st.recipe(&req.recipe)?;
     let doc = developed(&st, doc, &recipe).await?;
     let max_w = req.max_w.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
     let max_h = req.max_h.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
@@ -1100,6 +1196,54 @@ async fn histogram(
             )),
             Err(e) => Err(e.into()),
         }
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct SmushRequest {
+    recipe: RecipeDto,
+    /// How many of the setlist's jams (`steps`) go into the picture: the
+    /// first `through` of them, on top of any smush already there.
+    through: usize,
+}
+
+#[derive(Serialize)]
+struct Smushed {
+    /// The picture's fingerprint, for the setlist's `[smush]`.
+    picture: String,
+    /// The size of its PNG, which a project holds.
+    bytes: usize,
+}
+
+/// Smush (0.10.0): render the setlist through jam `through` at full size,
+/// as an export does, and hold the picture for the setlists that name it
+/// (see `glitchrx_core::smush`). The GUI then sends the setlist with its
+/// `smush` and the jams below it.
+async fn smush(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+    Json(req): Json<SmushRequest>,
+) -> ApiResult<Json<Smushed>> {
+    let doc = find(&st, &id)?;
+    let recipe = st.recipe(&req.recipe)?;
+    if req.through == 0 || req.through > recipe.steps.len() {
+        return Err(ApiError::bad(format!(
+            "cannot smush through jam {} of {}",
+            req.through,
+            recipe.steps.len()
+        )));
+    }
+    let doc = developed(&st, doc, &recipe).await?;
+    let st2 = st.clone();
+    blocking(move || {
+        let top = recipe.upto(req.through);
+        let picture = doc.render_full(&top, &|| false)?;
+        let png = Arc::new(glitchrx_core::smush::encode(&picture)?);
+        let id = glitchrx_core::smush::fingerprint(&picture);
+        let bytes = png.len();
+        st2.smushes.insert(id.clone(), picture, Some(png));
+        Ok(Json(Smushed { picture: id, bytes }))
     })
     .await
 }
@@ -1263,11 +1407,17 @@ fn export_name(doc_name: &str, ext: &str) -> String {
 fn output_bytes(
     doc: &Doc,
     recipe: &Recipe,
+    files: &[(String, Arc<Vec<u8>>)],
     req: &ExportRequest,
     settings: &codec::EncodeSettings,
     job: Option<&Job>,
 ) -> ApiResult<Vec<u8>> {
     let cancel = || job.is_some_and(|j| j.cancelled());
+    // Never a different picture: an export waits until every jam's
+    // picture is here.
+    if let Some(m) = recipe.missing_message() {
+        return Err(ApiError::bad(m));
+    }
     // A raw left as it is, as DNG, is a conversion of its sensor data: no
     // render (D-98, as photoRx's D-63).
     let dng = !req.project && req.format == crate::render::Format::Dng;
@@ -1294,14 +1444,38 @@ fn output_bytes(
     };
     let bytes = if req.project {
         let preview = project::preview(&picture.to_8(), doc.image.icc.as_deref())?;
-        Project::with_location(
+        let project = Project::with_location(
             recipe.clone(),
             &doc.name,
             &doc.file,
             Some(preview),
             req.location,
         )?
-        .to_bytes()?
+        // The setlist's pictures go inside, as files, and its sounds.
+        .with_pictures(
+            files
+                .iter()
+                .filter(|(id, _)| recipe.pictures.contains_key(id))
+                .map(|(id, b)| (id.clone(), b.as_ref().clone())),
+            req.location,
+        )?
+        .with_sounds(
+            files
+                .iter()
+                .filter(|(id, _)| recipe.sounds.contains_key(id))
+                .map(|(id, b)| (id.clone(), b.as_ref().clone())),
+        )?;
+        // The smushed picture's PNG, as the server keeps it (without it,
+        // the project encodes the picture itself).
+        let png = recipe
+            .smush
+            .as_ref()
+            .and_then(|s| files.iter().find(|(id, _)| *id == s.picture));
+        let project = match png {
+            Some((_, png)) => project.with_smushed(png.as_ref().clone()),
+            None => project,
+        };
+        project.to_bytes()?
     } else if dng {
         // The finished picture, with the photo's camera metadata; the
         // location only when asked (D-98, D-109).
@@ -1369,7 +1543,8 @@ async fn export(
     Json(req): Json<ExportRequest>,
 ) -> ApiResult<Response> {
     let doc = find(&st, &id)?;
-    let recipe = req.recipe.to_recipe()?;
+    let recipe = st.recipe(&req.recipe)?;
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let name = match &req.file_name {
@@ -1378,7 +1553,7 @@ async fn export(
     };
     let job = req.track(&st)?;
     blocking(move || {
-        let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
+        let bytes = output_bytes(&doc, &recipe, &files, &req, &settings, job.as_deref())?;
         doc.remember_export(std::path::Path::new(&name));
         if req.link {
             let link = link_to(&st, name, req.mime().to_string(), bytes);
@@ -1503,7 +1678,8 @@ async fn save(
             "this photo was uploaded from the browser; use download instead",
         ));
     };
-    let recipe = req.recipe.to_recipe()?;
+    let recipe = st.recipe(&req.recipe)?;
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     if req.replace && (!req.project || doc.project.is_none()) {
@@ -1532,7 +1708,7 @@ async fn save(
     }
     let job = req.track(&st)?;
     blocking(move || {
-        let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
+        let bytes = output_bytes(&doc, &recipe, &files, &req, &settings, job.as_deref())?;
         let shown = |p: &std::path::Path| browse::relative(&root, p);
         if req.replace {
             // Over the project itself (D-63); the GUI asked first.
@@ -1553,7 +1729,7 @@ async fn save(
                 auto_output(&source, req.ext()).map_err(|e| ApiError::internal(e.to_string()))?,
             ),
         };
-        let setlist = with_recipe.then(|| recipe.to_toml());
+        let setlist = with_recipe.then(|| recipe.unsmushed().to_toml());
         let paths = match write_save(
             &source,
             dest,
@@ -1668,14 +1844,15 @@ async fn save_over(
         job: body.job,
         location: body.location,
     };
-    let recipe = req.recipe.to_recipe()?;
+    let recipe = st.recipe(&req.recipe)?;
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let job = req.track(&st)?;
     let source = doc.source.clone().unwrap_or_default();
     blocking(move || {
-        let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
-        let setlist = last.with_recipe.then(|| recipe.to_toml());
+        let bytes = output_bytes(&doc, &recipe, &files, &req, &settings, job.as_deref())?;
+        let setlist = last.with_recipe.then(|| recipe.unsmushed().to_toml());
         let paths = write_save(
             &source,
             Dest::Replace(last.path.clone()),
@@ -2091,7 +2268,8 @@ async fn save_as(
             .ok_or_else(|| ApiError::bad("no path chosen"))?,
     )?;
     let doc = find(&st, &id)?;
-    let recipe = req.recipe.to_recipe()?;
+    let recipe = st.recipe(&req.recipe)?;
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let settings = req.settings()?;
     let job = req.track(&st)?;
@@ -2099,7 +2277,7 @@ async fn save_as(
         // An uploaded photo has no file on disk; an empty path matches
         // nothing, so only the "never the input" check is skipped.
         let source = doc.source.clone().unwrap_or_default();
-        let bytes = output_bytes(&doc, &recipe, &req, &settings, job.as_deref())?;
+        let bytes = output_bytes(&doc, &recipe, &files, &req, &settings, job.as_deref())?;
         // The dialog asked before replacing; a project may even replace
         // the one it came from (D-63), a photo never.
         let written = if req.project {
@@ -2117,7 +2295,12 @@ async fn save_as(
         let mut skipped = Vec::new();
         if req.with_recipe && !req.project {
             let rpath = out.with_extension("setlist.toml");
-            match write_output(&source, &rpath, recipe.to_toml().as_bytes(), false) {
+            match write_output(
+                &source,
+                &rpath,
+                recipe.unsmushed().to_toml().as_bytes(),
+                false,
+            ) {
                 Ok(()) => saved.push(rpath.display().to_string()),
                 Err(e) => skipped.push(e.to_string()),
             }
@@ -2685,7 +2868,8 @@ async fn save_to(
     let folder = save_folder(&st, store, &headers, &req.folder)?;
     let mut export = req.export;
     let out = folder.join(file_name(&req.name, export.ext())?);
-    let recipe = export.recipe.to_recipe()?;
+    let recipe = st.recipe(&export.recipe)?;
+    let files = st.project_files(&recipe);
     let doc = developed(&st, doc, &recipe).await?;
     let encode = export.settings()?;
     let with_recipe = export.with_recipe && !export.project;
@@ -2706,8 +2890,8 @@ async fn save_to(
     }
     let job = export.track(&st)?;
     blocking(move || {
-        let bytes = output_bytes(&doc, &recipe, &export, &encode, job.as_deref())?;
-        let setlist = with_recipe.then(|| recipe.to_toml());
+        let bytes = output_bytes(&doc, &recipe, &files, &export, &encode, job.as_deref())?;
+        let setlist = with_recipe.then(|| recipe.unsmushed().to_toml());
         let paths = match write_save(
             &source,
             dest,
@@ -2857,7 +3041,9 @@ async fn recipe_to_toml(Json(dto): Json<RecipeDto>) -> ApiResult<Response> {
     let r = dto.to_recipe()?;
     Ok((
         [(header::CONTENT_TYPE, "application/toml; charset=utf-8")],
-        r.to_toml(),
+        // A setlist file cannot hold a smushed picture: the kept jams go
+        // back on top (see `Recipe::unsmushed`).
+        r.unsmushed().to_toml(),
     )
         .into_response())
 }
@@ -2902,6 +3088,123 @@ async fn thumb(State(st): State<Shared>, Query(q): Query<PathQuery>) -> ApiResul
             .into_response())
     })
     .await
+}
+
+/// Add a picture to the setlists' pictures (0.10.0), as the raw request
+/// body (`?name=texture.jpg`); answers with what it is.
+async fn add_picture(
+    State(st): State<Shared>,
+    Query(q): Query<UploadQuery>,
+    body: Bytes,
+) -> ApiResult<Json<crate::pictures::PictureInfo>> {
+    let name = q
+        .name
+        .map(|n| sanitize_name(&n))
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "picture.jpg".into());
+    blocking(move || Ok(Json(st.pictures.add(&name, body.to_vec())?))).await
+}
+
+/// Add a picture from the library, as Open opens a photo from it.
+async fn open_picture(
+    State(st): State<Shared>,
+    Json(req): Json<OpenRequest>,
+) -> ApiResult<Json<crate::pictures::PictureInfo>> {
+    let path = browse::resolve(&root(&st)?, &req.path)?;
+    if !path.is_file() || !browse::is_openable(&path) {
+        return Err(ApiError::new(StatusCode::NOT_FOUND, "not a photo"));
+    }
+    blocking(move || {
+        let bytes = std::fs::read(&path).map_err(|e| ApiError::internal(e.to_string()))?;
+        if project::is_project(&bytes) {
+            return Err(ApiError::bad("a project cannot be a picture"));
+        }
+        let name = path
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        Ok(Json(st.pictures.add(&name, bytes)?))
+    })
+    .await
+}
+
+/// Add a sound to the setlists' sounds (0.10.0), as the raw request body
+/// (`?name=song.mp3`); answers with what it is, its waveform's peaks too.
+async fn add_sound(
+    State(st): State<Shared>,
+    Query(q): Query<UploadQuery>,
+    body: Bytes,
+) -> ApiResult<Json<crate::sounds::SoundInfo>> {
+    let name = q
+        .name
+        .map(|n| sanitize_name(&n))
+        .filter(|n| !n.is_empty())
+        .unwrap_or_else(|| "sound".into());
+    blocking(move || Ok(Json(st.sounds.add(&name, &body)?))).await
+}
+
+/// What the server holds of a sound: 404 when it is missing.
+async fn sound_info(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<crate::sounds::SoundInfo>> {
+    blocking(move || {
+        st.sounds
+            .info(&id)
+            .map(Json)
+            .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "sound missing"))
+    })
+    .await
+}
+
+/// A small JPEG of an open photo, untouched: the vocoder card shows it
+/// beside its picture.
+async fn doc_thumb(State(st): State<Shared>, Path(id): Path<String>) -> ApiResult<Response> {
+    let doc = find(&st, &id)?;
+    blocking(move || {
+        let small = doc.original(192, 192);
+        let jpeg = render::preview_jpeg(&small, 80).map_err(ApiError::internal)?;
+        Ok((
+            [
+                (header::CONTENT_TYPE, "image/jpeg"),
+                (header::CACHE_CONTROL, "private, max-age=3600"),
+            ],
+            jpeg,
+        )
+            .into_response())
+    })
+    .await
+}
+
+/// What the server holds of a picture: 404 when it is missing.
+async fn picture_info(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+) -> ApiResult<Json<crate::pictures::PictureInfo>> {
+    st.pictures
+        .info(&id)
+        .map(Json)
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "picture missing"))
+}
+
+/// A picture's thumbnail, for the Pictures card and the vocoder's picker.
+async fn picture_thumb(State(st): State<Shared>, Path(id): Path<String>) -> ApiResult<Response> {
+    let jpeg = st
+        .pictures
+        .thumb(&id)
+        .ok_or_else(|| ApiError::new(StatusCode::NOT_FOUND, "picture missing"))?;
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/jpeg"),
+            // A fingerprint always stands for the same pixels.
+            (
+                header::CACHE_CONTROL,
+                "private, max-age=31536000, immutable",
+            ),
+        ],
+        jpeg.as_ref().clone(),
+    )
+        .into_response())
 }
 
 #[cfg(test)]

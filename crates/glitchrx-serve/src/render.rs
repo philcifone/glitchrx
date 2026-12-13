@@ -62,6 +62,8 @@ pub enum Format {
     /// DNG (0.7.0, D-98): a raw left as it is converted, its sensor data
     /// kept; anything else the finished picture as a 16-bit linear DNG.
     Dng,
+    /// A 24-bit Windows bitmap (0.10.0), for databending elsewhere.
+    Bmp,
 }
 
 impl From<Format> for codec::Format {
@@ -73,6 +75,7 @@ impl From<Format> for codec::Format {
             Format::Webp => codec::Format::Webp,
             Format::Avif => codec::Format::Avif,
             Format::Dng => codec::Format::Dng,
+            Format::Bmp => codec::Format::Bmp,
         }
     }
 }

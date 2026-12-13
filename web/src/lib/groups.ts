@@ -12,17 +12,28 @@
 // a grouped step moves only inside its group, a loose step hops over a
 // whole group, and a group moves as a block.
 
-import type { Channels, PresetGroup, StepDto, StepState } from './types';
+import type { AnyGroup, Channels, JamGroup, PresetGroup, StepDto, StepState } from './types';
+
+/** A preset's group, as against one the user made. */
+export function isPreset(g: AnyGroup): g is PresetGroup {
+  return 'preset' in g;
+}
 
 /** Step parameter keys that override the recipe's encoding and channels. */
 export const ENCODING_KEY = 'encoding';
 export const CHANNELS_KEY = 'channels';
+/** And its pixel layout (0.10.0). */
+export const LAYOUT_KEY = 'layout';
 
 /** The recipe-wide sample settings a step falls back on. */
 export interface Samples {
   encoding: string;
   channels: Channels;
+  /** Absent for normal. */
+  layout?: string;
 }
+
+const layoutOf = (s: Samples) => s.layout ?? 'normal';
 
 /** Whether an effect reads samples (and so has an encoding to pin). */
 export type UsesSamples = (effect: string) => boolean;
@@ -41,6 +52,9 @@ export function presetForm(s: StepDto, group: Samples, recipe: Samples, samples:
     else params[ENCODING_KEY] = enc;
     if (ch === String(group.channels)) delete params[CHANNELS_KEY];
     else params[CHANNELS_KEY] = ch;
+    const lay = params[LAYOUT_KEY] ?? layoutOf(recipe);
+    if (lay === layoutOf(group)) delete params[LAYOUT_KEY];
+    else params[LAYOUT_KEY] = lay;
   }
   return {
     effect: s.effect,
@@ -60,6 +74,7 @@ export function stackForm(s: StepDto, group: Samples, recipe: Samples, samples: 
     params: {
       ...(group.encoding !== recipe.encoding ? { [ENCODING_KEY]: group.encoding } : {}),
       ...(group.channels !== recipe.channels ? { [CHANNELS_KEY]: String(group.channels) } : {}),
+      ...(layoutOf(group) !== layoutOf(recipe) ? { [LAYOUT_KEY]: layoutOf(group) } : {}),
       ...s.params,
     },
   };
@@ -140,8 +155,8 @@ export function moveGroup<T extends StepState>(steps: T[], id: string, by: -1 | 
  */
 export function tidy<T extends StepState>(
   steps: T[],
-  groups: PresetGroup[] | undefined,
-): { steps: T[]; groups: PresetGroup[] } {
+  groups: AnyGroup[] | undefined,
+): { steps: T[]; groups: AnyGroup[] } {
   const known = new Set((groups ?? []).map((g) => g.id));
   const done = new Set<string>();
   let prev: string | undefined;
@@ -158,26 +173,62 @@ export function tidy<T extends StepState>(
   return { steps: out, groups: (groups ?? []).filter((g) => used.has(g.id)) };
 }
 
-/** Groups read back from storage: only well-formed ones. */
-export function cleanGroups(v: unknown): PresetGroup[] {
+/** Groups read back from storage: only well-formed ones, of either kind. */
+export function cleanGroups(v: unknown): AnyGroup[] {
   if (!Array.isArray(v)) return [];
-  return v.filter(
-    (g): g is PresetGroup =>
-      !!g &&
-      typeof g.id === 'string' &&
-      typeof g.preset === 'string' &&
-      typeof g.encoding === 'string' &&
-      (g.channels === 1 || g.channels === 2 || g.channels === 3) &&
-      Array.isArray(g.base),
-  );
+  return v.filter((g): g is AnyGroup => {
+    if (!g || typeof g.id !== 'string') return false;
+    if ('preset' in g)
+      return (
+        typeof g.preset === 'string' &&
+        typeof g.encoding === 'string' &&
+        (g.channels === 1 || g.channels === 2 || g.channels === 3) &&
+        Array.isArray(g.base)
+      );
+    return typeof g.name === 'string';
+  });
+}
+
+/**
+ * Gather the steps `uids` into a new group of the user's (0.10.0): they
+ * move, in their order, to where the first of them is, so jams picked
+ * apart come together. Null unless there are two or more and none is in a
+ * group already (one level of groups).
+ */
+export function gather<T extends StepState>(steps: T[], uids: string[], id: string): T[] | null {
+  const picked = steps.filter((s) => uids.includes(s.uid));
+  if (picked.length < 2 || picked.some((s) => s.group)) return null;
+  const at = steps.indexOf(picked[0]);
+  const rest = steps.filter((s) => !uids.includes(s.uid));
+  const marked = picked.map((s) => ({ ...s, group: id }));
+  // `at` counts only steps before the first picked one, none of them picked.
+  return [...rest.slice(0, at), ...marked, ...rest.slice(at)];
+}
+
+/**
+ * A name split before a trailing number ("Group 12" is "Group " and
+ * "12"), so the number can be set in Outfit: Young Serif's old-style 1
+ * reads as "i", as jam numbers do.
+ */
+export function numbered(name: string): [string, string] {
+  const m = /^(.*?)(\d+)$/.exec(name);
+  return m ? [m[1], m[2]] : [name, ''];
+}
+
+/** The next free "Group N" name. */
+export function groupName(groups: AnyGroup[] | undefined): string {
+  const taken = new Set((groups ?? []).filter((g): g is JamGroup => !isPreset(g)).map((g) => g.name));
+  let n = 1;
+  while (taken.has(`Group ${n}`)) n++;
+  return `Group ${n}`;
 }
 
 /** The stack as the GUI lays it out: loose steps, and groups holding theirs. */
 export type Block =
   | { kind: 'step'; step: StepState; i: number }
-  | { kind: 'group'; group: PresetGroup; steps: { step: StepState; i: number }[] };
+  | { kind: 'group'; group: AnyGroup; steps: { step: StepState; i: number }[] };
 
-export function blocksOf(steps: StepState[], groups: PresetGroup[] | undefined): Block[] {
+export function blocksOf(steps: StepState[], groups: AnyGroup[] | undefined): Block[] {
   const byId = new Map((groups ?? []).map((g) => [g.id, g]));
   const out: Block[] = [];
   steps.forEach((step, i) => {

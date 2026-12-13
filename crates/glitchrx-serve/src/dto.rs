@@ -9,11 +9,14 @@ use std::collections::BTreeMap;
 
 use glitchrx_core::codec::Image;
 use glitchrx_core::effects::{self, REGISTRY};
+use glitchrx_core::group::Group;
+use glitchrx_core::layout::Layout;
 use glitchrx_core::mask::Mask;
 use glitchrx_core::params::Kind;
 use glitchrx_core::raster::Depth;
 use glitchrx_core::raw::{self, Develop};
 use glitchrx_core::recipe::Crop;
+use glitchrx_core::smush::Smush;
 use glitchrx_core::{Encoding, Recipe, Result, Step};
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +28,10 @@ pub struct RecipeDto {
     pub encoding: Encoding,
     #[serde(default = "one")]
     pub channels: usize,
+    /// The order steps read the bytes in (`Recipe::layout`, 0.10.0):
+    /// `bmp+8bit` and the like, absent for normal; a step may override it.
+    #[serde(default, skip_serializing_if = "Layout::is_normal")]
+    pub layout: Layout,
     /// The canvas the steps run on (see `Recipe::work_size`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub work_size: Option<u32>,
@@ -48,8 +55,32 @@ pub struct RecipeDto {
     /// setlist or project brought, and sends it back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub develop: Option<Develop>,
+    /// The setlist's pictures (`Recipe::pictures`): fingerprint to name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub pictures: BTreeMap<String, String>,
+    /// The setlist's sounds (`Recipe::sounds`): fingerprint to name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub sounds: BTreeMap<String, String>,
+    /// Groups of jams (`Recipe::groups`, 0.10.0); a step names its own
+    /// with `group`, counted from 1.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub groups: Vec<Group>,
+    /// The jams at the top pressed into one picture (`Recipe::smush`,
+    /// 0.10.0); `steps` are the jams below it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub smush: Option<SmushDto>,
     #[serde(default)]
     pub steps: Vec<StepDto>,
+}
+
+/// A smush (`glitchrx_core::smush::Smush`): its picture by fingerprint,
+/// held by the server; how many jams went in; the kept ones.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SmushDto {
+    pub picture: String,
+    pub count: usize,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub jams: Vec<StepDto>,
 }
 
 fn one() -> usize {
@@ -71,6 +102,7 @@ impl Default for RecipeDto {
         RecipeDto {
             encoding: Encoding::default(),
             channels: 1,
+            layout: Layout::Normal,
             work_size: None,
             scale_back: false,
             source: None,
@@ -78,6 +110,10 @@ impl Default for RecipeDto {
             crop_result: false,
             depth: Depth::Eight,
             develop: None,
+            pictures: BTreeMap::new(),
+            sounds: BTreeMap::new(),
+            groups: Vec::new(),
+            smush: None,
             steps: Vec::new(),
         }
     }
@@ -108,6 +144,10 @@ pub struct StepDto {
     /// an update): read only, and run after the strokes, as they were then.
     #[serde(default, skip_serializing)]
     pub pin: Vec<glitchrx_core::pull::Pin>,
+    /// The group the jam is in (`Step::group`): its place in `groups`,
+    /// counted from 1.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<usize>,
 }
 
 /// A seed that is written as a JSON string but also accepted as a number.
@@ -142,8 +182,69 @@ impl<'de> Deserialize<'de> for SeedText {
 impl RecipeDto {
     /// Build and validate a core recipe.
     pub fn to_recipe(&self) -> Result<Recipe> {
-        let steps = self
-            .steps
+        let steps = Self::core_steps(&self.steps)?;
+        let smush = match &self.smush {
+            Some(s) => Some(Smush {
+                picture: s.picture.clone(),
+                count: s.count,
+                jams: Self::core_steps(&s.jams)?,
+                loaded: Default::default(),
+            }),
+            None => None,
+        };
+        let r = Recipe {
+            encoding: self.encoding,
+            channels: self.channels,
+            layout: self.layout,
+            work_size: self.work_size,
+            scale_back: self.scale_back,
+            // A name only: anything with a folder in it is cut to its last part.
+            source: self
+                .source
+                .as_deref()
+                .map(source_name)
+                .filter(|s| !s.is_empty()),
+            crop: self.crop,
+            crop_result: self.crop_result,
+            depth: self.depth,
+            develop: raw::read(self.develop)?,
+            // Names only, as for the source.
+            pictures: self
+                .pictures
+                .iter()
+                .map(|(id, n)| (id.clone(), source_name(n)))
+                .collect(),
+            sounds: self
+                .sounds
+                .iter()
+                .map(|(id, n)| (id.clone(), source_name(n)))
+                .collect(),
+            smush,
+            groups: self
+                .groups
+                .iter()
+                .map(|g| Group {
+                    // Blank means no name of its own.
+                    name: g
+                        .name
+                        .as_deref()
+                        .map(str::trim)
+                        .filter(|n| !n.is_empty())
+                        .map(str::to_string),
+                    ..g.clone()
+                })
+                .collect(),
+            steps,
+            ..Recipe::default()
+        };
+        r.validate()?; // fail fast with a message naming the step
+        Ok(r)
+    }
+
+    /// The GUI's jams as core steps, each brought up to its effect's
+    /// current version.
+    fn core_steps(steps: &[StepDto]) -> Result<Vec<Step>> {
+        steps
             .iter()
             .map(|s| {
                 let info = effects::lookup(&s.effect)?;
@@ -166,37 +267,19 @@ impl RecipeDto {
                         .cloned()
                         .chain(s.pin.iter().cloned().map(Into::into))
                         .collect(),
+                    group: s.group,
                 };
                 step.upgrade(); // an older step keeps its picture (D-56)
                 Ok(step)
             })
-            .collect::<Result<Vec<_>>>()?;
-        let r = Recipe {
-            encoding: self.encoding,
-            channels: self.channels,
-            work_size: self.work_size,
-            scale_back: self.scale_back,
-            // A name only: anything with a folder in it is cut to its last part.
-            source: self
-                .source
-                .as_deref()
-                .map(source_name)
-                .filter(|s| !s.is_empty()),
-            crop: self.crop,
-            crop_result: self.crop_result,
-            depth: self.depth,
-            develop: raw::read(self.develop)?,
-            steps,
-            ..Recipe::default()
-        };
-        r.validate()?; // fail fast with a message naming the step
-        Ok(r)
+            .collect()
     }
 
     pub fn from_recipe(r: &Recipe) -> RecipeDto {
         RecipeDto {
             encoding: r.encoding,
             channels: r.channels,
+            layout: r.layout,
             work_size: r.work_size,
             scale_back: r.scale_back,
             source: r.source.clone(),
@@ -204,20 +287,31 @@ impl RecipeDto {
             crop_result: r.crop_result,
             depth: r.depth,
             develop: r.develop,
-            steps: r
-                .steps
-                .iter()
-                .map(|s| StepDto {
-                    effect: s.effect.clone(),
-                    effect_version: Some(s.effect_version),
-                    seed: SeedText(s.seed),
-                    name: s.name.clone(),
-                    params: s.params.clone(),
-                    mask: s.mask.clone(),
-                    pull: s.pull.clone(),
-                    pin: Vec::new(),
-                })
-                .collect(),
+            pictures: r.pictures.clone(),
+            sounds: r.sounds.clone(),
+            groups: r.groups.clone(),
+            smush: r.smush.as_ref().map(|s| SmushDto {
+                picture: s.picture.clone(),
+                count: s.count,
+                jams: s.jams.iter().map(StepDto::from_step).collect(),
+            }),
+            steps: r.steps.iter().map(StepDto::from_step).collect(),
+        }
+    }
+}
+
+impl StepDto {
+    fn from_step(s: &Step) -> StepDto {
+        StepDto {
+            effect: s.effect.clone(),
+            effect_version: Some(s.effect_version),
+            seed: SeedText(s.seed),
+            name: s.name.clone(),
+            params: s.params.clone(),
+            mask: s.mask.clone(),
+            pull: s.pull.clone(),
+            pin: Vec::new(),
+            group: s.group,
         }
     }
 }
@@ -330,6 +424,8 @@ pub fn effects() -> Vec<EffectDto> {
                             Kind::Set(c) => ("set", None, None, Some(c)),
                             Kind::Curve => ("curve", None, None, None),
                             Kind::EqCurve => ("eq-curve", None, None, None),
+                            Kind::Picture => ("picture", None, None, None),
+                            Kind::Sound => ("sound", None, None, None),
                         };
                         ParamDto {
                             name: p.name,
@@ -447,6 +543,7 @@ mod tests {
                 mask: None,
                 pull: Vec::new(),
                 pin: Vec::new(),
+                group: None,
             }],
             ..RecipeDto::default()
         };

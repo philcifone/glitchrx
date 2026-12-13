@@ -16,7 +16,7 @@
   // Once the photo has been saved on the server, Save over sits on top
   // (D-96, Phil's option A): the same file, format and settings, with the
   // current jams, at one tap. Everything under it is exporting as.
-  import Check from '@lucide/svelte/icons/check';
+  import X from '@lucide/svelte/icons/x';
   import Download from '@lucide/svelte/icons/download';
   import Save from '@lucide/svelte/icons/save';
   import { shownFolder } from '../lib/folders';
@@ -152,6 +152,11 @@
         ? 'This raw is unedited: its sensor data goes out as a raw DNG, lossless, to develop in Lightroom or darktable. No location.'
         : '16-bit linear DNG, to take further in Lightroom or darktable. Very large: 50 to 125 MB for 26 MP. Camera details kept, never the location.',
     },
+    {
+      id: 'bmp',
+      label: 'BMP',
+      note: 'An uncompressed 24-bit Windows bitmap, for bending further in Audacity. No color profile or camera details.',
+    },
   ]);
 
   const doc = $derived(app.doc);
@@ -210,7 +215,7 @@
 <dialog bind:this={dialog} aria-labelledby="export-title">
   <div class="head">
     <h2 id="export-title">Export</h2>
-    <button class="icon" onclick={() => dialog.close()} title="Done" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
+    <button class="icon" onclick={() => dialog.close()} title="Close" aria-label="Close"><X size={20} strokeWidth={1.75} /></button>
   </div>
 
   <div class="body">
@@ -251,6 +256,29 @@
         The original photo, every jam and a preview, in one .glrx file: open it again on any device and carry on, as with a .psd.
       </p>
       <p class="dim small">The photo goes in as it is, where it was taken only if Include location is on.</p>
+      <!-- Whether the project carries the smushed jams (0.10.0), and the
+           pictures and sounds only they use. -->
+      {#if app.recipe.smush?.jams.length}
+        {@const only = app.keptAssets()}
+        {@const on = app.recipe.smush.keep !== false}
+        <label class="opt">
+          <span>
+            Keep the smushed jams
+            <span class="dim small block">
+              So you can unsmush after reopening it.{#if only.names.length}
+                {on ? 'Keeps' : 'Leaves out'} {only.names.join(', ')}{on && only.bytes
+                  ? ` (${only.bytes >= 1e6 ? `${(only.bytes / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(only.bytes / 1e3))} KB`})`
+                  : ''}.{/if}
+            </span>
+          </span>
+          <input
+            class="switch"
+            type="checkbox"
+            checked={app.recipe.smush.keep !== false}
+            onchange={(e) => app.setSmushKeep(e.currentTarget.checked)}
+          />
+        </label>
+      {/if}
       <div class="buttons">
         {#if app.desktop}
           <button class="primary" onclick={() => run(() => app.saveAs(opts, false))} disabled={!doc}>
@@ -277,7 +305,8 @@
     </section>
     {:else}
     <section class="group">
-      <div class="segmented" role="radiogroup" aria-label="Format">
+      <!-- Seven formats: two rows of four, so they fit a phone. -->
+      <div class="segmented formats" role="radiogroup" aria-label="Format">
         {#each FORMATS as f (f.id)}
           <button role="radio" aria-checked={prefs.format === f.id} class:on={prefs.format === f.id} onclick={() => set({ format: f.id })}>
             {f.label}
@@ -371,7 +400,9 @@
       {#if carriesLocation(prefs)}
         GPS from the camera or phone. Off for photos you post. The camera, lens, date and exposure always go in.
       {:else}
-        WebP and AVIF carry no metadata yet: no location, no camera info.
+        {prefs.format === 'bmp'
+          ? 'A bitmap has no place for metadata: no location, no camera info.'
+          : 'WebP and AVIF carry no metadata yet: no location, no camera info.'}
       {/if}
     </p>
 
@@ -429,6 +460,15 @@
 <RecipePicker bind:this={recipes} />
 
 <style>
+  .formats {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  .formats button {
+    min-width: 0;
+  }
+
   .head {
     display: flex;
     align-items: center;
@@ -517,6 +557,11 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+
+  .block {
+    display: block;
+    margin-top: 2px;
   }
 
   .opt {
