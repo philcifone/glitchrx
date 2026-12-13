@@ -4,7 +4,7 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-12.
+Updated 2026-12-13.
 
 ## Released
 
@@ -35,12 +35,14 @@ Updated 2026-12-12.
 
 ## In progress
 
-- Nothing on a branch. Next, per `docs/roadmap.md` "Later": drag to
-  group in Edit mode, and full size with the work size's look (both
-  point releases), when Phil picks.
-
-## Usability Issues found in regular use
-- need more fluid photo picker? Large directories with large
+- **0.10.1 on branch `0.10.1`** (plan: `docs/roadmap.md`), both items
+  built, gate green, on the LAN dev server:
+  - The Source card (option D, mock-up on the design canvas).
+  - Open's thumbnails fast in large folders. Measured on 60 RAFs, files
+    already in the OS cache: 1.56 s on 0.10.0, 0.43 s new, 0.03 s
+    shown again from the disk cache; 8x fewer bytes read.
+  - Next: Phil tries both (a big raw folder in Open; the card on the
+    phone with the add tab in and out), then the release branch.
 
 ## Next up (no order)
 
