@@ -8,6 +8,70 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-12
+
+### Added
+
+- **Compressor** and **Limiter**, in the Audio group: they turn long
+  shadows and highlights down (or hold them under a limit and lift the
+  rest), leaving smeared contrast along the rows, with a lookahead that
+  starts early.
+- **Vocoder**, in the Filter group: one picture's texture carried by
+  another's shapes. It takes a second picture from the new **Pictures**
+  card (in the Canvas card), shown as Shapes and Texture with a swap, or
+  a **sound** (MP3, M4A, FLAC, WAV or Ogg, up to 20 minutes) from the new
+  **Sounds** card, with its reach and start. Setlists and projects keep
+  their pictures and sounds, and the server keeps them across restarts.
+- **Pixel layout**: the order the jams read the photo's bytes in, as
+  another file would hold them. **BMP** (rows bottom-up, blue-green-red,
+  rows padded, and an **8-bit** palette, sorted dark to light or
+  **Unsorted**) and **Planar** (all the red, then the green, then the
+  blue), for the whole setlist or one jam. On the command line,
+  `--layout`.
+- **BMP files**, in and out.
+- **Groups of jams**: in Edit mode, **Group** gathers the selected jams
+  into a green panel with a name, one switch, an opacity and a mask of
+  its own; **Ungroup** lets them go.
+- **Smush**: the jams above a point pressed into one picture, so only
+  the jams below re-render. Drag the green **smush line** above the jams
+  down past them (on a phone, hold it a moment first), tap it for a
+  menu, or use Edit mode's **Smush**; drag it up, or **Unsmush**, to
+  bring them back. The smushed jams become one card at the top. A
+  project keeps them unless **Keep the smushed jams** is off in the save
+  dialog: then it holds only their picture, and the smush is one-way
+  once reopened.
+- **Shake** sits beside a jam's More info; Edit mode shows how many jams
+  are selected at the top.
+
+### Changed
+
+- **Large TIFFs open**, up to the 200-megapixel cap: a 16-bit TIFF over
+  about 44 megapixels was refused before. Uploads take up to 1.5 GB, and
+  a project's original up to 1 GB, so a 500 MB film scan opens, saves as
+  a project and opens again.
+- The export dialog closes with an X, not a check: closing it saves
+  nothing.
+- Setlists that use pictures, sounds, a pixel layout, groups or a smush
+  are version 13; projects with pictures, sounds, a smush or a BMP
+  original are version 3. Others are written as before, so older versions
+  still open them.
+
+### For code using glitchrx-core
+
+- `Step` gained `group`, and `Recipe` gained `pictures`, `loaded`,
+  `sounds`, `loaded_sounds`, `layout`, `groups` and `smush`: a `Step` or
+  `Recipe` made with struct syntax needs `group: None`, or the new fields
+  (`..Recipe::default()` covers them).
+- `Recipe` gained `spans_for`, `upto`, `start` and `unsmushed`, with
+  `recipe::run_all`. `Project` gained `pictures`, `sounds`, `smushed`,
+  `with_sounds`, `with_smushed` and `load_sounds`; `project::MAX_ORIGINAL`
+  is public (1 GB). `Effect` gained `picture()`, `run_with()` and
+  `sound()`; `Prepared` gained `sounds` and `layout`; `Format` gained
+  `Bmp`.
+- New: `Kind::Picture`, `Value::Picture`, `Kind::Sound`, `Value::Sound`,
+  and the `sound`, `layout`, `bmp`, `group` and `smush` modules.
+- No effect's output changed: existing setlists render the same bytes.
+
 ## [0.9.1] - 2026-12-09
 
 ### Added
@@ -606,7 +670,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.9.1...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/philcifone/glitchrx/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/philcifone/glitchrx/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/philcifone/glitchrx/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/philcifone/glitchrx/compare/v0.7.1...v0.8.0
