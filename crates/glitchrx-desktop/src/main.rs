@@ -237,6 +237,10 @@ impl Server {
         if let Some(dir) = glitchrx_serve::pictures::default_dir() {
             state = state.with_picture_dir(dir);
         }
+        // And the same kept thumbnails.
+        if let Some(dir) = glitchrx_serve::thumbs::default_dir() {
+            state = state.with_thumb_dir(dir);
+        }
         let service = router(state);
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         // Tauri runs on tokio, so the server shares its runtime.

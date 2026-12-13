@@ -445,6 +445,8 @@ export interface BrowseEntry {
   name: string;
   path: string;
   size: number;
+  /** The file's modification time (ms), for its thumbnail's address. */
+  v?: number;
 }
 
 export interface Listing {

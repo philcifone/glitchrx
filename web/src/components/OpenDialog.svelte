@@ -16,6 +16,7 @@
   import type { Listing } from '../lib/types';
   import { fadeIn } from '../lib/fade';
   import { working } from '../lib/work.svelte';
+  import { columnsFor, visibleRows } from '../lib/virtual';
 
   let dialog: HTMLDialogElement;
   let fileInput: HTMLInputElement;
@@ -89,6 +90,72 @@
   });
 
   const mb = (n: number) => `${(n / (1 << 20)).toFixed(1)} MB`;
+
+  // The file grid draws only the rows in view (0.10.1, as photoRx's grid
+  // does): a box as tall as every row, and in it the visible rows moved
+  // down to where they belong. A row scrolled away takes its images with
+  // it, and the browser drops their requests, so what is on screen is
+  // made first.
+  const CELL_MIN = 120; // px, as the grid's minmax()
+  const GAP = 12; // px, as the grid's gap
+  const OVERSCAN = 2; // rows drawn past each edge
+
+  /** The dialog's scrolling body, and the file grid's box in it. */
+  let scroller = $state<HTMLDivElement>();
+  let box = $state<HTMLDivElement>();
+  let scrollTop = $state(0);
+  let viewHeight = $state(0);
+  /** The box's top, from the top of the body's content. */
+  let boxTop = $state(0);
+  let boxWidth = $state(0);
+  /** One row's height with its gap, once a row is drawn to measure. */
+  let rowHeight = $state(0);
+
+  const files = $derived(listing?.files ?? []);
+  const cols = $derived(columnsFor(boxWidth, CELL_MIN, GAP));
+  const rows = $derived(Math.ceil(files.length / cols));
+  // Until a row is measured: a 4:3 thumbnail, the gap, and the name.
+  const estimate = $derived(((boxWidth - (cols - 1) * GAP) / cols) * 0.75 + 6 + 18 + GAP);
+  const rowH = $derived(rowHeight || estimate);
+  const range = $derived(visibleRows(scrollTop - boxTop, viewHeight, rowH, rows, OVERSCAN));
+  const shown = $derived(files.slice(range.start * cols, range.end * cols));
+
+  function measure(): void {
+    if (!scroller || !box) return;
+    scrollTop = scroller.scrollTop;
+    viewHeight = scroller.clientHeight;
+    boxWidth = box.clientWidth;
+    boxTop = box.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop;
+    const first = box.querySelector('li');
+    if (first) {
+      const h = first.getBoundingClientRect().height + GAP;
+      if (Math.abs(h - rowHeight) > 0.5) rowHeight = h;
+    }
+  }
+
+  // Follow the scroll and any change of size (the dialog, the window, the
+  // folders above the grid).
+  $effect(() => {
+    const el = scroller;
+    if (!el || !box) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    ro.observe(box);
+    const onScroll = () => (scrollTop = el.scrollTop);
+    el.addEventListener('scroll', onScroll, { passive: true });
+    measure();
+    return () => {
+      ro.disconnect();
+      el.removeEventListener('scroll', onScroll);
+    };
+  });
+
+  // A new folder or newly drawn rows: measure again.
+  $effect(() => {
+    void shown;
+    void listing;
+    measure();
+  });
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="open-title">
@@ -97,7 +164,7 @@
     <button class="icon" onclick={() => dialog.close()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
   </div>
 
-  <div class="body">
+  <div class="body" bind:this={scroller}>
     <section>
       <input bind:this={fileInput} type="file" accept={picture ? 'image/jpeg,image/png,image/tiff,image/bmp,.jpg,.jpeg,.png,.tif,.tiff,.bmp' : 'image/jpeg,image/png,image/tiff,image/bmp,image/x-adobe-dng,image/x-fuji-raf,image/x-canon-cr2,.jpg,.jpeg,.png,.tif,.tiff,.bmp,.raf,.cr2,.dng'} class="visually-hidden" onchange={() => pickFile(fileInput)} tabindex="-1" />
       <!-- No accept filter: iOS knows no file type for .glrx and would grey
@@ -137,9 +204,10 @@
           <p class="err">{browseError}</p>
         {:else if listing}
           <DirList dirs={listing.dirs} parent={listing.parent} ongo={go} />
-          {#if listing.files.length}
-            <ul class="files">
-              {#each listing.files as f (f.path)}
+          {#if files.length}
+            <div class="files-box" bind:this={box} style:height="{Math.max(0, rows * rowH - GAP)}px">
+            <ul class="files" style:grid-template-columns="repeat({cols}, minmax(0, 1fr))" style:transform="translateY({range.start * rowH}px)">
+              {#each shown as f (f.path)}
                 <li>
                   <button
                     onclick={() => openPath(f.path)}
@@ -147,13 +215,14 @@
                     disabled={!!picture && notPicture(f.name)}
                   >
                     <!-- A thumbnail still being made gets a sheen (lib/fade.ts). -->
-                    <span class="thumb"><img src={api.thumbUrl(f.path)} alt="" loading="lazy" decoding="async" use:fadeIn /></span>
+                    <span class="thumb"><img src={api.thumbUrl(f.path, f.v)} alt="" loading="lazy" decoding="async" use:fadeIn /></span>
                     {#if isProject(f.name)}<span class="badge">Project</span>{:else if rawKind(f.name)}<span class="badge">{rawKind(f.name)}</span>{/if}
                     <span>{f.name}</span>
                   </button>
                 </li>
               {/each}
             </ul>
+            </div>
           {:else}
             <p class="dim">No photos or projects in this folder.</p>
           {/if}
@@ -235,10 +304,15 @@
     padding: 0;
   }
 
+  /* As tall as every row; the drawn rows are moved down inside it. */
+  .files-box {
+    position: relative;
+    margin: var(--pad) 0;
+  }
+
   .files {
-    margin-top: var(--pad);
+    margin: 0;
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
     gap: 12px;
   }
 

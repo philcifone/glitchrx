@@ -72,6 +72,8 @@ pub struct AppState {
     pub sounds: crate::sounds::SoundStore,
     /// The pictures smushes pressed their jams into (0.10.0).
     pub smushes: crate::smushes::Smushes,
+    /// Open's thumbnails (0.10.1).
+    pub thumbs: crate::thumbs::Thumbs,
     /// The canonical folder Open browses and Save next to original writes
     /// in: `--root`, else the library folder from Settings. None turns
     /// server browsing off.
@@ -123,6 +125,7 @@ impl AppState {
             pictures: crate::pictures::PictureStore::new(),
             sounds: crate::sounds::SoundStore::new(),
             smushes: Default::default(),
+            thumbs: Default::default(),
             root_fixed: root.is_some(),
             root: RwLock::new(root),
             settings: None,
@@ -147,6 +150,13 @@ impl AppState {
     pub fn with_picture_dir(mut self, dir: PathBuf) -> AppState {
         self.sounds = crate::sounds::SoundStore::in_dir(dir.with_file_name("sounds"));
         self.pictures = crate::pictures::PictureStore::in_dir(dir);
+        self
+    }
+
+    /// Keep Open's thumbnails in `dir`, so a folder shown once comes back
+    /// at once.
+    pub fn with_thumb_dir(mut self, dir: PathBuf) -> AppState {
+        self.thumbs = crate::thumbs::Thumbs::in_dir(dir);
         self
     }
 
@@ -3062,32 +3072,42 @@ async fn browse_dir(
     blocking(move || Ok(Json(browse::list(&root, &q.path)?))).await
 }
 
+#[derive(Deserialize)]
+struct ThumbQuery {
+    #[serde(default)]
+    path: String,
+    /// The file's modification time as the listing gave it (`Entry::v`).
+    /// It only makes the address change with the file, so the browser may
+    /// keep the thumbnail for as long as the address stands.
+    v: Option<String>,
+}
+
 /// A small JPEG thumbnail of a photo under `--root`, or of a project's
-/// preview (its original, if it has none).
-async fn thumb(State(st): State<Shared>, Query(q): Query<PathQuery>) -> ApiResult<Response> {
+/// preview (its original, if it has none). Made and kept by `thumbs`.
+async fn thumb(State(st): State<Shared>, Query(q): Query<ThumbQuery>) -> ApiResult<Response> {
     let path = browse::resolve(&root(&st)?, &q.path)?;
-    if !browse::is_openable(&path) {
+    if !path.is_file() || !browse::is_openable(&path) {
         return Err(ApiError::new(StatusCode::NOT_FOUND, "not a photo"));
     }
-    blocking(move || {
-        let mut bytes =
-            std::fs::read(&path).map_err(|_| ApiError::new(StatusCode::NOT_FOUND, "not found"))?;
-        if project::is_project(&bytes) {
-            let p = Project::from_bytes(&bytes)?;
-            bytes = p.preview.unwrap_or(p.original);
-        }
-        let img = codec::decode_scaled(&bytes, Some((240, 240)))?;
-        let jpeg = render::preview_jpeg(&img.raster, 75).map_err(ApiError::internal)?;
-        Ok((
-            [
-                (header::CONTENT_TYPE, "image/jpeg"),
-                (header::CACHE_CONTROL, "private, max-age=600"),
-            ],
-            jpeg,
-        )
-            .into_response())
-    })
-    .await
+    let jpeg = st
+        .thumbs
+        .get(path)
+        .await
+        .map_err(|e| ApiError::new(StatusCode::UNPROCESSABLE_ENTITY, e))?;
+    // Versioned addresses never change their answer; others are kept a while.
+    let cache = if q.v.is_some() {
+        "private, max-age=31536000, immutable"
+    } else {
+        "private, max-age=600"
+    };
+    Ok((
+        [
+            (header::CONTENT_TYPE, "image/jpeg"),
+            (header::CACHE_CONTROL, cache),
+        ],
+        jpeg,
+    )
+        .into_response())
 }
 
 /// Add a picture to the setlists' pictures (0.10.0), as the raw request
