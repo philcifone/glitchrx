@@ -39,6 +39,9 @@ Updated 2026-12-12.
   group in Edit mode, and full size with the work size's look (both
   point releases), when Phil picks.
 
+## Usability Issues found in regular use
+- need more fluid photo picker? Large directories with large
+
 ## Next up (no order)
 
 - See `docs/roadmap.md`. From photoRx: several photos in one window
