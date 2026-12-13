@@ -31,6 +31,10 @@ pub struct Entry {
     /// Relative to the root.
     pub path: String,
     pub size: u64,
+    /// The modification time in milliseconds since 1970 (0 if unknown):
+    /// Open adds it to the thumbnail's address, so the browser keeps a
+    /// thumbnail until the file changes.
+    pub v: u64,
 }
 
 /// Why a path was refused.
@@ -115,6 +119,11 @@ pub fn list(root: &Path, rel: &str) -> Result<Listing, BrowseError> {
             path: relative(root, &dir.join(&name)),
             name,
             size: meta.len(),
+            v: meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(0, |d| d.as_millis() as u64),
         };
         if meta.is_dir() {
             dirs.push(item);
@@ -263,6 +272,7 @@ impl Places {
                     name,
                     path,
                     size: 0,
+                    v: 0,
                 });
             }
         }
@@ -281,6 +291,7 @@ impl Places {
                 name: "Home".into(),
                 path: String::new(),
                 size: 0,
+                v: 0,
             });
         }
         for r in &self.extra {
@@ -288,6 +299,7 @@ impl Places {
                 name: r.to_string_lossy().into_owned(),
                 path: r.to_string_lossy().into_owned(),
                 size: 0,
+                v: 0,
             });
         }
         Ok(FolderListing {

@@ -31,7 +31,7 @@
 //! Writing is deterministic: the same project gives the same bytes (fixed
 //! timestamps, entries in a fixed order).
 
-use std::io::{Cursor, Read, Write};
+use std::io::{Cursor, Read, Seek, Write};
 
 use serde::{Deserialize, Serialize};
 use zip::write::SimpleFileOptions;
@@ -505,8 +505,28 @@ impl Project {
     }
 }
 
+/// A project's preview alone, read from the file without its original
+/// (Open's thumbnails, 0.10.1): the zip's directory at its end, then the
+/// stored `preview.jpg`, a few hundred KB of what may be a 100 MB file.
+/// `None` when it has no preview.
+pub fn preview_of<R: Read + Seek>(mut r: R) -> Result<Option<Vec<u8>>> {
+    let mut head = [0u8; 128];
+    let n = r.read(&mut head).map_err(|e| bad(e.to_string()))?;
+    if !is_project(&head[..n]) {
+        return Err(bad("not a glitchRx project"));
+    }
+    let mut z = ZipArchive::new(r).map_err(|e| bad(format!("damaged: {e}")))?;
+    if z.len() > MAX_ENTRIES {
+        return Err(bad("damaged: too many entries"));
+    }
+    if z.index_for_name("preview.jpg").is_none() {
+        return Ok(None);
+    }
+    entry(&mut z, "preview.jpg", MAX_PREVIEW).map(Some)
+}
+
 /// One entry, at most `cap` bytes, however large the zip says it is.
-fn entry(z: &mut ZipArchive<Cursor<&[u8]>>, name: &str, cap: u64) -> Result<Vec<u8>> {
+fn entry<R: Read + Seek>(z: &mut ZipArchive<R>, name: &str, cap: u64) -> Result<Vec<u8>> {
     let f = z
         .by_name(name)
         .map_err(|_| bad(format!("{name} is missing")))?;
@@ -588,6 +608,27 @@ mod tests {
             back.recipe.sounds.get(&id).map(String::as_str),
             Some("song.mp3")
         );
+    }
+
+    #[test]
+    fn the_preview_is_read_alone() {
+        let jpeg = photo(Format::Jpeg);
+        let with = Project::new(
+            recipe(),
+            "IMG_1.jpg",
+            &photo(Format::Png),
+            Some(jpeg.clone()),
+        )
+        .unwrap()
+        .to_bytes()
+        .unwrap();
+        assert_eq!(preview_of(Cursor::new(&with)).unwrap(), Some(jpeg));
+        let without = Project::new(recipe(), "IMG_1.jpg", &photo(Format::Png), None)
+            .unwrap()
+            .to_bytes()
+            .unwrap();
+        assert_eq!(preview_of(Cursor::new(&without)).unwrap(), None);
+        assert!(preview_of(Cursor::new(b"PK\x03\x04 not ours")).is_err());
     }
 
     #[test]

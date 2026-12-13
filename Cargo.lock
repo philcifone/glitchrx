@@ -1660,6 +1660,7 @@ name = "glitchrx-serve"
 version = "0.10.0"
 dependencies = [
  "axum",
+ "blake3",
  "glitchrx-core",
  "http-body-util",
  "if-addrs",

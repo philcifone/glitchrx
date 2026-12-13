@@ -1,8 +1,8 @@
 <script lang="ts">
   // The pixel layout picker (0.10.0): Normal, BMP or Planar as a segmented
   // control, and BMP's options (8-bit, and with it Unsorted; padding) as
-  // pills under it. The
-  // Encoding card sets the setlist's; a jam's Toolbox sets its own, with a
+  // pills under it. The Source card's Layout tab sets the setlist's; a
+  // jam's Toolbox sets its own, with a
   // Setlist segment first that follows the setlist's (`inherit`).
   import { LAYOUT_CHOICES, layoutLabel, layoutName, parseLayout } from '../lib/layout';
 

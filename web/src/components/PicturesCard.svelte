@@ -1,7 +1,7 @@
 <script lang="ts">
   // The Pictures card (0.10.0): the setlist's other pictures, which jams
   // such as the vocoder pick from. It opens out of the images button in
-  // the Canvas card: the row eases open (grid rows 0fr to 1fr), a circle
+  // the Source card: the row eases open (grid rows 0fr to 1fr), a circle
   // grows from under the button to reveal the card (clip-path), and the
   // tiles settle in one after another. Folding runs it all back at once,
   // quicker, on the ease-in curve. With reduced motion it simply appears.

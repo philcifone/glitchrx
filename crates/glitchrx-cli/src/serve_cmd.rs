@@ -121,6 +121,7 @@ pub fn main(args: Vec<OsString>) -> ExitCode {
         token: token.map(|t| t.secret),
         presets: cli.presets.or_else(glitchrx_serve::presets::default_dir),
         pictures: glitchrx_serve::pictures::default_dir(),
+        thumbs: glitchrx_serve::thumbs::default_dir(),
         settings: cli.config.or_else(glitchrx_serve::settings::default_file),
         desktop: desktop.map(|(d, _)| d),
     };

@@ -23,6 +23,7 @@ pub mod docs;
 pub mod downloads;
 pub mod dto;
 pub mod jobs;
+pub mod peek;
 pub mod pictures;
 pub mod presets;
 pub mod recipes;
@@ -31,6 +32,7 @@ pub mod serving;
 pub mod settings;
 pub mod smushes;
 pub mod sounds;
+pub mod thumbs;
 
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -61,6 +63,8 @@ pub struct Config {
     pub presets: Option<PathBuf>,
     /// Where the setlists' pictures are kept; none keeps them in memory only.
     pub pictures: Option<PathBuf>,
+    /// Where Open's thumbnails are kept; none makes them afresh each time.
+    pub thumbs: Option<PathBuf>,
     /// The settings file (library and export folders); none turns the
     /// Settings sheet's folders off.
     pub settings: Option<PathBuf>,
@@ -132,6 +136,9 @@ pub fn serve(config: Config) -> io::Result<()> {
         }
         if let Some(dir) = &config.pictures {
             state = state.with_picture_dir(dir.clone());
+        }
+        if let Some(dir) = &config.thumbs {
+            state = state.with_thumb_dir(dir.clone());
         }
         if let Some(store) = store {
             state = state.with_settings(store);

@@ -1,7 +1,7 @@
 <script lang="ts">
   // The Sounds card (0.10.0): the setlist's sounds, which jams such as the
   // vocoder can use in place of a second picture. It opens out of the
-  // Sounds button in the Canvas card the way the Pictures card does (see
+  // Sounds button in the Source card the way the Pictures card does (see
   // PicturesCard.svelte for the motion), and the two take turns.
   //
   // Each sound is a row, not a tile, since a waveform needs width: the

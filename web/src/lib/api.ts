@@ -109,7 +109,10 @@ export async function browse(path: string): Promise<Listing> {
   return json<Listing>(await fetch(`/api/browse?path=${encodeURIComponent(path)}`));
 }
 
-export const thumbUrl = (path: string) => `/api/thumb?path=${encodeURIComponent(path)}`;
+/** A file's thumbnail. With its modification time (`v`, from the listing)
+ *  the address changes with the file, so the browser keeps it until then. */
+export const thumbUrl = (path: string, v?: number) =>
+  `/api/thumb?path=${encodeURIComponent(path)}${v ? `&v=${v}` : ''}`;
 
 /** Add a picture from this device to the setlists' pictures (0.10.0). */
 export async function uploadPicture(file: File): Promise<PictureInfo> {
