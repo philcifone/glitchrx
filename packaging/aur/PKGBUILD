@@ -9,7 +9,7 @@
 
 pkgbase=glitchrx
 pkgname=(glitchrx glitchrx-desktop)
-pkgver=0.10.0
+pkgver=0.10.1
 pkgrel=1
 pkgdesc='Databend photos the way Audacity would, from the command line or any browser'
 arch=(x86_64)
@@ -24,7 +24,7 @@ options=(!lto)
 # The source tarball the release workflow makes with `git archive`.
 source=("$url/releases/download/v$pkgver/$pkgbase-$pkgver.tar.gz")
 # Set by `just aur` from the release's SHA256SUMS.
-sha256sums=('59690ffac1d08e763b00e939d0c6c8c957296fbdb06d672125e5b4e9afc0da66')
+sha256sums=('7f1bf848049f1cae9c7ef9e330d0d4a1cb2a46f4015ccea6e961e5ab8f7257bb')
 
 # Fetching happens here, the one step allowed the network: the crates
 # (photoRx's rx-raw comes from its git tag) and the web page's packages.
