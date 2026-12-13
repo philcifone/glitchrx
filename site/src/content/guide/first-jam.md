@@ -33,7 +33,7 @@ Every jam has an **opacity**, and can have a **mask** that limits where it shows
 
 Tap **Export**:
 
-- **Picture** saves the finished image as TIFF, PNG, JPEG, WebP, AVIF or DNG, at full size.
+- **Picture** saves the finished image as TIFF, PNG, JPEG, WebP, AVIF, DNG or BMP, at full size.
 - **Project** saves a `.glrx`: the original and every jam in one file, to open again later on any device.
 
 On a phone, **Download** gets the file ready; then tap the floppy disk at the top of the photo to save it to Photos or Files.

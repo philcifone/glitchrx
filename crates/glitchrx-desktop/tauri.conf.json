@@ -1,7 +1,7 @@
 {
   "productName": "glitchrx",
   "mainBinaryName": "glitchrx-desktop",
-  "version": "0.9.1",
+  "version": "0.10.0",
   "identifier": "app.glitchrx",
   "build": {
     "frontendDist": "loading"

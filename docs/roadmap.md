@@ -9,7 +9,7 @@ items are under [Reference](#reference). Updated 2026-12-09.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.9.1. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.10.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
@@ -20,7 +20,9 @@ the dimmed dialogs) and the panel's width by hand. 0.9.0 (2026-12-09):
 photoRx 0.15.0 taken up (port 2323, CI and GitHub releases, the AUR
 package, Keep running and Open to other devices), the first Mac app, and
 the peek at a default (D-108). 0.9.1 (2026-12-09): camera info in
-exports and the Include location switch, as photoRx 0.15.2 (D-109). The speed work of 0.4.2 is written up in
+exports and the Include location switch, as photoRx 0.15.2 (D-109). 0.10.0
+(2026-12-12): Compressor and Limiter, the vocoder with pictures and
+sounds, pixel layout and BMP, groups of jams, smush, and large TIFFs. The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. It
 runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 2026-11-29 the repository is public on GitHub, the site is live at
@@ -53,53 +55,6 @@ the first item below asks for: what was missing or unclear goes into it.
 - **The site's about, contributing and licensing pages.**
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
-
-## 0.10.0: new effects, groups of jams, and freezing
-
-In this order (Phil, 2026-12-09):
-
-- **Compressor and Limiter** (built on branch `0.10.0`, for Phil to
-  try): two effects in the Distortion group, one engine
-  (`effects/dynamics.rs`), with a lookahead. Settings as sliders for now;
-  a drawn transfer curve (level in against level out) is a possible
-  later card. More ideas under More Audacity effects below.
-- **Vocoder, with a second picture** (built on branch `0.10.0`, for Phil
-  to try): the Spectral group, and the project-wide Pictures card it
-  picks from (SPEC 8.3); Shapes and Texture shown as the two pictures,
-  with a swap. Later, other jams may use the same pictures (a
-  Picture jam, a mask from a picture). Still open: opening a second
-  photo should not throw away the one already open, and later, tabs to
-  move between open photos.
-- **File types, and BMP** (after the effects; talk it through first). A
-  beta tester asked how file types change the result: in Audacity
-  databending, BMPs come out duller and washed out but more versatile,
-  TIFFs oversaturated. glitchRx bends the decoded pixels, so today the
-  file type changes nothing (but 16 bits); what the tester describes
-  comes from how each format lays out its bytes. The BMP layout note
-  under Reference is one answer; opening and exporting `.bmp` is
-  another, smaller piece.
-- **Groups of jams and smushing** (options round 2026-12-11, in
-  photoRx's repo: `docs/options/2026-12-11-groups-and-smush.html`;
-  Phil picked layout A with the smush line).
-  - **Groups** (built, SPEC 8.5): Edit mode's Group gathers the
-    selected jams; one level; a name, one switch, opacity. Preset groups
-    stay as they are. The group's mask and the green panel (A2, from
-    the group Toolbox options page) are built too.
-  - **Smush** (built, SPEC 8.6, with the smush line): the jams above a point become one picture, and
-    only the jams below re-render. A smush always takes everything above
-    it, so it is "smush through here". Edit mode's bar gets Smush with a
-    menu (Smush through the lowest selected jam, Smush all, Unsmush),
-    and the card view a **smush line** with a handle, dragged down to
-    smush and back up to unsmush. Either smushes at once (undo takes it
-    back). The save dialog's **Keep the smushed jams**, on by default: on,
-    the `.glrx` keeps the smushed jams and what they use; off, only the
-    picture, and sounds and pictures only those jams used leave the
-    project. The smushed picture shows as a card at the top of the list.
-    A setlist file cannot hold the picture, so it saves the kept jams
-    unsmushed.
-  - photoRx takes both with its glitchrx-core pin. The word is smush in
-    both apps (and in the code), unless it feels wrong in photoRx's GUI;
-    the GUI's word can change on its own, the file's and the code's stay.
 
 ## 0.11.0: the .glrx format made official
 
@@ -200,10 +155,10 @@ dimmed dialogs. Left for later:
   that work sample by sample (reverb's room and damping, filter cutoffs
   and smoothing, grain) reach about 10 times further across the picture
   at 1K than on a 10,000 px scan. Two parts:
-  - **A. Enlarged at export** (a point release): the work-size render,
-    enlarged to full size with a smooth filter, as an export size
-    ("Full, enlarged from 1K"). Exactly the look, as soft as the work
-    size enlarged. About a day.
+  - **A. Enlarged at export, smoothly** (a point release): export can
+    already enlarge the work-size render to the photo's size, with hard
+    pixel edges; add a smooth filter (Lanczos) as the other choice.
+    Exactly the look, as soft as the work size enlarged. About a day.
   - **B. Keep the look** (its own release, brief and options round
     first): render at full size with every sample-based setting scaled
     by the ratio to the work size, as audio sounds alike at 44.1 and
@@ -571,7 +526,7 @@ Filters palette group.
 
 **Second priority: recommended, less common in the community**
 
-1. **Vocoder, with a second picture.** (Planned for 0.10.0.) One photo's texture carried by
+1. **Vocoder, with a second picture.** (Built in 0.10.0.) One photo's texture carried by
    another's shapes. The first two-input effect: it needs a way to pick
    the second picture (a recipe path, a project asset) and a home for it
    in `.glrx` projects.

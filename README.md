@@ -35,13 +35,13 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.9.1; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
+**Status: beta (0.10.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux and macOS) with the same GUI in its own window.
 - **A command-line tool** (`glitchrx`) for scripts and batches.
 
-It reads JPEG, PNG and TIFF photos, camera raws (Fujifilm RAF, Canon CR2, DNG) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF and DNG. There are 20 effects: 14 audio and data effects that read the pixels as sound, pixel sorting, a hand-drawn pull, and four photo adjustments.
+It reads JPEG, PNG, TIFF and BMP photos, camera raws (Fujifilm RAF, Canon CR2, DNG) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF, DNG and BMP. There are 45 effects: audio, data and filter effects that read the pixels as sound, pixel sorting, a hand-drawn pull, and photo adjustments.
 
 **One engine, three ways in.** All three use the same engine, so every effect, format and safety rule is the same everywhere, and an export from the GUI is byte for byte what the command line writes (the tests check this). Setlists and projects move freely between them: make something in the GUI, replay it with `glitchrx --setlist`, open the project on another device. The differences are in how you work, not in what comes out:
 
@@ -169,6 +169,10 @@ Icon-only buttons show their name when you hold them on a phone (with a mouse, h
 - **Encoding** for the whole setlist (and mono, stereo or RGB) sits above the jams. Any jam can override both. See [Encodings](#encodings).
 - **Add jams** from the palette, grouped into audio effects (echo, delay, reverb, amplify, distort, speed), modulation (phaser, wahwah, tremolo, ringmod, flanger, chorus), data effects (bitcrush, backwards, shift, shuffle, noise, tone), filters (lowpass, highpass, bandpass, notch, basstreble), pixel effects (pixelsort, pull, stutter) and adjustments (levels, curves, hsl, balance, invert). Stutter and invert sit where they look at home; they still work on samples like the audio effects.
 - Each jam can be switched off, moved up or down, duplicated or removed (the icons at the foot of its card).
+- **Pixel layout** (in the Encoding card, or a jam's own): the order the jams read the bytes in, as another file would hold them. **BMP** is rows bottom-up in blue-green-red, padded, with an **8-bit** palette (sorted dark to light, or **Unsorted**); **Planar** is all the red, then the green, then the blue.
+- **Pictures and sounds:** the vocoder plays the photo through a second picture, or through a sound file (the Pictures and Sounds buttons in the Canvas card keep them for the setlist).
+- **Groups:** in Edit mode, **Group** gathers the selected jams into a green panel with a name, one switch, an opacity and a mask of its own.
+- **Smush:** drag the green **smush line** above the jams down past some of them (on a phone, hold it first), or use Edit mode's **Smush**, and those jams are pressed into one picture, so only the jams below re-render. Drag it back up, or **Unsmush**, to bring them back. A project keeps the smushed jams unless **Keep the smushed jams** is off when you save it.
 - **Sliders** mark their default with a small tick and snap onto it; double tap a slider to go back to the default. Fields without a slider have a reset arrow.
 - **Shake** (the shuffle arrows at the top of a jam's settings) rolls its settings at random, within the useful range; placement and encoding stay.
 - **Placement:** every effect starts on the whole picture. The **Bands** switch scatters it in seeded bands instead and shows `hits`, `len` and the seed. Dragging the region's two handles shades the preview outside the band. **Re-roll** (the dice beside the seed) picks a new seed, which moves where the bands land; it is greyed out when nothing is random.
@@ -327,6 +331,9 @@ A distance of whole pixels keeps colors. `phase=1` or `phase=2` adds one or two 
 | `flanger` | (plug-ins) | A swept delay of a few samples, fed back: shimmering color fringes |
 | `chorus` | (plug-ins) | Several wavering delayed copies: a soft, doubled, swimming picture |
 | `distort` | Distortion | Hard clip, soft saturation, or folding highlights into bands |
+| `compressor` | Compressor | Turns long shadows and highlights down: smeared contrast along the rows |
+| `limiter` | Limiter | Holds the shadows and highlights under a limit and lifts everything below it |
+| `vocoder` | Vocoder | One picture's texture carried by another's shapes: the photo with a second picture, or a sound |
 | `speed` | Change Speed | Squeezes or stretches parts of the picture: shears |
 | `pixelsort` | (pixel effect) | Sorts runs of pixels by brightness, hue or saturation: streaks down or across the picture |
 | `pull` | (pixel effect) | Drags pixels along with your finger, and moves grid points as pins ([Pull](#pull-moving-pixels-by-hand)) |
@@ -337,7 +344,7 @@ A distance of whole pixels keeps colors. `phase=1` or `phase=2` adds one or two 
 
 `pixelsort`, `pull` and the adjustments are not audio: they work on whole pixels, so the encoding and channels do not apply. Adjustments are ordinary jams, so masks and opacity limit them like any other. Every jam also takes `opacity` (0 to 1), which blends its result over the picture it received. Where an effect lands is set by `region`, `hits` and `len`, shared by every audio and data effect.
 
-Every parameter is documented in `docs/effects.md`, which is generated from the code, and by `glitchrx --list`.
+The table shows the main ones. All 45, with every parameter, are in `docs/effects.md`, which is generated from the code, and in `glitchrx --list`.
 
 ## Setlists
 
