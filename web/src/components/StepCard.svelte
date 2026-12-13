@@ -187,7 +187,7 @@
               {/each}
             </select>
           </label>
-          <!-- Tabs, as in the Encoding card, with Setlist first. -->
+          <!-- Tabs, as in the Source card, with Setlist first. -->
           <div class="layout">
             <span id="layout-{step.uid}">Pixel layout</span>
             <LayoutPicker value={stepLayout || null} inherit={app.recipe.layout ?? 'normal'} label="layout-{step.uid}" onchange={(l) => app.setStepLayout(step.uid, l)} />

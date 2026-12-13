@@ -30,7 +30,7 @@ While you move sliders, the preview runs your jams on a copy of the photo shrunk
 
 ## It says "too heavy to preview live". What now?
 
-Some setlists take more than three seconds to render on a large photo. Export still works. To keep things live, lower the **work size** (Full, 4K, 2K, 1K) in the Canvas card: the jams then run on a smaller copy, faster, with coarser texture.
+Some setlists take more than three seconds to render on a large photo. Export still works. To keep things live, lower the **work size** (Full, 4K, 2K, 1K) in the Source card: the jams then run on a smaller copy, faster, with coarser texture.
 
 ## Will a setlist look the same on another photo?
 

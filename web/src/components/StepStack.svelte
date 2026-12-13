@@ -15,23 +15,15 @@
   import { tick } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { revealIn } from '../lib/scroll';
-  import { CHANNEL_CHOICES } from '../lib/channels';
   import EdgeTab from './EdgeTab.svelte';
   import { edgeTab } from '../lib/edgetab.svelte';
   import StepCard from './StepCard.svelte';
   import StepEditList from './StepEditList.svelte';
   import SmushedCard from './SmushedCard.svelte';
   import SmushLine from './SmushLine.svelte';
-  import PhotoTools from './PhotoTools.svelte';
   import PicturesCard from './PicturesCard.svelte';
   import SoundsCard from './SoundsCard.svelte';
-  import MoreInfo from './MoreInfo.svelte';
-  import LayoutPicker from './LayoutPicker.svelte';
-
-  const encodings = $derived(app.config?.encodings ?? []);
-  const current = $derived(encodings.find((e) => e.id === app.recipe.encoding));
-  /** Encoding descriptions come from the server in lower case. */
-  const cap = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  import SourceCard from './SourceCard.svelte';
 
   let list = $state<HTMLOListElement>();
   /** Edit mode (held on a step): one line per step, select several, drag to reorder. */
@@ -53,18 +45,6 @@
 
   // The stack as blocks: loose steps, and preset groups holding theirs.
   const blocks = $derived(blocksOf(app.recipe.steps, app.recipe.groups));
-
-  /** Where each encoding comes from in audio, for its More info (D-83). */
-  const ORIGIN: Record<string, string> = {
-    u8: 'In audio: 8-bit WAV files and early PC sound cards.',
-    s8: 'In audio: Amiga samples and the trackers that played them.',
-    s16le: 'In audio: CD quality, and most WAV files.',
-    s16be: 'In audio: AIFF files; the same as s16le with the two bytes swapped.',
-    s24le: 'In audio: studio recording depth, in WAV files.',
-    s24be: 'In audio: studio recording depth, in AIFF files.',
-    ulaw: 'In audio: telephone lines in North America and Japan (G.711), which give quiet sounds more of the 8 bits.',
-    alaw: 'In audio: telephone lines in Europe and most of the world (G.711), a close cousin of ulaw.',
-  };
 </script>
 
 <div class="wrap" bind:this={wrap}>
@@ -76,59 +56,12 @@
   class:tab-gentle={edgeTab.gentle}
   style:--room={edgeTab.room}
 >
-  <!-- Two cards side by side (Phil, 2026-11-25), each under its heading
-       and with its own More info (2026-11-26): how the steps read the
-       pixels on the left, the canvas (crop, zoom, work size) on the right. -->
+  <!-- The Source card (0.10.1): how the photo becomes sound, and the
+       libraries; it replaced the Encoding and Canvas cards. -->
   <!-- Editing the list is a focus mode (Phil, 2026-11-27, D-81): the
        cards and the palette step aside, and the Jams bar stays pinned. -->
   {#if !editing}
-  <div class="top" class:alone={!app.doc}>
-    <div class="col">
-    <h3 class="section-label">Encoding</h3>
-    <section class="card sample" aria-label="Encoding">
-      <select id="encoding" value={app.recipe.encoding} onchange={(e) => app.setEncoding(e.currentTarget.value)} aria-label="Encoding" title="Encoding: how the jams read the pixels as audio samples">
-        {#each encodings as enc (enc.id)}
-          <option value={enc.id}>{enc.id}</option>
-        {/each}
-      </select>
-      <div class="segmented" role="radiogroup" aria-label="Channels">
-        {#each CHANNEL_CHOICES as [n, name, title] (n)}
-          <button
-            role="radio"
-            aria-checked={app.recipe.channels === n}
-            class:on={app.recipe.channels === n}
-            onclick={() => app.setChannels(n)}
-            {title}
-          >
-            {name}
-          </button>
-        {/each}
-      </div>
-      <!-- Pixel layout (0.10.0): the order the bytes are read in, as
-           another file format holds them. BMP has two options of its own. -->
-      <span class="sub" id="layout-label">Pixel layout</span>
-      <LayoutPicker value={app.recipe.layout ?? 'normal'} label="layout-label" onchange={(l) => app.setLayout(l ?? 'normal')} />
-      {#if current}
-        <MoreInfo>
-          {cap(current.describe)}. {ORIGIN[current.id] ?? ''} The encoding decides which bytes make one audio sample and
-          where its silence sits, so the same jam looks different in each. Any jam can override it.
-          <span class="para">
-            The pixel layout is the order the jams read the bytes in, as another file format holds them. Normal is
-            top-down rows of red, green and blue. BMP is a Windows bitmap's order: rows bottom-up, so what moves forward
-            moves up the picture; blue, green, red; and each row padded to a multiple of 4 bytes, which shifts the colors
-            from row to row when the width calls for it. With 8-bit, the picture is first cut to 256 colors and each
-            pixel is the number of its color, so bending jumps between colors, and the whole picture comes back in
-            those 256. Planar is all the red, then all the green, then all the blue. Masks and opacity still apply in
-            the picture's own places. Any jam can override it.
-          </span>
-        </MoreInfo>
-      {/if}
-    </section>
-    </div>
-    {#if app.doc}
-      <PhotoTools />
-    {/if}
-  </div>
+  <SourceCard />
   {#if app.doc}
     <PicturesCard />
     <SoundsCard />
@@ -255,77 +188,6 @@
     gap: 14px;
   }
 
-  .card {
-    background: var(--card);
-    border-radius: var(--radius-lg);
-    padding: 12px 14px;
-  }
-
-  /* Wraps the channel control onto its own line when the panel is narrow. */
-  /* Two equal cards; the samples card alone before a photo is open. */
-  .top {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: 8px;
-  }
-
-  .top.alone {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* A heading over each card. Cards keep their own height, so opening
-     More info in one does not stretch the other. */
-  .top :global(.col) {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .top :global(.col > .section-label) {
-    margin: 0 4px;
-  }
-
-  /* Each card: a control on top, a segmented row below. */
-  .sample {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 8px;
-    padding: 10px;
-  }
-
-  .sample select {
-    width: 100%;
-    min-height: 36px;
-  }
-
-  .sample .segmented {
-    display: flex;
-  }
-
-  .sample .sub {
-    margin: 2px 2px -4px;
-    font-size: 0.75rem;
-    color: var(--fg-dim);
-  }
-
-  .para {
-    display: block;
-    margin-top: 6px;
-  }
-
-  .sample .segmented button {
-    flex: 1;
-    min-width: 0;
-    padding-left: 2px;
-    padding-right: 2px;
-    font-size: 0.85rem;
-  }
-
-
-
-
   /* The wrapper: the add tab is measured against it. */
   .wrap {
     flex: 1;
@@ -349,12 +211,13 @@
     }
 
     /* Room for the add tab (D-86), left-justified: a narrow margin while
-       it is tucked away (its sliver and chevron sit in it), its width
-       (34px) and a gap while it is out. The cards follow the tab a moment
+       it is tucked away (24px: its sliver and chevron sit in it, the
+       chevron reaching about 21px in), and its width (34px) and a gap,
+       44px in all, while it is out. The cards follow the tab a moment
        behind it; slower and even when it goes back on its own; under a
        finger they follow the finger. */
     .stack:not(.editing) {
-      padding-right: calc(20px + var(--room, 0) * 24px);
+      padding-right: calc(24px + var(--room, 0) * 20px);
       transition: padding-right 0.38s cubic-bezier(0.32, 0.72, 0, 1) 0.04s;
     }
 

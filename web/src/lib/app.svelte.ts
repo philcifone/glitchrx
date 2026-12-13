@@ -353,7 +353,7 @@ export class App {
    * null when it does not hold it (missing), absent until asked.
    */
   pictureInfo = $state<Record<string, PictureInfo | null>>({});
-  /** The Pictures card is open (under the Encoding and Canvas cards);
+  /** The Pictures card is open (under the Source card);
    *  remembered on this device. */
   picturesOpen = $state(storageGet(PICTURES_OPEN_KEY) === '1');
   /** Bumped when a picture is added while the card is folded: the
@@ -2594,6 +2594,14 @@ export class App {
     else delete this.recipe.crop;
     if (result) this.recipe.crop_result = true;
     else delete this.recipe.crop_result;
+    this.changed();
+  }
+
+  /** Remove the crop (the Source card's Clear, 0.10.1). One undo step. */
+  clearCrop(): void {
+    if (!this.recipe.crop || this.recipe.smush) return;
+    delete this.recipe.crop;
+    delete this.recipe.crop_result;
     this.changed();
   }
 
