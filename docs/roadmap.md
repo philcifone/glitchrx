@@ -193,6 +193,23 @@ dimmed dialogs. Left for later:
 
 ## Later, in no set order
 
+- **Full size with the work size's look** (Phil, 2026-12-12: the 1K
+  render looked better than the full one, "is there a way to resample a
+  smaller effect during export so that it's the full res but it retains
+  the same look?"). Settings in rows or % scale with the canvas; those
+  that work sample by sample (reverb's room and damping, filter cutoffs
+  and smoothing, grain) reach about 10 times further across the picture
+  at 1K than on a 10,000 px scan. Two parts:
+  - **A. Enlarged at export** (a point release): the work-size render,
+    enlarged to full size with a smooth filter, as an export size
+    ("Full, enlarged from 1K"). Exactly the look, as soft as the work
+    size enlarged. About a day.
+  - **B. Keep the look** (its own release, brief and options round
+    first): render at full size with every sample-based setting scaled
+    by the ratio to the work size, as audio sounds alike at 44.1 and
+    96 kHz. Full detail and nearly the look (grain comes out finer;
+    effects with sharp thresholds drift). Opt-in on the setlist, so old
+    setlists render as they did. Every effect's settings gone through.
 - **Drag to group, in Edit mode** (Phil, 2026-12-12; a point release
   after 0.10.0). As in iOS Reminders: hold a row anywhere and it lifts
   under the finger (Done then leaves Edit mode, not a hold). Between rows
