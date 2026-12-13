@@ -553,19 +553,25 @@ pub(crate) mod tests {
         assert!(sampled_tiff(&t, 240).is_err());
     }
 
-    /// The phone DNG among the test fixtures: its preview is a JPEG in the
-    /// first directory, 672 x 504.
+    /// The phone DNG among the raw fixtures (`just raw-fixtures`): its
+    /// preview is a JPEG in the first directory, 672 x 504. The fixtures
+    /// are not in git or the release's source, so without it that half is
+    /// skipped, as the other raw tests are.
     #[test]
     fn a_dng_preview_is_found_in_its_directories() {
         let path =
             Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/raw/IMG_20190918_164153.dng");
-        let (jpeg, _) = dng_preview(&path, 240).unwrap();
-        let img = glitchrx_core::codec::decode_scaled(&jpeg, None).unwrap();
-        assert_eq!(img.raster.width.max(img.raster.height), 672);
+        if path.exists() {
+            let (jpeg, _) = dng_preview(&path, 240).unwrap();
+            let img = glitchrx_core::codec::decode_scaled(&jpeg, None).unwrap();
+            assert_eq!(img.raster.width.max(img.raster.height), 672);
+        } else {
+            eprintln!("skipped: IMG_20190918_164153.dng is missing (run `just raw-fixtures`)");
+        }
         // Not a DNG: refused, so the caller reads it whole.
         let dir = tempfile::tempdir().unwrap();
         let b = dir.path().join("b.dng");
-        fs::write(&b, cr2(&jpeg)).unwrap();
+        fs::write(&b, cr2(&jpeg(64, 48))).unwrap();
         assert!(dng_preview(&b, 240).is_err());
     }
 
