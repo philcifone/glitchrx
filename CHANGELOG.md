@@ -8,6 +8,36 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-13
+
+### Changed
+
+- **The Source card** takes the place of the Encoding and Canvas cards: a
+  row of tabs for **Crop**, **Work size**, **Layout**, **Encoding** and
+  **Channels**, each showing its setting, whose controls open under the
+  row. Encoding is chosen in two steps: its size (**8-bit**, **16-bit**,
+  **24-bit** or **Law**), then its sign, byte order or law. **Libraries**
+  (Pictures, Sounds and the zoom) sit below. Nothing in the card wraps
+  at any panel width; it shrinks instead.
+- The crop can be cleared in one tap, from the Crop tab.
+- **Open is much faster in large folders.** A thumbnail reads only the
+  preview inside a RAF, CR2 or DNG, or a project, and only the rows it
+  needs of an uncompressed TIFF, instead of the whole file. Thumbnails
+  are kept on disk (`~/.cache/glitchrx/thumbs`), so a folder seen once
+  fills at once; they are made a few at a time, what is on screen first,
+  and only the rows in view are drawn. The photo opened is still the
+  whole file.
+
+### Fixed
+
+- On a phone, the tucked add tab's chevron no longer overlaps the cards.
+
+### For code using glitchrx-core
+
+- New: `project::preview_of`, a project's preview read without its
+  original. Nothing else changed: existing setlists render the same
+  bytes.
+
 ## [0.10.0] - 2026-12-12
 
 ### Added
@@ -670,7 +700,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.10.1...HEAD
+[0.10.1]: https://github.com/philcifone/glitchrx/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/philcifone/glitchrx/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/philcifone/glitchrx/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/philcifone/glitchrx/compare/v0.8.0...v0.9.0

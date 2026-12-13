@@ -9,7 +9,7 @@ items are under [Reference](#reference). Updated 2026-12-09.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.10.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.10.1. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
@@ -22,7 +22,8 @@ package, Keep running and Open to other devices), the first Mac app, and
 the peek at a default (D-108). 0.9.1 (2026-12-09): camera info in
 exports and the Include location switch, as photoRx 0.15.2 (D-109). 0.10.0
 (2026-12-12): Compressor and Limiter, the vocoder with pictures and
-sounds, pixel layout and BMP, groups of jams, smush, and large TIFFs. The speed work of 0.4.2 is written up in
+sounds, pixel layout and BMP, groups of jams, smush, and large TIFFs. 0.10.1 (2026-12-13): the Source card and a
+faster Open. The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. It
 runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
 2026-11-29 the repository is public on GitHub, the site is live at
@@ -55,33 +56,6 @@ the first item below asks for: what was missing or unclear goes into it.
 - **The site's about, contributing and licensing pages.**
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
-
-## 0.10.1: the Source card and a faster Open
-
-- **The Source card** (option D of the 2026-12-13 options round;
-  mock-up on the design canvas). The Encoding and Canvas cards become one
-  card, **Source**: a row of five tabs (Crop, Work size, Layout,
-  Encoding, Channels), each showing its value; tapping one opens its
-  controls under the row, tapping it again closes them. Under them,
-  **Libraries**: Pictures, Sounds and Zoom. Encoding is picked in two rows: the size (8-bit, 16-bit, 24-bit, Law),
-  then its one choice (Unsigned or Signed; Little-endian or Big-endian;
-  μ-law or A-law), with the id (`s16le`) on the tab. Nothing in the card
-  wraps at any panel width: it is a size container, and its gaps, padding
-  and type shrink with it (`clamp()` on `cqi`), with an ellipsis as the
-  last resort. The phone's right margin grows from 20 to 24 px, so the
-  tucked add tab's chevron clears the cards.
-- **Open's thumbnails, fast in large folders of raws** (Phil,
-  2026-12-13). Today each thumbnail reads the whole file (30 to 60 MB for
-  a raw), decodes the camera's embedded JPEG at full size, and is not kept
-  beyond the browser's 10 minutes. From photoRx, rather than anew: read
-  only the embedded preview (its `raf_preview` and `cr2_preview` seek to
-  it), decode it at 1/8 scale with libjpeg-turbo, keep thumbnails on disk
-  (`~/.cache/glitchrx/thumbs`, keyed by path, size and mtime), make a few
-  at a time with what is on screen first, and draw only the rows in view
-  (photoRx's `virtual.ts`). Measure a large raw folder before and after.
-  The picture opened in the editor is still the full file. The same for
-  DNGs (their JPEG preview), projects (their stored preview) and
-  uncompressed TIFFs (only the rows a thumbnail needs).
 
 ## 0.11.0: the .glrx format made official
 
