@@ -41,6 +41,8 @@ Updated 2026-12-13.
   - Open's thumbnails fast in large folders. Measured on 60 RAFs, files
     already in the OS cache: 1.56 s on 0.10.0, 0.43 s new, 0.03 s
     shown again from the disk cache; 8x fewer bytes read.
+  - The same for DNGs, projects and uncompressed TIFFs: a 429 MB scan's
+    thumbnail in about 90 ms instead of 1.8 s.
   - Next: Phil tries both (a big raw folder in Open; the card on the
     phone with the add tab in and out), then the release branch.
 
