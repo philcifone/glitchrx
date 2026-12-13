@@ -1,11 +1,12 @@
 //! Open's thumbnails (0.10.1), made the way photoRx's grid makes its own
 //! (photoRx SPEC 3.4 and 3.5), so a large folder of raws fills quickly:
 //!
-//! - **Only the preview is read.** A RAF or CR2 carries a JPEG the camera
-//!   made; its offset and length sit in the file's header, so a thumbnail
-//!   reads a few MB instead of the whole 30 to 60 MB raw. Other files are
-//!   read whole, as before (a DNG's preview hides in a sub-IFD that varies
-//!   by camera, and a JPEG is its own preview).
+//! - **Only the preview is read.** A RAF, CR2 or DNG carries a JPEG the
+//!   camera made, and a project its own preview; a thumbnail reads that,
+//!   a few hundred KB, instead of the whole 30 to 100 MB file. An
+//!   uncompressed TIFF has none, so only the rows it needs are read
+//!   ([`crate::peek`]). Other files are read whole, as before (a JPEG is
+//!   its own preview).
 //! - **Decoded at 1/8 scale.** libjpeg-turbo can stop at 1/2, 1/4 or 1/8
 //!   of a JPEG's size, straight from its DCT coefficients, skipping most of
 //!   the work (`codec::decode_scaled` picks the smallest scale that still
@@ -19,11 +20,13 @@
 //!   first.
 
 use std::fs::{self, File};
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use glitchrx_core::codec;
+use glitchrx_core::{Raster, codec};
+
+use crate::peek;
 use glitchrx_core::project::{self, Project};
 use tokio::sync::Semaphore;
 
@@ -177,19 +180,13 @@ fn sweep(dir: &Path, age: Duration) {
     }
 }
 
-/// Make a thumbnail: from a raw's own preview when it has one this can
-/// find, else from the whole file, as before 0.10.1.
+/// Make a thumbnail, reading as little of the file as it can
+/// ([`crate::peek`]): a raw's own JPEG, a project's stored preview, or the
+/// rows of an uncompressed TIFF it needs. Anything else, or a file whose
+/// insides are not as expected, is read whole, as before 0.10.1.
 pub fn make(path: &Path) -> Result<Vec<u8>, String> {
-    let raster = match embedded_preview(path) {
-        Some((jpeg, orientation)) => {
-            let img = codec::decode_scaled(&jpeg, Some((SIDE, SIDE))).map_err(|e| e.to_string())?;
-            // The container's orientation, unless the JPEG had its own.
-            if img.orientation == 1 {
-                img.raster.orient(orientation)
-            } else {
-                img.raster
-            }
-        }
+    let raster = match peeked(path) {
+        Some(r) => r,
         None => {
             let mut bytes = fs::read(path).map_err(|e| e.to_string())?;
             if project::is_project(&bytes) {
@@ -204,184 +201,39 @@ pub fn make(path: &Path) -> Result<Vec<u8>, String> {
     crate::render::preview_jpeg(&raster, 75)
 }
 
-/// A raw's embedded JPEG and the orientation its container gives (1 when
-/// it gives none), by its extension: RAF and CR2. `None` for anything
-/// else, or a file whose header does not read as expected.
-fn embedded_preview(path: &Path) -> Option<(Vec<u8>, u8)> {
-    let ext = path.extension()?.to_string_lossy().to_ascii_lowercase();
-    match ext.as_str() {
-        "raf" => raf_preview(path).ok().map(|j| (j, 1)),
-        "cr2" => cr2_preview(path).ok(),
-        _ => None,
-    }
-}
-
-/// Fail with `msg` unless `ok`.
-fn ensure(ok: bool, msg: &str) -> io::Result<()> {
-    if ok {
-        Ok(())
+/// The small picture from a partial read, or `None` to read it whole.
+fn peeked(path: &Path) -> Option<Raster> {
+    let ext = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase())
+        .unwrap_or_default();
+    // A JPEG somewhere inside, and the orientation its container gives.
+    let (jpeg, orientation) = match ext.as_str() {
+        "raf" | "cr2" | "dng" => peek::embedded_jpeg(path, SIDE).ok()?,
+        "glrx" => {
+            let f = File::open(path).ok()?;
+            (project::preview_of(io::BufReader::new(f)).ok()??, 1)
+        }
+        "tif" | "tiff" => {
+            let (r, orientation) = peek::sampled_tiff(path, SIDE).ok()?;
+            return Some(r.downscale(SIDE, SIDE).orient(orientation));
+        }
+        _ => return None,
+    };
+    let img = codec::decode_scaled(&jpeg, Some((SIDE, SIDE))).ok()?;
+    // The container's orientation, unless the JPEG had its own.
+    Some(if img.orientation == 1 {
+        img.raster.orient(orientation)
     } else {
-        Err(io::Error::other(msg.to_string()))
-    }
-}
-
-/// The JPEG preview Fujifilm embeds in every RAF (from photoRx's
-/// `media::raf_preview`). The header is fixed: the magic
-/// "FUJIFILMCCD-RAW", then at byte 84 the preview's offset and at 88 its
-/// length, both big-endian u32. Its orientation is in its own EXIF.
-fn raf_preview(path: &Path) -> io::Result<Vec<u8>> {
-    let mut f = File::open(path)?;
-    let len = f.metadata()?.len();
-    let mut head = [0u8; 92];
-    f.read_exact(&mut head)?;
-    ensure(head.starts_with(b"FUJIFILMCCD-RAW"), "not a RAF file")?;
-    let off = u32::from_be_bytes([head[84], head[85], head[86], head[87]]) as u64;
-    let size = u32::from_be_bytes([head[88], head[89], head[90], head[91]]) as u64;
-    ensure(
-        size > 0 && size < 64 << 20 && off.saturating_add(size) <= len,
-        "RAF preview out of range",
-    )?;
-    f.seek(SeekFrom::Start(off))?;
-    let mut jpeg = vec![0u8; size as usize];
-    f.read_exact(&mut jpeg)?;
-    ensure(jpeg.starts_with(&[0xFF, 0xD8]), "RAF preview is not a JPEG")?;
-    Ok(jpeg)
-}
-
-/// The full-size JPEG Canon embeds in every CR2, and the photo's
-/// orientation (from photoRx's `media::cr2_preview`). A CR2 is a TIFF
-/// file: an 8-byte header ("II*\0", then the offset of the first IFD),
-/// "CR" at byte 8, and a chain of IFDs (image file directories: lists of
-/// 12-byte tag entries). The first IFD describes the preview:
-/// StripOffsets (0x111) and StripByteCounts (0x117) say where its JPEG is,
-/// and Orientation (0x112) which way up the photo is. Only the header,
-/// that IFD and the JPEG are read.
-fn cr2_preview(path: &Path) -> io::Result<(Vec<u8>, u8)> {
-    let mut f = File::open(path)?;
-    let len = f.metadata()?.len();
-    let mut head = [0u8; 16];
-    f.read_exact(&mut head)?;
-    let le = match &head[..4] {
-        b"II*\0" => true,
-        b"MM\0*" => false,
-        _ => return Err(io::Error::other("not a TIFF-based file")),
-    };
-    ensure(&head[8..10] == b"CR", "not a CR2 file")?;
-    let u16_at = |b: &[u8]| {
-        let b = [b[0], b[1]];
-        if le {
-            u16::from_le_bytes(b)
-        } else {
-            u16::from_be_bytes(b)
-        }
-    };
-    let u32_at = |b: &[u8]| {
-        let b = [b[0], b[1], b[2], b[3]];
-        if le {
-            u32::from_le_bytes(b)
-        } else {
-            u32::from_be_bytes(b)
-        }
-    };
-
-    // The first IFD: a count, then that many 12-byte entries.
-    f.seek(SeekFrom::Start(u32_at(&head[4..8]) as u64))?;
-    let mut count = [0u8; 2];
-    f.read_exact(&mut count)?;
-    let count = u16_at(&count) as usize;
-    ensure(count > 0 && count < 512, "implausible IFD entry count")?;
-    let mut entries = vec![0u8; count * 12];
-    f.read_exact(&mut entries)?;
-
-    let (mut off, mut size, mut orient) = (None, None, 1u32);
-    for e in entries.chunks_exact(12) {
-        let (tag, kind) = (u16_at(&e[0..2]), u16_at(&e[2..4]));
-        // A single value sits in the entry itself: a SHORT (type 3) in its
-        // first two bytes, a LONG (type 4) in all four.
-        let value = match kind {
-            3 => u16_at(&e[8..10]) as u32,
-            4 => u32_at(&e[8..12]),
-            _ => continue,
-        };
-        match tag {
-            0x0111 => off = Some(value as u64),
-            0x0117 => size = Some(value as u64),
-            0x0112 => orient = value,
-            _ => {}
-        }
-    }
-    let (Some(off), Some(size)) = (off, size) else {
-        return Err(io::Error::other("CR2 has no preview in its first IFD"));
-    };
-    ensure(
-        size > 0 && size < 64 << 20 && off.saturating_add(size) <= len,
-        "CR2 preview out of range",
-    )?;
-    f.seek(SeekFrom::Start(off))?;
-    let mut jpeg = vec![0u8; size as usize];
-    f.read_exact(&mut jpeg)?;
-    ensure(jpeg.starts_with(&[0xFF, 0xD8]), "CR2 preview is not a JPEG")?;
-    let orientation = if (1..=8).contains(&orient) {
-        orient as u8
-    } else {
-        1
-    };
-    Ok((jpeg, orientation))
+        img.raster
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    /// A small JPEG, as a camera's preview would be.
-    fn jpeg(w: usize, h: usize) -> Vec<u8> {
-        let r = glitchrx_core::Raster::new(w, h, vec![128; w * h * 3]);
-        crate::render::preview_jpeg(&r, 90).unwrap()
-    }
-
-    /// A RAF's fixed header pointing at `preview`, then the preview.
-    fn raf(preview: &[u8]) -> Vec<u8> {
-        let mut f = vec![0u8; 100];
-        f[..15].copy_from_slice(b"FUJIFILMCCD-RAW");
-        f[84..88].copy_from_slice(&100u32.to_be_bytes());
-        f[88..92].copy_from_slice(&(preview.len() as u32).to_be_bytes());
-        f.extend_from_slice(preview);
-        f
-    }
-
-    /// A little-endian CR2 whose first IFD names `preview` and orientation 6.
-    fn cr2(preview: &[u8]) -> Vec<u8> {
-        let mut f = Vec::new();
-        f.extend_from_slice(b"II*\0");
-        f.extend_from_slice(&16u32.to_le_bytes()); // the first IFD's offset
-        f.extend_from_slice(b"CR\x02\0\0\0\0\0");
-        let data = 16 + 2 + 3 * 12 + 4;
-        f.extend_from_slice(&3u16.to_le_bytes());
-        let entry = |f: &mut Vec<u8>, tag: u16, kind: u16, value: u32| {
-            f.extend_from_slice(&tag.to_le_bytes());
-            f.extend_from_slice(&kind.to_le_bytes());
-            f.extend_from_slice(&1u32.to_le_bytes());
-            f.extend_from_slice(&value.to_le_bytes());
-        };
-        entry(&mut f, 0x0111, 4, data as u32);
-        entry(&mut f, 0x0112, 3, 6);
-        entry(&mut f, 0x0117, 4, preview.len() as u32);
-        f.extend_from_slice(&0u32.to_le_bytes()); // no next IFD
-        f.extend_from_slice(preview);
-        f
-    }
-
-    #[test]
-    fn raf_and_cr2_previews_are_found_in_their_headers() {
-        let dir = tempfile::tempdir().unwrap();
-        let preview = jpeg(64, 48);
-        let a = dir.path().join("a.RAF");
-        fs::write(&a, raf(&preview)).unwrap();
-        assert_eq!(raf_preview(&a).unwrap(), preview);
-        let b = dir.path().join("b.cr2");
-        fs::write(&b, cr2(&preview)).unwrap();
-        assert_eq!(cr2_preview(&b).unwrap(), (preview, 6));
-    }
+    use crate::peek::tests::{cr2, jpeg, raf};
 
     #[test]
     fn a_cr2_preview_is_turned_by_its_orientation() {
@@ -395,15 +247,13 @@ mod tests {
     }
 
     #[test]
-    fn a_broken_header_fails_cleanly() {
+    fn a_broken_raw_is_read_whole_and_fails_cleanly() {
         let dir = tempfile::tempdir().unwrap();
         let mut bad = raf(&jpeg(8, 8));
         bad[88..92].copy_from_slice(&u32::MAX.to_be_bytes());
         let a = dir.path().join("a.raf");
         fs::write(&a, &bad).unwrap();
-        assert!(raf_preview(&a).is_err());
-        // And no preview found means the whole file is tried, which here
-        // is no photo either.
+        // No preview found, so the whole file is tried: no photo either.
         assert!(make(&a).is_err());
     }
 

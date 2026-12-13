@@ -487,7 +487,14 @@ Nothing in the card wraps, at any panel width: it is a size container, and its g
 
 ### 9.8 Open's thumbnails (0.10.1)
 
-Made as photoRx's grid makes its own. A RAF's or CR2's thumbnail reads only the JPEG the camera embedded (its offset and length are in the file's header), not the whole raw; other files are read whole. JPEGs are decoded at 1/2, 1/4 or 1/8 scale inside libjpeg-turbo, to 240 px. Thumbnails are kept in `~/.cache/glitchrx/thumbs` (under `$XDG_CACHE_HOME`), named by a hash of the path, size and modification time, and one not shown for 90 days is removed at startup. At most four are made at once, in the order asked. Open draws only the rows of its file grid in view, so rows scrolled past drop their requests and what is on screen comes first; a thumbnail's address carries the file's modification time, so the browser keeps it until the file changes.
+Made as photoRx's grid makes its own, reading as little of each file as it can:
+
+- **RAF, CR2 and DNG:** only the JPEG the camera (or converter) embedded. A RAF's place is in its header, a CR2's in its first directory; a DNG's previews are in its directories and SubIFDs, and the smallest JPEG at least 240 px on its long side is read. The thumbnail shows that preview, not glitchRx's own develop.
+- **Projects (`.glrx`):** only the stored `preview.jpg`, found from the zip's directory.
+- **Uncompressed TIFFs** (8- or 16-bit RGB or gray, in strips): no preview inside, so only the rows the thumbnail needs: up to four for each of the 480 it makes, averaged.
+- **Everything else**, and any of these whose insides are not as expected (a compressed or tiled TIFF, a DNG with no JPEG preview), is read whole. A picture over the 200-megapixel limit gets no thumbnail, as it cannot be opened.
+
+JPEGs are decoded at 1/2, 1/4 or 1/8 scale inside libjpeg-turbo, to 240 px. Thumbnails are kept in `~/.cache/glitchrx/thumbs` (under `$XDG_CACHE_HOME`), named by a hash of the path, size and modification time, and one not shown for 90 days is removed at startup. At most four are made at once, in the order asked. Open draws only the rows of its file grid in view, so rows scrolled past drop their requests and what is on screen comes first; a thumbnail's address carries the file's modification time, so the browser keeps it until the file changes.
 
 ## 10. Testing and quality
 

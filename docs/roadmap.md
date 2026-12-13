@@ -79,7 +79,9 @@ the first item below asks for: what was missing or unclear goes into it.
   (`~/.cache/glitchrx/thumbs`, keyed by path, size and mtime), make a few
   at a time with what is on screen first, and draw only the rows in view
   (photoRx's `virtual.ts`). Measure a large raw folder before and after.
-  The picture opened in the editor is still the full file.
+  The picture opened in the editor is still the full file. The same for
+  DNGs (their JPEG preview), projects (their stored preview) and
+  uncompressed TIFFs (only the rows a thumbnail needs).
 
 ## 0.11.0: the .glrx format made official
 
