@@ -184,11 +184,14 @@ pub fn sampled_tiff(path: &Path, side: usize) -> io::Result<(Raster, u8)> {
     let w = t.one(&d, WIDTH)?.unwrap_or(0) as usize;
     let h = t.one(&d, HEIGHT)?.unwrap_or(0) as usize;
     ensure(w > 0 && h > 0, "no size")?;
-    // A picture too large to open gets no thumbnail, as when read whole.
-    ensure(
-        w.saturating_mul(h) <= codec::MAX_PIXELS,
-        "too large to open",
-    )?;
+    // A picture too large to open gets no thumbnail, as when read whole;
+    // `InvalidData` tells the caller not to read it whole only to learn so.
+    if w.saturating_mul(h) > codec::MAX_PIXELS {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("this picture is {w}x{h}, too large to open"),
+        ));
+    }
     let spp = t.one(&d, SAMPLES_PER_PIXEL)?.unwrap_or(1) as usize;
     let photometric = t.one(&d, PHOTOMETRIC)?.unwrap_or(u64::MAX);
     ensure(
@@ -622,6 +625,24 @@ pub(crate) mod tests {
             assert!(px(0, 0)[1] < 10 && px(39, 0)[1] > 245);
             assert_eq!(px(20, 12)[2], 7);
         }
+    }
+
+    #[test]
+    fn a_tiff_too_large_to_open_is_refused_without_reading_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("big.tif");
+        // 20000 x 20000 claimed, no pixels: refused from the header alone.
+        fs::write(
+            &p,
+            tiff(
+                &[0; 8],
+                &[(0x100, 4, vec![20000]), (0x101, 4, vec![20000])],
+                &[],
+            ),
+        )
+        .unwrap();
+        let e = sampled_tiff(&p, 240).unwrap_err();
+        assert_eq!(e.kind(), io::ErrorKind::InvalidData);
     }
 
     #[test]

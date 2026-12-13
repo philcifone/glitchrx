@@ -185,7 +185,7 @@ fn sweep(dir: &Path, age: Duration) {
 /// rows of an uncompressed TIFF it needs. Anything else, or a file whose
 /// insides are not as expected, is read whole, as before 0.10.1.
 pub fn make(path: &Path) -> Result<Vec<u8>, String> {
-    let raster = match peeked(path) {
+    let raster = match peeked(path)? {
         Some(r) => r,
         None => {
             let mut bytes = fs::read(path).map_err(|e| e.to_string())?;
@@ -201,32 +201,47 @@ pub fn make(path: &Path) -> Result<Vec<u8>, String> {
     crate::render::preview_jpeg(&raster, 75)
 }
 
-/// The small picture from a partial read, or `None` to read it whole.
-fn peeked(path: &Path) -> Option<Raster> {
+/// The small picture from a partial read, `None` to read it whole, or an
+/// error when the partial read already shows it cannot be opened.
+fn peeked(path: &Path) -> Result<Option<Raster>, String> {
     let ext = path
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase())
         .unwrap_or_default();
     // A JPEG somewhere inside, and the orientation its container gives.
     let (jpeg, orientation) = match ext.as_str() {
-        "raf" | "cr2" | "dng" => peek::embedded_jpeg(path, SIDE).ok()?,
+        "raf" | "cr2" | "dng" => match peek::embedded_jpeg(path, SIDE) {
+            Ok(found) => found,
+            Err(_) => return Ok(None),
+        },
         "glrx" => {
-            let f = File::open(path).ok()?;
-            (project::preview_of(io::BufReader::new(f)).ok()??, 1)
+            let preview = File::open(path)
+                .ok()
+                .and_then(|f| project::preview_of(io::BufReader::new(f)).ok().flatten());
+            match preview {
+                Some(jpeg) => (jpeg, 1),
+                None => return Ok(None),
+            }
         }
         "tif" | "tiff" => {
-            let (r, orientation) = peek::sampled_tiff(path, SIDE).ok()?;
-            return Some(r.downscale(SIDE, SIDE).orient(orientation));
+            return match peek::sampled_tiff(path, SIDE) {
+                Ok((r, orientation)) => Ok(Some(r.downscale(SIDE, SIDE).orient(orientation))),
+                Err(e) if e.kind() == io::ErrorKind::InvalidData => Err(e.to_string()),
+                Err(_) => Ok(None),
+            };
         }
-        _ => return None,
+        _ => return Ok(None),
     };
-    let img = codec::decode_scaled(&jpeg, Some((SIDE, SIDE))).ok()?;
+    // A preview that will not decode: the whole file may still.
+    let Ok(img) = codec::decode_scaled(&jpeg, Some((SIDE, SIDE))) else {
+        return Ok(None);
+    };
     // The container's orientation, unless the JPEG had its own.
-    Some(if img.orientation == 1 {
+    Ok(Some(if img.orientation == 1 {
         img.raster.orient(orientation)
     } else {
         img.raster
-    })
+    }))
 }
 
 #[cfg(test)]
