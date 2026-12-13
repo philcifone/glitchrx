@@ -8,19 +8,21 @@ Updated 2026-12-13.
 
 ## Released
 
-- **0.10.0** (2026-12-12), tagged and pushed; the GitHub Release is up. Compressor and Limiter, the vocoder with pictures and sounds,
-  pixel layout and BMP, groups of jams, smush, and large TIFFs (see
-  `CHANGELOG.md`).
-- **Your desktop (prod) has 0.10.0 installed**, with pacman from
-  `~/aur/glitchrx` (`glitchrx` and `glitchrx-desktop`, 2026-12-12); Keep
-  running serves it.
+- **0.10.1** (2026-12-13), tagged and pushed; the GitHub Release is up.
+  The Source card and a faster Open (see `CHANGELOG.md`).
+- **Your desktop (prod) has 0.10.1 installed**, with pacman from
+  `~/aur/glitchrx` (`glitchrx` and `glitchrx-desktop`, 2026-12-13), built
+  with `--nocheck`: the DNG preview test needed a raw fixture the source
+  tarball lacks. Fixed on `main` (it skips without one), for the next
+  release. Keep running serves it.
 - The old Arch LXC runs an older version and is retiring.
 
 ## Waiting on Phil
 
 - **With the installed desktop app:** Save As a project with Keep
   the smushed jams on and off, and open each again (the desktop's own
-  save path is not tested). A problem means a 0.10.1.
+  save path is not tested). A problem means a point release.
+- **Push `main`:** the DNG test fix (merged, not pushed).
 - **photoRx 0.15.3**, alongside: the pin moved to `v0.10.0`, the export
   dialog's X, and `.glrx` originals up to 1 GB. Brief in photoRx's
   `docs/briefs/glitchrx-0.10.0-pin.md`, for a photoRx session.
@@ -35,16 +37,9 @@ Updated 2026-12-13.
 
 ## In progress
 
-- **0.10.1 on branch `0.10.1`** (plan: `docs/roadmap.md`), both items
-  built, gate green, on the LAN dev server:
-  - The Source card (option D, mock-up on the design canvas).
-  - Open's thumbnails fast in large folders. Measured on 60 RAFs, files
-    already in the OS cache: 1.56 s on 0.10.0, 0.43 s new, 0.03 s
-    shown again from the disk cache; 8x fewer bytes read.
-  - The same for DNGs, projects and uncompressed TIFFs: a 429 MB scan's
-    thumbnail in about 90 ms instead of 1.8 s.
-  - Next: Phil tries both (a big raw folder in Open; the card on the
-    phone with the add tab in and out), then the release branch.
+- Nothing on a branch. Next, per `docs/roadmap.md` "Later": drag to
+  group in Edit mode, and full size with the work size's look (both
+  point releases), when Phil picks.
 
 ## Next up (no order)
 
