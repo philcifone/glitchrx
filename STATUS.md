@@ -41,6 +41,10 @@ Updated 2026-12-13.
   group in Edit mode, and full size with the work size's look (both
   point releases), when Phil picks.
 
+## Usability Issues found in regular use
+- smush line on top of effects card on desktop. 
+- Want to redo the add effect area to match the mobile button more on desktop
+
 ## Next up (no order)
 
 - See `docs/roadmap.md`. From photoRx: several photos in one window
