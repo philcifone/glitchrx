@@ -1,15 +1,15 @@
 # Hosting glitchRx for other people
 
-How to put the web GUI where other people can use it: first a close
-circle, later perhaps the general public. Written 2026-11-23 against the
-code as it is on `main`; the "must build first" lists are work that has not
-been done yet.
+How to put the web GUI where other people can use it: a close circle you
+trust, reached through Cloudflare Access. glitchRx is not built for the
+general public (its disk endpoints and shared photos assume trusted
+users), and there are no plans to make it so.
 
 For running it for yourself, in a container of your own with your photo
-library mounted, see [section 8](#8-personal-use-your-own-container-from-github).
-For the docs and showcase site, see [section 9](#9-the-docs-site-its-own-container).
+library mounted, see [section 7](#7-personal-use-your-own-container-from-github).
+For the docs and showcase site, see [section 8](#8-the-docs-site-its-own-container).
 For one beta tester in a container of their own, step by step on
-Proxmox, see [section 10](#10-a-beta-testers-container-step-by-step).
+Proxmox, see [section 9](#9-a-beta-testers-container-step-by-step).
 
 ## 1. Where it stands today
 
@@ -34,21 +34,22 @@ Proxmox, see [section 10](#10-a-beta-testers-container-step-by-step).
   uploaded it either.
 - **Limits that exist:** uploads up to 1.5 GB (a project's original up to 1 GB); live previews give up after
   3 seconds; preview images at most 4096 px a side.
-- **Limits that do not exist yet:** no cap on a picture's pixel count (a
-  small file can claim 60,000 x 60,000 pixels and make the server try to
-  allocate 10 GB: a "decompression bomb"); no limit on renders running at
-  once or per visitor; no time limit on exports.
+- **A pixel cap:** a picture over 200 megapixels is refused from its
+  header, before anything is decoded, so a small file claiming 60,000 x
+  60,000 pixels (a "decompression bomb") cannot make the server allocate
+  10 GB.
+- **Limits that do not exist:** no limit on renders running at once or
+  per visitor; no time limit on exports.
 
 Good news for privacy, already true:
 
 - Uploaded photos live only in memory. Nothing is written to disk unless
-  someone uses the save endpoints above, and they are switched off in the
-  public mode described below.
+  someone uses the save endpoints above.
 - Exports keep the color profile but drop EXIF, so no GPS position,
   camera serial or date leaves with the picture.
 - No network calls at runtime, no analytics, no external fonts or scripts.
 
-## 2. Stage 1: a close circle (soon, small changes)
+## 2. A close circle
 
 For a handful of friends who you trust not to poke at it:
 
@@ -64,7 +65,7 @@ For a handful of friends who you trust not to poke at it:
    `--root` on an empty folder fixes the library there; Settings cannot
    move it.
 3. **Cloudflare Tunnel** (`cloudflared`) inside the container, pointing a
-   hostname at `http://127.0.0.1:2323`. See section 4.
+   hostname at `http://127.0.0.1:2323`. See section 3.
 4. **Cloudflare Access in front** (Zero Trust, free for up to 50 users): a
    policy that lets in only your friends' email addresses, who sign in
    with a one-time code sent by email. Nobody else ever reaches the app,
@@ -75,51 +76,7 @@ For a handful of friends who you trust not to poke at it:
 6. Tell your friends the 4-photos-at-once limit: if several use it at the
    same moment, an idle photo may need opening again.
 
-## 3. Stage 2: the general public (needs building first)
-
-### Must build first: a public mode
-
-A `--public` switch (or a separate small binary) that:
-
-- **Removes every disk endpoint** listed in section 1, and saving
-  setlists; built-in setlists could stay, read-only and compiled in.
-- **Gives each visitor their own session:** a random, HTTP-only, SameSite
-  cookie; photos belong to the session that uploaded them, and requests for
-  another session's photo get 404.
-- **Caps memory:** at most 1 or 2 open photos per session, a server-wide
-  memory budget (for example 2 GB) with the least recently used photos
-  closed first, and a "server is busy" message instead of running out.
-- **Deletes idle photos:** after 15 to 30 minutes without a request, and
-  when the visitor leaves (a `navigator.sendBeacon` on page close). The
-  memory is simply dropped; nothing was ever on disk.
-- **Caps picture size:** done for every mode in 0.4.0 (D-90): anything
-  over 200 megapixels is refused from its header, before decoding. Public
-  mode may want a lower budget (say 50).
-- **Limits work:** renders at once no more than the CPU cores, at most one
-  running per session, and a time limit on exports (under the tunnel's
-  100 seconds, see section 4).
-- **Logs nothing personal:** no file names, no IP addresses in the app's
-  own logs (Cloudflare has its own).
-- **Sends security headers:** a strict Content Security Policy (the GUI
-  already loads nothing from other sites), `frame-ancestors 'none'`,
-  `Referrer-Policy: no-referrer`. `nosniff` is already sent.
-- **Has a short privacy note** in the GUI: photos stay in memory, are
-  deleted after N minutes, are never stored or looked at.
-
-Effort: roughly a phase of its own (about the size of Phase 5e plus
-tests), mostly in `glitchrx-serve`.
-
-### Also worth doing
-
-- **Rate limits at the edge.** A Cloudflare rate-limiting rule on
-  `POST /api/docs` (uploads), for example 10 a minute per IP.
-- **Bot protection.** Cloudflare Turnstile on the first upload, if the
-  site gets found by scrapers.
-- **A terms and privacy page,** even a short one, once strangers use it.
-- **Updates.** Rebuild and restart when dependencies get security fixes
-  (`cargo audit` in the gate would flag them).
-
-## 4. Cloudflare Tunnel: yes, with three limits to know
+## 3. Cloudflare Tunnel: yes, with three limits to know
 
 A tunnel suits this well. `cloudflared` makes an outbound connection to
 Cloudflare, so no port is opened on your router, your home IP is not
@@ -129,15 +86,14 @@ Limits that matter for this app:
 
 1. **Upload size: 100 MB per request** on the Free and Pro plans. Camera
    JPEGs (10 to 40 MB) are fine; a large uncompressed TIFF may be refused
-   with error 413. Either cap uploads at 100 MB in public mode with a clear
-   message, or tell people to use JPEG.
+   with error 413. Tell people to use JPEG for anything larger.
 2. **Response time: 100 seconds.** A request that takes longer ends in
    error 524. Previews are far faster; a heavy export of a very large
    photo is the only risk, which the export time limit above covers.
 3. **Terms of service.** Cloudflare's terms restrict using its network
    mainly to serve large amounts of video or other big media. A small
-   image tool should be fine; read the current terms before a public
-   launch, and keep in mind that images here are generated on request,
+   image tool should be fine; read the current terms before sharing it
+   widely, and keep in mind that images here are generated on request,
    not cached.
 
 Setup, inside the container:
@@ -160,7 +116,7 @@ Alternatively, create the tunnel from the Zero Trust dashboard and paste
 its one-line install command; that also makes adding Access (stage 1)
 point-and-click.
 
-## 5. Hardware
+## 4. Hardware
 
 Measured on a 12-megapixel (4000 x 3000) test picture, release build, on
 a 16-thread desktop:
@@ -196,19 +152,17 @@ Suggested sizes:
 - **Close circle (a few people, now and then):** 2 vCPU, 2 GB RAM,
   a few GB of disk for the system. A spare corner of a home server is
   plenty.
-- **Small public site (tens of people at once):** 4 vCPU, 4 to 8 GB RAM,
-  with the public mode's memory budget set to about half the RAM.
-- **Busier:** CPU becomes the limit before memory does. Scale up the
+- **Busier (more friends at once):** CPU becomes the limit before memory does. Scale up the
   container's cores, or run several containers behind one tunnel
   (Cloudflare balances them), each with its own sessions.
 
 Disk is never the issue: nothing is stored.
 
-## 6. Locking down the container
+## 5. Locking down the container
 
-For the public or friends container of sections 3 and 4, which holds no
+For the friends container of sections 2 and 3, which holds no
 personal files. For your own container with your photos, use the unit in
-section 8.4 instead: this one cannot see any home folder.
+section 7.4 instead: this one cannot see any home folder.
 
 - **Unprivileged LXC** (or a VM if you want a stronger wall), with only
   the binary and `cloudflared` installed.
@@ -235,9 +189,9 @@ section 8.4 instead: this one cannot see any home folder.
 - **Automatic security updates** for the container's OS
   (`unattended-upgrades` on Debian).
 
-## 7. Checklist
+## 6. Checklist
 
-Stage 1 (close circle):
+A close circle:
 
 - [ ] Empty unprivileged container, LAN blocked
 - [ ] glitchrx as a hardened systemd service on 127.0.0.1, `--root` on an
@@ -246,18 +200,7 @@ Stage 1 (close circle):
 - [ ] Cloudflare Access policy with your friends' emails
 - [ ] Try it from a phone off your network
 
-Stage 2 (public), after building public mode:
-
-- [ ] Public mode: no disk endpoints, sessions, memory budget, idle
-      deletion, pixel cap, render limits, headers, privacy note
-- [ ] Upload cap matched to the tunnel's 100 MB
-- [ ] Rate-limiting rule on uploads
-- [ ] Access policy removed (or kept for a beta)
-- [ ] Terms and privacy page
-- [ ] Load test: several phones at once, a 50-megapixel photo, a
-      decompression bomb (refused)
-
-## 8. Personal use: your own container, from GitHub
+## 7. Personal use: your own container, from GitHub
 
 Phil's setup (2026-11-24): an Arch Linux LXC container that clones the
 code from GitHub, builds it, and runs it as a service for himself over the
@@ -266,7 +209,7 @@ bind-mounted from ZFS. Unlike section 2, this container holds personal
 files on purpose; that is fine because only you reach it. Never put it
 behind a tunnel or a forwarded port as it is.
 
-### 8.1 GitHub
+### 7.1 GitHub
 
 Everything so far is committed locally only. Pushing `main` sends its whole
 history (every branch was merged into it); the old branch names can stay
@@ -290,7 +233,7 @@ local.
 `samples/` (personal photos) is in `.gitignore` and has never been
 committed; nothing in the history needs removing before a push.
 
-### 8.2 Packages (Arch)
+### 7.2 Packages (Arch)
 
     sudo pacman -S --needed base-devel git rust nodejs npm libjpeg-turbo just
 
@@ -303,7 +246,7 @@ Building needs about 2 GB of memory and a few minutes on four cores;
 running needs only `libjpeg-turbo`. Give the container 4 GB of RAM and a
 few cores.
 
-### 8.3 Folders
+### 7.3 Folders
 
 The folder pickers in Settings and Save As reach folders **inside the home
 folder of the user running the server**, plus any listed as `browse` in
@@ -372,7 +315,7 @@ ways out:
 
   (Use the mountpoint `zfs get` prints; `120` is the container's id.)
 
-### 8.4 Build and run as a service
+### 7.4 Build and run as a service
 
     cd ~/glitchrx
     just build-all
@@ -408,7 +351,7 @@ machine can read a process's arguments with `ps`.
     WantedBy=multi-user.target
 
 This is the unit for a personal container. Section 6's is stricter
-(`DynamicUser`, `ProtectHome`) because a public container must not see
+(`DynamicUser`, `ProtectHome`) because a friends' container must not see
 personal files; here the service runs as you and needs your home folder.
 `MemoryMax` makes systemd stop and restart the service, rather than the
 container running out of memory. If you cloned somewhere other than
@@ -428,7 +371,7 @@ if you'd rather not use an env file.
 
 Reach it on the LAN or over WireGuard only: no port forwarding, no tunnel.
 
-### 8.5 Updating
+### 7.5 Updating
 
 `git pull` alone does not update the running program: the GUI is built into
 the binary. After a pull, build and restart:
@@ -452,7 +395,7 @@ build fails, the old binary keeps running until the restart, so nothing is
 lost; fix the build (usually a newer Rust: `sudo pacman -Syu`) and run the
 line again.
 
-### 8.6 Backups
+### 7.6 Backups
 
 - The glitch dataset: ZFS snapshots on the host, as for any dataset.
 - Saved setlists and settings live in the container, in
@@ -476,20 +419,20 @@ Checklist:
 - [ ] Export folder set to `~/media/glitch` in Settings
 - [ ] Snapshots for the glitch dataset and the container
 
-## 9. The docs site: its own container
+## 8. The docs site: its own container
 
 The site (`site/`) is plain static files: no program runs to serve it but
 nginx. It gets a container of its own, separate from the glitchRx one in
-section 8. That container holds the photo library, a writable glitch
+section 7. That container holds the photo library, a writable glitch
 folder and the app's token, and must never sit behind a tunnel; this one
 holds nothing but the built site, so a break-in there reaches nothing
 personal. Private things in one container, public things in the other; any
-future public site can join this one.
+future site can join this one.
 
 The site is always built on the dev machine, where the gallery's `.glrx`
 projects are (they are not in git), and only `site/dist` is copied over.
 
-### 9.1 The container
+### 8.1 The container
 
 - **Arch LXC, unprivileged:** 1 core, 256 MB of RAM, 4 GB of disk. No
   mounts from the host: it needs none.
@@ -509,7 +452,7 @@ projects are (they are not in git), and only `site/dist` is copied over.
 - In `/etc/ssh/sshd_config`: `PasswordAuthentication no` and
   `PermitRootLogin no`, then `systemctl restart sshd`.
 
-### 9.2 nginx
+### 8.2 nginx
 
 Replace the `server { ... }` block inside `http { }` in
 `/etc/nginx/nginx.conf` with:
@@ -556,7 +499,7 @@ container, the tunnel cannot reach the container's `127.0.0.1`: use
 (`http://CONTAINER-IP:8080`) in 9.3. The LAN can then reach the site too,
 which is harmless: it is the same public site.
 
-### 9.3 Cloudflare Tunnel
+### 8.3 Cloudflare Tunnel
 
 In the Cloudflare dashboard: Zero Trust, Networks, Tunnels, **Create a
 tunnel** (Cloudflared). Name it, copy the install command it shows and
@@ -574,7 +517,7 @@ On a VPS instead, the same nginx block works behind the same tunnel; or
 drop the tunnel and serve it directly with Caddy, which handles HTTPS by
 itself.
 
-### 9.4 Publishing
+### 8.4 Publishing
 
 On the dev machine, an entry in `~/.ssh/config`:
 
@@ -615,11 +558,11 @@ Checklist:
 - [ ] `SITE_DEST` set; `just site-deploy` run once; the site opens at its hostname
 - [ ] Container in the host's snapshots (cheap: it can be rebuilt from the repo)
 
-## 10. A beta tester's container, step by step
+## 9. A beta tester's container, step by step
 
 Written 2026-12-02 for the first tester, while setting it up; what turned
 out missing or wrong gets fixed here. This is section 2's close circle for
-one person, built like section 8: their own unprivileged container, their
+one person, built like section 7: their own unprivileged container, their
 own ZFS dataset under a quota, nothing of yours mounted, reached only
 through Cloudflare Tunnel with Access in front. No code changes are
 needed for it (0.4.2 or later).
@@ -633,7 +576,7 @@ In the order it was first done. The names are examples: the dataset
 `tank/beta-glitchrx`, the container `beta-glitchrx` with id `ID`, and the
 user `glitch`, who runs the service inside it.
 
-### 10.1 The dataset and the container (host)
+### 9.1 The dataset and the container (host)
 
 1. **The dataset, capped.** `refquota` rather than `quota`: `quota` also
    counts the host's snapshots of the dataset, so backups would eat into
@@ -695,7 +638,7 @@ user `glitch`, who runs the service inside it.
        pct start ID
        pct enter ID
 
-### 10.2 Inside: the user, the address, the packages
+### 9.2 Inside: the user, the address, the packages
 
 Everything here as root, in the container.
 
@@ -747,7 +690,7 @@ Everything here as root, in the container.
     it). `cloudflared` too, if the tunnel runs in here rather than on the
     host.
 
-### 10.3 glitchRx
+### 9.3 glitchRx
 
 11. **Code and build,** as `glitch`. The tester runs releases, not
     `main`, so check out the latest tag:
@@ -757,7 +700,7 @@ Everything here as root, in the container.
         cd glitchrx && git checkout v0.4.2
         just build-all
 
-12. **The token,** as in section 8.4:
+12. **The token,** as in section 7.4:
 
         mkdir -p ~/.config/glitchrx
         printf 'GLITCHRX_TOKEN=%s\n' "$(openssl rand -hex 16)" > ~/.config/glitchrx/env
@@ -795,7 +738,7 @@ Everything here as root, in the container.
         systemctl daemon-reload && systemctl enable --now glitchrx
         journalctl -u glitchrx -n 20
 
-### 10.4 Firewall: no way into the LAN (host)
+### 9.4 Firewall: no way into the LAN (host)
 
 14. `/etc/pve/firewall/ID.fw`, with your own addresses (`DNS_IP` is
     whatever the container uses for DNS, often the router; the first rule
@@ -822,17 +765,17 @@ Everything here as root, in the container.
     SSH open from the local network when you do, but keep a second
     session open the first time.
 
-### 10.5 Cloudflare
+### 9.5 Cloudflare
 
 1. **Tunnel:** a public hostname for the tester pointing at
    `http://CONTAINER_IP:2323` (cloudflared on the host, as for the site in
-   section 9.3) or `http://127.0.0.1:2323` (cloudflared in the container,
-   section 4).
+   section 8.3) or `http://127.0.0.1:2323` (cloudflared in the container,
+   section 3).
 2. **Access:** an application on that hostname with a policy allowing
    only the tester's email, signing in with a one-time code (section 2).
 3. **Always Use HTTPS** on (SSL/TLS, Edge Certificates).
 
-### 10.6 Check before handing it over
+### 9.6 Check before handing it over
 
 From a phone on mobile data, not your Wi-Fi:
 
@@ -846,7 +789,7 @@ From the host and the container:
 - Inside the container, `curl -m 5 http://ROUTER_IP` fails, and
   `curl -sI https://github.com` works.
 
-### 10.7 What to tell the tester
+### 9.7 What to tell the tester
 
 - The link with the token, sent privately. It works on each device once,
   then a cookie remembers it.
@@ -855,7 +798,7 @@ From the host and the container:
 - Photos they open but do not save live only in memory; what they save
   goes to their own folder, which the server's admin can see.
 
-### 10.8 Updating
+### 9.8 Updating
 
 On each release, as `glitch`:
 

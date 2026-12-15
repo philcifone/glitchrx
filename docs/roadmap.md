@@ -57,6 +57,100 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
+## 0.10.2: logs, a release check and fuzzing
+
+Engineering only: nothing in the app looks or works differently, and
+every render stays byte for byte the same (the golden hashes do not
+move). From the senior-engineer review (Phil, 2026-12-15).
+
+- **Problem.** When something goes wrong in the running server (Keep
+  running, or the desktop app), nothing records what happened: the server
+  prints a startup banner and a couple of dozen loose `eprintln!` lines,
+  with no request, timing or error record. 0.10.1's package failed to
+  build from its source tarball, in a test CI never runs that way. And
+  every photo, raw and project glitchRx opens is a file from anywhere,
+  read by parsers (some hand-written, like `peek.rs`) that only ever see
+  well-formed test files.
+- **Done looks like.** `journalctl --user -u glitchrx` (or the desktop
+  app's log file) says what the server did, how long it took and why
+  anything failed. A release cannot be tagged whose package will not
+  build. Each file reader has spent hours being fed mangled files without
+  crashing, hanging or running out of memory.
+- **Must keep.** No network calls; logs stay on the machine. The token
+  never appears in a log. The CLI's own messages (not `serve`) stay as
+  they are: they are its output, not logs.
+- **Out of scope.** Browser tests of the UI; crash reports sent anywhere.
+
+### Logs
+
+- **`tracing`** (the Rust ecosystem's standard: `tracing` and
+  `tracing-subscriber` with `env-filter`), replacing the server's
+  `eprintln!`s. Each event has a level (error, warn, info, debug) and
+  fields, so a line reads as text and greps by field.
+- **What is logged, at info:** the start (version, address, library and
+  cache folders, whether a token is set), every request (method, path
+  without its query, status, milliseconds), each render and export (the
+  photo's size, the jams, the time), files refused and why (over the
+  pixel cap, a damaged project, a picture that is not what its name
+  says), settings that could not be read, the server stopping. At debug:
+  cache hits and misses, thumbnails made or kept, the paths opened.
+- **Never logged:** the token, the cookie, a URL's query string (the
+  token can ride in it), a photo's contents. A test makes sure the token
+  never reaches a log line.
+- **Where it goes.** `glitchrx serve` writes to stderr, which systemd
+  keeps in the journal under Keep running (`journalctl --user -u
+  glitchrx`) and a terminal shows. The desktop app has no terminal, so
+  it also writes a file: `~/.local/state/glitchrx/glitchrx.log`
+  (`$XDG_STATE_HOME`), a new one each day and the last 7 kept (macOS:
+  `~/Library/Logs/glitchRx/`).
+- **How much:** info by default; `GLITCHRX_LOG=debug` (the usual
+  `RUST_LOG` syntax, so `GLITCHRX_LOG=glitchrx_serve::thumbs=debug`
+  narrows it) for more.
+- **Panics are logged** with where they happened, and a panic inside a
+  request answers 500 instead of dropping the connection (tower-http's
+  `CatchPanic`), so one bad file cannot take the page down silently.
+- The startup banner people read in a terminal (the LAN addresses, the
+  token's note) stays as plain text.
+
+### The release check
+
+- **`just package-check`:** builds and tests the way the package does,
+  from a clean `git archive` of `HEAD` with no raw fixtures and the
+  PKGBUILD's own test command (`cargo test --frozen --release -p
+  glitchrx-core -p glitchrx-serve -p glitchrx-cli`). It catches what
+  0.10.1 hit (a test needing a file that is not in git) and a
+  `Cargo.lock` that does not match (`--frozen`).
+- Run in CI on every push to `main` (a job of its own, after the gate),
+  and as a step in the release runbook before tagging.
+
+### Fuzzing
+
+- **`cargo-fuzz`** (libFuzzer) targets in `fuzz/`, outside the workspace
+  and the gate (it needs the nightly compiler, installed for fuzzing
+  only):
+  - `decode`: `codec::decode` on any bytes (JPEG, PNG, TIFF, BMP, WebP
+    and raws, as sniffed).
+  - `project`: `Project::from_bytes` and `project::preview_of`.
+  - `peek`: the RAF, CR2, DNG and TIFF readers. They read from a path
+    today; they take any `Read + Seek` instead, so the target feeds them
+    bytes in memory.
+  - `setlist`: `Recipe::from_toml` on any text (setlists are shared
+    files too).
+- Each starts from the test fixtures, runs with a time limit per input
+  (catches hangs) and a memory limit (catches a header that talks the
+  reader into a huge allocation). `just fuzz TARGET [MINUTES]`.
+- **What it finds gets fixed,** and the input that found it becomes a
+  regression test in the normal suite, so the gate keeps it fixed
+  without any fuzzing. A first run: an hour a target.
+
+### Also in 0.10.2
+
+- The DNG preview test skips without its raw fixture (already on `main`).
+- Public mode is no longer planned: taken out of the roadmap and
+  `docs/hosting.md`.
+- `docs/vault-sync.md`: how the docs sync with the vault, and adding a
+  project.
+
 ## 0.11.0: the .glrx format made official
 
 The published spec, checksums and `glitchrx verify`, the version that made
@@ -70,9 +164,9 @@ Planned in photoRx's roadmap (its 0.12.0, Phil, 2026-12-05: "I want it to
 automatically deploy after I tag and push"), for both apps. Pushing a tag
 (`vX.Y.Z`) runs the gate, and when it passes, three things update with no
 one at a keyboard: personal prod (today `git pull --ff-only && just
-build-all && systemctl restart glitchrx`, `docs/hosting.md` section 8.5),
+build-all && systemctl restart glitchrx`, `docs/hosting.md` section 7.5),
 the site (today `just site-deploy`), and **the beta server** (today a
-checkout of the tag, section 10.8). photoRx writes the brief, with an
+checkout of the tag, section 9.8). photoRx writes the brief, with an
 options round: GitHub Actions with a self-hosted runner on the LAN, a
 timer on each server that watches for new tags and deploys itself, or
 Actions building release binaries the servers fetch. Each deploy keeps
@@ -267,15 +361,11 @@ dimmed dialogs. Left for later:
   photoRx reads it by its exact entry name, so keep the name.
 - **Smaller ideas.** See [Smaller ideas](#smaller-ideas).
 
-## With public mode
-
-A mode for sharing beyond a close circle, with separate sessions and no
-access to the server's files (`docs/hosting.md`). See [Public
-hosting](#public-hosting).
+## Serving over HTTPS
 
 - **The Secure cookie flag** once the page is served over HTTPS (behind the
   tunnel): set it when the request came in over HTTPS
-  (`X-Forwarded-Proto`). With public mode.
+  (`X-Forwarded-Proto`).
 - **HTTPS on the LAN,** if the tunnel goes: a certificate the phones trust
   (Caddy with its own CA installed on them, `mkcert`, or Tailscale's
   `tailscale serve`). Brings the share sheet back in place of the save
@@ -284,7 +374,7 @@ hosting](#public-hosting).
 ## Before sharing more widely (not code)
 
 - **Check the container's hardening** on the box: an unprivileged LXC, the
-  unit's sandboxing (section 8.4 of `docs/hosting.md`), write access to
+  unit's sandboxing (section 7.4 of `docs/hosting.md`), write access to
   the glitch dataset only. An hour with Phil.
 - Decide how friends will reach it: the desktop app (see
   [macOS](#macos-build-for-friends)) or a hosted page (see
@@ -351,7 +441,7 @@ code (Phil, 2026-11-27). Built 2026-11-29:
   backed up by git: they need this machine's own backups.
 - **Merged into main and live** at https://glitchrx.app (2026-11-29):
   its own container, nginx and a Cloudflare Tunnel (`docs/hosting.md`
-  section 9), published with `just site-deploy`. The README has badges
+  section 8), published with `just site-deploy`. The README has badges
   and screenshots (`docs/images/`, shared with the site), and both call
   for beta testers at beta@glitchrx.app. **Still to come:** about,
   contributing and licensing pages (0.6.1).
@@ -660,10 +750,3 @@ member without an Apple developer account:
 - **Without any warnings at all** needs the Apple Developer Program (99 USD
   a year), signing and notarization: section 5 of `docs/macos.md`. Only
   worth it for a wider release.
-
-### Public hosting
-
-Steps, hardware and the Cloudflare Tunnel question are in
-`docs/hosting.md`. In short: fine for a close circle soon, with a locked
-down container and Cloudflare Access; a public site needs a "public mode"
-built first.

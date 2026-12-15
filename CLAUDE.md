@@ -10,7 +10,8 @@ Operational rules for agents working on glitcharaxia, whose app and binary are *
 | `SPEC.md` | how glitchRx behaves now | when behavior changes: edit the section, no decision log, no dates or names |
 | `docs/roadmap.md` | coming releases (each section is the plan it is built from), then ideas | when plans change; a version leaves it once shipped |
 | `CHANGELOG.md` | what each release changed, for people using glitchRx | on the release branch, written once |
-| `docs/hosting.md` | running it for yourself, friends or the public | when hosting changes |
+| `docs/hosting.md` | running it for yourself or friends | when hosting changes |
+| `docs/vault-sync.md` | how the docs sync with the Obsidian vault, and adding a project | when the sync changes |
 | `VOCAB.md` | terms, for Phil to learn from | **only when Phil asks** |
 | `docs/archive/` | history: the decision log (D-1 to D-109, cited in code) and old build plans | never; read only to look up a D-number |
 
@@ -46,7 +47,7 @@ Run `just check` (or `scripts/check.sh`) before calling any work done. It prints
 
 ## Deploying (Phil runs these)
 
-- **The site:** `just site-deploy` builds `site/` and rsyncs `site/dist` to `SITE_DEST` (the site's container, `docs/hosting.md` section 9). The gallery's `.glrx` projects exist only on this machine.
+- **The site:** `just site-deploy` builds `site/` and rsyncs `site/dist` to `SITE_DEST` (the site's container, `docs/hosting.md` section 8). The gallery's `.glrx` projects exist only on this machine.
 - **The app:** prod is the desktop pacman package (above). The old Proxmox LXC is retiring; don't raise concerns about it.
 
 ## Invariants (tests enforce these)
@@ -64,7 +65,7 @@ Run `just check` (or `scripts/check.sh`) before calling any work done. It prints
 
 ## The vault sync
 
-The docs are synced two-way with Phil's Obsidian vault by Unison (a systemd user timer, every minute): STATUS, README, CLAUDE, SPEC, VOCAB, CHANGELOG and `docs/`. His edits land here as uncommitted changes. Before committing, check `git status` for doc changes you did not make, and commit those on their own (`docs: Phil's edits from the vault`). Backups of anything the sync replaces are in `~/.local/share/unison-backups/`.
+The docs are synced two-way with Phil's Obsidian vault by Unison (a systemd user timer, every minute): STATUS, README, CLAUDE, SPEC, VOCAB, CHANGELOG and `docs/`. His edits land here as uncommitted changes. Before committing, check `git status` for doc changes you did not make, and commit those on their own (`docs: Phil's edits from the vault`). Backups of anything the sync replaces are in `~/.local/share/unison-backups/`. At the start of doc work, check it is running: `systemctl --user is-failed docs-sync.service` printing `failed` means a file changed on both sides and is not syncing (which, in `~/.local/state/docs-sync/problems`); tell Phil, or merge the two copies if he asks. How it works and how to add a project: `docs/vault-sync.md`.
 
 ## Style
 
