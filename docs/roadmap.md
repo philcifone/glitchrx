@@ -24,8 +24,8 @@ exports and the Include location switch, as photoRx 0.15.2 (D-109). 0.10.0
 (2026-12-12): Compressor and Limiter, the vocoder with pictures and
 sounds, pixel layout and BMP, groups of jams, smush, and large TIFFs. 0.10.1 (2026-12-13): the Source card and a
 faster Open. The speed work of 0.4.2 is written up in
-`docs/speed/report.md`. Phases 1 to 8 of the spec are built. It
-runs on Phil's Arch LXC behind a Cloudflare Tunnel with Access. Since
+`docs/speed/report.md`. Phases 1 to 8 of the spec are built. Prod is
+Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 2026-11-29 the repository is public on GitHub, the site is live at
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
@@ -140,8 +140,6 @@ Released in 0.8.0 (D-100 to D-104): the waiting
 signals, folders beyond home, desktop downloads, the panel's width and the
 dimmed dialogs. Left for later:
 
-- **Keep running and Open to other devices** (photoRx's option round C):
-  built with photoRx 0.15.0's half (D-106), for 0.9.0.
 - **The Lighting step** (highlights, shadows, white and black point, from
   photoRx's `rx-develop`; Phil, 2026-12-07: "I'd like to skip it for now
   ... I'll probably add eventually"). Depend on `rx-develop` as on

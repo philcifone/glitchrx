@@ -4,28 +4,30 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-13.
+Updated 2026-12-15.
 
 ## Released
 
 - **0.10.1** (2026-12-13), tagged and pushed; the GitHub Release is up.
   The Source card and a faster Open (see `CHANGELOG.md`).
-- **Your desktop (prod) has 0.10.1 installed**, with pacman from
-  `~/aur/glitchrx` (`glitchrx` and `glitchrx-desktop`, 2026-12-13), built
-  with `--nocheck`: the DNG preview test needed a raw fixture the source
-  tarball lacks. Fixed on `main` (it skips without one), for the next
-  release. Keep running serves it.
+- **Your desktop (prod) has 0.10.1 installed** (`glitchrx` and
+  `glitchrx-desktop`, pacman from `~/aur/glitchrx`), built with
+  `--nocheck`: the DNG preview test needed a raw fixture the source
+  tarball lacks. Fixed on `main` (it skips without one), so the next
+  release builds with `makepkg -si` as usual.
 - The old Arch LXC runs an older version and is retiring.
 
 ## Waiting on Phil
 
-- **With the installed desktop app:** Save As a project with Keep
-  the smushed jams on and off, and open each again (the desktop's own
-  save path is not tested). A problem means a point release.
-- **Push `main`:** the DNG test fix (merged, not pushed).
-- **photoRx 0.15.3**, alongside: the pin moved to `v0.10.0`, the export
-  dialog's X, and `.glrx` originals up to 1 GB. Brief in photoRx's
-  `docs/briefs/glitchrx-0.10.0-pin.md`, for a photoRx session.
+- **The vault sync is stuck** (since 2026-12-12 23:56): photoRx's
+  `STATUS.md` changed on both sides, Unison will not pick one, and
+  `docs-sync.service` stops at that first profile, so glitchRx's never
+  runs either. glitchRx's was synced by hand on 2026-12-15. Fix photoRx's
+  (merge the two copies, or let a photoRx session do it), then
+  `systemctl --user start docs-sync.service`.
+- **With the installed desktop app:** Save As a project with Keep the
+  smushed jams on and off, and open each again (the desktop's own save
+  path is not tested). A problem means a point release.
 
 ### 0.10.0, still to watch in real use
 
@@ -35,39 +37,36 @@ Updated 2026-12-13.
 - [ ] Group masks by hand: painting one on the phone, with a crop on, undo and Ungroup while painting.
 - [ ] Sanity: crop and work size locked while smushed; a new photo puts the kept jams back; before/after shows the photo.
 
+## Usability issues found in regular use
+
+- **Desktop: the smush line sits on top of the first jam card.** A fix
+  to make, small.
+- **Desktop: the add area redone to match the phone's add tab.** A design
+  change: an options round first.
+
 ## In progress
 
-- Nothing on a branch. Next, per `docs/roadmap.md` "Later": drag to
-  group in Edit mode, and full size with the work size's look (both
-  point releases), when Phil picks.
-
-## Usability Issues found in regular use
-- smush line on top of effects card on desktop. 
-- Want to redo the add effect area to match the mobile button more on desktop
+- Nothing on a branch. Candidates, when Phil picks: the two usability
+  issues above; from `docs/roadmap.md` "Later", drag to group in Edit
+  mode and full size with the work size's look (both point releases);
+  0.11.0, the .glrx format made official.
 
 ## Next up (no order)
 
-- See `docs/roadmap.md`. From photoRx: several photos in one window
-  (with a single-instance plugin) for both apps.
+- From photoRx: several photos in one window (with a single-instance
+  plugin) for both apps.
 - The Mac check from Linux (`cargo check --target aarch64-apple-darwin
   -p glitchrx-desktop`) fails in turbojpeg-sys and libwebp-sys: the
   desktop crate links glitchrx-core in-process, and those C libraries
   need a macOS SDK (photoRx's desktop runs its server as a separate
   binary, so its check passes). Decide: osxcross SDK, or check on the Mac only.
-- `/home` was full (16K free) on 2026-12-09: 139G of `target/debug` build
-  cache was cleared (now 86% used). Worth watching; old build caches in
-  other projects may be the same.
+- The version in `systemctl --user status glitchrx`: the server sends
+  systemd `STATUS=glitchRx X.Y.Z, serving` (sd_notify, `Type=notify`),
+  the running process's own version (photoRx's STATUS has the same
+  item). Until then: `glitchrx --version`, and `ls -l /proc/<pid>/exe`
+  showing `(deleted)` means the server predates the upgrade.
 - exiftool's `-validate` gives located TIFF exports one warning (no
   GPSProcessingMethod tag); photoRx's are the same.
-- The version in `systemctl --user status glitchrx`, from the next release
-  on (no branch yet; photoRx's STATUS has the same item). Way: the
-  server sends systemd a status line, `STATUS=glitchRx 0.9.2, serving`
-  (sd_notify, `Type=notify` in the unit), which shows as a `Status:`
-  line and is the running process's own version. Not the unit's
-  Description: that is the installed package, wrong when the server
-  was not restarted after an upgrade. Until then, by hand:
-  `glitchrx --version`, and `ls -l /proc/<pid>/exe` showing `(deleted)`
-  means the running server predates the upgrade.
 - photoRx could use `glitchrx_core::exif` in place of its own
   `exif_out.rs` at its next glitchrx-core bump (a photoRx session's call).
 
