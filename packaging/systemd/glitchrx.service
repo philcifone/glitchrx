@@ -13,6 +13,9 @@ Description=glitchRx, serving the glitch GUI
 Documentation=https://github.com/philcifone/glitchrx
 
 [Service]
+# The server says when it is listening, and its version and library, which
+# `systemctl --user status glitchrx` shows as Status: (sd_notify).
+Type=notify
 ExecStart=/usr/bin/glitchrx serve --desktop
 # glitchRx starts itself again in place (the same process) when Open to
 # other devices or the token changes; systemd sees no restart.

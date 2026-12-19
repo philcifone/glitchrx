@@ -23,6 +23,7 @@ pub mod docs;
 pub mod downloads;
 pub mod dto;
 pub mod jobs;
+mod notify;
 pub mod peek;
 pub mod pictures;
 pub mod presets;
@@ -165,6 +166,8 @@ pub fn serve(config: Config) -> io::Result<()> {
                 lib.display()
             );
         }
+        // Listening: tell systemd, when it started us (the Status: line).
+        notify::ready(state.current_root().as_deref());
         let app = router(state);
         axum::serve(listener, app)
             .with_graceful_shutdown(async {
