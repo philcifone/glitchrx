@@ -7,8 +7,15 @@
   // groups. Picking one sends its effects out leftwards from that button
   // in a glass row (Phil, 2026-12-03, a trial: before, a second column;
   // the row keeps the column short whatever a group holds), scrolling
-  // sideways when they do not fit. Picking an effect adds the jam. A
-  // desktop keeps the palette in its panel.
+  // sideways when they do not fit. Picking an effect adds the jam.
+  //
+  // On a desktop too, on the jam panel's right edge, in place of the
+  // effect rail (Phil, 2026-12-19, undoing D-87; photoRx 0.17.0 first). A
+  // mouse brings the tab out by resting on the edge a moment (hover
+  // intent: just passing does nothing), and it goes back a moment after
+  // the mouse leaves; the plus and the groups are clicked, as they are
+  // tapped on a phone. The tools row stays over the panel, clear of the
+  // photo.
   //
   // It lives in StepStack, which knows how to add a jam, but its markup is
   // moved to <body> (a portal): the jam panel clips what it holds and is a
@@ -40,6 +47,8 @@
   const groups = $derived(groupEffects(app.effects));
   const hasJams = $derived(app.recipe.steps.length > 0);
   const phone = new MediaQuery('max-width: 760px');
+  /** A mouse, or a trackpad: the tab comes out on hover. */
+  const hover = new MediaQuery('(hover: hover) and (pointer: fine)');
 
   /** Moves the element to <body> while it lives (see above). */
   function portal(node: HTMLElement) {
@@ -52,6 +61,8 @@
   // Its foot sits above the status bar. The jam panel must be tall enough
   // to hold it: not when pulled down to its grabber.
   let bottom = $state(0);
+  /** The panel's left edge on a desktop: the tools row stops there. */
+  let left = $state(0);
   let fits = $state(false);
   $effect(() => {
     const el = anchor;
@@ -59,6 +70,7 @@
     const measure = () => {
       const r = el.getBoundingClientRect();
       bottom = Math.max(0, window.innerHeight - r.bottom);
+      left = phone.current ? 0 : Math.max(0, r.left);
       fits = r.height >= TAB_HEIGHT + 24;
     };
     measure();
@@ -71,7 +83,7 @@
     };
   });
 
-  const present = $derived(phone.current && !away && fits && groups.length > 0);
+  const present = $derived(!away && fits && groups.length > 0);
 
   // -- Out and tucked away ---------------------------------------------------
 
@@ -148,6 +160,37 @@
       else if (edgeTab.shown && !edgeTab.open && !pending) show(true);
     });
   });
+
+  // -- Hover (a desktop) -----------------------------------------------------
+
+  /** How long the mouse rests on the edge before the tab comes out. */
+  const HOVER_MS = 120;
+  /** How long after the mouse leaves before it goes back. */
+  const LEAVE_MS = 1200;
+  let hoverTimer: ReturnType<typeof setTimeout> | undefined;
+  let hovering = false;
+
+  function hoverIn(e: PointerEvent) {
+    if (e.pointerType !== 'mouse' || !hover.current || !present) return;
+    hovering = true;
+    cancelLater();
+    if (edgeTab.shown) return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => {
+      if (!hovering) return;
+      show(true);
+      cancelLater(); // out for as long as the mouse stays
+    }, HOVER_MS);
+  }
+
+  function hoverOut(e: PointerEvent) {
+    if (e.pointerType !== 'mouse' || !hover.current) return;
+    hovering = false;
+    clearTimeout(hoverTimer);
+    if (edgeTab.shown && hasJams && !edgeTab.open && !held && !drag) {
+      later(() => !edgeTab.open && !hovering && show(false, true), LEAVE_MS);
+    }
+  }
 
   // -- The palette -----------------------------------------------------------
 
@@ -308,6 +351,7 @@
     class:gentle={edgeTab.gentle}
     style:--reveal={edgeTab.drag ?? undefined}
     style:--bottom="{bottom}px"
+    style:--left="{left}px"
     style:--tab-w="{TAB.width}px"
     style:--tab-h="{TAB_HEIGHT}px"
     style:--flare="{TAB.flare}px"
@@ -348,6 +392,7 @@
           bind:this={groupButtons[g.id]}
           class:on={picked === g.id}
           aria-pressed={picked === g.id}
+          title={g.about}
           onclick={() => pickGroup(g.id)}
         >
           <Icon size={22} strokeWidth={1.75} />
@@ -360,6 +405,8 @@
       class="peek"
       aria-label="Show the add tab"
       tabindex={present && !edgeTab.shown ? 0 : -1}
+      onpointerenter={hoverIn}
+      onpointerleave={hoverOut}
       onpointerdown={(e) => down(e, 0)}
       onpointermove={move}
       onpointerup={up}
@@ -391,7 +438,11 @@
         press(false);
         up(e);
       }}
-      onpointerleave={() => press(false)}
+      onpointerenter={hoverIn}
+      onpointerleave={(e) => {
+        press(false);
+        hoverOut(e);
+      }}
       onclick={tabClick}
     >
       <svg class="shape" width={width.current} height={TAB_HEIGHT} viewBox="0 0 {width.current} {TAB_HEIGHT}" aria-hidden="true">
@@ -441,12 +492,6 @@
 
   .edge.present {
     transition: opacity 0.2s ease;
-  }
-
-  @media (min-width: 761px) {
-    .edge {
-      display: none;
-    }
   }
 
   /* -- The scrim ------------------------------------------------------------ */
@@ -655,9 +700,10 @@
     position: absolute;
     top: clamp(96px, var(--row-y), calc(100% - var(--foot) - 40px));
     right: calc(var(--tab-w) + 8px + var(--col-w));
-    /* Out to 6px from the screen's left edge. With 50px buttons, five fit
-       on a 390px-wide phone (an iPhone 13); longer rows scroll. */
-    max-width: calc(100% - var(--tab-w) - var(--col-w) - 14px);
+    /* Out to 6px from the screen's left edge (a desktop: the panel's).
+       With 50px buttons, five fit on a 390px-wide phone (an iPhone 13);
+       longer rows scroll. */
+    max-width: calc(100% - var(--left) - var(--tab-w) - var(--col-w) - 14px);
     padding: 4px;
     /* Square where it meets the column, so it reads as coming out of it. */
     border-radius: 20px 0 0 20px;
