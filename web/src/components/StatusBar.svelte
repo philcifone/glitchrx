@@ -1,5 +1,7 @@
 <script lang="ts">
-  // Bottom line: photo facts, render time, messages.
+  // Bottom line: photo facts, render time, messages, and the running
+  // server's version at the right end (as photoRx 0.17.0's: dim, on
+  // phones too, with or without a photo; a message takes the whole line).
   import { app } from '../lib/app.svelte';
   import { describeDevelop, isRawFormat } from '../lib/raw';
 
@@ -34,7 +36,11 @@
       <span class="dim">{app.remembered ? 'remembered' : `${app.renderMs} ms`}, {app.exact ? 'exact' : 'approximate'}</span>
     {/if}
   {:else}
-    <span class="dim">no photo open{app.config ? ` | glitchrx ${app.config.version}` : ''}</span>
+    <span class="dim">no photo open</span>
+  {/if}
+  {#if !app.error && !app.notice && app.config}
+    <!-- The running server's version, not the installed package's. -->
+    <span class="dim version">glitchrx {app.config.version}</span>
   {/if}
 </footer>
 
@@ -56,6 +62,12 @@
     z-index: 2;
     white-space: nowrap;
     overflow: hidden;
+  }
+
+  /* The version tag at the bar's right end. */
+  .version {
+    margin-left: auto;
+    flex: none;
   }
 
   .name {
