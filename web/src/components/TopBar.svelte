@@ -150,8 +150,16 @@
     --safe-left: env(safe-area-inset-left);
     --safe-right: env(safe-area-inset-right);
 
-    grid-area: top;
-    position: relative;
+    /* Fixed, not a grid item: in a home-screen app on iOS, a bar that is
+       part of the layout draws blurred on start (iOS's own top-edge
+       effect), and a fixed one does not (tested on Phil's iPhone,
+       2026-12-19; ~/.claude/patterns/pwa.md; photoRx 0.17.0). The shell's
+       'top' row is kept, empty, the same height (App.svelte's --top-h),
+       so nothing below it moves. */
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
     z-index: 2;
     display: grid;
     grid-template-columns:

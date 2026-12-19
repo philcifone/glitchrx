@@ -43,9 +43,9 @@
    */
   const full = $derived(!!app.cropping || (app.fullView && !app.drawing));
 
-  // The bars' own heights, so the layout can animate them away in full
-  // view: grid rows animate between lengths, not from `auto`.
-  let topH = $state(0);
+  // The status bar's own height, so the layout can animate it away in
+  // full view: grid rows animate between lengths, not from `auto`. The top
+  // bar's row has a set height (--top-h below), as the bar itself is fixed.
   let statusH = $state(0);
 
   // The grabber (phone). The panel follows the finger, and the photo grows
@@ -262,7 +262,6 @@
   class:rail-away={app.editingSteps}
   class:grabbing={dragShare !== null || resizing !== null}
   style:--panel-w={`${panelW}px`}
-  style:--top-h={topH ? `${topH}px` : undefined}
   style:--status-h={statusH ? `${statusH}px` : undefined}
   style:grid-template-rows={dragRows}
   class:dragging
@@ -279,7 +278,7 @@
   <!-- The bars sit in clipping wrappers, so their rows can shrink to
        nothing and slide them off the screen. -->
   <div class="bar top" class:shown={!full}>
-    <div class="bar-in" bind:offsetHeight={topH}>
+    <div class="bar-in">
       <TopBar onopen={open} onexport={() => exportDialog.show()} onpresets={() => presetsDialog.show()} onsettings={() => settingsDialog.show()} />
     </div>
   </div>
@@ -362,6 +361,10 @@
      left at auto. */
   .app {
     --ease: cubic-bezier(0.32, 0.72, 0, 1); /* an iOS sheet's settle */
+    /* The top bar's row: TopBar's --bar-h and, in a home-screen app, the
+       status bar's height. The bar itself is fixed (TopBar.svelte); the
+       row holds its place, empty, so nothing below it moves. */
+    --top-h: calc(44px + env(safe-area-inset-top));
     display: grid;
     height: 100dvh;
     /* The photo, the jam panel, and the effect rail at the right edge. */
@@ -405,6 +408,22 @@
      (TopBar.svelte); it clips again as it slides away. */
   .bar.top.shown {
     overflow: visible;
+  }
+
+  /* Full view: the fixed bar slides up off the screen as its row shrinks
+     (it is not clipped by the row, being fixed), tabs and all. */
+  .bar.top :global(header) {
+    transition: transform 0.38s var(--ease);
+  }
+
+  .bar.top:not(.shown) :global(header) {
+    transform: translateY(calc(-100% - 16px));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bar.top :global(header) {
+      transition: none;
+    }
   }
 
   .bar.top {
