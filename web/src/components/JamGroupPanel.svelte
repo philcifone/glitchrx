@@ -49,7 +49,7 @@
       {/each}
     </ol>
     <div class="tools">
-      <Toolbox uid={group.id} set={opacity < 1 || !!group.mask} held={app.masking === group.id} tag="group">
+      <Toolbox uid={group.id} set={opacity < 1 || !!group.mask} held={app.masking === group.id} tag="group" holds="opacity, masks">
         <BlendSection {group} />
       </Toolbox>
       <div class="gfoot">

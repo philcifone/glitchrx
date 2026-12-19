@@ -159,7 +159,7 @@
         {/if}
         <!-- How and where the jam applies, folded away (Phil, 2026-12-06):
              encoding and channels, placement, then blend. -->
-        <Toolbox uid={step.uid} set={toolboxSet} held={app.masking === step.uid}>
+        <Toolbox uid={step.uid} set={toolboxSet} held={app.masking === step.uid} holds="encoding, channels, bands, opacity, masks">
         {#if samples}
         <div class="sample">
           <label>
