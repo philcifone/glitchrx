@@ -15,6 +15,7 @@ pub static INFO: EffectInfo = EffectInfo {
     upgrades: &[Upgrade {
         to: 2,
         fill: &[("hits", "4"), ("len", "8%")],
+        into_tabs: None,
     }],
     audacity: "Change Speed",
     summary: "Play each window faster or slower, wrapping around to keep its length: shears and stretches.",
@@ -51,6 +52,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --speed factor=1.1,hits=6 photo.jpg",
     build,

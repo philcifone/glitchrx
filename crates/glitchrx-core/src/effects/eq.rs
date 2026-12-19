@@ -72,6 +72,7 @@ pub static INFO: EffectInfo = EffectInfo {
     // to the exact render when the user pauses.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --eq points=0:128/170:128/255:20 photo.jpg",
     build: |p| {

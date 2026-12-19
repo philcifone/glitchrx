@@ -86,6 +86,7 @@ pub static TREMOLO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --tremolo period=6rows,wave=square,depth=0.8 photo.jpg",
     build: build_tremolo,
@@ -161,6 +162,7 @@ pub static RINGMOD: EffectInfo = EffectInfo {
     // differently in a smaller raster, as the phaser's delays do.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --ringmod period=0.5rows,wave=square photo.jpg",
     build: build_ringmod,
@@ -250,6 +252,7 @@ pub static FLANGER: EffectInfo = EffectInfo {
     // delay modulo 3, as for the phaser.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --flanger delay=8px,period=2rows,feedback=0.8 photo.jpg",
     build: build_flanger,
@@ -357,6 +360,7 @@ pub static CHORUS: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --chorus delay=1rows,voices=4,depth=0.6 photo.jpg",
     build: build_chorus,

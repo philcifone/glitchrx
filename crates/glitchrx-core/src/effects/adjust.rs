@@ -17,16 +17,8 @@ use std::sync::OnceLock;
 
 use super::Window;
 use crate::error::{Error, Result};
-use crate::params::{Kind, ParamSpec, Params};
+use crate::params::Params;
 use crate::raster::Sample;
-
-/// Which colors an adjustment changes.
-pub(crate) const CHANNEL: ParamSpec = ParamSpec {
-    name: "channel",
-    kind: Kind::Choice(&["rgb", "red", "green", "blue"]),
-    default: "rgb",
-    help: "which colors it changes: all three, or one",
-};
 
 /// The channels `channel` selects, as R, G, B.
 pub(crate) fn channels(p: &Params) -> [bool; 3] {
@@ -76,51 +68,103 @@ pub(crate) fn apply_table<S: Sample>(
     })
 }
 
-/// An adjustment that maps each channel value on its own (levels,
-/// curves): its function, its 8-bit table, and its 16-bit table once
-/// needed.
-pub(crate) struct Curve {
-    which: [bool; 3],
-    f: Box<dyn Fn(f64) -> f64 + Send + Sync>,
-    eight: [u8; 256],
-    wide: OnceLock<Vec<u16>>,
+/// A function of a value on the 0 to 255 scale, giving 0..1.
+pub(crate) type ToneFn = Box<dyn Fn(f64) -> f64 + Send + Sync>;
+
+/// The channel tabs of Curves and Levels: RGB, then red, green and blue,
+/// applied in that order (as Photoshop's composite and channel curves).
+pub(crate) const CHANNEL_TABS: &[&str] = &["rgb", "red", "green", "blue"];
+
+/// Curves or Levels with a curve per channel tab (version 3): an RGB one
+/// for all three, then one each for red, green and blue, any of them
+/// left out when it changes nothing. Each channel's two are composed into
+/// one table, rounding to a sample between them exactly as two steps in a
+/// row would, so a step with one curve makes the picture a version 2 step
+/// with that `channel` made.
+pub(crate) struct ToneCurves {
+    master: Option<ToneFn>,
+    channel: [Option<ToneFn>; 3],
+    eight: [[u8; 256]; 3],
+    wide: OnceLock<[Vec<u16>; 3]>,
 }
 
-impl Curve {
-    /// `f` takes a value on the 0 to 255 scale (fractional at 16 bits) and
-    /// gives 0..1.
-    pub(crate) fn new(which: [bool; 3], f: impl Fn(f64) -> f64 + Send + Sync + 'static) -> Curve {
-        let eight = table(&f);
-        Curve {
-            which,
-            f: Box::new(f),
+impl ToneCurves {
+    pub(crate) fn new(master: Option<ToneFn>, channel: [Option<ToneFn>; 3]) -> ToneCurves {
+        let mut eight = [[0u8; 256]; 3];
+        for (c, t) in eight.iter_mut().enumerate() {
+            for (i, v) in t.iter_mut().enumerate() {
+                let m = match &master {
+                    Some(f) => to_byte(f(i as f64)),
+                    None => i as u8,
+                };
+                *v = match &channel[c] {
+                    Some(f) => to_byte(f(m as f64)),
+                    None => m,
+                };
+            }
+        }
+        ToneCurves {
+            master,
+            channel,
             eight,
             wide: OnceLock::new(),
         }
     }
 
+    /// Which channels change at all.
+    fn which(&self) -> [bool; 3] {
+        let m = self.master.is_some();
+        [
+            m || self.channel[0].is_some(),
+            m || self.channel[1].is_some(),
+            m || self.channel[2].is_some(),
+        ]
+    }
+
     pub(crate) fn run(&self, w: &mut Window<'_>) -> Result<()> {
-        apply_table(w, &self.eight, self.which)
+        let which = self.which();
+        if which == [false; 3] {
+            return Ok(());
+        }
+        let t = &self.eight;
+        per_pixel(w, |px| {
+            for c in 0..3 {
+                if which[c] {
+                    px[c] = t[c][px[c] as usize];
+                }
+            }
+        })
     }
 
     pub(crate) fn run16(&self, w: &mut Window<'_, u16>) -> Result<()> {
+        let which = self.which();
+        if which == [false; 3] {
+            return Ok(());
+        }
         let t = self.wide.get_or_init(|| {
-            (0..=u16::MAX)
-                .map(|v| u16::of_unit((self.f)(v as f64 / 257.0)))
-                .collect()
+            std::array::from_fn(|c| {
+                (0..=u16::MAX)
+                    .map(|v| {
+                        let m = match &self.master {
+                            Some(f) => u16::of_unit(f(v as f64 / 257.0)),
+                            None => v,
+                        };
+                        match &self.channel[c] {
+                            Some(f) => u16::of_unit(f(m as f64 / 257.0)),
+                            None => m,
+                        }
+                    })
+                    .collect()
+            })
         });
-        apply_table(w, t, self.which)
+        per_pixel(w, |px| {
+            for c in 0..3 {
+                if which[c] {
+                    px[c] = t[c][px[c] as usize];
+                }
+            }
+        })
     }
-}
-
-/// A table from a function of the input value (0 to 255, as a float) to
-/// an output in 0..1.
-pub(crate) fn table(f: impl Fn(f64) -> f64) -> [u8; 256] {
-    let mut t = [0u8; 256];
-    for (i, v) in t.iter_mut().enumerate() {
-        *v = to_byte(f(i as f64));
-    }
-    t
 }
 
 /// 0..1 to a byte, rounding half up and clamping.

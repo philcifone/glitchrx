@@ -71,6 +71,7 @@ pub static INFO: EffectInfo = EffectInfo {
     // length; close live, exact on pause.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --freqshift by=6px,direction=down photo.jpg",
     build: |p| {

@@ -70,6 +70,7 @@ pub static INFO: EffectInfo = EffectInfo {
     // Rows of a preview hold other detail; close live, exact on pause.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --crossrow up=40rows,take=magnitudes photo.jpg",
     build: |p| {

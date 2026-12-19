@@ -66,6 +66,7 @@ pub static NOISE: EffectInfo = EffectInfo {
     // coarser on screen than the export's.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --noise color=brown,mix=1,hits=6,len=2% photo.jpg",
     build: build_noise,
@@ -216,6 +217,7 @@ pub static TONE: EffectInfo = EffectInfo {
     // differently in a smaller raster.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --tone period=0.25rows,wave=square,mix=1,hits=4,len=3% photo.jpg",
     build: build_tone,

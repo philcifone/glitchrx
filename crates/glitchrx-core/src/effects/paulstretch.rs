@@ -87,6 +87,7 @@ pub static INFO: EffectInfo = EffectInfo {
     // color, and settles to the exact render when the user pauses.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --paulstretch stretch=20,size=1024px,ripple=on photo.jpg",
     build: |p| {

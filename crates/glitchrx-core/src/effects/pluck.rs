@@ -80,6 +80,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --pluck size=1rows,ring=0.95,tone=0.2 photo.jpg",
     build: |p| {

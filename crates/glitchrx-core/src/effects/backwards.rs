@@ -14,6 +14,7 @@ pub static INFO: EffectInfo = EffectInfo {
     upgrades: &[Upgrade {
         to: 2,
         fill: &[("hits", "6"), ("len", "2%")],
+        into_tabs: None,
     }],
     audacity: "Reverse",
     summary: "Play each window backwards.",
@@ -29,6 +30,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --backwards hits=10,len=3rows photo.jpg",
     build,

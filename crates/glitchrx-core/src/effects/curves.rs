@@ -5,9 +5,12 @@
 //! points, so a rising set of points gives a rising curve and an S stays an
 //! S without ringing at its ends. Left of the first point and right of the
 //! last the curve is flat, so moving an end point in clips.
+//!
+//! **Tabs** (version 3): an RGB curve (`points`) and one each for red,
+//! green and blue (`red_points`, ...), applied in that order.
 
-use super::adjust::{CHANNEL, Curve, channels};
-use super::{Effect, EffectInfo, Group, PlacementDefaults, Upgrade, Window};
+use super::adjust::{CHANNEL_TABS, ToneCurves, ToneFn};
+use super::{Effect, EffectInfo, Group, IntoTabs, PlacementDefaults, Tabs, Upgrade, Window};
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
 use crate::rng::Rng;
@@ -15,26 +18,56 @@ use crate::rng::Rng;
 pub static INFO: EffectInfo = EffectInfo {
     id: "curves",
     group: Group::Adjust,
-    version: 2,
-    // Version 1 started with a visible change; adjustments now start
-    // neutral (D-58).
-    upgrades: &[Upgrade {
-        to: 2,
-        fill: &[("points", "0:0/64:52/192:204/255:255")],
-    }],
+    version: 3,
+    upgrades: &[
+        // Version 1 started with a visible change; adjustments now start
+        // neutral (D-58).
+        Upgrade {
+            to: 2,
+            fill: &[("points", "0:0/64:52/192:204/255:255")],
+            into_tabs: None,
+        },
+        // Version 3: a curve per channel tab.
+        Upgrade {
+            to: 3,
+            fill: &[],
+            into_tabs: Some(IntoTabs {
+                by: "channel",
+                default: "rgb",
+            }),
+        },
+    ],
     audacity: "none (an adjustment)",
     summary: "Reshape the tones with a curve through a few points.",
     details: "`points` lists `IN:OUT` pairs from 0 to 255, inputs rising, joined by `/`. \
               The default `0:0/255:255` changes nothing; `0:0/64:52/192:204/255:255` \
               is a gentle S that adds contrast, and `0:255/255:0` is a negative. The curve passes smoothly \
-              through every point without overshooting. `channel` limits it to one color.",
+              through every point without overshooting. `red_points`, `green_points` and \
+              `blue_points` are curves of their own for each color, applied after it.",
     params: &[
-        CHANNEL,
         ParamSpec {
             name: "points",
             kind: Kind::Curve,
-            default: "0:0/255:255",
+            default: IDENTITY,
             help: "IN:OUT pairs, 0 to 255, inputs rising, joined by /",
+        },
+        ParamSpec {
+            name: "red_points",
+            kind: Kind::Curve,
+            default: IDENTITY,
+            help: "Red: IN:OUT pairs, 0 to 255, inputs rising, joined by /",
+        },
+        ParamSpec {
+            name: "green_points",
+            kind: Kind::Curve,
+            default: IDENTITY,
+            help: "Green: IN:OUT pairs, 0 to 255, inputs rising, joined by /",
+        },
+        ParamSpec {
+            name: "blue_points",
+            kind: Kind::Curve,
+            default: IDENTITY,
+            help: "Blue: IN:OUT pairs, 0 to 255, inputs rising, joined by /",
         },
     ],
     placement: PlacementDefaults {
@@ -45,20 +78,39 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: Some(&TABS),
     notes: &[],
-    example: "glitchrx --curves points=0:20/128:150/255:235,channel=blue photo.jpg",
+    example: "glitchrx --curves points=0:0/64:52/192:204/255:255,blue_points=0:20/128:150/255:235 photo.jpg",
     build,
 };
 
+/// The curve that changes nothing.
+const IDENTITY: &str = "0:0/255:255";
+
+/// RGB, then a tab for each color.
+pub static TABS: Tabs = Tabs {
+    names: CHANNEL_TABS,
+    master: Some("rgb"),
+    params: &["points"],
+    multi: false,
+};
+
 fn build(p: &Params) -> Result<Box<dyn Effect>> {
-    let pts: Vec<(f64, f64)> = p
-        .curve("points")
-        .iter()
-        .map(|&(x, y)| (x as f64 / 255.0, y as f64 / 255.0))
-        .collect();
-    let m = tangents(&pts);
+    // A tab's curve, or none when it is the diagonal.
+    let curve = |tab: &str| -> Option<ToneFn> {
+        let given = p.curve(&TABS.param(tab, "points"));
+        if given == [(0, 0), (255, 255)] {
+            return None;
+        }
+        let pts: Vec<(f64, f64)> = given
+            .iter()
+            .map(|&(x, y)| (x as f64 / 255.0, y as f64 / 255.0))
+            .collect();
+        let m = tangents(&pts);
+        Some(Box::new(move |x| eval(&pts, &m, x / 255.0)))
+    };
     Ok(Box::new(Curves {
-        curve: Curve::new(channels(p), move |x| eval(&pts, &m, x / 255.0)),
+        curve: ToneCurves::new(curve("rgb"), [curve("red"), curve("green"), curve("blue")]),
     }))
 }
 
@@ -123,7 +175,7 @@ pub(crate) fn eval(p: &[(f64, f64)], m: &[f64], x: f64) -> f64 {
 }
 
 struct Curves {
-    curve: Curve,
+    curve: ToneCurves,
 }
 
 impl Effect for Curves {
@@ -181,5 +233,32 @@ mod tests {
         let mut b = vec![0, 50, 210, 255, 30, 200];
         run(e.as_ref(), &mut b, 2, Encoding::U8);
         assert_eq!(b, vec![20, 20, 230, 230, 20, 230]);
+    }
+
+    #[test]
+    fn the_rgb_curve_then_each_colors_own() {
+        // A negative for all three, then red lifted at the bottom: red's
+        // curve sees the inverted value.
+        let e = make(&INFO, "points=0:255/255:0,red_points=0:100/255:255");
+        let mut b = vec![255, 255, 255];
+        run(e.as_ref(), &mut b, 1, Encoding::U8);
+        assert_eq!(b, vec![100, 0, 0]);
+        let e = make(&INFO, "green_points=0:255/255:0");
+        let mut b = vec![10, 20, 30];
+        run(e.as_ref(), &mut b, 1, Encoding::U8);
+        assert_eq!(b, vec![10, 235, 30]);
+    }
+
+    #[test]
+    fn an_old_step_moves_into_its_channels_tab() {
+        assert_eq!(
+            upgraded(&INFO, "channel=blue,points=0:20/255:235", 2),
+            ["blue_points=0:20/255:235"]
+        );
+        assert_eq!(
+            upgraded(&INFO, "channel=rgb,points=0:20/255:235", 2),
+            ["points=0:20/255:235"]
+        );
+        assert_eq!(upgraded(&INFO, "", 1), ["points=0:0/64:52/192:204/255:255"]);
     }
 }

@@ -108,6 +108,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: true,
+    tabs: None,
     notes: &[],
     example: "glitchrx --setlist pulled.toml photo.jpg",
     build,

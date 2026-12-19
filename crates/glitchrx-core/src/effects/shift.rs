@@ -14,6 +14,7 @@ pub static INFO: EffectInfo = EffectInfo {
     upgrades: &[Upgrade {
         to: 2,
         fill: &[("hits", "6"), ("len", "3%")],
+        into_tabs: None,
     }],
     audacity: "cut and paste",
     summary: "Rotate each window forward by `by`; what falls off the end wraps to the start.",
@@ -38,6 +39,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --shift by=0.5rows,phase=2,hits=12 photo.jpg",
     build,

@@ -337,6 +337,52 @@ pub struct Upgrade {
     pub to: u32,
     /// Parameters to fill in when the step does not give them.
     pub fill: &'static [(&'static str, &'static str)],
+    /// Values that move into the tab their step targeted, when an effect's
+    /// one set of values became one per tab (see [`IntoTabs`]).
+    pub into_tabs: Option<IntoTabs>,
+}
+
+/// How an old step that chose a target (`tones=shadows`, `range=reds+blues`)
+/// moves its values into that target's tab: each of the effect's
+/// [`Tabs::params`] it gives goes to the same parameter of the chosen tab
+/// (of each chosen tab, for a set), and the choice itself goes. The tabs
+/// it did not choose start neutral, so the step makes the same picture.
+#[derive(Debug, Clone, Copy)]
+pub struct IntoTabs {
+    /// The old parameter that chose the target.
+    pub by: &'static str,
+    /// Its default, for a step that did not give it.
+    pub default: &'static str,
+}
+
+/// Tabs that each keep their own values (Color balance's tones, Hue and
+/// saturation's colors, the channels of Curves and Levels). Every tab has
+/// the same parameters: the master tab's under their plain names, the
+/// others' as `TAB_NAME` (`shadows_red`, `reds_hue`, `red_points`), so a
+/// setlist stays readable and writable by hand. Only the front ends treat
+/// them as tabs; to the engine they are ordinary parameters.
+#[derive(Debug, Clone, Copy)]
+pub struct Tabs {
+    /// The tabs, in the order they show and apply.
+    pub names: &'static [&'static str],
+    /// The tab whose parameters keep their plain names (RGB, All), if any.
+    pub master: Option<&'static str>,
+    /// The parameters each tab holds, by their plain names.
+    pub params: &'static [&'static str],
+    /// Several tabs may be selected and edited together (Hue and
+    /// saturation's colors); otherwise one at a time.
+    pub multi: bool,
+}
+
+impl Tabs {
+    /// The name of parameter `param` (a plain name) in tab `tab`.
+    pub fn param(&self, tab: &str, param: &str) -> String {
+        if self.master == Some(tab) {
+            param.to_string()
+        } else {
+            format!("{tab}_{param}")
+        }
+    }
 }
 
 /// Which section of the effect picker an effect belongs to, and how it sees
@@ -414,6 +460,9 @@ pub struct EffectInfo {
     /// True for a step drawn by hand (`pull`): it runs on the whole raster
     /// through the strokes kept in the step, so placement does not apply.
     pub strokes: bool,
+    /// Tabs that each keep their own values, for the adjustments that
+    /// have them; none for most effects.
+    pub tabs: Option<&'static Tabs>,
     /// Notes on single values of a choice setting, shown with the value
     /// that is picked (invert's modes); empty for most effects.
     pub notes: &'static [ChoiceNote],
@@ -640,6 +689,26 @@ pub(crate) mod testutil {
         let given: BTreeMap<String, String> = crate::params::parse_list(info.id, list).unwrap();
         let p = Params::new(info.id, &info.all_params(), &given).unwrap();
         (info.build)(&p).unwrap()
+    }
+
+    /// A step of `info` saved at an older `version` with the `k=v` list
+    /// given, brought up to date: its parameters as `k=v`, in order. The
+    /// upgraded step must be one this build accepts.
+    pub fn upgraded(info: &EffectInfo, list: &str, version: u32) -> Vec<String> {
+        let mut s = crate::recipe::Step {
+            effect: info.id.to_string(),
+            effect_version: version,
+            seed: 1,
+            name: None,
+            params: crate::params::parse_list(info.id, list).unwrap(),
+            mask: None,
+            pull: Vec::new(),
+            group: None,
+        };
+        s.upgrade();
+        assert_eq!(s.effect_version, info.version);
+        s.prepare(Encoding::default(), 1).unwrap();
+        s.params.iter().map(|(k, v)| format!("{k}={v}")).collect()
     }
 
     /// Run `e` over all of `bytes` as one window of a `width`-pixel-wide

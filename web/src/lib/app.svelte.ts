@@ -6,6 +6,7 @@
 // place that schedules a re-render and records history.
 
 import { inApp } from './desktop';
+import { moveIntoTabs } from './tabs';
 import * as api from './api';
 import { ApiError, TakenError, TooHeavyError } from './api';
 import { History } from './history';
@@ -247,7 +248,8 @@ const roundSize = (v: number) => Math.max(0.0001, Math.round(v * 10000) / 10000)
 /**
  * A step saved with an older version of its effect, made current the way
  * the server does it (D-56): defaults that moved are written in with their
- * old value, so the step keeps its picture.
+ * old value, and values move into the tab their step targeted, so the step
+ * keeps its picture.
  */
 function upgrade<S extends { effect_version?: number; params: Record<string, string> }>(s: S, info: EffectInfo): S {
   let version = s.effect_version;
@@ -256,6 +258,8 @@ function upgrade<S extends { effect_version?: number; params: Record<string, str
   for (const up of info.upgrades ?? []) {
     if (version < up.to) {
       params = { ...up.fill, ...params };
+      // Values that move into the tab the step targeted (0.11.0).
+      if (up.into_tabs && info.tabs) params = moveIntoTabs(params, up.into_tabs, info.tabs);
       version = up.to;
     }
   }
@@ -1248,6 +1252,25 @@ export class App {
       delete s.params[name];
     } else {
       s.params[name] = value.trim();
+    }
+    this.changed(commit);
+  }
+
+  /**
+   * Set several settings of a step alike, as one change (Hue and
+   * saturation's colors edited together).
+   */
+  setParams(uid: string, names: string[], value: string | null, commit = true): void {
+    const s = this.step(uid);
+    if (!s) return;
+    const specs = this.effect(s.effect)?.params ?? [];
+    for (const name of names) {
+      const spec = specs.find((p) => p.name === name);
+      if (value === null || value.trim() === '' || value.trim() === spec?.default) {
+        delete s.params[name];
+      } else {
+        s.params[name] = value.trim();
+      }
     }
     this.changed(commit);
   }

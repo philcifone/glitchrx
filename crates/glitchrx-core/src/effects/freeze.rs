@@ -87,6 +87,7 @@ pub static INFO: EffectInfo = EffectInfo {
     // A preview captures a frame of other detail; close live, exact on pause.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --freeze at=20,phases=random,frame=4096 photo.jpg",
     build: |p| {
