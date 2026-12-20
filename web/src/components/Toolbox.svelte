@@ -9,9 +9,10 @@
   //
   // Closed unless opened, and open while `held` (its mask is being edited
   // on the stage). Open state is per jam and view state only, kept by the
-  // app so it survives the cards being rebuilt. The heading turns green
-  // when something inside differs from a new jam's, so a closed Toolbox
-  // says whether it is worth opening.
+  // app so it survives the cards being rebuilt. The heading is always
+  // green and says what it holds; a dot (the changed-tab dot) shows when
+  // something inside differs from a new jam's, so a closed Toolbox says
+  // whether it is worth opening (photoRx 0.17.0, Phil, 2026-12-19).
   import type { Snippet } from 'svelte';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ToolboxIcon from '@lucide/svelte/icons/toolbox';
@@ -22,10 +23,13 @@
     set,
     held,
     tag,
+    holds,
     children,
   }: {
     /** A word after the heading, as "group" on a group's Toolbox. */
     tag?: string;
+    /** What it holds, after the heading ("opacity, masks"). */
+    holds: string;
     uid: string;
     /** Something inside differs from a new jam's. */
     set: boolean;
@@ -38,10 +42,16 @@
 </script>
 
 <section class="toolbox" class:shut={!open} aria-label="Toolbox">
-  <button class="head" class:set onclick={() => app.toggleToolbox(uid)} aria-expanded={open} disabled={held}>
+  <button class="head" onclick={() => app.toggleToolbox(uid)} aria-expanded={open} disabled={held}>
     <ToolboxIcon size={16} strokeWidth={1.75} />
-    <span class="section-label">Toolbox</span>
-    {#if tag}<span class="section-label tag">· {tag}</span>{/if}
+    <!-- The words wrap on a phone rather than being cut off; the icon,
+         the dot and the chevron stay on the first line. -->
+    <span class="words">
+      <span class="section-label">Toolbox</span>
+      {#if tag}<span class="section-label tag">· {tag}</span>{/if}
+      <span class="section-label tag">· {holds}</span>
+    </span>
+    {#if set}<span class="dot" aria-label="in use"></span>{/if}
     <span class="grow"></span>
     <span class="chev" class:open><ChevronDown size={16} strokeWidth={1.75} /></span>
   </button>
@@ -70,12 +80,27 @@
     min-height: 32px;
     padding: 0 2px;
     background: none;
-    color: var(--fg-dim);
+    color: var(--accent);
     border-radius: var(--radius-sm, 8px);
+    text-align: left;
   }
 
-  .head.set {
-    color: var(--accent);
+  /* The heading's words: they wrap as a phrase, word by word. */
+  .words {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 6px;
+  }
+
+  /* In use: the changed-tab dot (as on a tab's label). */
+  .dot {
+    flex: none;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
   }
 
   /* Hover only where there is a mouse: iOS keeps a tapped element
@@ -83,11 +108,6 @@
   @media (hover: hover) {
     .head:hover:not(:disabled) {
       background: none;
-      color: var(--fg);
-    }
-
-    .head.set:hover:not(:disabled) {
-      color: var(--accent);
       filter: brightness(1.1);
     }
   }
