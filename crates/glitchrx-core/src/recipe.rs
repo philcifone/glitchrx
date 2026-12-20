@@ -775,6 +775,11 @@ pub struct Recipe {
     /// steps run on (D-69). Nothing without a crop.
     #[serde(default, skip_serializing_if = "is_false")]
     pub crop_result: bool,
+    /// Which way up the photo is (`[frame]`, 0.11.0, version 14): its
+    /// quarter turns, applied as the photo is read, before the crop and
+    /// every jam. See [`Frame`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<Frame>,
     /// How a raw photo is developed (0.7.0, D-98); none for as shot. See
     /// the module documentation. Without the `raw` feature the table is
     /// not read (photoRx, which builds the core without it, reads it
@@ -813,6 +818,31 @@ pub struct Recipe {
     /// Written `[[jam]]`; `[[step]]` (before 0.4.0) still reads.
     #[serde(rename = "jam", alias = "step", default)]
     pub steps: Vec<Step>,
+}
+
+/// The frame (`[frame]`, 0.11.0): which way up the photo is, as a
+/// camera's orientation tag says, in quarter turns clockwise. It applies
+/// first, as the photo is read: the crop, the work size, every jam and
+/// every mask then work on the photo the right way up, as it is shown, and
+/// their positions are shares of the turned photo. The table is photoRx's
+/// (its turn and tilts, D-59, which photoRx takes out before this crate
+/// reads a setlist); glitchRx knows its `turns` only, and refuses a table
+/// with tilts rather than ignore them.
+///
+/// ```toml
+/// [frame]
+/// turns = 1    # 0 to 3; a level frame is not written
+/// ```
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Frame {
+    /// Quarter turns, clockwise, 0 to 3.
+    #[serde(default, skip_serializing_if = "is_zero_turns")]
+    pub turns: u8,
+}
+
+fn is_zero_turns(t: &u8) -> bool {
+    *t == 0
 }
 
 fn is_false(b: &bool) -> bool {
@@ -906,6 +936,7 @@ impl Default for Recipe {
             sounds: BTreeMap::new(),
             loaded_sounds: crate::sound::Sounds::default(),
             smush: None,
+            frame: None,
             groups: Vec::new(),
             steps: Vec::new(),
         }
@@ -995,7 +1026,8 @@ impl Recipe {
             .steps
             .iter()
             .any(|s| effects::lookup(&s.effect).is_ok_and(|info| info.tabs.is_some()));
-        if tabbed {
+        // Or a turned photo (0.11.0).
+        if tabbed || self.turns() != 0 {
             14
         } else if !self.pictures.is_empty()
             || !self.layout.is_normal()
@@ -1064,6 +1096,14 @@ impl Recipe {
         }
         if let Some(c) = &self.crop {
             c.check().map_err(Error::Recipe)?;
+        }
+        if let Some(f) = &self.frame
+            && f.turns > 3
+        {
+            return Err(Error::Recipe(format!(
+                "[frame] turns must be 0 to 3, not {}",
+                f.turns
+            )));
         }
         #[cfg(feature = "raw")]
         if let Some(d) = &self.develop {
@@ -1207,8 +1247,24 @@ impl Recipe {
     /// Everything that decides the canvas, for telling when it changes. A
     /// crop of the result is not part of it: moving that frame re-runs
     /// nothing.
-    pub fn framing(&self) -> (Option<u32>, Option<Crop>) {
-        (self.work_size, self.photo_crop())
+    pub fn framing(&self) -> (Option<u32>, Option<Crop>, u8) {
+        (self.work_size, self.photo_crop(), self.turns())
+    }
+
+    /// The photo's quarter turns, clockwise, 0 to 3 (see [`Frame`]).
+    pub fn turns(&self) -> u8 {
+        self.frame.map_or(0, |f| f.turns % 4)
+    }
+
+    /// A photo of `w` x `h` as the jams see it: turned upright by the
+    /// frame. Every function here that takes the photo's size (as read)
+    /// measures the turned photo through this.
+    pub fn upright(&self, w: usize, h: usize) -> (usize, usize) {
+        if self.turns() % 2 == 1 {
+            (h, w)
+        } else {
+            (w, h)
+        }
     }
 
     /// The crop taken from the photo before the steps (none when the crop
@@ -1228,9 +1284,10 @@ impl Recipe {
         self.result_crop().map(|c| c.rect(w, h))
     }
 
-    /// The photo crop in whole pixels of a `w` x `h` photo (all of it
-    /// without one, or when the crop frames the result).
+    /// The photo crop in whole pixels of a `w` x `h` photo, turned upright
+    /// (all of it without one, or when the crop frames the result).
     pub fn crop_rect(&self, w: usize, h: usize) -> (usize, usize, usize, usize) {
+        let (w, h) = self.upright(w, h);
         match &self.photo_crop() {
             Some(c) => c.rect(w, h),
             None => (0, 0, w, h),
@@ -1259,10 +1316,18 @@ impl Recipe {
     pub fn canvas<S: Sample>(&self, original: &Raster<S>) -> Raster<S> {
         let (x, y, cw, ch) = self.crop_rect(original.width, original.height);
         let (w, h) = self.canvas_size(original.width, original.height);
-        if (cw, ch) == (original.width, original.height) {
-            original.resize(w, h)
+        // Turned first: the crop is measured on the photo the right way up.
+        let turned;
+        let photo = if self.turns() == 0 {
+            original
         } else {
-            original.crop(x, y, cw, ch).resize(w, h)
+            turned = original.turned(self.turns());
+            &turned
+        };
+        if (cw, ch) == (photo.width, photo.height) {
+            photo.resize(w, h)
+        } else {
+            photo.crop(x, y, cw, ch).resize(w, h)
         }
     }
 
@@ -1437,9 +1502,11 @@ impl Recipe {
     /// How masks drawn on a `w` x `h` photo land on this recipe's canvas
     /// (none without a crop: they already fit).
     pub fn mask_frame(&self, photo: (usize, usize)) -> Option<crate::mask::Frame> {
+        // Masks are drawn on the photo the right way up.
+        let (w, h) = self.upright(photo.0, photo.1);
         self.photo_crop()
             .as_ref()
-            .map(|_| crate::mask::Frame::new(self.crop_rect(photo.0, photo.1), photo.0, photo.1))
+            .map(|_| crate::mask::Frame::new(self.crop_rect(photo.0, photo.1), w, h))
     }
 
     /// Every step built, with its mask and pull strokes moved onto the
@@ -2148,7 +2215,7 @@ mod tests {
         assert_eq!((before.width, before.height), (w, h));
         assert_ne!(before, framed);
         // The canvas and the masks ignore it; only the end changes.
-        assert_eq!(r.framing(), (None, None));
+        assert_eq!(r.framing(), (None, None, 0));
         assert!(r.mask_frame((240, 160)).is_none());
 
         // Work size, enlarged back, then framed.
@@ -2363,6 +2430,80 @@ mod tests {
         assert_ne!(cropped, photo.crop(128, 0, 128, 128));
         let f = r.mask_frame((w, h)).unwrap();
         assert_eq!((f.x, f.sx, f.sy, f.sl), (0.5, 2.0, 1.0, 2.0));
+    }
+
+    #[test]
+    fn a_turned_photo_is_the_photo_turned_first() {
+        // A crop, a work size and a masked jam: with `[frame] turns`, the
+        // picture is the same setlist's on the photo turned beforehand, at
+        // each of the three turns, masks and crop measured on it upright.
+        use crate::mask::{MaskOp, Mode, Shape};
+        let original = Raster::new(
+            60,
+            40,
+            (0..60 * 40 * 3).map(|i| ((i * 7) % 253) as u8).collect(),
+        );
+        let mut step = Step::new("invert", "hits=0", 1).unwrap();
+        step.mask = Some(Mask {
+            invert: false,
+            off: false,
+            ops: vec![MaskOp::new(
+                Shape::Linear {
+                    from: [0.2, 0.1],
+                    to: [0.7, 0.9],
+                },
+                Mode::Add,
+            )],
+        });
+        let level = Recipe {
+            crop: Some(Crop {
+                x: 0.1,
+                y: 0.2,
+                w: 0.6,
+                h: 0.7,
+            }),
+            work_size: Some(30),
+            steps: vec![step],
+            ..Recipe::default()
+        };
+        for turns in 1..4u8 {
+            let turned = Recipe {
+                frame: Some(Frame { turns }),
+                ..level.clone()
+            };
+            let want = level.render(&original.turned(turns)).unwrap();
+            assert_eq!(turned.render(&original).unwrap(), want, "{turns}");
+            assert_eq!(
+                turned.output_size(60, 40),
+                (want.width, want.height),
+                "{turns}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_frame_is_kept_in_the_file_and_checked() {
+        let r = Recipe {
+            frame: Some(Frame { turns: 3 }),
+            ..Recipe::default()
+        };
+        let text = r.to_toml();
+        assert!(
+            text.contains("version = 14") && text.contains("[frame]\nturns = 3"),
+            "{text}"
+        );
+        assert_eq!(Recipe::from_toml(&text).unwrap().turns(), 3);
+        // A level frame is not written; a frame with tilts (photoRx's) or
+        // past three turns is refused, not half read.
+        assert!(!Recipe::default().to_toml().contains("[frame]"));
+        let with = |table: &str| {
+            Recipe::from_toml(&format!(
+                "format = \"glitchrx-setlist\"\nversion = 14\n\n[frame]\n{table}\n"
+            ))
+        };
+        assert!(with("turns = 1").is_ok());
+        assert!(with("turns = 1\nangle = 3.5").is_err());
+        assert!(with("turns = 4").is_err());
     }
 
     #[test]

@@ -624,6 +624,12 @@ fn print_project(bytes: &[u8]) -> Result<(), Fail> {
             "; cropped"
         });
     }
+    if p.recipe.turns() != 0 {
+        recipe.push_str(&format!(
+            "; turned {} degrees",
+            90 * p.recipe.turns() as u32
+        ));
+    }
     if let Some(w) = p.recipe.work_size {
         recipe.push_str(&format!("; work size {w}"));
     }

@@ -336,6 +336,34 @@ impl<S: Sample> Raster<S> {
         Raster::from_samples(w, h, bytes)
     }
 
+    /// The raster turned `turns` quarter turns clockwise (0 to 3; more go
+    /// round again). A clockwise turn takes pixel (x, y) of a `w` x `h`
+    /// raster to (h - 1 - y, x): its left column becomes the top row.
+    /// Pixels are only moved, never changed.
+    pub fn turned(&self, turns: u8) -> Raster<S> {
+        let (w, h) = (self.width, self.height);
+        let turns = turns % 4;
+        if turns == 0 {
+            return self.clone();
+        }
+        let (tw, th) = if turns == 2 { (w, h) } else { (h, w) };
+        let mut bytes = Vec::with_capacity(self.bytes.len());
+        // Each pixel of the turned raster, row by row, read from where it
+        // was in this one.
+        for ty in 0..th {
+            for tx in 0..tw {
+                let (x, y) = match turns {
+                    1 => (ty, h - 1 - tx),
+                    2 => (w - 1 - tx, h - 1 - ty),
+                    _ => (w - 1 - ty, tx),
+                };
+                let i = (y * w + x) * 3;
+                bytes.extend_from_slice(&self.bytes[i..i + 3]);
+            }
+        }
+        Raster::from_samples(tw, th, bytes)
+    }
+
     /// The size that fits inside `max_w` x `max_h` keeping the aspect ratio
     /// (never larger than the raster itself).
     pub fn fit(&self, max_w: usize, max_h: usize) -> (usize, usize) {
@@ -581,5 +609,23 @@ mod tests {
             Raster::new(1000, 10, vec![0; 30_000]).fit(100, 100),
             (100, 1)
         );
+    }
+
+    #[test]
+    fn quarter_turns_move_pixels_round() {
+        // 2 x 1: a then b. Clockwise, a is on top; twice, b comes first.
+        let r = Raster::new(2, 1, vec![1, 1, 1, 2, 2, 2]);
+        let one = r.turned(1);
+        assert_eq!((one.width, one.height), (1, 2));
+        assert_eq!(one.bytes, vec![1, 1, 1, 2, 2, 2]);
+        assert_eq!(r.turned(2).bytes, vec![2, 2, 2, 1, 1, 1]);
+        let three = r.turned(3);
+        assert_eq!((three.width, three.height), (1, 2));
+        assert_eq!(three.bytes, vec![2, 2, 2, 1, 1, 1]);
+        // A 3 x 2 turned four times is itself; each turn undoes the last's opposite.
+        let r = Raster::new(3, 2, (0..18).collect());
+        assert_eq!(r.turned(1).turned(1).turned(1).turned(1), r);
+        assert_eq!(r.turned(1).turned(3), r);
+        assert_eq!(r.turned(4), r);
     }
 }

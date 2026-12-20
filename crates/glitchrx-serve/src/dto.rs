@@ -15,7 +15,7 @@ use glitchrx_core::mask::Mask;
 use glitchrx_core::params::Kind;
 use glitchrx_core::raster::Depth;
 use glitchrx_core::raw::{self, Develop};
-use glitchrx_core::recipe::Crop;
+use glitchrx_core::recipe::{Crop, Frame};
 use glitchrx_core::smush::Smush;
 use glitchrx_core::{Encoding, Recipe, Result, Step};
 use serde::{Deserialize, Serialize};
@@ -46,6 +46,9 @@ pub struct RecipeDto {
     /// The crop frames the finished picture (`Recipe::crop_result`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub crop_result: bool,
+    /// Which way up the photo is: its quarter turns (`Recipe::frame`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<Frame>,
     /// Bits per channel the steps run at (`Recipe::depth`, D-97): 16, or
     /// absent for 8.
     #[serde(default, skip_serializing_if = "Depth::is_eight")]
@@ -108,6 +111,7 @@ impl Default for RecipeDto {
             source: None,
             crop: None,
             crop_result: false,
+            frame: None,
             depth: Depth::Eight,
             develop: None,
             pictures: BTreeMap::new(),
@@ -206,6 +210,8 @@ impl RecipeDto {
                 .filter(|s| !s.is_empty()),
             crop: self.crop,
             crop_result: self.crop_result,
+            // A level frame is none, as the file leaves it out.
+            frame: self.frame.filter(|f| f.turns != 0),
             depth: self.depth,
             develop: raw::read(self.develop)?,
             // Names only, as for the source.
@@ -285,6 +291,7 @@ impl RecipeDto {
             source: r.source.clone(),
             crop: r.crop,
             crop_result: r.crop_result,
+            frame: r.frame,
             depth: r.depth,
             develop: r.develop,
             pictures: r.pictures.clone(),

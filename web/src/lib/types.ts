@@ -253,6 +253,8 @@ export interface RecipeDto {
   crop?: Crop;
   /** The crop frames the finished picture instead (D-69). */
   crop_result?: boolean;
+  /** Which way up the photo is: its quarter turns (`[frame]`, 0.11.0). */
+  frame?: Frame;
   /** The photo's file name, recorded in saved recipes. */
   source?: string;
   /**
@@ -342,6 +344,11 @@ export interface Develop {
 }
 
 /** A crop: shares (0 to 1) of the photo's width and height. */
+/** The setlist's `[frame]`: quarter turns clockwise, 1 to 3 (a level frame is left out). */
+export interface Frame {
+  turns?: number;
+}
+
 export interface Crop {
   x: number;
   y: number;
@@ -416,6 +423,8 @@ export interface RecipeState {
   scale_back?: boolean;
   crop?: Crop;
   crop_result?: boolean;
+  /** See RecipeDto. Belongs to the photo, as a crop does. */
+  frame?: Frame;
   /** See RecipeDto. Belongs to the photo it came with, as a crop does. */
   develop?: Develop;
   /** See RecipeDto. The Pictures card's; undo covers adding and removing. */

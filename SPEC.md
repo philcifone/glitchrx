@@ -273,6 +273,9 @@ scale_back = true      # optional: enlarge the result to full size, hard edges
 
 crop_result = true     # optional: the crop frames the result instead (D-69)
 
+[frame]                # optional (version 14): which way up the photo is
+turns = 1              # quarter turns clockwise, 1 to 3
+
 [crop]                 # optional: the part kept, before anything (D-50)
 x = 0.1                # shares of the photo's width and height
 y = 0
@@ -500,7 +503,7 @@ The same gestures with a finger or the mouse:
 
 ### 9.7 The Source card (0.10.1)
 
-The setlist's settings for how the photo becomes sound, at the top of the jam panel under the heading **Source**. A row of five tabs, **Crop**, **Work size**, **Layout**, **Encoding** and **Channels**, each showing its value (Off, Full, BMP 8-bit, `s16le`, RGB); a tap opens that tab's controls under the row, a tap on the open tab closes them, and the card starts closed. Crop: **Edit crop** (the crop frame) and **Clear** (one undo step). Work size: Full, 4K, 2K, 1K. Layout: 5.1. Encoding in two rows: the size (**8-bit**, **16-bit**, **24-bit**, **Law**), then its one choice (**Unsigned** or **Signed**; **Little-endian** or **Big-endian**; **μ-law** or **A-law**), keeping its place in the row on a change of size, with a line on where the encoding comes from in audio. Channels: Mono, Stereo, RGB. Work size, Layout and Encoding have a More info. While smushed, Crop and Work size are fixed. Under the tabs, **Libraries**: Pictures and Sounds (8.3, 8.4) and the magnifier (9.6). With no photo open, only Layout, Encoding and Channels show.
+The setlist's settings for how the photo becomes sound, at the top of the jam panel under the heading **Source**. A row of five tabs, **Crop**, **Work size**, **Layout**, **Encoding** and **Channels**, each showing its value (Off, Full, BMP 8-bit, `s16le`, RGB); a tap opens that tab's controls under the row, a tap on the open tab closes them, and the card starts closed. Crop: **Edit crop** (the crop frame) and **Clear** (one undo step). The crop frame's top row has **Turn left** and **Turn right** at its end: a quarter turn of the photo (`[frame] turns`, from photoRx), one undo step, which moves the crop, every mask and every pull with the photo so each still covers what it did; until the turned picture comes, the last one is drawn turned. The turn applies first, as the photo is read, so the crop, work size, jams and masks all work on the photo the right way up, and the bottom bar shows its size upright. A frame with photoRx's tilts is refused, not half read. The turn belongs to the photo, as the crop does: opening another photo drops both. Work size: Full, 4K, 2K, 1K. Layout: 5.1. Encoding in two rows: the size (**8-bit**, **16-bit**, **24-bit**, **Law**), then its one choice (**Unsigned** or **Signed**; **Little-endian** or **Big-endian**; **μ-law** or **A-law**), keeping its place in the row on a change of size, with a line on where the encoding comes from in audio. Channels: Mono, Stereo, RGB. Work size, Layout and Encoding have a More info. While smushed, Crop and Work size are fixed. Under the tabs, **Libraries**: Pictures and Sounds (8.3, 8.4) and the magnifier (9.6). With no photo open, only Layout, Encoding and Channels show.
 
 Nothing in the card wraps, at any panel width: it is a size container, and its gaps, padding and type shrink with its width (`clamp()` on `cqi`); text that still cannot fit ends in an ellipsis. On a phone and a desktop alike the panel's right margin is 24 px while the add tab is tucked, so the tab's chevron clears the cards, and 44 px while it is out.
 

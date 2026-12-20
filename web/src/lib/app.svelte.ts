@@ -7,6 +7,7 @@
 
 import { inApp } from './desktop';
 import { moveIntoTabs } from './tabs';
+import { nextTurns, turnGroups, turnRect, turnSteps, turnedSize, type TurnDir } from './turn';
 import * as api from './api';
 import { ApiError, TakenError, TooHeavyError } from './api';
 import { History } from './history';
@@ -185,6 +186,7 @@ function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo |
     ...(work && r.scale_back === true ? { scale_back: true } : {}),
     ...(validCrop(r.crop) ? { crop: { ...r.crop } } : {}),
     ...(validCrop(r.crop) && r.crop_result === true ? { crop_result: true } : {}),
+    ...(validTurns(r.frame?.turns) ? { frame: { turns: r.frame!.turns } } : {}),
     ...(cleanDevelop(r.develop) ? { develop: cleanDevelop(r.develop) } : {}),
     ...(cleanPictures(r.pictures) ? { pictures: cleanPictures(r.pictures) } : {}),
     ...(cleanPictures(r.sounds) ? { sounds: cleanPictures(r.sounds) } : {}),
@@ -284,6 +286,9 @@ export interface Patch {
 }
 
 /** A patch's pixel rectangle as fractions of the photo. */
+/** Quarter turns worth keeping: 1, 2 or 3. */
+const validTurns = (t: unknown): t is number => t === 1 || t === 2 || t === 3;
+
 /** A crop that lies inside the photo (from storage or a recipe file). */
 function validCrop(c: unknown): c is Crop {
   if (!c || typeof c !== 'object') return false;
@@ -900,8 +905,8 @@ export class App {
         this.askNewPhoto = 0;
         this.loadRecipe(brought);
       } else {
-        // A crop belongs to the photo it was made on: a new photo starts
-        // uncropped, even when it keeps the steps (Phil, 2026-11-25).
+        // A crop (and a turn) belongs to the photo it was made on: a new
+        // photo starts uncropped and level, even when it keeps the steps.
         this.dropCrop();
         this.dropDevelop();
         this.dropSmush();
@@ -924,11 +929,12 @@ export class App {
     }
   }
 
-  /** Remove the crop, if any. Undo brings it back. */
+  /** Remove the crop and the turn, if any: they belong to the photo. Undo brings them back. */
   private dropCrop(): void {
-    if (!this.recipe.crop) return;
+    if (!this.recipe.crop && !this.recipe.frame) return;
     delete this.recipe.crop;
     delete this.recipe.crop_result;
+    delete this.recipe.frame;
     this.changed();
   }
 
@@ -975,6 +981,7 @@ export class App {
       ...(r.scale_back ? { scale_back: true } : {}),
       ...(r.crop ? { crop: { ...r.crop } } : {}),
       ...(r.crop && r.crop_result ? { crop_result: true } : {}),
+      ...(r.frame?.turns ? { frame: { turns: r.frame.turns } } : {}),
       // The depth follows the photo (D-97): a 16-bit TIFF or PNG keeps its
       // precision. Not part of the recipe state, so undo and a loaded
       // setlist cannot set it apart from the photo.
@@ -1432,7 +1439,8 @@ export class App {
     if (op?.shape !== 'path' || i === null || !op.points[i] || !this.doc) return;
     // Handles are laid out in the photo's own proportions (masks are
     // shares of the whole photo, D-52).
-    this.setPenPoints(toggleSmooth($state.snapshot(op.points) as number[][], i, this.doc.width, this.doc.height));
+    const { w, h } = this.photoSize!;
+    this.setPenPoints(toggleSmooth($state.snapshot(op.points) as number[][], i, w, h));
   }
 
   /**
@@ -1974,6 +1982,7 @@ export class App {
         scale_back: dto.scale_back,
         crop: dto.crop,
         crop_result: dto.crop_result,
+        frame: dto.frame,
         develop: dto.develop,
         pictures: dto.pictures,
         sounds: dto.sounds,
@@ -2463,10 +2472,25 @@ export class App {
    * What the steps start from: the crop of the photo (the whole photo
    * without one, or when the crop frames the result, D-69).
    */
-  get croppedSize(): Size | null {
+  /** The photo's quarter turns (0 to 3). */
+  get turns(): number {
+    return this.recipe.frame?.turns ?? 0;
+  }
+
+  /**
+   * The photo's size the right way up: as opened (EXIF orientation
+   * applied), then turned by the setlist's quarter turns. The crop, masks
+   * and pulls are shares of this.
+   */
+  get photoSize(): Size | null {
     const d = this.doc;
-    if (!d) return null;
-    const c = cropRect(this.recipe.crop_result ? undefined : this.recipe.crop, d.width, d.height);
+    return d ? turnedSize(d.width, d.height, this.turns) : null;
+  }
+
+  get croppedSize(): Size | null {
+    const p = this.photoSize;
+    if (!p) return null;
+    const c = cropRect(this.recipe.crop_result ? undefined : this.recipe.crop, p.w, p.h);
     return { w: c.w, h: c.h };
   }
 
@@ -2484,9 +2508,10 @@ export class App {
 
   /** How masks (shares of the whole photo) sit on the cropped canvas; null without a crop. */
   get maskFrame(): PhotoFrame | null {
-    const d = this.doc;
+    // Measured on the photo the right way up, as the masks are.
+    const d = this.photoSize;
     if (!d || !this.recipe.crop) return null;
-    return photoFrame(cropRect(this.recipe.crop, d.width, d.height), d.width, d.height);
+    return photoFrame(cropRect(this.recipe.crop, d.w, d.h), d.w, d.h);
   }
 
   /**
@@ -2575,8 +2600,10 @@ export class App {
       if (!res) return;
       const url = URL.createObjectURL(res.blob);
       await preload(url);
-      if (this.cropping === c && !c[which]) c[which] = url;
-      else URL.revokeObjectURL(url);
+      if (this.cropping === c && !c[which]) {
+        c[which] = url;
+        this.dropSpin();
+      } else URL.revokeObjectURL(url);
     } catch (e) {
       // Too heavy to show the result live: the frame can still be set.
       if (!(e instanceof TooHeavyError)) this.cancelCrop();
@@ -2588,11 +2615,56 @@ export class App {
     if (this.cropping) this.cropping.rect = r;
   }
 
+  /**
+   * A quarter turn of the photo (Crop's Turn left and Turn right, from
+   * photoRx 0.17.0): the setlist's `[frame] turns`, with the crop (and the
+   * frame being set), every mask and every pull moved along, so each still
+   * covers what it did. One undo step. The picture under the crop frame is
+   * fetched again; until it comes, the last one is drawn turned
+   * (`cropSpin`). Not while smushed: the smushed picture was made the
+   * other way up, and the crop is locked then too.
+   */
+  turn(dir: TurnDir): void {
+    if (!this.doc || this.recipe.smush) return;
+    const turns = nextTurns(this.turns, dir);
+    if (turns) this.recipe.frame = { turns };
+    else delete this.recipe.frame;
+    if (this.recipe.crop) this.recipe.crop = turnRect(this.recipe.crop, dir);
+    const steps = $state.snapshot(this.recipe.steps) as StepState[];
+    this.recipe.steps = turnSteps(steps, dir);
+    this.recipe.groups = turnGroups($state.snapshot(this.recipe.groups) as JamGroup[], dir);
+    const c = this.cropping;
+    if (c) {
+      c.rect = turnRect(c.rect, dir);
+      // The pictures were the other way up: the shown one spins until
+      // its turned copy comes.
+      const shown = this.cropUrl;
+      for (const k of ['photo', 'bent'] as const) {
+        if (c[k] && c[k] !== shown) URL.revokeObjectURL(c[k]!);
+        c[k] = null;
+      }
+      if (shown) this.cropSpin = { url: shown, deg: dir * 90 };
+      else if (this.cropSpin) this.cropSpin.deg += dir * 90; // turned again before it came
+    }
+    this.changed();
+    if (c) void this.loadCropPicture();
+  }
+
+  /** The last picture under the crop frame, drawn turned while the turned one comes. */
+  cropSpin = $state<{ url: string; deg: number } | null>(null);
+
   private endCrop(): void {
     const c = this.cropping;
     if (c?.photo) URL.revokeObjectURL(c.photo);
     if (c?.bent) URL.revokeObjectURL(c.bent);
+    this.dropSpin();
     this.cropping = null;
+  }
+
+  /** Done spinning: the turned picture is here, or the crop ended. */
+  private dropSpin(): void {
+    if (this.cropSpin) URL.revokeObjectURL(this.cropSpin.url);
+    this.cropSpin = null;
   }
 
   cancelCrop(): void {
@@ -2602,10 +2674,10 @@ export class App {
   /** Apply the frame (the whole photo removes the crop). One undo step. */
   applyCrop(): void {
     const c = this.cropping;
-    const d = this.doc;
+    const d = this.photoSize;
     if (!c || !d) return this.endCrop();
-    const px = cropRect(c.rect, d.width, d.height);
-    const whole = px.w === d.width && px.h === d.height;
+    const px = cropRect(c.rect, d.w, d.h);
+    const whole = px.w === d.w && px.h === d.h;
     const old = JSON.stringify([this.recipe.crop ?? null, this.cropsResult]);
     // Shares rounded to 6 places: plenty for 100 megapixels, and a tidy recipe.
     const r6 = (v: number) => Math.round(v * 1e6) / 1e6;

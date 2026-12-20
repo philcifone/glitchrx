@@ -5,6 +5,8 @@
   import { app } from '../lib/app.svelte';
   import { describeDevelop, isRawFormat } from '../lib/raw';
 
+  /** The photo's size upright, as shown (turned by the setlist's quarter turns). */
+  const p = $derived(app.photoSize ?? { w: 0, h: 0 });
   const mb = (n: number) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 </script>
 
@@ -20,7 +22,8 @@
     <!-- A project shows its own name; its original is in the tooltip. -->
     <span class="name" title={app.doc.project ? `${app.doc.project}: ${app.doc.name}` : (app.doc.path ?? app.doc.name)}>{app.doc.project ?? app.doc.name}</span>
     <span title={app.recipe.work_size || app.recipe.crop ? 'The photo, and the canvas the jams run on (cropped, at the work size)' : undefined}>
-      {app.doc.width}x{app.doc.height}{#if app.canvasSize && (app.canvasSize.w !== app.doc.width || app.canvasSize.h !== app.doc.height)}<span class="dim">{` at ${app.canvasSize.w}x${app.canvasSize.h}`}</span>{/if}
+      <!-- Upright: turned by the setlist's quarter turns, as shown. -->
+      {p.w}x{p.h}{#if app.canvasSize && (app.canvasSize.w !== p.w || app.canvasSize.h !== p.h)}<span class="dim">{` at ${app.canvasSize.w}x${app.canvasSize.h}`}</span>{/if}
     </span>
     <span class="wide">
       {app.doc.format}{app.doc.depth === 16 ? ', 16-bit' : ''}{app.doc.orientation !== 1 ? ', turned upright' : ''}{app.doc.has_icc ? ', ICC' : ''},
