@@ -12,15 +12,24 @@
   // the steps then run on the crop: outside it there is nothing bent to
   // show. For the result, it is the whole glitch, which the frame cuts
   // from without changing it.
+  //
+  // Turn left and Turn right (from photoRx 0.17.0) turn the photo a
+  // quarter (the setlist's `[frame] turns`): the frame, the crop and every
+  // mask turn with it. Until the turned picture comes, the last one is
+  // drawn turned.
   import X from '@lucide/svelte/icons/x';
+  import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
+  import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import FlipHorizontal from '@lucide/svelte/icons/rectangle-horizontal';
   import FlipVertical from '@lucide/svelte/icons/rectangle-vertical';
+  import { untrack } from 'svelte';
   import { app } from '../lib/app.svelte';
   import { CROP_RATIOS, cropRect, ratioLabel, ratioValue } from '../lib/canvas';
 
   const doc = $derived(app.doc!);
-  const W = $derived(doc.width);
-  const H = $derived(doc.height);
+  /** The photo the right way up: turned by the setlist's quarter turns. */
+  const W = $derived(app.photoSize?.w ?? doc.width);
+  const H = $derived(app.photoSize?.h ?? doc.height);
 
   // The area the photo is fitted into, measured.
   let aw = $state(0);
@@ -46,7 +55,24 @@
   const turnable = $derived(!!sides && sides[0] !== 0 && sides[0] !== sides[1]);
   // Start the flip on the photo's own way round.
   $effect.pre(() => {
-    if (doc) portrait = H > W;
+    if (doc) portrait = untrack(() => H > W);
+  });
+  // A quarter turn turns the frame too: its ratio goes the other way round.
+  let lastTurns = untrack(() => app.turns);
+  $effect.pre(() => {
+    const t = app.turns;
+    if ((t - lastTurns) % 2 !== 0) portrait = untrack(() => !portrait);
+    lastTurns = t;
+  });
+
+  /** The last picture drawn turned while the turned one comes. */
+  const spin = $derived(!app.cropUrl ? app.cropSpin : null);
+  /** Its box: the photo's, the other way round for an odd quarter. */
+  const spinBox = $derived.by(() => {
+    if (!spin) return null;
+    const odd = Math.abs(spin.deg / 90) % 2 === 1;
+    const [w, h] = odd ? [img.h, img.w] : [img.w, img.h];
+    return { x: img.x + (img.w - w) / 2, y: img.y + (img.h - h) / 2, w, h };
   });
 
   type Px = { x: number; y: number; w: number; h: number };
@@ -184,6 +210,18 @@
     onpointercancel={up}
     role="presentation"
   >
+    {#if spin && spinBox}
+      <img
+        src={spin.url}
+        alt=""
+        draggable="false"
+        style:left="{spinBox.x}px"
+        style:top="{spinBox.y}px"
+        style:width="{spinBox.w}px"
+        style:height="{spinBox.h}px"
+        style:transform="rotate({spin.deg}deg)"
+      />
+    {/if}
     {#if app.cropUrl}
       <img
         src={app.cropUrl}
@@ -242,6 +280,15 @@
           Result
         </button>
       </div>
+      <!-- A quarter turn of the photo, either way. -->
+      <span class="turns">
+        <button class="icon" onclick={() => app.turn(-1)} aria-label="Turn left" title="Turn left">
+          <RotateCcw size={18} strokeWidth={1.75} />
+        </button>
+        <button class="icon" onclick={() => app.turn(1)} aria-label="Turn right" title="Turn right">
+          <RotateCw size={18} strokeWidth={1.75} />
+        </button>
+      </span>
     </div>
     <div class="row">
       <div class="segmented" role="radiogroup" aria-label="Crop ratio">
@@ -491,6 +538,13 @@
     padding-left: 4px;
     padding-right: 4px;
     font-size: 0.85rem;
+  }
+
+  /* Turn left and right, at the row's end. */
+  .turns {
+    flex: none;
+    display: flex;
+    gap: 2px;
   }
 
   .lbl {

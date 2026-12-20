@@ -43,9 +43,10 @@ use glitchrx_core::{Encoding, Raster, Recipe, Result, Step, Units};
 
 /// What decides a photo's canvas: work size and crop (`Recipe::framing`),
 /// and the depth it runs at.
-/// What decides the canvas: the work size and crop, the depth, and a
-/// smush's picture (by fingerprint), which stands in for the canvas.
-type Framing = ((Option<u32>, Option<Crop>), Depth, Option<String>);
+/// What decides the canvas: the work size, crop and quarter turns, the
+/// depth, and a smush's picture (by fingerprint), which stands in for the
+/// canvas.
+type Framing = ((Option<u32>, Option<Crop>, u8), Depth, Option<String>);
 
 /// The longest side of a whole-canvas preview made larger for a crop of
 /// the result: a small frame on a large photo would otherwise ask for a
@@ -360,7 +361,7 @@ impl Doc {
             zoom_generation: AtomicU64::new(0),
             cache: Mutex::new(RenderCache::default()),
             full: Mutex::new(FullCache::default()),
-            canvas: Mutex::new((((None, None), Depth::Eight, None), None)),
+            canvas: Mutex::new((((None, None, 0), Depth::Eight, None), None)),
             earlier: Mutex::new(VecDeque::new()),
             export_name: Mutex::new(None),
             last_save: Mutex::new(None),
@@ -510,7 +511,8 @@ impl Doc {
                 None => {
                     let img = &self.image;
                     let (w, h) = (img.raster.width, img.raster.height);
-                    let whole = recipe.crop_rect(w, h) == (0, 0, w, h)
+                    let whole = recipe.turns() == 0
+                        && recipe.crop_rect(w, h) == (0, 0, w, h)
                         && recipe.canvas_size(w, h) == (w, h);
                     // As `Recipe::render_image` does, so an export here is
                     // the CLI's: an 8-bit photo is promoted before the
