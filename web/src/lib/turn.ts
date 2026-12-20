@@ -17,7 +17,7 @@
 // locked while smushed (as the crop is), so it needs none of that. Pulls
 // are glitchRx's own.
 
-import type { Crop, JamGroup, Mask, MaskOp, PullMark, StepState } from './types';
+import type { Crop, Mask, MaskOp, PullMark, StepState } from './types';
 
 /** Clockwise (1) or counterclockwise (-1). */
 export type TurnDir = 1 | -1;
@@ -94,6 +94,6 @@ export function turnSteps(steps: StepState[], dir: TurnDir): StepState[] {
 }
 
 /** Groups after a quarter turn: a blending group's mask moves. */
-export function turnGroups(groups: JamGroup[], dir: TurnDir): JamGroup[] {
-  return groups.map((g) => (g.mask ? { ...g, mask: turnMask(g.mask, dir) } : g));
+export function turnGroups<G extends object>(groups: G[], dir: TurnDir): G[] {
+  return groups.map((g) => ('mask' in g && g.mask ? { ...g, mask: turnMask(g.mask as Mask, dir) } : g));
 }

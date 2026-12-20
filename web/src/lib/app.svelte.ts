@@ -47,6 +47,7 @@ import { FIT, clampView, geometry, isZoomed, toggle, visible, type Geometry, typ
 import type {
   Crop,
   SavedRecipe,
+  AnyGroup,
   Channels,
   DocInfo,
   EffectInfo,
@@ -2630,9 +2631,11 @@ export class App {
     if (turns) this.recipe.frame = { turns };
     else delete this.recipe.frame;
     if (this.recipe.crop) this.recipe.crop = turnRect(this.recipe.crop, dir);
-    const steps = $state.snapshot(this.recipe.steps) as StepState[];
-    this.recipe.steps = turnSteps(steps, dir);
-    this.recipe.groups = turnGroups($state.snapshot(this.recipe.groups) as JamGroup[], dir);
+    this.recipe.steps = turnSteps($state.snapshot(this.recipe.steps) as StepState[], dir);
+    // Groups are optional in the state: none means none to turn.
+    if (this.recipe.groups?.length) {
+      this.recipe.groups = turnGroups($state.snapshot(this.recipe.groups) as AnyGroup[], dir);
+    }
     const c = this.cropping;
     if (c) {
       c.rect = turnRect(c.rect, dir);
