@@ -8,10 +8,10 @@ Updated 2026-12-19.
 
 ## Released
 
-- **0.11.0** (2026-12-19) is prepared on `release-0.11.0`, stacked on
-  the topic branches; not yet merged, tagged or pushed. photoRx 0.17.0's
-  "To bring to glitchRx" list: tabs that keep their own settings (built
-  here first, for photoRx to pin), the Toolbox heading, the fixed top
+- **0.11.0** (2026-12-19), merged, tagged `v0.11.0` and pushed; the
+  release workflow publishes the GitHub Release. photoRx 0.17.0's "To
+  bring to glitchRx" list: tabs that keep their own settings (built here
+  first; photoRx pins `v0.11.0`), the Toolbox heading, the fixed top
   bar, the bottom bar, the add tab on the desktop, the systemd Status
   line and quarter turns.
 - **0.10.1** (2026-12-13), tagged and pushed; the GitHub Release is up.
@@ -24,9 +24,9 @@ Updated 2026-12-19.
 
 ## Waiting on Phil
 
-- **Release 0.11.0:** merge the branches in order, tag `v0.11.0`, push,
-  then `just aur 0.11.0` and `makepkg -si` (the runbook below). photoRx then pins `v0.11.0` for the
-  tabs.
+- **Install 0.11.0 on the desktop:** `just aur 0.11.0`, then
+  `makepkg -si` in `~/aur/glitchrx`, and commit the PKGBUILD (the
+  runbook below).
 - **To check on the phone:** the color dots and "mixed" in Hue and
   saturation, the Curves ghosts, Turn left and right in the crop frame
   (with a mask on), the add tab on the desktop by hover.
