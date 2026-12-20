@@ -35,7 +35,7 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.11.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
+**Status: beta (0.11.1; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux and macOS) with the same GUI in its own window.
@@ -197,7 +197,7 @@ Setlists (the circling list in the top bar) are your own saved jams, kept by the
 ### Viewing
 
 - **Compare:** press and hold the photo (or the `\` key) to see the untouched original. While masking or pulling, the photo is for drawing, so hold the compare button in the top bar instead.
-- **Zoom** with a pinch, ctrl + wheel or a trackpad pinch; double-tap, tap the magnifier or press Z for 100% and back. Zoomed in, drag (or scroll) to pan. Once the view holds still, what is on screen is cut from the full-resolution render, so it is sharp and exactly the export.
+- **Zoom** with a pinch, ctrl + wheel or a trackpad pinch; double-tap, tap the magnifier or press Z for 100% and back. Zoomed in, drag (or scroll) to pan. Once the view holds still, what is on screen is cut from the full-resolution render, so it is sharp and exactly the export; then the parts around it are made in the background, so a pan shows them sharp at once.
 - **Crop** with the button beside the zoom: free, or at the photo's own shape, 1:1, 4:5 or 16:9, turned with the portrait and landscape switch. **Crop the: Photo | Result** decides when it happens; a new crop starts on Result. *Photo* crops first and glitches what is left, so the glitch is made for the crop (and changes with it). *Result* glitches the whole photo and then crops, so you frame the glitch you already have without changing it. Masks and pulls stay on the same part of the photo either way.
 - **Work size** (Full, 4K, 2K, 1K) runs the jams on a smaller copy: the glitch texture gets coarser and everything is faster. Export writes that size, or enlarges it back to the photo's size with hard pixel edges.
 - **Undo and redo** with the buttons, or Ctrl+Z and Ctrl+Shift+Z. History holds setlists, not images, so it costs almost nothing.

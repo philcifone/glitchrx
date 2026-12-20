@@ -9,7 +9,7 @@ items are under [Reference](#reference). Updated 2026-12-19.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.11.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.11.1. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
@@ -25,7 +25,9 @@ exports and the Include location switch, as photoRx 0.15.2 (D-109). 0.10.0
 sounds, pixel layout and BMP, groups of jams, smush, and large TIFFs. 0.10.1 (2026-12-13): the Source card and a
 faster Open. 0.11.0 (2026-12-19): photoRx 0.17.0 taken up (tabs that
 keep their own settings, built here first; quarter turns; the add tab on
-the desktop; the fixed top bar; the systemd Status line). The speed work of 0.4.2 is written up in
+the desktop; the fixed top bar; the systemd Status line). 0.11.1
+(2026-12-19): photoRx 0.17.0's zoom prefetch, on `rx-ui`'s tiles, and
+its fix for jams kept in the browser from before the tabs. The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. Prod is
 Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 2026-11-29 the repository is public on GitHub, the site is live at
