@@ -192,6 +192,9 @@ export async function preview(
   exact = false,
   crop?: { x: number; y: number; w: number; h: number },
   original = false,
+  /** A background tile of the zoom prefetch (0.11.1, as photoRx 0.17.0's),
+   *  cancelled by this signal. */
+  signal?: AbortSignal,
 ): Promise<PreviewResult | null> {
   // The original comes with the recipe too: its work size frames it.
   const body = {
@@ -201,7 +204,7 @@ export async function preview(
     max_h: maxH,
     ...(crop ? { crop } : {}),
   };
-  const res = await postJson(`/api/docs/${docId}/preview`, body);
+  const res = await postJson(`/api/docs/${docId}/preview`, body, signal);
   if (res.status === 204) return null;
   if (res.headers.get('x-too-heavy')) {
     let msg = 'too heavy to preview live';

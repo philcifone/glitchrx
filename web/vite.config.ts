@@ -29,6 +29,9 @@ export default defineConfig(({ command }) => {
         },
       },
     ],
+    // rx-ui, the family's shared web package, ships TypeScript source:
+    // compiled with the app's own code, not pre-bundled as a dependency.
+    optimizeDeps: { exclude: ['rx-ui'] },
     build: {
       target: 'es2022',
       // The browsers to build CSS for. The minifier adds the vendor prefixes
