@@ -29,7 +29,7 @@ export type Shelf = EffectGroup | 'distortion' | 'modulation' | 'eq' | 'tempo' |
 export interface Group {
   id: Shelf;
   label: string;
-  /** What the group holds, in a line (the desktop rail's tooltip). */
+  /** What the group holds, in a line (its button's tooltip in the add tab). */
   about: string;
   effects: EffectInfo[];
 }

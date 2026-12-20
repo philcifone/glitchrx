@@ -8,7 +8,6 @@
   import TopBar from './components/TopBar.svelte';
   import Preview from './components/Preview.svelte';
   import StepStack from './components/StepStack.svelte';
-  import EffectRail from './components/EffectRail.svelte';
   import StatusBar from './components/StatusBar.svelte';
   import OpenDialog from './components/OpenDialog.svelte';
   import ExportDialog from './components/ExportDialog.svelte';
@@ -29,8 +28,6 @@
     else openDialog.show();
   }
   let exportDialog: ExportDialog;
-  /** The jam list: the rail adds jams through it, so the new card comes into view. */
-  let stepStack: StepStack;
   let presetsDialog: PresetsDialog;
   let settingsDialog: SettingsDialog;
   let sheetExpanded = $state(false);
@@ -259,7 +256,6 @@
   class="app"
   class:expanded={sheetExpanded}
   class:full
-  class:rail-away={app.editingSteps}
   class:grabbing={dragShare !== null || resizing !== null}
   style:--panel-w={`${panelW}px`}
   style:--status-h={statusH ? `${statusH}px` : undefined}
@@ -331,11 +327,9 @@
     </button>
     <!-- Fades while the panel is down to its grabber. -->
     <div class="sheet-body">
-      <StepStack bind:this={stepStack} />
+      <StepStack />
     </div>
   </aside>
-  <!-- Desktops only: the effect groups at the right edge (D-87). -->
-  <EffectRail away={app.editingSteps} onpick={(e) => stepStack.add(e)} />
   <div class="bar status">
     <div class="bar-in" bind:offsetHeight={statusH}>
       <StatusBar />
@@ -367,13 +361,14 @@
     --top-h: calc(44px + env(safe-area-inset-top));
     display: grid;
     height: 100dvh;
-    /* The photo, the jam panel, and the effect rail at the right edge. */
-    grid-template-columns: minmax(0, 1fr) var(--panel-w, 380px) 72px;
+    /* The photo and the jam panel, with the add tab on the panel's right
+       edge (EdgeTab; the effect rail's column is cut, Phil, 2026-12-19). */
+    grid-template-columns: minmax(0, 1fr) var(--panel-w, 380px);
     grid-template-rows: var(--top-h, auto) minmax(0, 1fr) var(--status-h, auto);
     grid-template-areas:
-      'top top top'
-      'stage sheet rail'
-      'status status status';
+      'top top'
+      'stage sheet'
+      'status status';
     transition:
       grid-template-rows 0.38s var(--ease),
       grid-template-columns 0.38s var(--ease);
@@ -428,9 +423,8 @@
 
   .bar.top {
     grid-area: top;
-    /* Above the effect rail (z-index 5, so its menu flies over the jam
-       panel): the Export tab hangs 4 px below the bar, over the rail's
-       top, and the rail hid that part of it. */
+    /* Above the stage and the jam panel: the tabs hang 4 px below the
+       bar, over them. */
     z-index: 6;
     /* Shrinking slides it up, off the top. */
     justify-content: flex-end;
@@ -522,19 +516,9 @@
     pointer-events: none;
   }
 
-  /* Edit mode on a desktop: the rail steps aside (nothing to add then),
-     and the photo takes its column; the panel keeps the width chosen
-     (Phil, 2026-12-07; photoRx 0.14.0 gives it to the panel). A phone has
-     one column; full view comes after and wins. */
-  @media (min-width: 761px) {
-    .app.rail-away {
-      grid-template-columns: minmax(0, 1fr) var(--panel-w, 380px) 0px;
-    }
-  }
-
   /* Full view: the bars and the panel shrink away; only the stage stays. */
   .app.full {
-    grid-template-columns: minmax(0, 1fr) 0px 0px;
+    grid-template-columns: minmax(0, 1fr) 0px;
     grid-template-rows: 0px minmax(0, 1fr) 0px;
   }
 
