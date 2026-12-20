@@ -2,7 +2,7 @@
 
 The words glitchRx uses, in alphabetical order.
 
-**Add tab.** On a phone, the green tab on the right edge of the screen that holds the effects. Pull it out, or tap the small arrow beside it, then tap its **+**.
+**Add tab.** The green tab on the right edge of the window that holds the effects. On a computer it comes out when the pointer rests on it; on a phone, pull it out or tap the small arrow beside it. Then its **+**.
 
 **Bands.** Where an audio or data effect lands. By default an effect covers the whole picture; the **Bands** switch scatters it in bands instead, set by **region** (the part of the picture they fall in), **hits** (how many) and **len** (how long each is). The seed decides where they land.
 
@@ -15,8 +15,6 @@ The words glitchRx uses, in alphabetical order.
 **Databending.** Changing a file's raw data with software made for a different kind of file, such as reading a photo as sound and running audio effects over it. Named after circuit bending, the rewiring of electronic toys for new sounds.
 
 **Edit mode.** The pencil above the jams (or holding a jam's header) shows every jam on one line, to select several and re-roll, duplicate, remove, rename or reorder them.
-
-**Effect rail.** On a computer, the column of effect groups at the right edge of the window. Click a group, then an effect; shift-click adds several.
 
 **Encoding.** How the photo's bytes are read as sound samples: `u8`, `s8`, `s16le`, `s16be`, `s24le`, `s24be`, `ulaw` or `alaw`, as in Audacity's Import Raw Data. It changes the look more than any setting of an effect.
 

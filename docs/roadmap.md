@@ -5,11 +5,11 @@ section saying what goes in it, and that section is the plan it is built
 from. Once a version ships it leaves this file: what changed is in
 `CHANGELOG.md`, and `SPEC.md` is updated to match. Ideas without a version wait under
 [Later](#later-in-no-set-order), and the longer write-ups behind several
-items are under [Reference](#reference). Updated 2026-12-09.
+items are under [Reference](#reference). Updated 2026-12-19.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.10.1. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.11.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
@@ -23,7 +23,9 @@ the peek at a default (D-108). 0.9.1 (2026-12-09): camera info in
 exports and the Include location switch, as photoRx 0.15.2 (D-109). 0.10.0
 (2026-12-12): Compressor and Limiter, the vocoder with pictures and
 sounds, pixel layout and BMP, groups of jams, smush, and large TIFFs. 0.10.1 (2026-12-13): the Source card and a
-faster Open. The speed work of 0.4.2 is written up in
+faster Open. 0.11.0 (2026-12-19): photoRx 0.17.0 taken up (tabs that
+keep their own settings, built here first; quarter turns; the add tab on
+the desktop; the fixed top bar; the systemd Status line). The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. Prod is
 Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 2026-11-29 the repository is public on GitHub, the site is live at

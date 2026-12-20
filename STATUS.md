@@ -4,12 +4,17 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-15.
+Updated 2026-12-19.
 
 ## Released
 
+- **0.11.0** (2026-12-19) is prepared on `release-0.11.0`, stacked on
+  the topic branches; not yet merged, tagged or pushed. photoRx 0.17.0's
+  "To bring to glitchRx" list: tabs that keep their own settings (built
+  here first, for photoRx to pin), the Toolbox heading, the fixed top
+  bar, the bottom bar, the add tab on the desktop, the systemd Status
+  line and quarter turns.
 - **0.10.1** (2026-12-13), tagged and pushed; the GitHub Release is up.
-  The Source card and a faster Open (see `CHANGELOG.md`).
 - **Your desktop (prod) has 0.10.1 installed** (`glitchrx` and
   `glitchrx-desktop`, pacman from `~/aur/glitchrx`), built with
   `--nocheck`: the DNG preview test needed a raw fixture the source
@@ -18,6 +23,13 @@ Updated 2026-12-15.
 - The old Arch LXC runs an older version and is retiring.
 
 ## Waiting on Phil
+
+- **Release 0.11.0:** merge the branches in order, tag `v0.11.0`, push,
+  then `just aur 0.11.0` and `makepkg -si` (the runbook below). photoRx then pins `v0.11.0` for the
+  tabs.
+- **To check on the phone:** the color dots and "mixed" in Hue and
+  saturation, the Curves ghosts, Turn left and right in the crop frame
+  (with a mask on), the add tab on the desktop by hover.
 
 - **photoRx's vault sync:** its `STATUS.md` changed on both sides
   (since 2026-12-12) and is not syncing; a prompt for a photoRx session
@@ -39,13 +51,14 @@ Updated 2026-12-15.
 
 - **Desktop: the smush line sits on top of the first jam card.** A fix
   to make, small.
-- **Desktop: the add area redone to match the phone's add tab.** A design
-  change: an options round first.
 
 ## In progress
 
-- **0.10.2: logs, a release check and fuzzing** (plan: `docs/roadmap.md`),
-  not started. Then the two usability issues above.
+- **Next: 0.11.1, surviving bad files, logs, a release check and
+  fuzzing** (plan: `docs/roadmap.md`), not started; the nightly
+  compiler and `cargo-fuzz` are approved, fuzzing on one core at nice
+  19, 15 minutes a target. photoRx copies it after. Then the smush-line
+  issue above.
 
 ## Next up (no order)
 
@@ -56,11 +69,8 @@ Updated 2026-12-15.
   desktop crate links glitchrx-core in-process, and those C libraries
   need a macOS SDK (photoRx's desktop runs its server as a separate
   binary, so its check passes). Decide: osxcross SDK, or check on the Mac only.
-- The version in `systemctl --user status glitchrx`: the server sends
-  systemd `STATUS=glitchRx X.Y.Z, serving` (sd_notify, `Type=notify`),
-  the running process's own version (photoRx's STATUS has the same
-  item). Until then: `glitchrx --version`, and `ls -l /proc/<pid>/exe`
-  showing `(deleted)` means the server predates the upgrade.
+- The zoom prefetch from `rx-ui`, once photoRx tags it
+  (`docs/roadmap.md`, "Alongside photoRx").
 - exiftool's `-validate` gives located TIFF exports one warning (no
   GPSProcessingMethod tag); photoRx's are the same.
 - photoRx could use `glitchrx_core::exif` in place of its own

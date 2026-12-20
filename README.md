@@ -35,7 +35,7 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.10.1; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
+**Status: beta (0.11.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux and macOS) with the same GUI in its own window.
@@ -141,7 +141,7 @@ glitchrx serve
 Open `http://127.0.0.1:2323` in a browser, then:
 
 1. **Open** a photo (from this device, or from a folder on the computer once you choose one in Settings).
-2. Pick an effect: on a computer, a group in the rail at the right edge, then the effect; on a phone, from behind the green tab on the right edge. Say **echo**. The preview updates as you move its sliders.
+2. Pick an effect from behind the green tab on the right edge: on a computer, rest the pointer on it (or click it); on a phone, pull it out. Then its **+**, a group and the effect. Say **echo**. The preview updates as you move its sliders.
 3. Add more jams; they run top to bottom. Switch one off to compare, or hold the photo to see the original.
 4. **Export** to download the picture, or save it beside the original. Your original is never changed.
 
@@ -153,7 +153,7 @@ To use it from your phone, see [Running it on a server or for a phone](#running-
 
 - **Top bar:** Open, Setlists, Undo, Redo, Export, Settings. Throughout, a check means Done, an X Cancel and a floppy disk Save. While you paint a mask or pull, it becomes an edit bar instead: what you are working on, compare, undo, redo and the check (**Done**).
 - **The photo.** Above the jams, two cards: **Encoding** (the encoding and channels) on the left; **Canvas** (crop, zoom and the work size) on the right. More info at the foot of each explains it.
-- **The jams:** a card per effect, top to bottom, in the order they run. On a computer, effects are added from the **effect rail** at the window's right edge: click a group, then an effect (shift-click adds several). On a phone the effect palette sits behind the green **add tab** on the right edge: pull it out (or tap the chevron beside its sliver), tap its **+**, then a group and an effect. It tucks away again on its own.
+- **The jams:** a card per effect, top to bottom, in the order they run. Effects are added from behind the green **add tab** on the right edge: on a computer it comes out when the pointer rests on it; on a phone, pull it out (or tap the chevron beside its sliver). Then its **+**, a group and an effect. It tucks away again on its own.
 - **Status bar:** the photo's name and size, how long the last render took, and whether the view is approximate or exact.
 
 Icon-only buttons show their name when you hold them on a phone (with a mouse, hover).
@@ -260,7 +260,7 @@ glitchrx --shift by=0.5rows,phase=2,hits=12 photo.jpg
 glitchrx --pixelsort low=0.3 photo.jpg          # melt the bright areas into streaks
 glitchrx --echo opacity=0.5 photo.jpg           # blend the jam at half strength
 glitchrx --levels black=20,white=230 --hsl saturation=-40 photo.jpg   # photo adjustments
-glitchrx --curves points=0:20/128:150/255:235,channel=blue photo.jpg
+glitchrx --curves blue_points=0:20/128:150/255:235 photo.jpg
 glitchrx --shift --crop 0.1,0,0.8,1 photo.jpg   # crop first: X,Y,W,H as shares of the photo
 glitchrx --shift --crop 0.1,0,0.8,1 --crop-result photo.jpg   # glitch the whole photo, then crop
 glitchrx --pixelsort --work-size 1024 photo.jpg # run on a 1024 px copy: coarser, faster
@@ -337,10 +337,10 @@ A distance of whole pixels keeps colors. `phase=1` or `phase=2` adds one or two 
 | `speed` | Change Speed | Squeezes or stretches parts of the picture: shears |
 | `pixelsort` | (pixel effect) | Sorts runs of pixels by brightness, hue or saturation: streaks down or across the picture |
 | `pull` | (pixel effect) | Drags pixels along with your finger, and moves grid points as pins ([Pull](#pull-moving-pixels-by-hand)) |
-| `levels` | (adjustment) | Black point, white point and midtone gamma |
-| `curves` | (adjustment) | A tone curve through up to 16 points, `points=0:0/64:52/192:204/255:255`; the GUI has a curve editor |
-| `hsl` | (adjustment) | Hue turn, saturation and lightness, for every color or some (`range=reds`, `range=reds+blues`, ...) |
-| `balance` | (adjustment) | Tints the shadows, midtones or highlights, keeping brightness |
+| `levels` | (adjustment) | Black point, white point and midtone gamma, for RGB and for each channel (`red_black`, ...) |
+| `curves` | (adjustment) | Tone curves through up to 16 points, `points=0:0/64:52/192:204/255:255` for RGB and `red_points` to `blue_points` for each channel; the GUI has a curve editor |
+| `hsl` | (adjustment) | Hue turn, saturation and lightness, for every color (`hue`, `saturation`, `lightness`) and for each of six (`reds_hue`, `blues_saturation`, ...) |
+| `balance` | (adjustment) | Tints the shadows, midtones and highlights, each its own way (`shadows_blue`, `highlights_red`, ...), keeping brightness |
 
 `pixelsort`, `pull` and the adjustments are not audio: they work on whole pixels, so the encoding and channels do not apply. Adjustments are ordinary jams, so masks and opacity limit them like any other. Every jam also takes `opacity` (0 to 1), which blends its result over the picture it received. Where an effect lands is set by `region`, `hits` and `len`, shared by every audio and data effect.
 

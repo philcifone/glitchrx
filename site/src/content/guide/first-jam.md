@@ -10,7 +10,7 @@ glitchRx reads JPEG, PNG and TIFF, and camera raws: Fujifilm RAF, Canon CR2 and 
 
 ## 2. Add an effect
 
-- **On a computer:** the rail at the right edge holds the effect groups. Click a group, then an effect.
+- **On a computer:** rest the pointer on the green tab on the right edge (or click it), click its **+**, then a group and an effect.
 - **On a phone:** pull out the green tab on the right edge (or tap the small arrow beside it), tap its **+**, then a group and an effect.
 
 Try **Audio**, then **echo**. A card for the jam appears, and the picture updates as you move its sliders. Each slider has a small tick at its default; double tap a slider to go back to it.
