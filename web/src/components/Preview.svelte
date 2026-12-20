@@ -332,6 +332,24 @@
       style:width="{rect.w}px"
       style:height="{rect.h}px"
     />
+    {#if app.zoomed && !app.comparing}
+      <!-- The zoom prefetch (0.11.1, as photoRx 0.17.0's): sharp pieces
+           made around the view, under the patch, so a pan shows them at
+           once. -->
+      {#each app.pieces as piece (piece.url)}
+        <img
+          class="photo patch"
+          class:pixelated
+          src={piece.url}
+          alt=""
+          draggable="false"
+          style:left="{rect.x + piece.rect.x * rect.w}px"
+          style:top="{rect.y + piece.rect.y * rect.h}px"
+          style:width="{piece.rect.w * rect.w}px"
+          style:height="{piece.rect.h * rect.h}px"
+        />
+      {/each}
+    {/if}
     {#if patch}
       <!-- Part of the full-resolution render, placed over the same part of
            the picture; it moves with a pan until the next one arrives. -->

@@ -14,6 +14,7 @@ import { History } from './history';
 import { delivery } from './saved.svelte';
 import { DELAY_MS } from './work.svelte';
 import { LatestOnly } from './latest';
+import { Background, Cache, around, gap, grid, levelOf, pixels, type Grid } from 'rx-ui/tiles';
 import { ResultCache } from './results';
 import {
   DEFAULT_TOOL,
@@ -98,6 +99,24 @@ const EXACT_IDLE_MS = 600;
 const DISCRETE_IDLE_MS = 120;
 /** A zoomed view that holds still this long asks for its sharp patch. */
 const VIEW_SETTLE_MS = 150;
+
+/**
+ * The zoom prefetch (0.11.1, as photoRx 0.17.0's; photoRx's
+ * docs/briefs/zoom-prefetch.md): zoomed in, the tiles around the view are
+ * made in the background (rx-ui's `tiles`), so a pan shows sharp pieces
+ * already made. `PREFETCH` is the one switch: off, the zoom works as
+ * before, one patch for the screen.
+ */
+const PREFETCH = true;
+/** After an edit, the background tiles wait until it is this old (a
+ *  slider may still be moving: a tile rendering then would slow its next
+ *  frame). After a zoom or a pan they start as soon as the screen is sharp. */
+const PREFETCH_AFTER_EDIT_MS = 300;
+/** Sharp pieces kept around the view: about two screens' worth at 100%
+ *  on a phone, each 512 px square at most. */
+const PIECES_MAX = 48;
+/** A piece made at least this sharp counts as sharp enough (sizes round). */
+const LEVEL_SLACK = 0.99;
 const RECIPE_KEY = 'glitchrx.recipe';
 const PICTURES_OPEN_KEY = 'glitchrx.picturesOpen';
 const SOUNDS_OPEN_KEY = 'glitchrx.soundsOpen';
@@ -284,6 +303,11 @@ export interface Patch {
   url: string;
   rect: Rect;
   rev: number;
+  /** The zoom prefetch (0.11.1): screen pixels per picture pixel it was
+   *  made at (rx-ui's tile level), and the recipe it shows, as JSON: what
+   *  decides whether it still counts as made. */
+  level?: number;
+  recipe?: string;
 }
 
 /** A patch's pixel rectangle as fractions of the photo. */
@@ -2738,6 +2762,13 @@ export class App {
     const was = this.zoomed;
     this.view = clampView(v, g);
     clearTimeout(this.viewTimer);
+    // The zoom prefetch: a pan or a zoom stops the background tiles; they
+    // start again from the new middle once the screen is sharp. A zoom
+    // keeps the pieces at least as sharp as it needs (all of them, from
+    // 100% up).
+    this.stopPrefetch();
+    const tg = this.tileGrid();
+    if (tg) this.keepPieces((p) => (p.level ?? 0) >= tg.level * LEVEL_SLACK);
     if (this.zoomed) {
       this.viewTimer = setTimeout(() => this.requestCrop(), VIEW_SETTLE_MS);
     } else if (was) {
@@ -2754,25 +2785,53 @@ export class App {
     if (g) this.setView(toggle(this.view, p ?? { x: g.box.w / 2, y: g.box.h / 2 }, g));
   }
 
-  /** The part of the photo on screen and the device-pixel box for its patch, when zoomed. */
-  private cropTarget(): { crop: Rect; w: number; h: number } | null {
+  /**
+   * The part of the photo on screen and the device-pixel box for its
+   * patch, when zoomed; or `part` of the screen, at the same scale (the
+   * gap a pan left, for the zoom prefetch).
+   */
+  private cropTarget(part?: Rect): { crop: Rect; w: number; h: number } | null {
     const g = this.geometry;
     if (!g || !this.zoomed) return null;
     const { crop, screen } = visible(this.view, g);
     const max = this.config?.max_preview_side ?? 4096;
     const ratio = Math.min(this.box.dpr, 3);
     const side = (css: number) => Math.min(max, Math.max(16, Math.round(css * ratio)));
-    return { crop, w: side(screen.w), h: side(screen.h) };
+    if (!part || crop.w <= 0 || crop.h <= 0) return { crop, w: side(screen.w), h: side(screen.h) };
+    return { crop: part, w: side((screen.w * part.w) / crop.w), h: side((screen.h * part.h) / crop.h) };
+  }
+
+  /** Screen pixels per picture pixel a patch target gives (at most 1). */
+  private targetLevel(t: { crop: Rect; w: number; h: number }): number {
+    const c = this.canvasSize;
+    if (!c || t.crop.w <= 0 || t.crop.h <= 0) return 0;
+    return levelOf(Math.min(t.w / (t.crop.w * c.w), t.h / (t.crop.h * c.h)));
   }
 
   /** Ask for the sharp, exact patch covering the zoomed view. */
   private requestCrop(): void {
     clearTimeout(this.viewTimer);
     const doc = this.doc;
-    const t = this.cropTarget();
+    let t = this.cropTarget();
     if (!doc || !t) return;
     if (this.comparing) void this.loadOriginalCrop();
     const recipe = this.dto();
+    // The zoom prefetch: with pieces of this edit on screen already (after
+    // a pan), only the part still missing is asked for; none, and the
+    // background tiles go on.
+    const made = JSON.stringify(recipe);
+    const tg = this.tileGrid();
+    if (tg && !this.comparing) {
+      const missing = gap(tg, t.crop, this.madeRects(tg, made));
+      if (!missing) {
+        if (this.crop && this.crop.recipe === made && this.crop.rev < this.revision) {
+          this.crop = { ...this.crop, rev: this.revision };
+        }
+        this.schedulePrefetch();
+        return;
+      }
+      t = this.cropTarget(missing) ?? t;
+    }
     const key = JSON.stringify([doc.id, t, recipe]);
     if (key === this.cropKey) {
       // The same picture was asked for already: a change that ended where
@@ -2790,7 +2849,12 @@ export class App {
     this.cropKey = key;
     const rev = this.revision;
     this.busy = true;
-    this.cropQueue.request(() => this.runCrop(doc, recipe, t, rev, key));
+    // The screen comes first: the server lets the newest zoomed request
+    // win, so no tile may follow this one until it lands (startPrefetch
+    // waits for the queue).
+    this.stopPrefetch();
+    const target = t;
+    this.cropQueue.request(() => this.runCrop(doc, recipe, target, rev, key));
   }
 
   /** The request the sharp crop on screen answers (see requestCrop). */
@@ -2819,9 +2883,24 @@ export class App {
       const size = this.canvasSize;
       if (!size) return;
       this.shownCropKey = key;
-      this.setPatch('crop', { url, rect: fractions(res.crop, size), rev });
+      const made = JSON.stringify(recipe);
+      const next: Patch = { url, rect: fractions(res.crop, size), rev, level: this.targetLevel(t), recipe: made };
+      // The zoom prefetch: the patch it replaces, of the same edit and
+      // sharp enough, stays as a piece (a pan's gap covers only part of
+      // the screen).
+      const old = this.crop;
+      const tg = this.tileGrid();
+      if (old && tg && old.recipe === made && (old.level ?? 0) >= tg.level * LEVEL_SLACK) {
+        this.pieceCache.set(`patch-${++this.pieceSerial}`, old);
+        this.crop = next;
+        this.syncPieces();
+      } else {
+        this.setPatch('crop', next);
+      }
       this.renderMs = res.ms;
       this.heavy = null;
+      // The screen is sharp: the tiles around it follow, if nothing moves.
+      if (this.zoomed && made === JSON.stringify(this.dto())) this.schedulePrefetch();
     } catch (e) {
       this.cropKey = '';
       if (e instanceof TooHeavyError) this.heavy = e.message;
@@ -2857,6 +2936,9 @@ export class App {
 
   private dropCrops(): void {
     clearTimeout(this.viewTimer);
+    this.stopPrefetch();
+    this.pieceCache.clear();
+    this.syncPieces();
     this.setPatch('crop', null);
     this.setPatch('originalCrop', null);
     this.cropKey = '';
@@ -2865,6 +2947,113 @@ export class App {
 
   private idle(): void {
     this.busy = this.queue.busy || this.cropQueue.busy;
+  }
+
+  // -------------------------------------------------------------------------
+  // The zoom prefetch (0.11.1, as photoRx 0.17.0's; its
+  // docs/briefs/zoom-prefetch.md). Zoomed in, the picture is cut into map
+  // tiles (rx-ui's `tiles`); once the screen is sharp and nothing moves,
+  // the tiles around it are made in the background, one at a time, on
+  // screen first, then nearest first, out to half a screen each side. Any
+  // edit, pan or zoom stops them. Tiles and replaced patches of the
+  // current edit are kept as pieces, drawn under the patch, so a pan shows
+  // them at once. Each tile is an ordinary zoomed preview request, cut
+  // from the full render the server keeps, so after the first it is a
+  // crop and a JPEG, not a render.
+
+  /** Sharp pieces around the zoomed view, drawn under the patch. */
+  pieces = $state.raw<Patch[]>([]);
+  private pieceCache = new Cache<Patch>(PIECES_MAX, (p) => URL.revokeObjectURL(p.url));
+  private pieceSerial = 0;
+  private background = new Background();
+  private prefetchTimer: ReturnType<typeof setTimeout> | undefined;
+  /** When the last edit was rendered while zoomed (performance.now). */
+  private editedAt = -Infinity;
+
+  /** The tile grid at the zoom shown, when zoomed. */
+  private tileGrid(): Grid | null {
+    const g = this.geometry;
+    const c = this.canvasSize;
+    if (!PREFETCH || !g || !c || !this.zoomed) return null;
+    // Screen pixels per picture pixel, as cropTarget sizes a patch.
+    const ratio = Math.min(this.box.dpr, 3);
+    return grid(c, levelOf((this.view.z / g.z100) * (ratio / this.box.dpr)));
+  }
+
+  /** Where the pieces of edit `made` sharp enough for `tg` are, the patch included. */
+  private madeRects(tg: Grid, made: string): Rect[] {
+    const ok = (p: Patch | null): p is Patch => !!p && p.recipe === made && (p.level ?? 0) >= tg.level * LEVEL_SLACK;
+    const out = this.pieceCache
+      .values()
+      .filter(ok)
+      .map((p) => p.rect);
+    if (ok(this.crop)) out.push(this.crop.rect);
+    return out;
+  }
+
+  /** Keep only the pieces `keep` accepts. */
+  private keepPieces(keep: (p: Patch) => boolean): void {
+    const n = this.pieceCache.size;
+    this.pieceCache.filter(keep);
+    if (this.pieceCache.size !== n) this.syncPieces();
+  }
+
+  private syncPieces(): void {
+    this.pieces = this.pieceCache.values();
+  }
+
+  private stopPrefetch(): void {
+    clearTimeout(this.prefetchTimer);
+    this.background.stop();
+  }
+
+  private schedulePrefetch(): void {
+    this.stopPrefetch();
+    if (!PREFETCH) return;
+    const wait = PREFETCH_AFTER_EDIT_MS - (performance.now() - this.editedAt);
+    if (wait <= 0) this.startPrefetch();
+    else this.prefetchTimer = setTimeout(() => this.startPrefetch(), wait);
+  }
+
+  private startPrefetch(): void {
+    const doc = this.doc;
+    const tg = this.tileGrid();
+    // Not while the screen's own patch is on its way: on the server the
+    // newest zoomed request wins, so a tile would cancel it (it lands and
+    // schedules the tiles again).
+    if (!doc || !tg || this.comparing || this.cropQueue.busy) return;
+    const id = doc.id;
+    const recipe = this.dto();
+    const made = JSON.stringify(recipe);
+    // Each tile is asked for once a run: one the server answers with a
+    // slightly different rectangle is not asked for again and again.
+    const tried = new Set<string>();
+    this.background.run(() => {
+      // Pulled after each tile, so the order follows what is made by
+      // then. An edit, pan or zoom stops the run, so the recipe and the
+      // grid stay right for it.
+      const view = this.cropTarget()?.crop;
+      if (!view || this.doc?.id !== id) return null;
+      const next = around(tg, view, this.madeRects(tg, made)).find((c) => !tried.has(c.key));
+      if (!next) return null;
+      tried.add(next.key);
+      const size = pixels(tg, next);
+      return async (signal) => {
+        const res = await api.preview(id, recipe, size.w, size.h, true, next.rect, false, signal);
+        // Null: a newer zoomed request took over on the server.
+        if (!res?.crop || signal.aborted || this.doc?.id !== id) return;
+        const canvas = this.canvasSize;
+        if (!canvas) return;
+        const url = URL.createObjectURL(res.blob);
+        await preload(url);
+        if (signal.aborted) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        this.pieceCache.set(next.key, { url, rect: fractions(res.crop, canvas), rev: this.revision, level: tg.level, recipe: made });
+        this.syncPieces();
+      };
+    });
   }
 
   /** Device-pixel box to render for; `fast` uses CSS pixels (smaller on phones). */
@@ -2888,6 +3077,14 @@ export class App {
     // Zoomed in, settling means a sharp exact patch of what is on screen.
     if (quality === 'exact' && this.zoomed) return this.requestCrop();
     const recipe = this.dto();
+    if (this.zoomed) {
+      // The zoom prefetch: an edit stops the background tiles, and those
+      // made show the edit before it.
+      this.stopPrefetch();
+      this.editedAt = performance.now();
+      const made = JSON.stringify(recipe);
+      this.keepPieces((p) => p.recipe === made);
+    }
     this.renderedBox = this.box;
     // A picture seen before (a step switched off and on again) is shown
     // at once, already exact: nothing to render.
@@ -2979,8 +3176,12 @@ export class App {
   compare(on: boolean): void {
     this.comparing = on;
     if (on) {
+      // The zoom prefetch: the original's patch first; tiles are the edit's.
+      this.stopPrefetch();
       void this.loadOriginal();
       if (this.zoomed) void this.loadOriginalCrop();
+    } else if (this.zoomed) {
+      this.schedulePrefetch();
     }
   }
 

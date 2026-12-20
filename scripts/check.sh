@@ -60,6 +60,21 @@ else
     echo "==> web: skipped (run \`just web\` to install and build the GUI)"
 fi
 
+# rx-ui, the family's shared web package (photoRx's
+# docs/briefs/zoom-prefetch.md), as photoRx's gate: a branch changing it
+# may link the working copy, but only a tag merges, since CI and the
+# package build have no ../../rx-ui.
+if grep -q '"rx-ui": "file:' web/package.json; then
+    echo "==> rx-ui: WARNING linked from ../../rx-ui; tag it and pin the tag before merging"
+fi
+# A tag is pinned as its https tarball, not as a git dependency: npm 12
+# refuses git dependencies (EALLOWGIT) and npm writes them as git+ssh,
+# which CI cannot fetch; the tarball is allowed by web/.npmrc
+# (allow-remote=root). photoRx 0.17.0's release build failed on this.
+if grep -Eq '"rx-ui": "(github:|git)' web/package.json; then
+    echo "==> rx-ui: WARNING pinned as a git dependency; pin the tag's tarball (https://github.com/philcifone/rx-ui/archive/refs/tags/vX.Y.Z.tar.gz)"
+fi
+
 # The docs and showcase site, likewise when installed (`just site`).
 if [ -d site/node_modules ]; then
     step "site: astro check" bash -c 'cd site && npx --no-install astro check'
