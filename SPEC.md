@@ -166,6 +166,24 @@ Whole RGB pixels in two dimensions; encoding and channels do not apply (D-36).
 |---|---|---|
 | `pixelsort` | ASDF pixel sort | Runs of pixels inside a brightness band, sorted by brightness, hue or saturation, down the columns or along the rows. Bright areas melt into streaks while shadows hold the picture. |
 
+### 6.6 Photo adjustments: tabs that keep their own settings (0.11.0)
+
+Color balance, Hue and saturation, Curves and Levels (the `adjust` group, D-49) each have tabs, and each tab keeps its own values. Every tab holds the same settings: the master tab's under their plain names, the others' as `TAB_NAME`, so a setlist stays readable and writable by hand (`effects::Tabs` in glitchrx-core; photoRx shares them).
+
+| Effect | Tabs, in the order they apply | Each tab holds | Named |
+|---|---|---|---|
+| `balance` | shadows, midtones, highlights (no master) | `red`, `green`, `blue` | `shadows_red`, `midtones_blue`, ... |
+| `hsl` | all (master), reds, yellows, greens, cyans, blues, magentas | `hue`, `saturation`, `lightness` | `hue`, `reds_hue`, `blues_saturation`, ... |
+| `curves` | rgb (master), red, green, blue | `points` | `points`, `red_points`, ... |
+| `levels` | rgb (master), red, green, blue | `black`, `white`, `gamma`, `out_black`, `out_white` | `black`, `red_black`, `blue_gamma`, ... |
+
+- **balance:** the three tones' pushes, each weighted by the pixel's original brightness, add up before the clamp. `luminosity` stays one setting for the step.
+- **hsl:** the color ranges apply first, chosen by the pixel's own color, then All on the result. Ranges with the same values count as one (their shares add, at most 1); a pixel between ranges with different values takes each one's change by its share, so neighbors meet smoothly. Greys stay untouched by the ranges.
+- **curves, levels:** the RGB curve, then each channel's own, composed into one table per channel (rounding to a sample between them, as two steps in a row would).
+- A tab left at its defaults is skipped, so it changes nothing and costs nothing.
+- **Old setlists** (effect version 2 and before) move each step's values into the tab it targeted (`tones`, `range`, `channel`): `tones=shadows,red=10` becomes `shadows_red=10`; `range=reds+blues` gives each of those colors the values. The upgrade runs on reading, in the core and in the web app (`IntoTabs`), and the picture stays byte for byte the same. A setlist with any of the four is written as version 14.
+- **The card** (option round 2026-12-19, 1A 2A 3A 4B): a segmented row of tabs with a dot on each changed one (photoRx's Hue EQ dot); for `hsl`, a row of color dots, All a rainbow dot at its start, a changed color's dot under it. Several colors can be selected and are edited together; a slider over different values reads "mixed", its help line giving each ("Reds 10, Blues 30"), and moving it or typing a value sets them alike. Curves draws the other changed curves faintly, in their channel's color, behind the open one, which alone takes touches. Which tab is open is the card's own (not in the setlist or history); a card opens on its first tab. No color picker in `hsl`: picking a color off the photo is Hue EQ's, in photoRx.
+
 ### 6.7 Filters (D-71, built 2026-11-25 on branch `filters`)
 
 Audio filters run along the data, as everything in sections 6.3 and 6.4

@@ -42,7 +42,28 @@ export interface EffectInfo {
   strokes?: boolean;
   params: ParamInfo[];
   /** How steps from older versions become current (D-56), oldest first. */
-  upgrades?: { to: number; fill: Record<string, string> }[];
+  upgrades?: Upgrade[];
+  /** Tabs that each keep their own values (Color balance, Hue and
+   *  saturation, Curves, Levels); see lib/tabs.ts. */
+  tabs?: Tabs;
+}
+
+/** How a step from an older version becomes current. */
+export interface Upgrade {
+  to: number;
+  fill: Record<string, string>;
+  /** The old choice (`tones`, `range`, `channel`) whose tab the values move into. */
+  into_tabs?: { by: string; default: string };
+}
+
+/** An adjustment's tabs: the master's settings under their plain names,
+ *  the others' as `TAB_NAME` (`shadows_red`, `reds_hue`, `red_points`). */
+export interface Tabs {
+  names: string[];
+  master: string | null;
+  params: string[];
+  /** Several tabs selected at once, edited together (Hue and saturation's colors). */
+  multi: boolean;
 }
 
 export interface DocInfo {

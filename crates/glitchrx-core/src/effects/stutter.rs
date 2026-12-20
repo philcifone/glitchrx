@@ -14,6 +14,7 @@ pub static INFO: EffectInfo = EffectInfo {
     upgrades: &[Upgrade {
         to: 2,
         fill: &[("hits", "3"), ("len", "5%")],
+        into_tabs: None,
     }],
     audacity: "Repeat",
     summary: "Copy the first `chunk` of each window over the rest of it, again and again.",
@@ -34,6 +35,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --stutter chunk=0.9rows,hits=5 photo.jpg",
     build,

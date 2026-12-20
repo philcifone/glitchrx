@@ -69,6 +69,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --drag depth=3rows,smooth=20px photo.jpg",
     build: |p| {

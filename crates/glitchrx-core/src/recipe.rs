@@ -154,7 +154,7 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 13;
+pub const VERSION: u32 = 14;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
@@ -256,6 +256,40 @@ pub struct Step {
     pub group: Option<usize>,
 }
 
+/// Move an old step's values into the tab it targeted (see
+/// [`effects::IntoTabs`]): `tones=shadows,red=10` becomes `shadows_red=10`,
+/// and `range=reds+blues,hue=20` gives both `reds_hue` and `blues_hue` 20.
+/// A target that is not one of the tabs (`all` in a set) means the master.
+fn move_into_tabs(
+    params: &mut BTreeMap<String, String>,
+    into: effects::IntoTabs,
+    tabs: &effects::Tabs,
+) {
+    let chosen = params
+        .remove(into.by)
+        .unwrap_or_else(|| into.default.to_string());
+    let targets: Vec<&str> = chosen
+        .split('+')
+        .map(str::trim)
+        .filter(|t| tabs.names.contains(t))
+        .collect();
+    // No tab named: the master's plain names already hold the values.
+    let Some(master) = tabs.master.or(tabs.names.first().copied()) else {
+        return;
+    };
+    let targets = if targets.is_empty() {
+        vec![master]
+    } else {
+        targets
+    };
+    for p in tabs.params {
+        let Some(v) = params.remove(*p) else { continue };
+        for t in &targets {
+            params.insert(tabs.param(t, p), v.clone());
+        }
+    }
+}
+
 impl Step {
     /// Build a step from an effect id and a `k=v,...` parameter list.
     pub fn new(effect: &str, params: &str, seed: u64) -> Result<Step> {
@@ -344,6 +378,9 @@ impl Step {
                     self.params
                         .entry(k.to_string())
                         .or_insert_with(|| v.to_string());
+                }
+                if let (Some(into), Some(tabs)) = (up.into_tabs, info.tabs) {
+                    move_into_tabs(&mut self.params, into, tabs);
                 }
                 self.effect_version = up.to;
             }
@@ -904,7 +941,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=13) => {}
+            Some(2..=14) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -951,9 +988,16 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]` and version 13's pictures, sounds, pixel layouts, groups and smush raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, and version 14's tabbed adjustments raise it.
     pub fn needed_version(&self) -> u32 {
-        if !self.pictures.is_empty()
+        // An adjustment whose tabs keep their own values (0.11.0).
+        let tabbed = self
+            .steps
+            .iter()
+            .any(|s| effects::lookup(&s.effect).is_ok_and(|info| info.tabs.is_some()));
+        if tabbed {
+            14
+        } else if !self.pictures.is_empty()
             || !self.layout.is_normal()
             || self.steps.iter().any(|s| s.params.contains_key(LAYOUT_KEY))
             || !self.picture_ids().is_empty()
@@ -2251,7 +2295,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 14")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 15")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.
@@ -2512,10 +2556,37 @@ mod tests {
         let old = "format = \"glitcharaxia-recipe\"\nversion = 4\nencoding = \"u8\"\nchannels = 1\n\n\
                    [[step]]\neffect = \"balance\"\neffect_version = 1\nseed = 7\nblue = \"5\"\n";
         let r = Recipe::from_toml(old).unwrap();
-        assert_eq!(r.steps[0].effect_version, 2);
-        assert_eq!(r.steps[0].params["red"], "12");
-        assert_eq!(r.steps[0].params["blue"], "5");
-        assert!(!r.steps[0].params.contains_key("green"));
+        assert_eq!(r.steps[0].effect_version, 3);
+        assert_eq!(r.steps[0].params["midtones_red"], "12");
+        assert_eq!(r.steps[0].params["midtones_blue"], "5");
+        assert!(!r.steps[0].params.contains_key("midtones_green"));
+    }
+
+    #[test]
+    fn a_setlist_from_before_the_tabs_keeps_its_picture() {
+        // Version 13, from before the tabs (0.11.0): each step's values go
+        // to the tab it targeted, and the picture stays the same.
+        let old = "format = \"glitchrx-setlist\"\nversion = 13\nencoding = \"u8\"\nchannels = 1\n\n\
+                   [[step]]\neffect = \"balance\"\neffect_version = 2\nseed = 1\ntones = \"shadows\"\nblue = \"40\"\n\n\
+                   [[step]]\neffect = \"hsl\"\neffect_version = 2\nseed = 1\nrange = \"reds+blues\"\nsaturation = \"-60\"\n\n\
+                   [[step]]\neffect = \"curves\"\neffect_version = 2\nseed = 1\nchannel = \"green\"\npoints = \"0:30/255:220\"\n\n\
+                   [[step]]\neffect = \"levels\"\neffect_version = 2\nseed = 1\nchannel = \"red\"\ngamma = \"1.4\"\n";
+        let r = Recipe::from_toml(old).unwrap();
+        let lists: Vec<String> = r.steps.iter().map(Step::params_list).collect();
+        assert_eq!(
+            lists,
+            [
+                "shadows_blue=40",
+                "blues_saturation=-60,reds_saturation=-60",
+                "green_points=0:30/255:220",
+                "red_gamma=1.4"
+            ]
+        );
+        assert!(r.steps.iter().all(|s| s.effect_version == 3));
+        // Written out again, it is the current version and reads back alike.
+        let again = Recipe::from_toml(&r.to_toml()).unwrap();
+        assert!(r.to_toml().contains("version = 14"));
+        assert_eq!(again.steps, r.steps);
     }
 
     #[test]

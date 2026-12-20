@@ -99,6 +99,7 @@ pub static INFO: EffectInfo = EffectInfo {
     // hold other detail than the export's; close live, exact on pause.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --denoise reduction=30,sensitivity=3,output=residue photo.jpg",
     build: |p| {

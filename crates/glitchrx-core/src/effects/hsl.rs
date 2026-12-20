@@ -1,79 +1,153 @@
-//! `hsl`: hue, saturation and lightness for the whole picture, as in
-//! Photoshop's Hue/Saturation (master only).
+//! `hsl`: hue, saturation and lightness for the whole picture and for
+//! each family of colors, as in Photoshop's Hue/Saturation.
 //!
 //! Each pixel goes to HSL, is turned round the color wheel, has its
 //! saturation scaled and its lightness pushed towards black or white, and
 //! comes back to RGB. Greys have no hue, and scaling their saturation (0)
 //! keeps them grey.
 //!
-//! **Color ranges** (D-54, D-57): with `range` set, only some families of
-//! colors change, as in Photoshop's Reds, Yellows, ... For each range, a
-//! pixel's share is its closeness on the color wheel to the range's
-//! centre (full within 15 degrees, fading out by 45, so neighbouring
-//! ranges overlap softly); the shares of the chosen ranges add up (at most
-//! 1: reds and yellows together take orange fully), and are scaled by how
-//! colorful the pixel is (full from a chroma of 1/8 of the range), so
-//! greys and near-greys, whose hue means little, are left alone.
+//! **Tabs** (version 3): All (the master, under the plain names `hue`,
+//! `saturation`, `lightness`) and one per color range (`reds_hue`,
+//! `blues_saturation`, ...), each keeping its own values. The ranges apply
+//! first, chosen by the pixel's own color, then All on the result.
+//!
+//! **Color ranges** (D-54, D-57): for each range, a pixel's share is its
+//! closeness on the color wheel to the range's centre (full within 15
+//! degrees, fading out by 45, so neighbouring ranges overlap softly and
+//! their shares add up to one), scaled by how colorful the pixel is (full
+//! from a chroma of 1/8 of the range), so greys and near-greys, whose hue
+//! means little, are left alone. Ranges with the same values count as one,
+//! their shares added (at most 1: reds and yellows alike take orange
+//! fully); a pixel between ranges with different values gets the blend of
+//! their changes by share, so neighbours meet smoothly. A version 2 step
+//! that targeted several ranges makes exactly the picture it made.
 
 use super::adjust::per_pixel;
-use super::{Effect, EffectInfo, Group, PlacementDefaults, Upgrade, Window};
+use super::{Effect, EffectInfo, Group, IntoTabs, PlacementDefaults, Tabs, Upgrade, Window};
 use crate::error::Result;
 use crate::params::{Kind, ParamSpec, Params};
 use crate::raster::Sample;
 use crate::rng::Rng;
 
+/// The color ranges, in order round the wheel from red.
+const RANGES: [&str; 6] = ["reds", "yellows", "greens", "cyans", "blues", "magentas"];
+
+/// All, then one tab per color range.
+pub static TABS: Tabs = Tabs {
+    names: &[
+        "all", "reds", "yellows", "greens", "cyans", "blues", "magentas",
+    ],
+    master: Some("all"),
+    params: &["hue", "saturation", "lightness"],
+    multi: true,
+};
+
+/// One tab's three settings: `NAME_hue` and so on, or the plain names for
+/// All. `$label` starts the help line.
+macro_rules! tab {
+    ($hue:expr, $sat:expr, $light:expr, $label:literal) => {
+        [
+            ParamSpec {
+                name: $hue,
+                kind: Kind::Int {
+                    min: -180,
+                    max: 180,
+                },
+                default: "0",
+                help: concat!($label, "turn the colors round the wheel, in degrees"),
+            },
+            ParamSpec {
+                name: $sat,
+                kind: Kind::Int {
+                    min: -100,
+                    max: 100,
+                },
+                default: "0",
+                help: concat!($label, "-100 grey, 0 unchanged, 100 twice as vivid"),
+            },
+            ParamSpec {
+                name: $light,
+                kind: Kind::Int {
+                    min: -100,
+                    max: 100,
+                },
+                default: "0",
+                help: concat!($label, "-100 black, 0 unchanged, 100 white"),
+            },
+        ]
+    };
+    ($t:literal, $label:literal) => {
+        tab!(
+            concat!($t, "_hue"),
+            concat!($t, "_saturation"),
+            concat!($t, "_lightness"),
+            $label
+        )
+    };
+}
+
+const ALL: [ParamSpec; 3] = tab!("hue", "saturation", "lightness", "");
+const REDS: [ParamSpec; 3] = tab!("reds", "Reds: ");
+const YELLOWS: [ParamSpec; 3] = tab!("yellows", "Yellows: ");
+const GREENS: [ParamSpec; 3] = tab!("greens", "Greens: ");
+const CYANS: [ParamSpec; 3] = tab!("cyans", "Cyans: ");
+const BLUES: [ParamSpec; 3] = tab!("blues", "Blues: ");
+const MAGENTAS: [ParamSpec; 3] = tab!("magentas", "Magentas: ");
+
 pub static INFO: EffectInfo = EffectInfo {
     id: "hsl",
     group: Group::Adjust,
-    version: 2,
-    // Version 1 started with a visible change; adjustments now start
-    // neutral (D-58).
-    upgrades: &[Upgrade {
-        to: 2,
-        fill: &[("saturation", "30")],
-    }],
+    version: 3,
+    upgrades: &[
+        // Version 1 started with a visible change; adjustments now start
+        // neutral (D-58).
+        Upgrade {
+            to: 2,
+            fill: &[("saturation", "30")],
+            into_tabs: None,
+        },
+        // Version 3: All and each color range keep values of their own.
+        Upgrade {
+            to: 3,
+            fill: &[],
+            into_tabs: Some(IntoTabs {
+                by: "range",
+                default: "all",
+            }),
+        },
+    ],
     audacity: "none (an adjustment)",
     summary: "Turn the hues, and change saturation and lightness.",
-    details: "`range` limits it to one family of colors (`reds`, `yellows`, ...), \
-              fading softly into the neighboring ones; greys are left alone. \
-              `hue` turns every color round the color wheel, in degrees (120 makes red \
-              green, green blue and blue red). `saturation` from -100 (grey) to 100 \
-              (twice as vivid, clipping at full). `lightness` from -100 (black) to 100 \
-              (white). Greys stay grey under hue and saturation.",
+    details: "`hue`, `saturation` and `lightness` change every color; each family of \
+              colors has its own three as well (`reds_hue`, `blues_saturation`, ...), \
+              fading softly into the neighboring ones, with greys left alone. The \
+              families apply first, then the three for every color. `hue` turns the \
+              colors round the color wheel, in degrees (120 makes red green, green blue \
+              and blue red). `saturation` from -100 (grey) to 100 (twice as vivid, \
+              clipping at full). `lightness` from -100 (black) to 100 (white). Greys stay \
+              grey under hue and saturation.",
     params: &[
-        ParamSpec {
-            name: "range",
-            kind: Kind::Set(&RANGES),
-            default: "all",
-            help: "which colors change: all, or families joined by + (reds+blues)",
-        },
-        ParamSpec {
-            name: "hue",
-            kind: Kind::Int {
-                min: -180,
-                max: 180,
-            },
-            default: "0",
-            help: "turn the colors round the wheel, in degrees",
-        },
-        ParamSpec {
-            name: "saturation",
-            kind: Kind::Int {
-                min: -100,
-                max: 100,
-            },
-            default: "0",
-            help: "-100 grey, 0 unchanged, 100 twice as vivid",
-        },
-        ParamSpec {
-            name: "lightness",
-            kind: Kind::Int {
-                min: -100,
-                max: 100,
-            },
-            default: "0",
-            help: "-100 black, 0 unchanged, 100 white",
-        },
+        ALL[0],
+        ALL[1],
+        ALL[2],
+        REDS[0],
+        REDS[1],
+        REDS[2],
+        YELLOWS[0],
+        YELLOWS[1],
+        YELLOWS[2],
+        GREENS[0],
+        GREENS[1],
+        GREENS[2],
+        CYANS[0],
+        CYANS[1],
+        CYANS[2],
+        BLUES[0],
+        BLUES[1],
+        BLUES[2],
+        MAGENTAS[0],
+        MAGENTAS[1],
+        MAGENTAS[2],
     ],
     placement: PlacementDefaults {
         region: "0%:100%",
@@ -83,28 +157,74 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: Some(&TABS),
     notes: &[],
-    example: "glitchrx --hsl hue=40,saturation=-50 photo.jpg",
+    example: "glitchrx --hsl saturation=-50,reds_saturation=40,blues_hue=-20 photo.jpg",
     build,
 };
 
+/// One tab's change: hue in sixths of a turn (the unit the conversion
+/// works in), the saturation's factor and the lightness's push.
+#[derive(Clone, Copy, PartialEq)]
+struct Change {
+    turn: f64,
+    sat: f64,
+    light: f64,
+}
+
+impl Change {
+    fn of(p: &Params, tab: &str) -> Option<Change> {
+        let int = |n| p.int(&TABS.param(tab, n));
+        let (h, s, l) = (int("hue"), int("saturation"), int("lightness"));
+        (h != 0 || s != 0 || l != 0).then(|| Change {
+            turn: h as f64 / 60.0,
+            sat: 1.0 + s as f64 / 100.0,
+            light: l as f64 / 100.0,
+        })
+    }
+
+    /// The change applied to a color already in HSL.
+    fn apply(self, h: f64, s: f64, l: f64) -> (f64, f64, f64) {
+        let mut h = h + self.turn;
+        if h < 0.0 {
+            h += 6.0;
+        } else if h >= 6.0 {
+            h -= 6.0;
+        }
+        let s = (s * self.sat).min(1.0);
+        let l = if self.light < 0.0 {
+            l * (1.0 + self.light)
+        } else {
+            l + (1.0 - l) * self.light
+        };
+        from_hsl(h, s, l)
+    }
+}
+
 fn build(p: &Params) -> Result<Box<dyn Effect>> {
+    // The ranges in use, those with the same change together; each range's
+    // centre hue is its position in sixths of a turn.
+    let mut ranges: Vec<(Change, Vec<f64>)> = Vec::new();
+    for (i, name) in RANGES.iter().enumerate() {
+        if let Some(c) = Change::of(p, name) {
+            match ranges.iter_mut().find(|(d, _)| *d == c) {
+                Some((_, centres)) => centres.push(i as f64),
+                None => ranges.push((c, vec![i as f64])),
+            }
+        }
+    }
     Ok(Box::new(Hsl {
-        // Each range's centre hue is its position in sixths of a turn.
-        centres: p.set("range").iter().map(|&i| i as f64).collect(),
-        // Hue in sixths of a turn, the unit the conversion works in.
-        turn: p.int("hue") as f64 / 60.0,
-        sat: 1.0 + p.int("saturation") as f64 / 100.0,
-        light: p.int("lightness") as f64 / 100.0,
+        ranges,
+        all: Change::of(p, "all"),
     }))
 }
 
 struct Hsl {
-    /// The chosen color ranges' centre hues (0..6); empty for all colors.
-    centres: Vec<f64>,
-    turn: f64,
-    sat: f64,
-    light: f64,
+    /// The color ranges in use: each change with its ranges' centre hues
+    /// (0..6), in the order the ranges go round the wheel.
+    ranges: Vec<(Change, Vec<f64>)>,
+    /// The change to every color, if any.
+    all: Option<Change>,
 }
 
 /// RGB (0..1) to hue (0..6), saturation and lightness (0..1).
@@ -146,9 +266,6 @@ pub(crate) fn from_hsl(h: f64, s: f64, l: f64) -> (f64, f64, f64) {
 
 /// How much a pixel of hue `h` (0..6) and chroma `c` (0..1) belongs to
 /// the range centred on `centre`.
-/// The color ranges, in order round the wheel from red.
-const RANGES: [&str; 6] = ["reds", "yellows", "greens", "cyans", "blues", "magentas"];
-
 fn share(centre: f64, h: f64, c: f64) -> f64 {
     let mut d = (h - centre).abs();
     if d > 3.0 {
@@ -161,6 +278,9 @@ fn share(centre: f64, h: f64, c: f64) -> f64 {
 
 impl Effect for Hsl {
     fn run(&self, w: &mut Window<'_>, _rng: &mut Rng) -> Result<()> {
+        if self.ranges.is_empty() && self.all.is_none() {
+            return Ok(());
+        }
         per_pixel(w, |px| self.pixel(px))
     }
 
@@ -169,6 +289,9 @@ impl Effect for Hsl {
     }
 
     fn run16(&self, w: &mut Window<'_, u16>, _rng: &mut Rng) -> Result<()> {
+        if self.ranges.is_empty() && self.all.is_none() {
+            return Ok(());
+        }
         per_pixel(w, |px| self.pixel(px))
     }
 }
@@ -176,40 +299,43 @@ impl Effect for Hsl {
 impl Hsl {
     /// One pixel, at either depth: the same arithmetic on 0..1.
     fn pixel<S: Sample>(&self, px: &mut [S]) {
-        {
-            let (r0, g0, b0) = (px[0].unit(), px[1].unit(), px[2].unit());
+        let (r0, g0, b0) = (px[0].unit(), px[1].unit(), px[2].unit());
+        let (mut r, mut g, mut b) = (r0, g0, b0);
+        if !self.ranges.is_empty() {
             let (h, s, l) = to_hsl(r0, g0, b0);
-            let k = if self.centres.is_empty() {
-                1.0
-            } else {
-                let chroma = r0.max(g0).max(b0) - r0.min(g0).min(b0);
-                let near: f64 = self.centres.iter().map(|&c| share(c, h, 1.0)).sum();
-                let k = near.min(1.0) * (chroma * 8.0).min(1.0);
+            let colorful = ((r0.max(g0).max(b0) - r0.min(g0).min(b0)) * 8.0).min(1.0);
+            // Each change's part in this pixel, and the color it makes.
+            let mut first = true;
+            for (change, centres) in &self.ranges {
+                let near: f64 = centres.iter().map(|&c| share(c, h, 1.0)).sum();
+                let k = near.min(1.0) * colorful;
                 if k == 0.0 {
-                    return;
+                    continue;
                 }
-                k
-            };
-            let mut h = h + self.turn;
-            if h < 0.0 {
-                h += 6.0;
-            } else if h >= 6.0 {
-                h -= 6.0;
+                let (cr, cg, cb) = change.apply(h, s, l);
+                if first && k == 1.0 {
+                    // Exactly the full change, with no rounding detour.
+                    (r, g, b) = (cr, cg, cb);
+                } else {
+                    // Only part of the way at a range's soft edge; a second
+                    // change adds its own part of the way from the original.
+                    r += (cr - r0) * k;
+                    g += (cg - g0) * k;
+                    b += (cb - b0) * k;
+                }
+                first = false;
             }
-            let s = (s * self.sat).min(1.0);
-            let l = if self.light < 0.0 {
-                l * (1.0 + self.light)
-            } else {
-                l + (1.0 - l) * self.light
-            };
-            let (r, g, b) = from_hsl(h, s, l);
-            // Only part of the way for pixels at a range's soft edge (and
-            // exactly the full change otherwise, with no rounding detour).
-            let mix = |a: f64, b: f64| if k == 1.0 { b } else { a + (b - a) * k };
-            px[0] = S::of_unit(mix(r0, r));
-            px[1] = S::of_unit(mix(g0, g));
-            px[2] = S::of_unit(mix(b0, b));
         }
+        if let Some(all) = self.all {
+            let (h, s, l) = to_hsl(r, g, b);
+            (r, g, b) = all.apply(h, s, l);
+        }
+        if (r, g, b) == (r0, g0, b0) {
+            return;
+        }
+        px[0] = S::of_unit(r);
+        px[1] = S::of_unit(g);
+        px[2] = S::of_unit(b);
     }
 }
 
@@ -248,7 +374,7 @@ mod tests {
     #[test]
     fn a_color_range_changes_only_its_colors() {
         // Reds to grey: red goes, blue and grey stay.
-        let e = make(&INFO, "range=reds,saturation=-100");
+        let e = make(&INFO, "reds_saturation=-100");
         let mut b = vec![220, 30, 30, 30, 30, 220, 128, 128, 128];
         run(e.as_ref(), &mut b, 3, Encoding::U8);
         assert_eq!(&b[3..], &[30, 30, 220, 128, 128, 128]);
@@ -265,18 +391,110 @@ mod tests {
     fn neighbouring_ranges_together_take_the_color_between_fully() {
         // Orange (255, 128, 0) is half red, half yellow.
         let orange = || vec![255u8, 128, 0];
-        let grey = |range: &str| {
-            let e = make(&INFO, &format!("range={range},saturation=-100"));
+        let grey = |list: &str| {
+            let e = make(&INFO, list);
             let mut b = orange();
             run(e.as_ref(), &mut b, 1, Encoding::U8);
             b
         };
-        let both = grey("yellows+reds"); // any order
+        let both = grey("yellows_saturation=-100,reds_saturation=-100");
         assert!(both[0].abs_diff(both[2]) <= 1, "fully grey: {both:?}");
-        let half = grey("reds");
+        let half = grey("reds_saturation=-100");
         assert!(half[0] > half[2] + 60, "only half way: {half:?}");
-        // The same set in another order is the same picture.
-        assert_eq!(both, grey("reds+yellows"));
+    }
+
+    #[test]
+    fn neighbouring_ranges_with_their_own_values_blend_between() {
+        // Orange is half red, half yellow: reds to grey and yellows twice
+        // as vivid meet half way, and each alone moves it its own way.
+        let orange = [255u8, 128, 0];
+        let paint = |list: &str| {
+            let e = make(&INFO, list);
+            let mut b = orange.to_vec();
+            run(e.as_ref(), &mut b, 1, Encoding::U8);
+            b
+        };
+        let both = paint("reds_saturation=-100,yellows_hue=40");
+        let reds = paint("reds_saturation=-100");
+        let yellows = paint("yellows_hue=40");
+        for c in 0..3 {
+            let sum = reds[c] as i32 + yellows[c] as i32 - orange[c] as i32;
+            assert!(
+                (both[c] as i32 - sum).abs() <= 1,
+                "{both:?} {reds:?} {yellows:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn all_applies_after_the_ranges() {
+        // Reds turned to green, then every color turned a further 120
+        // degrees: blue. Blue itself, untouched by the reds, goes red.
+        let e = make(&INFO, "reds_hue=120,hue=120");
+        let mut b = vec![255, 0, 0, 0, 0, 255];
+        run(e.as_ref(), &mut b, 2, Encoding::U8);
+        assert_eq!(b, vec![0, 0, 255, 255, 0, 0]);
+    }
+
+    #[test]
+    fn an_old_step_moves_into_its_colors() {
+        assert_eq!(
+            upgraded(&INFO, "range=reds+blues,saturation=30,hue=-10", 2),
+            [
+                "blues_hue=-10",
+                "blues_saturation=30",
+                "reds_hue=-10",
+                "reds_saturation=30"
+            ]
+        );
+        // All colors: the plain names, as they were.
+        assert_eq!(upgraded(&INFO, "range=all,lightness=5", 2), ["lightness=5"]);
+        assert_eq!(upgraded(&INFO, "", 1), ["saturation=30"]);
+        assert_eq!(
+            upgraded(&INFO, "range=yellows", 1),
+            ["yellows_saturation=30"]
+        );
+    }
+
+    #[test]
+    fn an_old_step_on_several_colors_makes_the_same_picture() {
+        // Version 2's arithmetic for a step on reds and yellows, kept here
+        // to compare: the share of the chosen ranges added up, at most 1,
+        // and the one change mixed in by it.
+        let old = |px: &mut [u8]| {
+            let f = |v: u8| v as f64 / 255.0;
+            let (r0, g0, b0) = (f(px[0]), f(px[1]), f(px[2]));
+            let (h, s, l) = to_hsl(r0, g0, b0);
+            let chroma = r0.max(g0).max(b0) - r0.min(g0).min(b0);
+            let near: f64 = [0.0, 1.0].iter().map(|&c| share(c, h, 1.0)).sum();
+            let k = near.min(1.0) * (chroma * 8.0).min(1.0);
+            if k == 0.0 {
+                return;
+            }
+            let (r, g, b) = Change {
+                turn: 25.0 / 60.0,
+                sat: 1.0 - 0.4,
+                light: 0.1,
+            }
+            .apply(h, s, l);
+            let mix = |a: f64, b: f64| if k == 1.0 { b } else { a + (b - a) * k };
+            px[0] = to_byte(mix(r0, r));
+            px[1] = to_byte(mix(g0, g));
+            px[2] = to_byte(mix(b0, b));
+        };
+        let list = upgraded(
+            &INFO,
+            "range=reds+yellows,hue=25,saturation=-40,lightness=10",
+            2,
+        )
+        .join(",");
+        let e = make(&INFO, &list);
+        let orig = noise(30_000, 5);
+        let mut b = orig.clone();
+        run(e.as_ref(), &mut b, 100, Encoding::U8);
+        let mut want = orig;
+        want.chunks_exact_mut(3).for_each(old);
+        assert_eq!(b, want);
     }
 
     #[test]

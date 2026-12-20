@@ -15,6 +15,7 @@ pub static INFO: EffectInfo = EffectInfo {
     upgrades: &[Upgrade {
         to: 2,
         fill: &[("hits", "4"), ("len", "5%")],
+        into_tabs: None,
     }],
     audacity: "Amplify",
     summary: "Multiply every sample by a gain given in decibels, clipping at the limits.",
@@ -38,6 +39,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --amplify gain=12,hits=6 photo.jpg",
     build,

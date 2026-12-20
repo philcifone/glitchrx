@@ -17,16 +17,24 @@
     uid,
     specs,
     params,
+    prefix = '',
+    channel = 'rgb',
   }: {
     uid: string;
-    /** black, white, gamma, out_black, out_white (as the registry has them). */
+    /** The levels' specs, as the registry has them. */
     specs: ParamInfo[];
     params: Record<string, string>;
+    /** The open tab's start to the names (`red_`), empty for RGB. */
+    prefix?: string;
+    /** Which channel's histogram shows. */
+    channel?: string;
   } = $props();
 
   type Name = 'black' | 'white' | 'gamma' | 'out_black' | 'out_white';
-  const spec = (n: Name) => specs.find((s) => s.name === n);
-  const num = (n: Name) => Number(params[n] ?? spec(n)?.default ?? 0);
+  /** The parameter behind handle `n` in the open tab. */
+  const nameOf = (n: Name) => prefix + n;
+  const spec = (n: Name) => specs.find((s) => s.name === nameOf(n));
+  const num = (n: Name) => Number(params[nameOf(n)] ?? spec(n)?.default ?? 0);
 
   const black = $derived(num('black'));
   const white = $derived(num('white'));
@@ -48,13 +56,12 @@
     }, 250);
     return () => clearTimeout(histTimer);
   });
-  const channel = $derived(params.channel ?? 'rgb');
   const PLOT_H = 100;
   const histPath = $derived(hist ? histogramPath(countsFor(hist, channel), PLOT_H) : '');
 
   /** Live while dragging; `commit` records one history entry. */
   function put(n: Name, v: number, commit: boolean) {
-    app.setParam(uid, n, String(v), commit);
+    app.setParam(uid, nameOf(n), String(v), commit);
   }
 
   /** Where a value may go, given the other handles. */
@@ -100,7 +107,7 @@
     // A double tap puts the nearest handle back on its default.
     if (e.timeStamp - lastTap.t <= 300 && Math.abs(e.clientX - lastTap.x) <= 24) {
       lastTap = { t: 0, x: 0 };
-      app.setParam(uid, n, null, true);
+      app.setParam(uid, nameOf(n), null, true);
       return;
     }
     lastTap = { t: e.timeStamp, x: e.clientX };

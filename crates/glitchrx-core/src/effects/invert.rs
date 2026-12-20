@@ -41,6 +41,7 @@ pub static INFO: EffectInfo = EffectInfo {
     upgrades: &[Upgrade {
         to: 2,
         fill: &[("hits", "4"), ("len", "4%")],
+        into_tabs: None,
     }],
     audacity: "Invert",
     summary: "Flip every sample upside down, or invert the colors in one of seven ways.",
@@ -74,6 +75,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &NOTES,
     example: "glitchrx --invert encoding=s16le,hits=8 photo.jpg",
     build,

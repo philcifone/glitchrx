@@ -117,6 +117,7 @@ pub static INFO: EffectInfo = EffectInfo {
     // close live, exact on pause.
     exact_preview: true,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --vocoder picture=texture.jpg,shapes=photo,bands=12 photo.jpg",
     build: |p| {

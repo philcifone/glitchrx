@@ -273,7 +273,7 @@ fn sixteen_speed() {
         ("levels", "black=12,white=240"),
         ("curves", "points=0:0/64:52/192:204/255:255"),
         ("hsl", "saturation=30"),
-        ("balance", "red=12,blue=-12"),
+        ("balance", "midtones_red=12,midtones_blue=-12"),
         ("invert", "mode=negative"),
         ("invert", "mode=lightness"),
         ("pixelsort", ""),

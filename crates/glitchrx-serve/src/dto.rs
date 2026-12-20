@@ -343,6 +343,22 @@ pub struct EffectDto {
     /// How steps from older versions become current (D-56), for recipes
     /// the GUI kept in the browser.
     pub upgrades: Vec<UpgradeDto>,
+    /// Tabs that each keep their own values (Color balance, Hue and
+    /// saturation, Curves, Levels): the editor shows one tab's settings at
+    /// a time and dots the changed ones.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tabs: Option<TabsDto>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct TabsDto {
+    pub names: &'static [&'static str],
+    /// The tab whose settings keep their plain names; the others' are
+    /// `TAB_NAME`.
+    pub master: Option<&'static str>,
+    pub params: &'static [&'static str],
+    /// Several tabs selected at once, edited together.
+    pub multi: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -356,6 +372,16 @@ pub struct NoteDto {
 pub struct UpgradeDto {
     pub to: u32,
     pub fill: BTreeMap<&'static str, &'static str>,
+    /// The old parameter whose choice the values move into, and its
+    /// default (`glitchrx_core::effects::IntoTabs`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub into_tabs: Option<IntoTabsDto>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct IntoTabsDto {
+    pub by: &'static str,
+    pub default: &'static str,
 }
 
 #[derive(Debug, Serialize)]
@@ -406,8 +432,18 @@ pub fn effects() -> Vec<EffectDto> {
                     .map(|u| UpgradeDto {
                         to: u.to,
                         fill: u.fill.iter().copied().collect(),
+                        into_tabs: u.into_tabs.map(|i| IntoTabsDto {
+                            by: i.by,
+                            default: i.default,
+                        }),
                     })
                     .collect(),
+                tabs: e.tabs.map(|t| TabsDto {
+                    names: t.names,
+                    master: t.master,
+                    params: t.params,
+                    multi: t.multi,
+                }),
                 params: e
                     .all_params()
                     .into_iter()

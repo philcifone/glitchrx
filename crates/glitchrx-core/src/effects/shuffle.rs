@@ -15,6 +15,7 @@ pub static INFO: EffectInfo = EffectInfo {
     upgrades: &[Upgrade {
         to: 2,
         fill: &[("hits", "4"), ("len", "10%")],
+        into_tabs: None,
     }],
     audacity: "cut and paste",
     summary: "Split each window into blocks and swap a share of them at random.",
@@ -43,6 +44,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: true,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --shuffle block=2rows,fraction=1 photo.jpg",
     build,

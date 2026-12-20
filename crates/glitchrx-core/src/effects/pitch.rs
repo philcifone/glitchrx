@@ -79,6 +79,7 @@ pub static INFO: EffectInfo = EffectInfo {
     random_within: false,
     exact_preview: false,
     strokes: false,
+    tabs: None,
     notes: &[],
     example: "glitchrx --pitch semitones=12,size=40px photo.jpg",
     build: |p| {

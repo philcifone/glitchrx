@@ -1126,9 +1126,9 @@ glitchrx --setlist pulled.toml photo.jpg
 
 Set the black point, white point and midtone gamma.
 
-Input values at or below `black` become `out_black`, at or above `white` become `out_white`, and the range between is stretched to fit. `gamma` bends the middle: above 1 lightens the midtones, below 1 darkens them. `channel` limits it to one color, which shifts the color balance.
+Input values at or below `black` become `out_black`, at or above `white` become `out_white`, and the range between is stretched to fit. `gamma` bends the middle: above 1 lightens the midtones, below 1 darkens them. Each color has levels of its own as well (`red_black`, `blue_gamma`, ...), applied after them, which shifts the color balance.
 
-Version: 2.
+Version: 3.
 
 An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
@@ -1136,12 +1136,26 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `channel` | `rgb` | which colors it changes: all three, or one |
 | `black` | `0` | input black point: this value and below become out_black |
 | `white` | `255` | input white point: this value and above become out_white |
 | `gamma` | `1` | midtones: above 1 lighter, below 1 darker |
 | `out_black` | `0` | darkest output value |
 | `out_white` | `255` | lightest output value (below out_black inverts) |
+| `red_black` | `0` | Red: input black point: this value and below become out_black |
+| `red_white` | `255` | Red: input white point: this value and above become out_white |
+| `red_gamma` | `1` | Red: midtones: above 1 lighter, below 1 darker |
+| `red_out_black` | `0` | Red: darkest output value |
+| `red_out_white` | `255` | Red: lightest output value (below out_black inverts) |
+| `green_black` | `0` | Green: input black point: this value and below become out_black |
+| `green_white` | `255` | Green: input white point: this value and above become out_white |
+| `green_gamma` | `1` | Green: midtones: above 1 lighter, below 1 darker |
+| `green_out_black` | `0` | Green: darkest output value |
+| `green_out_white` | `255` | Green: lightest output value (below out_black inverts) |
+| `blue_black` | `0` | Blue: input black point: this value and below become out_black |
+| `blue_white` | `255` | Blue: input white point: this value and above become out_white |
+| `blue_gamma` | `1` | Blue: midtones: above 1 lighter, below 1 darker |
+| `blue_out_black` | `0` | Blue: darkest output value |
+| `blue_out_white` | `255` | Blue: lightest output value (below out_black inverts) |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
 | `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
@@ -1149,16 +1163,16 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 Example:
 
 ```
-glitchrx --levels black=20,white=230,gamma=1.2 photo.jpg
+glitchrx --levels black=20,white=230,gamma=1.2,blue_out_black=16 photo.jpg
 ```
 
 ## curves
 
 Reshape the tones with a curve through a few points.
 
-`points` lists `IN:OUT` pairs from 0 to 255, inputs rising, joined by `/`. The default `0:0/255:255` changes nothing; `0:0/64:52/192:204/255:255` is a gentle S that adds contrast, and `0:255/255:0` is a negative. The curve passes smoothly through every point without overshooting. `channel` limits it to one color.
+`points` lists `IN:OUT` pairs from 0 to 255, inputs rising, joined by `/`. The default `0:0/255:255` changes nothing; `0:0/64:52/192:204/255:255` is a gentle S that adds contrast, and `0:255/255:0` is a negative. The curve passes smoothly through every point without overshooting. `red_points`, `green_points` and `blue_points` are curves of their own for each color, applied after it.
 
-Version: 2.
+Version: 3.
 
 An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
@@ -1166,8 +1180,10 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `channel` | `rgb` | which colors it changes: all three, or one |
 | `points` | `0:0/255:255` | IN:OUT pairs, 0 to 255, inputs rising, joined by / |
+| `red_points` | `0:0/255:255` | Red: IN:OUT pairs, 0 to 255, inputs rising, joined by / |
+| `green_points` | `0:0/255:255` | Green: IN:OUT pairs, 0 to 255, inputs rising, joined by / |
+| `blue_points` | `0:0/255:255` | Blue: IN:OUT pairs, 0 to 255, inputs rising, joined by / |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
 | `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
@@ -1175,16 +1191,16 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 Example:
 
 ```
-glitchrx --curves points=0:20/128:150/255:235,channel=blue photo.jpg
+glitchrx --curves points=0:0/64:52/192:204/255:255,blue_points=0:20/128:150/255:235 photo.jpg
 ```
 
 ## hsl
 
 Turn the hues, and change saturation and lightness.
 
-`range` limits it to one family of colors (`reds`, `yellows`, ...), fading softly into the neighboring ones; greys are left alone. `hue` turns every color round the color wheel, in degrees (120 makes red green, green blue and blue red). `saturation` from -100 (grey) to 100 (twice as vivid, clipping at full). `lightness` from -100 (black) to 100 (white). Greys stay grey under hue and saturation.
+`hue`, `saturation` and `lightness` change every color; each family of colors has its own three as well (`reds_hue`, `blues_saturation`, ...), fading softly into the neighboring ones, with greys left alone. The families apply first, then the three for every color. `hue` turns the colors round the color wheel, in degrees (120 makes red green, green blue and blue red). `saturation` from -100 (grey) to 100 (twice as vivid, clipping at full). `lightness` from -100 (black) to 100 (white). Greys stay grey under hue and saturation.
 
-Version: 2.
+Version: 3.
 
 An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
@@ -1192,10 +1208,27 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `range` | `all` | which colors change: all, or families joined by + (reds+blues) |
 | `hue` | `0` | turn the colors round the wheel, in degrees |
 | `saturation` | `0` | -100 grey, 0 unchanged, 100 twice as vivid |
 | `lightness` | `0` | -100 black, 0 unchanged, 100 white |
+| `reds_hue` | `0` | Reds: turn the colors round the wheel, in degrees |
+| `reds_saturation` | `0` | Reds: -100 grey, 0 unchanged, 100 twice as vivid |
+| `reds_lightness` | `0` | Reds: -100 black, 0 unchanged, 100 white |
+| `yellows_hue` | `0` | Yellows: turn the colors round the wheel, in degrees |
+| `yellows_saturation` | `0` | Yellows: -100 grey, 0 unchanged, 100 twice as vivid |
+| `yellows_lightness` | `0` | Yellows: -100 black, 0 unchanged, 100 white |
+| `greens_hue` | `0` | Greens: turn the colors round the wheel, in degrees |
+| `greens_saturation` | `0` | Greens: -100 grey, 0 unchanged, 100 twice as vivid |
+| `greens_lightness` | `0` | Greens: -100 black, 0 unchanged, 100 white |
+| `cyans_hue` | `0` | Cyans: turn the colors round the wheel, in degrees |
+| `cyans_saturation` | `0` | Cyans: -100 grey, 0 unchanged, 100 twice as vivid |
+| `cyans_lightness` | `0` | Cyans: -100 black, 0 unchanged, 100 white |
+| `blues_hue` | `0` | Blues: turn the colors round the wheel, in degrees |
+| `blues_saturation` | `0` | Blues: -100 grey, 0 unchanged, 100 twice as vivid |
+| `blues_lightness` | `0` | Blues: -100 black, 0 unchanged, 100 white |
+| `magentas_hue` | `0` | Magentas: turn the colors round the wheel, in degrees |
+| `magentas_saturation` | `0` | Magentas: -100 grey, 0 unchanged, 100 twice as vivid |
+| `magentas_lightness` | `0` | Magentas: -100 black, 0 unchanged, 100 white |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
 | `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
@@ -1203,16 +1236,16 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 Example:
 
 ```
-glitchrx --hsl hue=40,saturation=-50 photo.jpg
+glitchrx --hsl saturation=-50,reds_saturation=40,blues_hue=-20 photo.jpg
 ```
 
 ## balance
 
-Tint the shadows, midtones or highlights.
+Tint the shadows, midtones and highlights.
 
-Pick the `tones`, then push them towards red or cyan, green or magenta, blue or yellow (-100 to 100; at 100 a full-weight pixel moves by about 100 of 255). Add a jam for each range you want to tint: warm highlights and cool shadows are two jams. `luminosity=keep` restores each pixel's brightness so only the color changes.
+Each range of tones has its own three sliders: push it towards red or cyan (`shadows_red`), green or magenta, blue or yellow (-100 to 100; at 100 a full-weight pixel moves by about 100 of 255). Warm highlights and cool shadows are one jam. `luminosity=keep` restores each pixel's brightness so only the color changes.
 
-Version: 2.
+Version: 3.
 
 An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
@@ -1220,10 +1253,15 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 
 | Parameter | Default | Meaning |
 | --- | --- | --- |
-| `tones` | `midtones` | which tones are tinted |
-| `red` | `0` | towards red; below 0 towards cyan |
-| `green` | `0` | towards green; below 0 towards magenta |
-| `blue` | `0` | towards blue; below 0 towards yellow |
+| `shadows_red` | `0` | Shadows: towards red; below 0 towards cyan |
+| `shadows_green` | `0` | Shadows: towards green; below 0 towards magenta |
+| `shadows_blue` | `0` | Shadows: towards blue; below 0 towards yellow |
+| `midtones_red` | `0` | Midtones: towards red; below 0 towards cyan |
+| `midtones_green` | `0` | Midtones: towards green; below 0 towards magenta |
+| `midtones_blue` | `0` | Midtones: towards blue; below 0 towards yellow |
+| `highlights_red` | `0` | Highlights: towards red; below 0 towards cyan |
+| `highlights_green` | `0` | Highlights: towards green; below 0 towards magenta |
+| `highlights_blue` | `0` | Highlights: towards blue; below 0 towards yellow |
 | `luminosity` | `keep` | keep each pixel's brightness, so only the color changes |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
@@ -1232,6 +1270,6 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 Example:
 
 ```
-glitchrx --balance tones=shadows,blue=30 --balance tones=highlights,red=20,blue=-20 photo.jpg
+glitchrx --balance shadows_blue=30,highlights_red=20,highlights_blue=-20 photo.jpg
 ```
 
