@@ -57,11 +57,14 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.10.2: logs, a release check and fuzzing
+## 0.11.1: surviving bad files, logs, a release check and fuzzing
 
 Engineering only: nothing in the app looks or works differently, and
 every render stays byte for byte the same (the golden hashes do not
-move). From the senior-engineer review (Phil, 2026-12-15).
+move). From the senior-engineer review (Phil, 2026-12-15). Built here
+first; photoRx copies the shared parts (its 0.17.0 "Logs", "The release
+check" and "Fuzzing" sections name these as the originals), and its
+"Surviving a panic" section is the model for the one below.
 
 - **Problem.** When something goes wrong in the running server (Keep
   running, or the desktop app), nothing records what happened: the server
@@ -81,6 +84,22 @@ move). From the senior-engineer review (Phil, 2026-12-15).
   they are: they are its output, not logs.
 - **Out of scope.** Browser tests of the UI; crash reports sent anywhere.
 
+### Surviving a panic
+
+- **Requests.** A panic in a handler answers 500 instead of dropping the
+  connection (tower-http's `CatchPanic`); work in `spawn_blocking`
+  already answers 500.
+- **Locks.** The server's mutexes (the open photos, the render caches,
+  the thumbnail cache) recover from poisoning (`PoisonError::into_inner`)
+  where a panic can reach them, through one helper, so one bad file does
+  not leave every later request failing.
+- **Background work.** The thumbnail and folder-listing threads clear
+  their "busy" state in a guard dropped on the way out, panic or not, and
+  read each file inside `catch_unwind`: a file that panics is logged and
+  skipped.
+- A test per case: a reader that panics on one file, the rest still
+  listed; a poisoned lock, the next request answered.
+
 ### Logs
 
 - **`tracing`** (the Rust ecosystem's standard: `tracing` and
@@ -97,7 +116,8 @@ move). From the senior-engineer review (Phil, 2026-12-15).
 - **Never logged:** the token, the cookie, a URL's query string (the
   token can ride in it), a photo's contents. A test makes sure the token
   never reaches a log line.
-- **Where it goes.** `glitchrx serve` writes to stderr, which systemd
+- **Where it goes** (local only, no telemetry, no sudo needed; the paths
+  are documented in `docs/hosting.md` and the site's guide). `glitchrx serve` writes to stderr, which systemd
   keeps in the journal under Keep running (`journalctl --user -u
   glitchrx`) and a terminal shows. The desktop app has no terminal, so
   it also writes a file: `~/.local/state/glitchrx/glitchrx.log`
@@ -141,9 +161,13 @@ move). From the senior-engineer review (Phil, 2026-12-15).
   reader into a huge allocation). `just fuzz TARGET [MINUTES]`.
 - **What it finds gets fixed,** and the input that found it becomes a
   regression test in the normal suite, so the gate keeps it fixed
-  without any fuzzing. A first run: an hour a target.
+  without any fuzzing.
+- **How it runs** (Phil, 2026-12-19: not the machine at full tilt for
+  hours): one core, at the lowest priority (`nice -n 19`), a set time per
+  target. A first run: 15 minutes a target, about an hour in all. The
+  nightly compiler and `cargo-fuzz` are approved to install.
 
-### Also in 0.10.2
+### Also in 0.11.1
 
 - The DNG preview test skips without its raw fixture (already on `main`).
 - Public mode is no longer planned: taken out of the roadmap and
@@ -151,7 +175,7 @@ move). From the senior-engineer review (Phil, 2026-12-15).
 - `docs/vault-sync.md`: how the docs sync with the vault, and adding a
   project.
 
-## 0.11.0: the .glrx format made official
+## 0.12.0: the .glrx format made official
 
 The published spec, checksums and `glitchrx verify`, the version that made
 the file, the README inside it; then registration (IANA,
@@ -238,6 +262,21 @@ dimmed dialogs. Left for later:
   photoRx's `rx-develop`; Phil, 2026-12-07: "I'd like to skip it for now
   ... I'll probably add eventually"). Depend on `rx-develop` as on
   `rx-raw` rather than copy `tone.rs`.
+
+## Alongside photoRx: shared code
+
+How the family shares code is in `CLAUDE.md` ("The family"). The work:
+
+- **Zoom: prefetch around the view, from `rx-ui`.** photoRx builds it
+  first (its branch `zoom-prefetch`) as the first piece of `rx-ui`, the
+  shared web package. Once `rx-ui` is tagged, glitchRx pins that tag and
+  uses its tiles for the Preview's zoomed patch: the first zoom stays as
+  sharp and quick as now, and the tiles around the view render after it,
+  so a pan lands on a ready picture.
+- **Moving the existing copies** (the design tokens, the top bar, the add
+  tab, the controls, the server shell): each moves into `rx-ui` or a
+  shared crate only when it next changes in both apps; photoRx's roadmap
+  keeps the list.
 
 ## Later, in no set order
 
