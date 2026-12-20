@@ -56,6 +56,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
+# glitchRx tells systemd when it is listening, and its version and library
+# (the Status: line of systemctl status).
+Type=notify
 User=artist
 EnvironmentFile=/home/artist/.config/glitchrx/env
 ExecStart=/home/artist/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 2323 --root /home/artist/media

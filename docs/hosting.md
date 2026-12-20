@@ -169,6 +169,9 @@ section 7.4 instead: this one cannot see any home folder.
 - **A systemd unit with hardening** for glitchrx:
 
       [Service]
+      # glitchRx tells systemd when it is listening, and its version and library
+      # (the Status: line of systemctl status).
+      Type=notify
       ExecStart=/usr/local/bin/glitchrx serve --host 127.0.0.1 --port 2323 --root /srv/glitch-empty
       DynamicUser=yes
       ProtectSystem=strict
@@ -337,6 +340,9 @@ machine can read a process's arguments with `ps`.
     Wants=network-online.target
 
     [Service]
+    # glitchRx tells systemd when it is listening, and its version and library
+    # (the Status: line of systemctl status).
+    Type=notify
     User=phil
     EnvironmentFile=/home/phil/.config/glitchrx/env
     ExecStart=/home/phil/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 2323 --root /home/phil/media
@@ -363,6 +369,9 @@ Then `sudo systemctl daemon-reload && sudo systemctl enable --now glitchrx`.
 env file (`cat ~/.config/glitchrx/env`). Open
 `http://CONTAINER-IP:2323/?token=YOUR-TOKEN` once on each device (and once
 in the home-screen app); a cookie remembers it.
+`systemctl status glitchrx` names the running server's own version and
+library on its `Status:` line (`Type=notify`), so after an upgrade it says
+whether the service is still the old build.
 
 To change the token, write a new env file (the `printf` line above) and
 `sudo systemctl restart glitchrx`; then open the new URL once on each
@@ -718,6 +727,9 @@ Everything here as root, in the container.
         Wants=network-online.target
 
         [Service]
+        # glitchRx tells systemd when it is listening, and its version and library
+        # (the Status: line of systemctl status).
+        Type=notify
         User=glitch
         EnvironmentFile=/home/glitch/.config/glitchrx/env
         ExecStart=/home/glitch/glitchrx/target/release/glitchrx serve --host 0.0.0.0 --port 2323 --root /home/glitch/media
