@@ -6,7 +6,7 @@
 // place that schedules a re-render and records history.
 
 import { inApp } from './desktop';
-import { moveIntoTabs } from './tabs';
+import { upgrade } from './upgrade';
 import { nextTurns, turnGroups, turnRect, turnSteps, turnedSize, type TurnDir } from './turn';
 import * as api from './api';
 import { ApiError, TakenError, TooHeavyError } from './api';
@@ -170,7 +170,7 @@ function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo |
   const clean = (list: StepState[]) =>
     list
       .filter((s) => effect(s.effect))
-      .map((s) => upgrade(s, effect(s.effect)!))
+      .map((s) => upgrade(s, effect(s.effect)))
       .map((s) => (s.mask ? { ...s, mask: migrateMask(s.mask) } : s))
       .map(pinsAmongStrokes);
   const smush = cleanSmush(r.smush);
@@ -249,24 +249,15 @@ function pinsAmongStrokes<S extends { pull?: PullMark[] }>(s: S): S {
 const roundSize = (v: number) => Math.max(0.0001, Math.round(v * 10000) / 10000);
 
 /**
- * A step saved with an older version of its effect, made current the way
- * the server does it (D-56): defaults that moved are written in with their
- * old value, and values move into the tab their step targeted, so the step
- * keeps its picture.
+ * The recipe with each step's effect version written in, as it is kept in
+ * the browser, so a later build can tell an old step from a current one
+ * (0.11.1, as photoRx 0.17.0's `stamped`). Steps made by this build carry
+ * no version until then.
  */
-function upgrade<S extends { effect_version?: number; params: Record<string, string> }>(s: S, info: EffectInfo): S {
-  let version = s.effect_version;
-  if (version === undefined) return s; // made by this build: current
-  let params = s.params;
-  for (const up of info.upgrades ?? []) {
-    if (version < up.to) {
-      params = { ...up.fill, ...params };
-      // Values that move into the tab the step targeted (0.11.0).
-      if (up.into_tabs && info.tabs) params = moveIntoTabs(params, up.into_tabs, info.tabs);
-      version = up.to;
-    }
-  }
-  return params === s.params ? s : { ...s, params, effect_version: version };
+function stamped(r: RecipeState, effect: (id: string) => EffectInfo | undefined): RecipeState {
+  const stamp = (list: StepState[]) =>
+    list.map((s) => (s.effect_version !== undefined ? s : { ...s, effect_version: effect(s.effect)?.version }));
+  return { ...r, steps: stamp(r.steps), ...(r.smush ? { smush: { ...r.smush, jams: stamp(r.smush.jams) } } : {}) };
 }
 
 interface Box {
@@ -1077,7 +1068,16 @@ export class App {
     this.history.commit(snap);
     this.canUndo = this.history.canUndo;
     this.canRedo = this.history.canRedo;
-    storageSet(RECIPE_KEY, snap);
+    this.keep(snap);
+  }
+
+  /** Keep a history snapshot in the browser, its steps stamped with their versions. */
+  private keep(snap: string): void {
+    try {
+      storageSet(RECIPE_KEY, JSON.stringify(stamped(JSON.parse(snap) as RecipeState, (e) => this.effect(e))));
+    } catch {
+      storageSet(RECIPE_KEY, snap);
+    }
   }
 
   undo(): void {
@@ -1098,7 +1098,7 @@ export class App {
     this.recipe = JSON.parse(snap) as RecipeState;
     this.canUndo = this.history.canUndo;
     this.canRedo = this.history.canRedo;
-    storageSet(RECIPE_KEY, snap);
+    this.keep(snap);
     // Undoing past "Add mask" ends editing; undoing an added component
     // moves the selection to the one before it.
     if (this.masking) {
