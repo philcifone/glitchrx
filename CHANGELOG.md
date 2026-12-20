@@ -8,6 +8,29 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-19
+
+### Changed
+
+- **Zoom loads around the view.** Zoomed in, once the screen is sharp,
+  the parts of the picture around it render in the background, nearest
+  first, so panning shows them sharp at once instead of waiting; the
+  first zoom is as quick as before. As photoRx 0.17.0's, on the family's
+  shared web package, `rx-ui`.
+
+### Fixed
+
+- Jams kept in the browser from before 0.11.0 that used Color balance's
+  tones, Hue and saturation's colors, or a channel of Curves or Levels
+  now move into their tabs when the page opens, keeping their picture.
+  The kept jams now record their effect's version, so a later version
+  tells them apart. Found in photoRx, whose fix this is, as photoRx
+  0.17.0's.
+
+### For code using glitchrx-core
+
+- No changes.
+
 ## [0.11.0] - 2026-12-19
 
 ### Added
@@ -769,7 +792,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.11.1...HEAD
+[0.11.1]: https://github.com/philcifone/glitchrx/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/philcifone/glitchrx/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/philcifone/glitchrx/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/philcifone/glitchrx/compare/v0.9.1...v0.10.0
