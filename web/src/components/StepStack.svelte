@@ -164,7 +164,10 @@
 
 <!-- Away in Edit mode, and while painting a mask or a pull: it would sit
      on the painting tools. -->
-<EdgeTab anchor={wrap} away={editing || app.drawing} onpick={add} />
+<!-- Away too while the photo fills the window (cropping, full view): on a
+     desktop the panel's column shrinks to nothing but keeps its height, so
+     the tab would still fit, over the photo. -->
+<EdgeTab anchor={wrap} away={editing || app.drawing || !!app.cropping || app.fullView} onpick={add} />
 </div>
 
 <style>
