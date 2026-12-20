@@ -8,8 +8,12 @@ Updated 2026-12-19.
 
 ## Released
 
-- **0.11.0** (2026-12-19), merged, tagged `v0.11.0` and pushed; the
-  release workflow publishes the GitHub Release. photoRx 0.17.0's "To
+- **0.11.1** (2026-12-19), merged, tagged `v0.11.1` and pushed. Brings
+  glitchRx level with photoRx 0.17.0: the zoom prefetch on `rx-ui`
+  v0.1.0's tiles (pinned as the tag's tarball, allowed for npm 12 by
+  `web/.npmrc`), and the upgrade of jams kept in the browser from before
+  the tabs.
+- **0.11.0** (2026-12-19), tagged and pushed. photoRx 0.17.0's "To
   bring to glitchRx" list: tabs that keep their own settings (built here
   first; photoRx pins `v0.11.0`), the Toolbox heading, the fixed top
   bar, the bottom bar, the add tab on the desktop, the systemd Status
@@ -24,9 +28,16 @@ Updated 2026-12-19.
 
 ## Waiting on Phil
 
-- **Install 0.11.0 on the desktop:** `just aur 0.11.0`, then
-  `makepkg -si` in `~/aur/glitchrx`, and commit the PKGBUILD (the
-  runbook below).
+- **Install 0.11.1 on the desktop** (it still has 0.10.1): `just aur
+  0.11.1`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
+  PKGBUILD (the runbook below).
+- **To check on the phone, zoomed in at 100%:** after the screen
+  sharpens, pan: the neighbors should already be sharp, with only the
+  far edge filling in. The first zoom should feel as quick as before.
+- **Where the 0.11.2 features go:** the geometry modes (with the
+  `[frame]` tilts), the Lighting step and opening projects from the
+  library are feature-sized; by our SemVer they belong in a minor
+  release, not 0.11.2 (`docs/roadmap.md`, "From photoRx, in 0.11.2").
 - **To check on the phone:** the color dots and "mixed" in Hue and
   saturation, the Curves ghosts, Turn left and right in the crop frame
   (with a mask on), the add tab on the desktop by hover.
@@ -54,11 +65,11 @@ Updated 2026-12-19.
 
 ## In progress
 
-- **Next: 0.11.1, surviving bad files, logs, a release check and
-  fuzzing** (plan: `docs/roadmap.md`), not started; the nightly
-  compiler and `cargo-fuzz` are approved, fuzzing on one core at nice
-  19, 15 minutes a target. photoRx copies it after. Then the smush-line
-  issue above.
+- **Next: 0.11.2, surviving bad files, logs, a release check and
+  fuzzing,** then photoRx's list for it (plan: `docs/roadmap.md`), not
+  started; the nightly compiler and `cargo-fuzz` are approved, fuzzing
+  on one core at nice 19, 15 minutes a target. photoRx copies it as its
+  0.17.1. Then the smush-line issue above.
 
 ## Next up (no order)
 
@@ -69,8 +80,6 @@ Updated 2026-12-19.
   desktop crate links glitchrx-core in-process, and those C libraries
   need a macOS SDK (photoRx's desktop runs its server as a separate
   binary, so its check passes). Decide: osxcross SDK, or check on the Mac only.
-- The zoom prefetch from `rx-ui`, once photoRx tags it
-  (`docs/roadmap.md`, "Alongside photoRx").
 - exiftool's `-validate` gives located TIFF exports one warning (no
   GPSProcessingMethod tag); photoRx's are the same.
 - photoRx could use `glitchrx_core::exif` in place of its own
