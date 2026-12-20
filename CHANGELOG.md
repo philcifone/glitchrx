@@ -8,6 +8,75 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-19
+
+### Added
+
+- **Tabs that keep their own settings.** Color balance's Shadows,
+  Midtones and Highlights, Hue and saturation's colors, and the channels
+  of Curves and Levels each hold their own values in one jam, so warming
+  the highlights and cooling the shadows is one Color balance, not three.
+  A dot marks a tab that changes something. In Hue and saturation, All
+  is a rainbow dot at the start of the color row; several colors can be
+  selected and edited together, and a slider over colors set differently
+  reads "mixed" until it is moved. Curves draws the other changed curves
+  faintly behind the one open. A setlist from an earlier version keeps
+  its picture: its values go to the tab it had selected (for reds and
+  blues, to each of them). Shared with photoRx, which builds its own
+  controls on these.
+- **Quarter turns**, as photoRx has them: **Turn left** and **Turn
+  right** in the crop frame turn the photo a quarter, with the crop,
+  every mask and every pull moved along. The turn comes first, so the
+  jams run on the photo the right way up. Setlists keep it as photoRx's
+  `[frame] turns`. On the command line, `glitchrx info` names it.
+- **The systemd Status line.** Under Keep running, `systemctl --user
+  status glitchrx` shows the version and the library folder served, and
+  systemd knows when the server is ready (`Type=notify`); the hosting
+  guide's units say so too. As photoRx 0.17.0's.
+
+### Changed
+
+- **The add tab on the desktop too**, in place of the effect rail: the
+  same green tab on the right edge as on a phone. With a mouse it comes
+  out when the pointer rests on it and goes back a moment after it
+  leaves; each group's button tells what the group is for. As photoRx
+  0.17.0's.
+- **The Toolbox heading** is always green, with a dot while anything in
+  it is in use, and says what it holds (encoding, channels, bands,
+  opacity, masks), wrapping on a phone. As photoRx's.
+- **The bottom bar** shows `glitchrx` and the version at its right end
+  at all times, phones included, as photoRx's does.
+
+### Fixed
+
+- Added to an iPhone's home screen, the app no longer starts with its
+  top bar blurred: the bar is fixed to the top of the window. Fixed the
+  same way in photoRx.
+
+### For code using glitchrx-core
+
+- **Setlists are written as version 14** when a jam uses a tabbed effect
+  or the photo is turned; others are written as before. Versions 2 to 13
+  still read.
+- **New effect versions:** `balance`, `hsl`, `curves` and `levels` are at
+  version 3, with one parameter per tab: `shadows_red` to
+  `highlights_blue`; `hue`, `saturation`, `lightness` (All) and
+  `reds_hue` to `magentas_lightness`; `points` and `red_points` to
+  `blue_points`; `black` to `out_white` and `red_black` to
+  `blue_out_white`. The `tones`, `range` and `channel` parameters are
+  gone: `Step::upgrade` moves an older step's values into the tab it
+  named, and the picture stays byte for byte the same.
+- **New:** `effects::Tabs` and `EffectInfo::tabs` (which effects have tabs
+  and what each holds), `effects::IntoTabs` and `Upgrade::into_tabs` (the
+  move). Code that builds `EffectInfo` or `Upgrade` literals needs the new
+  fields (`tabs: None`, `into_tabs: None`).
+- **New:** `Recipe::frame` (`recipe::Frame`, the `[frame]` table with
+  `turns`), `Recipe::turns`, `Recipe::upright` and `Raster::turned`. Every
+  `Recipe` function that takes the photo's size takes it as read and
+  turns it; `Recipe::framing` now returns the turns too. A `[frame]` with
+  photoRx's tilts is refused, so photoRx still takes its own table out
+  before parsing.
+
 ## [0.10.1] - 2026-12-13
 
 ### Changed
@@ -701,6 +770,7 @@ four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
 [Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.10.1...HEAD
+[0.11.0]: https://github.com/philcifone/glitchrx/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/philcifone/glitchrx/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/philcifone/glitchrx/compare/v0.9.1...v0.10.0
 [0.9.1]: https://github.com/philcifone/glitchrx/compare/v0.9.0...v0.9.1
