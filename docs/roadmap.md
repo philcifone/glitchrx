@@ -59,14 +59,16 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.11.1: surviving bad files, logs, a release check and fuzzing
+## 0.11.2: surviving bad files, logs, a release check and fuzzing
 
-Engineering only: nothing in the app looks or works differently, and
+Engineering first: nothing in the app looks or works differently, and
 every render stays byte for byte the same (the golden hashes do not
 move). From the senior-engineer review (Phil, 2026-12-15). Built here
-first; photoRx copies the shared parts (its 0.17.0 "Logs", "The release
+first; photoRx copies it as its 0.17.1 (its 0.17.0 "Logs", "The release
 check" and "Fuzzing" sections name these as the originals), and its
-"Surviving a panic" section is the model for the one below.
+"Surviving a panic" section is the model for the one below. Then
+photoRx's "To bring to glitchRx" list for this release
+([From photoRx](#from-photorx-in-0112)).
 
 - **Problem.** When something goes wrong in the running server (Keep
   running, or the desktop app), nothing records what happened: the server
@@ -169,7 +171,41 @@ check" and "Fuzzing" sections name these as the originals), and its
   target. A first run: 15 minutes a target, about an hour in all. The
   nightly compiler and `cargo-fuzz` are approved to install.
 
-### Also in 0.11.1
+### From photoRx, in 0.11.2
+
+photoRx 0.17.0's ROADMAP, "To bring to glitchRx", "In glitchRx 0.11.2".
+Marked **feature** where the item is a feature: by this project's
+SemVer (a feature raises the middle number), those belong in a minor
+release, not a patch; Phil decides where they go.
+
+- **The crop screen's whole-pixel ratio fit**, and its **full-screen
+  phone layout** (glitchRx's own code). A fix and a small layout change.
+- **`CropTool`'s optional hooks** (D-58), unused by glitchRx until the
+  geometry modes. Internal only.
+- **feature: The geometry modes and ruler dials** (`GeometryTool`,
+  `Ruler`), once glitchRx runs `rx-develop`'s warp, from a photoRx tag;
+  with them the `[frame]` tilts (D-59: 0.11.0 reads `turns` and refuses
+  tilts). A new setlist field and new glitchrx-core API: better landed
+  before 0.12.0 publishes the `.glrx` format, so the spec includes the
+  tilts from the start.
+- **feature: Opening projects from the library as photoRx does.**
+  photoRx's note does not say what differs; compare the two before
+  sizing it.
+- **feature: The Lighting step** (highlights, shadows, white and black
+  point, from `rx-develop`'s `tone.rs`; Phil, 2026-12-07: "I'd like to
+  skip it for now ... I'll probably add eventually"). Depend on
+  `rx-develop` as on `rx-raw` rather than copy `tone.rs`.
+- **Rendering zoom patches by region** (photoRx `edit/part.rs`): a
+  zoomed patch renders only the part on screen instead of the whole
+  picture. Speed only, no change on screen; larger work than a fix.
+- **The soft-patch fix** (photoRx 08b6e86) is already in: taken in 0.7.1
+  ("Found and fixed in photoRx", `requestCrop`'s `shownCropKey`).
+  photoRx's note that glitchRx still has the bug is out of date.
+- **On hold:** the note on masks, once Phil has used them (the
+  intersect jump in the list is a candidate; Phil, 2026-12-05: "leave
+  it for now").
+
+### Also in 0.11.2
 
 - The DNG preview test skips without its raw fixture (already on `main`).
 - Public mode is no longer planned: taken out of the roadmap and
@@ -254,27 +290,13 @@ in the wrong folder). So, before beta deploys itself:
   saved after an upgrade may be refused by the build rolled back to. The
   rollback note should say so.
 
-## From photoRx 0.14.0, still to come
-
-Released in 0.8.0 (D-100 to D-104): the waiting
-signals, folders beyond home, desktop downloads, the panel's width and the
-dimmed dialogs. Left for later:
-
-- **The Lighting step** (highlights, shadows, white and black point, from
-  photoRx's `rx-develop`; Phil, 2026-12-07: "I'd like to skip it for now
-  ... I'll probably add eventually"). Depend on `rx-develop` as on
-  `rx-raw` rather than copy `tone.rs`.
-
 ## Alongside photoRx: shared code
 
 How the family shares code is in `CLAUDE.md` ("The family"). The work:
 
-- **Zoom: prefetch around the view, from `rx-ui`.** photoRx builds it
-  first (its branch `zoom-prefetch`) as the first piece of `rx-ui`, the
-  shared web package. Once `rx-ui` is tagged, glitchRx pins that tag and
-  uses its tiles for the Preview's zoomed patch: the first zoom stays as
-  sharp and quick as now, and the tiles around the view render after it,
-  so a pan lands on a ready picture.
+- **Taken in 0.11.1:** photoRx 0.17.0's "To bring to glitchRx" items
+  for 0.11.1, the zoom prefetch (`rx-ui` v0.1.0's tiles, pinned as the
+  tag's tarball) and the upgrade of jams kept in the browser.
 - **Moving the existing copies** (the design tokens, the top bar, the add
   tab, the controls, the server shell): each moves into `rx-ui` or a
   shared crate only when it next changes in both apps; photoRx's roadmap
