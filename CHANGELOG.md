@@ -8,6 +8,42 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-22
+
+### Changed
+
+- **A look with depth**, shared with photoRx (`rx-ui` 0.2.2): bars,
+  windows and cards are raised, fields and tracks are sunk, and every
+  button is a key that goes down when pressed. Photos are never shaded;
+  they cast a shadow on a neutral gray.
+- **Scrolling areas are wells:** the jams and the windows scroll over a
+  darker floor, under a shade from the bars above and below.
+- **One head for every window that changes something:** X at the left, the
+  green key at the right. The folder picker changes nothing until Choose.
+- **Settings changes on Save** for the library, export and Downloads
+  folders and what opening another photo does; X and Escape cancel. The
+  theme, Keep running, Open to other devices, the token and the folders
+  other devices may browse still act at once.
+- **One folder list** in Open and the folder picker, as photoRx's.
+- **Edit mode as photoRx's:** Done is a green key with a check mark, at
+  the top and in the bar at the foot. A group's panel matches too.
+- **The Toolbox's heading says what it holds**, and its line stays put as
+  it opens.
+- **Shake has a row of its own** above a jam's settings.
+- The website has the same look, new screenshots, and code that is
+  readable in light mode.
+
+### Fixed
+
+- Edit mode's bar fits a phone.
+- A long list no longer squashes Edit mode's header, which left Done
+  sticking out below it.
+- The website no longer scrolls sideways on the narrowest phones.
+
+### For code using glitchrx-core
+
+- No changes.
+
 ## [0.11.1] - 2026-12-19
 
 ### Changed
@@ -792,7 +828,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.11.1...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.11.2...HEAD
+[0.11.2]: https://github.com/philcifone/glitchrx/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/philcifone/glitchrx/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/philcifone/glitchrx/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/philcifone/glitchrx/compare/v0.10.0...v0.10.1
