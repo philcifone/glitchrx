@@ -65,9 +65,9 @@ Updated 2026-12-22.
 
 ## In progress
 
-- **0.11.2, depth** (the family's look): built and committed on the branch
-  `depth`, the app and the site; waiting on Phil to merge, then the release
-  branch. Tested here in Chromium only.
+- **0.11.2, depth** (the family's look): on main, the app and the site. The
+  release waits until photoRx has taken its part (Edit mode, its site), in
+  case that changes a shared file. Tested here in Chromium only.
 - **Then: 0.11.3, two windows on one server, surviving bad files, logs, a
   release check and fuzzing,** then photoRx's list for it (plan: `docs/roadmap.md`), not
   started; the nightly compiler and `cargo-fuzz` are approved, fuzzing
