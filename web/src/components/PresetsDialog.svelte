@@ -46,12 +46,12 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="presets-title">
-  <div class="window-head closes">
+  <div class="window-head lip closes">
     <h2 id="presets-title">Setlists</h2>
     <button class="icon-btn flat" onclick={() => dialog.close()} title="Close" aria-label="Close"><XMark /></button>
   </div>
 
-  <div class="body">
+  <div class="body scroll-well">
     <h3 class="section-label">Save this setlist</h3>
     <form class="group save" onsubmit={save}>
       <input
@@ -106,8 +106,6 @@
     gap: 8px;
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
-    --under: var(--bg);
-    background: var(--bg);
   }
 
   .section-label {

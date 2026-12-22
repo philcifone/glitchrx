@@ -66,8 +66,9 @@ Updated 2026-12-22.
 ## In progress
 
 - **Branch `edit-mode`**, waiting for the word to merge: Edit mode, the
-  Toolbox, the group panel and Shake uniform with photoRx, on `rx-ui`
-  0.2.1's components. Tested in Chromium only.
+  Toolbox, the group panel and Shake uniform with photoRx, and scrolling
+  areas as wells, on `rx-ui` 0.2.2. Tested in Chromium only. photoRx takes
+  the wells on its `glitchrx-0.11.2-back`.
 - **0.11.2, depth** (the family's look): on main, the app and the site. The
   release waits for `edit-mode` and photoRx's branch. Tested here in Chromium only.
 - **Then: 0.11.3, two windows on one server, surviving bad files, logs, a

@@ -213,12 +213,12 @@
 {/snippet}
 
 <dialog bind:this={dialog} aria-labelledby="export-title">
-  <div class="window-head closes">
+  <div class="window-head lip closes">
     <h2 id="export-title">Export</h2>
     <button class="icon-btn flat" onclick={() => dialog.close()} title="Close" aria-label="Close"><XMark /></button>
   </div>
 
-  <div class="body">
+  <div class="body scroll-well">
     {#if last}
       <button class="group over" onclick={() => run(() => app.saveOver(last!, prefs.location))} disabled={!doc}>
         <Save size={22} strokeWidth={1.75} />
@@ -476,8 +476,6 @@
     gap: 8px;
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
-    --under: var(--bg);
-    background: var(--bg);
   }
 
   .section-label {

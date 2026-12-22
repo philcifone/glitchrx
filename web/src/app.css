@@ -597,7 +597,7 @@ dialog::backdrop {
   align-items: center;
   gap: 8px;
   padding: 8px 10px;
-  border-bottom: var(--hairline);
+  position: relative; /* its shade falls over the body (depth.css's .lip) */
 }
 
 .window-head h2 {

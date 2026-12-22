@@ -47,10 +47,12 @@
   const blocks = $derived(blocksOf(app.recipe.steps, app.recipe.groups));
 </script>
 
-<div class="wrap" bind:this={wrap}>
+<!-- The list is a well (depth.css): its shade comes from the edges here, or
+     in Edit mode from the header and the bar at the foot. -->
+<div class="wrap" class:well-frame={!editing} bind:this={wrap}>
 <!-- The cards make room for the add tab as it comes out. -->
 <div
-  class="stack"
+  class="stack scroll-well"
   class:editing
   class:tab-drag={edgeTab.drag !== null}
   class:tab-gentle={edgeTab.gentle}
@@ -69,7 +71,7 @@
 
   {/if}
 
-  <div class="head">
+  <div class="head" class:lip={editing}>
     <h2 class="section-label">Jams</h2>
     <!-- How many are selected in Edit mode (0.10.0: up here, which left
          the bar room for Group). -->
@@ -269,13 +271,14 @@
   /* In focus mode the Jams bar stays at the top of the panel while the
      list scrolls under it; the selection bar does the same at the foot. */
   .stack.editing .head {
+    flex: none; /* or a long list squashes it to min-height, and Done sticks out */
     position: sticky;
     top: -12px; /* the panel's top padding: flush with its edge */
     z-index: 2;
     margin: -12px calc(-1 * var(--pad)) 0;
     padding: 12px var(--pad) 6px calc(var(--pad) + 4px);
+    --under: var(--bg);
     background: var(--bg);
-    border-bottom: var(--hairline);
   }
 
   .steps {
