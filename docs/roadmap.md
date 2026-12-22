@@ -215,6 +215,26 @@ release, not a patch; Phil decides where they go.
 - `docs/vault-sync.md`: how the docs sync with the vault, and adding a
   project.
 
+### Two windows on one server (a bug, found in ScanRx: fix first)
+
+○ **Problem.** Started a second time (a double-clicked `.glrx` while the
+app is open, or the launcher), `glitchrx-desktop` opens a second window,
+which joins the server running inside the first app (it joins any
+server on 2323 that answers to its secrets). Close the first window and
+the server goes with it, under the second window, which then fails
+every request ("Load failed"), with nothing said; an export running on
+it is cut short. Keep running turned off in one window does the same in
+the other direction. Found in ScanRx's copy of photoRx's desktop app
+(its slice 14), where a preview was cut short.
+
+○ **Fix, as ScanRx did** (ScanRx's `crates/scanrx-desktop/src/main.rs`,
+`second_start`; read it first): one app at a time with
+`tauri-plugin-single-instance` (2.4), registered first. A second start
+hands the running app its file (the `launch_file` path, then the page's
+launch event, as macOS's open event already does) and brings the window
+forward; the new copy quits. A relative file argument is taken from the
+second start's own folder.
+
 ## 0.12.0: the .glrx format made official
 
 The published spec, checksums and `glitchrx verify`, the version that made
@@ -303,6 +323,19 @@ How the family shares code is in `CLAUDE.md` ("The family"). The work:
   tab, the controls, the server shell): each moves into `rx-ui` or a
   shared crate only when it next changes in both apps; photoRx's roadmap
   keeps the list.
+
+## From scanRx, maybe
+
+- ○ **Maybe, someday: the buttons and settings, as scanRx's and
+  photoRx's** (Phil, 2026-12-20; an idea for Phil to go over, not a plan).
+  **Hold: nothing here starts until Phil asks for it, and then only what
+  he names.** He considers this app's look finished and delicate: no key,
+  button or settings change on the strength of this note, scanRx's look
+  or the keys pattern. Its hardware keys (LEDs) are his call, setting by
+  setting.
+  For reference only: `~/.claude/patterns/keys.md`, "One key for
+  everything"; scanRx's `NamingDialog.svelte` and photoRx's
+  `SettingsDialog.svelte` for a settings layout.
 
 ## Later, in no set order
 
