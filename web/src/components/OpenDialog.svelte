@@ -159,12 +159,12 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="open-title">
-  <div class="window-head closes">
+  <div class="window-head lip closes">
     <h2 id="open-title">{picture ? 'Add Picture' : 'Open'}</h2>
     <button class="icon-btn flat" onclick={() => dialog.close()} title="Close" aria-label="Close"><XMark /></button>
   </div>
 
-  <div class="body" bind:this={scroller}>
+  <div class="body scroll-well" bind:this={scroller}>
     <section>
       <input bind:this={fileInput} type="file" accept={picture ? 'image/jpeg,image/png,image/tiff,image/bmp,.jpg,.jpeg,.png,.tif,.tiff,.bmp' : 'image/jpeg,image/png,image/tiff,image/bmp,image/x-adobe-dng,image/x-fuji-raf,image/x-canon-cr2,.jpg,.jpeg,.png,.tif,.tiff,.bmp,.raf,.cr2,.dng'} class="visually-hidden" onchange={() => pickFile(fileInput)} tabindex="-1" />
       <!-- No accept filter: iOS knows no file type for .glrx and would grey
@@ -244,8 +244,6 @@
     gap: var(--pad);
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
-    --under: var(--bg);
-    background: var(--bg);
   }
 
   /* The photo button takes the room; the project button its own width. */

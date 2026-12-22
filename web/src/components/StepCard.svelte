@@ -4,7 +4,6 @@
   // shown: it is where most of the variety comes from), seed and
   // arrangement buttons.
   import Dices from '@lucide/svelte/icons/dices';
-  import Shuffle from '@lucide/svelte/icons/shuffle';
     import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import Copy from '@lucide/svelte/icons/copy';
@@ -23,7 +22,8 @@
   import TabbedFields from './TabbedFields.svelte';
   import { tabbedNames } from '../lib/tabs';
   import BlendSection from './BlendSection.svelte';
-  import Toolbox from './Toolbox.svelte';
+  import Toolbox from 'rx-ui/Toolbox.svelte';
+  import ShakeRow from 'rx-ui/ShakeRow.svelte';
   import PullSection from './PullSection.svelte';
   import MaskToggle from './MaskToggle.svelte';
   import MoreInfo from './MoreInfo.svelte';
@@ -97,13 +97,6 @@
 <!-- Text with `backticked` names set as code (the effects' write-ups). -->
 {#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
 
-<!-- Random settings for this jam (placement stays). -->
-{#snippet shake()}
-  <button class="plain shake" onclick={() => app.shake(step.uid)} title="Random settings for this jam (placement stays)" aria-label="Shake settings">
-    <Shuffle size={16} strokeWidth={1.75} /> Shake
-  </button>
-{/snippet}
-
 <article class:off={!step.enabled}>
   <!-- Held (not on the switch): Edit mode for the whole list. -->
   <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
@@ -136,6 +129,7 @@
     <div class="body">
       {#if info}
         <section class="group">
+          {#if own.length && shakes(info) && !drawn}<ShakeRow title="Random settings for this jam (placement stays)" onclick={() => app.shake(step.uid)} />{/if}
           {#if input}<SecondInput uid={step.uid} />{/if}
           {#if info.tabs}<TabbedFields {step} {info} />{/if}
           {#each fields as spec (spec.name)}
@@ -143,9 +137,7 @@
           {/each}
           <!-- What the effect does and how its settings play (2026-11-27):
                the same write-up as docs/effects.md, folded away. -->
-          <!-- Shake shares More info's line, at the right, under the
-               settings it changes (Phil, 2026-12-11). -->
-          <MoreInfo aside={own.length && shakes(info) && !drawn ? shake : undefined}>
+          <MoreInfo>
             {@render coded(`${info.summary} ${info.details}`)}
             <!-- The picked mode's own note, on its own line (Phil, 2026-11-27). -->
             {#each picked as n (n.param)}<span class="picked">{@render coded(`\`${n.value}\`: ${n.text}`)}</span>{/each}
@@ -159,7 +151,7 @@
         {/if}
         <!-- How and where the jam applies, folded away (Phil, 2026-12-06):
              encoding and channels, placement, then blend. -->
-        <Toolbox uid={step.uid} set={toolboxSet} held={app.masking === step.uid} holds="encoding, channels, bands, opacity, masks">
+        <Toolbox open={!!app.toolboxOpen[step.uid]} ontoggle={() => app.toggleToolbox(step.uid)} set={toolboxSet} held={app.masking === step.uid} holds="encoding, channels, layout, bands, seed, masks &amp; opacity">
         {#if samples}
         <div class="sample">
           <label>
@@ -277,12 +269,6 @@
     font-family: var(--font);
     font-variant-numeric: lining-nums tabular-nums;
     font-size: 0.9em;
-  }
-
-  .shake {
-    gap: 6px;
-    font-size: 0.9rem;
-    min-height: 34px;
   }
 
   /* A grouped card, as in iOS Settings. */

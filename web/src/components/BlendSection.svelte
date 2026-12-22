@@ -175,9 +175,10 @@
   </div>
 {/snippet}
 
-<!-- Inside the jam card's Toolbox (Toolbox.svelte), which folds it. -->
+<!-- Inside the jam card's Toolbox (rx-ui's), which folds it. -->
 <section class="group" aria-label={group ? 'Group blend' : 'Blend'} bind:this={section}>
-  <h3 class="section-label">Blend</h3>
+  <!-- A jam's Toolbox has other sections beside this one; a group's has not. -->
+  {#if !group}<h3 class="section-label">Blend</h3>{/if}
 
   <div class="row">
     <span class="lbl">Opacity</span>

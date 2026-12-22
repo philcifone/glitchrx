@@ -3,7 +3,7 @@
   // Data choices) and the steps in order. Effects are added from the add
   // tab on the panel's right edge (EdgeTab, D-86), on a phone and a desktop
   // alike (Phil, 2026-12-19: the desktop's effect rail, D-87, is cut).
-  import Check from '@lucide/svelte/icons/check';
+  import DoneKey from 'rx-ui/DoneKey.svelte';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
@@ -47,10 +47,12 @@
   const blocks = $derived(blocksOf(app.recipe.steps, app.recipe.groups));
 </script>
 
-<div class="wrap" bind:this={wrap}>
+<!-- The list is a well (depth.css): its shade comes from the edges here, or
+     in Edit mode from the header and the bar at the foot. -->
+<div class="wrap" class:well-frame={!editing} bind:this={wrap}>
 <!-- The cards make room for the add tab as it comes out. -->
 <div
-  class="stack"
+  class="stack scroll-well"
   class:editing
   class:tab-drag={edgeTab.drag !== null}
   class:tab-gentle={edgeTab.gentle}
@@ -69,14 +71,14 @@
 
   {/if}
 
-  <div class="head">
+  <div class="head" class:lip={editing}>
     <h2 class="section-label">Jams</h2>
     <!-- How many are selected in Edit mode (0.10.0: up here, which left
          the bar room for Group). -->
     {#if editing && app.pickedLive.length}<span class="count">· {app.pickedLive.length} selected</span>{/if}
     {#if editing}
-      <!-- The same green key as at the foot (StepEditList). -->
-      <button class="button primary done" onclick={() => app.stopEditingSteps()} title="Done: back to the cards (or hold a jam)" aria-label="Done"><Check size={20} strokeWidth={2} /></button>
+      <!-- The same green key as at the foot (rx-ui). -->
+      <DoneKey title="Done: back to the cards (or hold a jam)" onclick={() => app.stopEditingSteps()} />
     {:else if app.recipe.steps.length}
       <!-- Fold every card shut or open them all, and Edit mode, which
            holding a step also starts (Phil, 2026-11-25). -->
@@ -249,10 +251,6 @@
     min-height: 38px;
   }
 
-  .done {
-    padding: 4px 12px;
-  }
-
   .head h2 {
     flex: 1;
   }
@@ -273,13 +271,14 @@
   /* In focus mode the Jams bar stays at the top of the panel while the
      list scrolls under it; the selection bar does the same at the foot. */
   .stack.editing .head {
+    flex: none; /* or a long list squashes it to min-height, and Done sticks out */
     position: sticky;
     top: -12px; /* the panel's top padding: flush with its edge */
     z-index: 2;
     margin: -12px calc(-1 * var(--pad)) 0;
     padding: 12px var(--pad) 6px calc(var(--pad) + 4px);
+    --under: var(--bg);
     background: var(--bg);
-    border-bottom: var(--hairline);
   }
 
   .steps {

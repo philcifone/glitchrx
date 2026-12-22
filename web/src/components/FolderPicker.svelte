@@ -103,12 +103,12 @@
        the keyboard away, and the window, growing back, would take the buttons
        out from under the finger. -->
   <!-- svelte-ignore a11y_no_static_element_interactions -->
-  <div class="window-head" onmousedown={(e) => e.preventDefault()}>
+  <div class="window-head lip" onmousedown={(e) => e.preventDefault()}>
     <button class="icon-btn flat" onclick={() => finish(null)} title="Cancel" aria-label="Cancel"><XMark /></button>
     <h2 id="folder-title">{title}</h2>
     <button class="button primary" onclick={() => finish(listing?.path ?? null)} disabled={!listing}>Choose</button>
   </div>
-  <div class="body">
+  <div class="body scroll-well">
     {#if listing && listing.places.length > 1}
       <!-- Home and the folders listed in config's browse (D-101). -->
       <div class="segmented places" role="radiogroup" aria-label="Place">
@@ -167,8 +167,6 @@
     padding: var(--pad);
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
-    --under: var(--bg);
-    background: var(--bg);
   }
 
   .crumbs {

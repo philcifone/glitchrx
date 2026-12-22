@@ -210,7 +210,7 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="settings-title">
-  <div class="window-head">
+  <div class="window-head lip">
     <button class="icon-btn flat" onclick={() => dialog.close()} title="Cancel" aria-label="Cancel"><XMark /></button>
     <h2 id="settings-title">Settings</h2>
     <button class="button primary" class:busy={saving} onclick={save} disabled={saving}>Save{#if saving}<i class="run"></i>{/if}</button>
@@ -219,7 +219,7 @@
   <!-- Under the head, in sight wherever the page is scrolled to. -->
   {#if error}<p class="alert small" role="alert">{error}</p>{/if}
 
-  <div class="body">
+  <div class="body scroll-well">
     <h3 class="section-label">Appearance</h3>
     <div class="segmented" role="radiogroup" aria-label="Appearance">
       {#each THEMES as t (t.id)}
@@ -427,8 +427,6 @@
     gap: 8px;
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
-    --under: var(--bg);
-    background: var(--bg);
   }
 
   .section-label {

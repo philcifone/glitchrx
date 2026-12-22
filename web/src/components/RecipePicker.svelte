@@ -51,11 +51,11 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="recipes-title">
-  <div class="window-head closes">
+  <div class="window-head lip closes">
     <h2 id="recipes-title">Saved setlists</h2>
     <button class="icon-btn flat" onclick={() => dialog.close()} title="Close" aria-label="Close"><XMark /></button>
   </div>
-  <div class="body">
+  <div class="body scroll-well">
     {#if error}
       <p class="err">{error}</p>
     {:else if !all}
@@ -93,8 +93,6 @@
     padding: var(--pad);
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
-    --under: var(--bg);
-    background: var(--bg);
   }
 
   .section-label {
