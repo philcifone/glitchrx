@@ -592,16 +592,4 @@
     user-select: none;
     -webkit-touch-callout: none;
   }
-
-  /* On touch, app.css holds every icon key to 44 px wide, and rx-ui's bar
-     at the foot has no room for that on a phone: Remove ran off the edge.
-     Here they start at 44 px and give way only as far as the bar needs,
-     never under a mouse's 34; their height stays 44. (To go once rx-ui's
-     EditBar does this itself.) */
-  @media (pointer: coarse) {
-    .edit ~ :global(.bar button.icon) {
-      flex: 0 1 var(--touch);
-      min-width: 34px;
-    }
-  }
 </style>
