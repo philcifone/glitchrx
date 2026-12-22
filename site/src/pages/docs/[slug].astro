@@ -83,6 +83,14 @@ const title = DOCS[doc.id]?.title;
     line-height: 1.6;
   }
 
+  /* Code's colors: the light theme's are set on each word, the dark one's
+     beside them as variables (shikiConfig in astro.config.mjs). */
+  @media (prefers-color-scheme: dark) {
+    article :global(pre span) {
+      color: var(--shiki-dark) !important;
+    }
+  }
+
   article :global(pre code) {
     background: none;
     padding: 0;

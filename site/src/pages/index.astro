@@ -384,6 +384,13 @@ const end = picture('penn-6384', '1') ?? rooms.at(-1)?.versions[0]?.image;
       .gallery-head {
         --size: 2.6rem;
       }
+
+      /* ...and under that, two even lines, not a page wider than the
+         screen. */
+      .gallery-head .hint {
+        white-space: normal;
+        text-wrap: balance;
+      }
     }
 
     /* One line beside "Gallery" on a small phone. */
