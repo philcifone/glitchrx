@@ -58,9 +58,9 @@ glitchRx is in beta, and looking for artists to try it, break it and say what is
 The same GUI, served from your own computer and opened in the phone's browser. Added to the home screen, it runs full screen like an app.
 
 <p align="center">
-  <img src="docs/images/app-phone.webp" alt="glitchRx on a phone: the photo at the top, the encoding and canvas settings and the jams in a sheet below" width="300">
+  <img src="docs/images/app-phone.webp" alt="glitchRx on a phone: the photo at the top, the Source card and the jams in a sheet below" width="300">
   &nbsp;
-  <img src="docs/images/app-phone-palette.webp" alt="glitchRx on a phone with the add tab pulled out: effect groups and the audio effects, echo to speed" width="300">
+  <img src="docs/images/app-phone-palette.webp" alt="glitchRx on a phone with the add tab pulled out: the effect groups, and the delay effects from echo to drag" width="300">
 </p>
 
 ## Contents

@@ -5,6 +5,7 @@
 // opposite (pale in dark mode, dark in light mode). Its text takes the
 // page's own background color, which always contrasts with that.
 import '../styles/site.css';
+import HangingTab from '../components/HangingTab.astro';
 
 interface Props {
   title?: string;
@@ -34,21 +35,14 @@ const ADD_TAB_BEND = (3 * 0.55 * 0.55 * 46 * 46) / (2 * 34);
 const TAB = { width: 140, depth: 48 }; // as wide as the app's name tab; 4 px below the 44 px bar (was 56/62 until 2026-12-01)
 const CURVE_K = 0.7;
 const flare = Math.sqrt((2 * TAB.depth * ADD_TAB_BEND) / (3 * CURVE_K * CURVE_K)); // about 49 px
-// Each tab is a flat block and, at its inner end, this curve, drawn on
-// its own at a fixed size so it keeps its shape whatever the tab's width
-// (the Host it tab narrows on phones). The box is one pixel wider than
-// the curve, overlapping the flat part so no seam shows; the right tab
-// mirrors it. As in the app (hangingPath in web/src/lib/edgetab.ts).
-const curvePath = (s: number, h: number, k: number) => {
-  const n = (v: number) => +v.toFixed(2);
-  return `M 0 0 L 0 ${h} L 1 ${h} C ${n(1 + k * s)} ${h} ${n(1 + (1 - k) * s)} 0 ${n(s + 1)} 0 Z`;
-};
-const curve = { box: `0 0 ${(flare + 1).toFixed(2)} ${TAB.depth}`, path: curvePath(flare, TAB.depth, CURVE_K) };
-// Phones under 360 px wide (the iPhone SE) have room only for narrower
-// tabs, so a shorter curve, its control points as far along as they go
-// (k 0.9): as the app's top bar does at that width.
-const SMALL = { flare: 28, k: 0.9 };
-const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath(SMALL.flare, TAB.depth, SMALL.k) };
+// Host it is narrower, and narrower still on phones. Phones under 360 px
+// wide (the iPhone SE) have room only for smaller tabs, so a shorter curve,
+// its control points as far along as they go (k 0.9), as the app's top bar
+// does at that width. HangingTab draws one tab per width.
+const CURVE = { d: TAB.depth, s: flare, k: CURVE_K };
+const SMALL = { d: TAB.depth, s: 28, k: 0.9 };
+const HOST = { wide: 116, phone: 104, small: 86 };
+const NAME_SMALL = 98;
 ---
 
 <!doctype html>
@@ -62,10 +56,10 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   </head>
   <body>
-    <header class="top" style={`--tab-w: ${TAB.width}px; --tab-h: ${TAB.depth}px; --flare: ${flare.toFixed(2)}px`}>
+    <header class="top" style={`--tab-w: ${TAB.width}px; --host-wide: ${HOST.wide}px; --host-phone: ${HOST.phone}px; --host-small: ${HOST.small}px; --name-small: ${NAME_SMALL}px; --tab-h: ${TAB.depth}px; --flare: ${flare.toFixed(2)}px`}>
       <a class="tab mark" href="/">
-        <svg class="big" viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
-        <svg class="small" viewBox={curveSmall.box} preserveAspectRatio="none" aria-hidden="true"><path d={curveSmall.path} /></svg>
+        <HangingTab id="name" kind="name" w={TAB.width} {...CURVE} class="wide phone" />
+        <HangingTab id="name-small" kind="name" w={NAME_SMALL} {...SMALL} class="small" />
         <span>glitchRx</span>
       </a>
       <nav aria-label="Site">
@@ -74,8 +68,9 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
       </nav>
       <!-- The name tab's mirror image, green, as the app's Export tab. -->
       <a class="tab host" href="/#host" data-spy="host">
-        <svg class="big" viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
-        <svg class="small" viewBox={curveSmall.box} preserveAspectRatio="none" aria-hidden="true"><path d={curveSmall.path} /></svg>
+        <HangingTab id="host-tab" kind="end" w={HOST.wide} {...CURVE} class="wide" />
+        <HangingTab id="host-phone" kind="end" w={HOST.phone} {...CURVE} class="phone" />
+        <HangingTab id="host-small" kind="end" w={HOST.small} {...SMALL} class="small" />
         <span>Host it</span>
       </a>
     </header>
@@ -87,6 +82,10 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
       <a href="mailto:beta@glitchrx.app">Beta testing: beta@glitchrx.app</a>
     </footer>
     <script>
+      // Safari on iOS shows a pressed button (:active) only on a page that
+      // listens for touches.
+      document.addEventListener('touchstart', () => {}, { passive: true });
+
       // Which part of the front page is in view, underlined in the bar
       // (Phil, 2026-12-01). The parts are marked data-section; a part is
       // current from when its top passes the middle of the screen until
@@ -130,7 +129,7 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
     /* The Host it tab: close around its words, narrower than the name
        tab (Phil, 2026-11-30), and closer still on phones. */
     --name-w: var(--tab-w);
-    --host-w: 116px;
+    --host-w: var(--host-wide);
     --curve: var(--flare);
     position: fixed;
     inset: 0 0 auto;
@@ -158,6 +157,7 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
     z-index: -1;
     border-bottom: 1px solid var(--line);
     background: color-mix(in srgb, var(--card) 78%, transparent);
+    box-shadow: var(--cast);
     /* Only the standard property: the build adds Safari's -webkit- copy
        (cssTarget in astro.config.mjs). */
     backdrop-filter: saturate(180%) blur(20px);
@@ -184,26 +184,16 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
     display: grid;
     align-items: center;
     justify-items: center;
-    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.25));
     -webkit-tap-highlight-color: transparent;
   }
 
-  /* The flat part, up to where the curve starts... */
-  .tab::before {
-    content: '';
-    position: absolute;
-    inset: 0 var(--curve) 0 0;
-    background: var(--fill);
+  /* The drawing for this width (HangingTab.astro); the others are hidden. */
+  .tab :global(.hanging) {
+    display: none;
   }
 
-  /* ...and the curve, its own fixed size. */
-  .tab svg {
-    position: absolute;
-    top: 0;
-    left: calc(100% - var(--curve) - 1px);
-    width: calc(var(--curve) + 1px);
-    height: 100%;
-    fill: var(--fill);
+  .tab :global(.hanging.wide) {
+    display: block;
   }
 
   .tab span {
@@ -216,7 +206,7 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
   /* The name: the dark page background and a light grey, the same in
      light and dark mode. */
   .top .mark {
-    --fill: #1d2021;
+    --tab-face: #1d2021;
     left: 0;
     width: calc(var(--name-w) + env(safe-area-inset-left));
     padding-left: env(safe-area-inset-left);
@@ -228,7 +218,10 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
 
   /* Host it: the mirror image, in the accent, as the app's Export tab. */
   .top .host {
-    --fill: var(--accent);
+    --tab-face: var(--accent);
+    --tab-slide: 1.5px;
+    /* Pressed, it goes in fast and comes back slower, as the keys do. */
+    transition: --sunk var(--out) ease-out;
     right: 0;
     width: calc(var(--host-w) + env(safe-area-inset-right));
     padding-right: env(safe-area-inset-right);
@@ -237,22 +230,25 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
     font-weight: 600;
   }
 
-  .host::before {
-    inset: 0 0 0 var(--curve);
+  .top .host:active {
+    --sunk: 1;
+    transition: --sunk var(--in) ease-in;
   }
 
-  .host svg {
-    left: 0;
-    transform: scaleX(-1);
-  }
-
-  .tab .small {
-    display: none;
+  /* The words ride on the face (HangingTab.astro moves it). */
+  .host span {
+    transform: translateX(calc(var(--sunk) * -1 * var(--tab-slide)));
   }
 
   @media (max-width: 599px) {
     .top {
-      --host-w: 104px;
+      --host-w: var(--host-phone);
+    }
+    .tab :global(.hanging.wide) {
+      display: none;
+    }
+    .tab :global(.hanging.phone) {
+      display: block;
     }
   }
 
@@ -260,14 +256,14 @@ const curveSmall = { box: `0 0 ${SMALL.flare + 1} ${TAB.depth}`, path: curvePath
      name, as in the app. */
   @media (max-width: 359px) {
     .top {
-      --name-w: 98px;
-      --host-w: 86px;
+      --name-w: var(--name-small);
+      --host-w: var(--host-small);
       --curve: 28px;
     }
-    .tab .big {
+    .tab :global(.hanging.phone) {
       display: none;
     }
-    .tab .small {
+    .tab :global(.hanging.small) {
       display: block;
     }
     .top .mark {
