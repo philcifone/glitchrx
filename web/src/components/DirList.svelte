@@ -1,9 +1,8 @@
 <script lang="ts">
   // The folders inside one folder, as a plain list like a file manager's:
   // `..` first (the folder above, when there is one), then each folder.
-  // Used by the Open dialog and the folder picker.
-  import Folder from '@lucide/svelte/icons/folder';
-  import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  // Used by the Open window and the folder picker.
+  import FolderRow from './FolderRow.svelte';
 
   let {
     dirs,
@@ -18,66 +17,14 @@
 </script>
 
 {#if parent !== null || dirs.length}
-  <ul class="dirs">
+  <ul class="listcard">
     {#if parent !== null}
       <li>
-        <button onclick={() => ongo(parent ?? '')} aria-label="The folder above" title="The folder above">
-          <Folder size={16} strokeWidth={1.75} />
-          <span class="name">..</span>
-        </button>
+        <FolderRow name=".." title="The folder above" label="The folder above" onopen={() => ongo(parent ?? '')} />
       </li>
     {/if}
     {#each dirs as d (d.path)}
-      <li>
-        <button onclick={() => ongo(d.path)}>
-          <Folder size={16} strokeWidth={1.75} />
-          <span class="name">{d.name}</span>
-          <ChevronRight class="go" size={16} strokeWidth={1.75} />
-        </button>
-      </li>
+      <li><FolderRow name={d.name} go onopen={() => ongo(d.path)} /></li>
     {/each}
   </ul>
 {/if}
-
-<style>
-  .dirs {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    background: var(--card);
-    border-radius: 12px;
-    overflow: hidden;
-  }
-
-  li + li {
-    border-top: var(--hairline);
-  }
-
-  button {
-    width: 100%;
-    justify-content: flex-start;
-    gap: 10px;
-    border-radius: 0;
-    background: none;
-    font-weight: 400;
-    min-height: 44px;
-  }
-
-  .name {
-    flex: 1;
-    min-width: 0;
-    text-align: left;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  button :global(svg) {
-    color: var(--accent);
-    flex: none;
-  }
-
-  button :global(svg.go) {
-    color: var(--fg-dim);
-  }
-</style>

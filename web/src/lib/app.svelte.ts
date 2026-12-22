@@ -3462,25 +3462,22 @@ export class App {
     }
   }
 
-  /** Choose a folder. A new library is what Open browses from now on. */
-  async setFolder(which: 'library' | 'export', path: string | null): Promise<void> {
-    const cur = this.folderSettings ?? { library: null, export: null };
-    try {
-      this.folderSettings = await api.putSettings({ ...cur, [which]: path });
-      if (which === 'library') this.config = await api.getConfig();
-    } catch (e) {
-      this.fail(e);
+  /** Save the Settings window's changes, only what is in them. Throws, so
+   *  the window can say why and stay open. A new library is what Open
+   *  browses from now on; downloads is the desktop app's (D-102), null for
+   *  the system's folder. */
+  async saveSettings(s: { library?: string; export?: string; downloads?: string | null; newPhoto?: NewPhotoChoice }): Promise<void> {
+    if (s.library !== undefined || s.export !== undefined) {
+      const cur = this.folderSettings ?? (await api.getSettings());
+      this.folderSettings = await api.putSettings({
+        ...cur,
+        library: s.library ?? cur.library,
+        export: s.export ?? cur.export,
+      });
+      if (s.library !== undefined) this.config = await api.getConfig();
     }
-  }
-
-  /** The desktop app only: the Downloads folder; null for the system's
-   *  (D-102). */
-  async setDownloads(folder: string | null): Promise<void> {
-    try {
-      this.folderSettings = await api.setDownloads(folder);
-    } catch (e) {
-      this.fail(e);
-    }
+    if (s.downloads !== undefined) this.folderSettings = await api.setDownloads(s.downloads);
+    if (s.newPhoto) this.setNewPhotoChoice(s.newPhoto);
   }
 
   /** The desktop app only: the folders beyond home other devices may

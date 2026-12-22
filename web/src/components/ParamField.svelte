@@ -335,6 +335,7 @@
       {#each app.pictures as p (p.id)}
         <button
           role="radio"
+          class="pic"
           aria-checked={text === p.id}
           class:on={text === p.id}
           onclick={() => set(p.id)}
@@ -346,7 +347,7 @@
           {/if}
         </button>
       {/each}
-      <button class="add" onclick={() => app.askForPicture(uid)} title="Add a picture for this jam" aria-label="Add a picture">
+      <button class="add raised" onclick={() => app.askForPicture(uid)} title="Add a picture for this jam" aria-label="Add a picture">
         <Plus size={20} strokeWidth={1.75} />
       </button>
     </div>
@@ -362,7 +363,7 @@
       {#each app.sounds as s (s.id)}
         <button
           role="radio"
-          class="snd"
+          class="snd raised"
           aria-checked={text === s.id}
           class:on={text === s.id}
           onclick={() => set(s.id)}
@@ -375,7 +376,7 @@
       {#each app.soundsAdding as name, i (i)}
         <span class="snd adding" aria-label="Adding {name}"></span>
       {/each}
-      <button class="add" onclick={() => soundInput?.click()} title="Add a sound for this jam" aria-label="Add a sound">
+      <button class="add raised" onclick={() => soundInput?.click()} title="Add a sound for this jam" aria-label="Add a sound">
         <Plus size={20} strokeWidth={1.75} />
       </button>
       <input bind:this={soundInput} type="file" accept={SOUND_ACCEPT} hidden onchange={pickedSound} />
@@ -432,20 +433,25 @@
     width: 44px;
     height: 44px;
     padding: 0;
-    border: 0;
-    border-radius: 9px;
-    background: var(--fill);
-    overflow: hidden;
     flex: none;
   }
 
-  .pick button.on {
+  /* A photo casts a shadow and is never shaded; picked, a ring. */
+  .pick .pic {
+    border-radius: 9px;
+    background: var(--fill);
+    box-shadow: var(--cast);
+    overflow: hidden;
+  }
+
+  .pick .pic.on {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
     overflow: visible;
   }
 
-  /* A sound: its waveform, wider than a picture's square. */
+  /* A sound: a key with its waveform on it, tinted when picked, wider than
+     a picture's square. */
   .pick .snd {
     width: 84px;
     padding: 0 6px;
@@ -494,7 +500,6 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    border: 1.5px dashed var(--line);
     color: var(--accent);
   }
 

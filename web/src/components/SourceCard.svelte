@@ -116,7 +116,7 @@
     <div class="tabs">
       {#each tabs as t (t.id)}
         <button
-          class="tab"
+          class="part raised"
           class:on={shown === t.id}
           aria-expanded={shown === t.id}
           aria-controls="source-drawer"
@@ -134,10 +134,10 @@
         {#if shown === 'crop'}
           <span class="name">Crop: keep part of the photo, or of the result</span>
           <div class="line">
-            <button class="pill" class:on={!!app.recipe.crop} onclick={() => app.startCrop()} disabled={busy || smushed}>
+            <button class="pill raised" class:on={!!app.recipe.crop} onclick={() => app.startCrop()} disabled={busy || smushed}>
               <CropIcon size={18} strokeWidth={1.75} /> Edit crop
             </button>
-            <button class="pill" onclick={() => app.clearCrop()} disabled={busy || smushed || !app.recipe.crop}>Clear</button>
+            <button class="pill raised" onclick={() => app.clearCrop()} disabled={busy || smushed || !app.recipe.crop}>Clear</button>
           </div>
           {#if smushed}<p class="dim fixed">Smushed: the crop stays as it is until you unsmush.</p>{/if}
         {:else if shown === 'size'}
@@ -235,7 +235,7 @@
           <!-- The Pictures card (0.10.0) opens out of this button, under the
                card; the count is how many pictures the setlist holds. -->
           <button
-            class="pill"
+            class="pill raised"
             id="pictures-button"
             class:on={app.picturesOpen}
             onclick={() => app.togglePictures()}
@@ -253,7 +253,7 @@
           </button>
           <!-- The Sounds card (0.10.0) opens the same way; the two take turns. -->
           <button
-            class="pill"
+            class="pill raised"
             id="sounds-button"
             class:on={app.soundsOpen}
             onclick={() => app.toggleSounds()}
@@ -270,7 +270,7 @@
             {/if}
           </button>
           <button
-            class="zoom"
+            class="zoom raised"
             class:on={app.zoomed}
             onclick={() => app.toggleZoom()}
             disabled={busy || !g}
@@ -310,58 +310,55 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+    --under: var(--card);
     background: var(--card);
+    box-shadow: var(--raised-low);
     border-radius: var(--radius-lg);
     padding: clamp(7px, 2.6cqi, 10px);
   }
 
-  /* The tabs: five equal cells, the label small over the value. */
+  /* The tabs: five equal keys, the label small over the value. The gap
+     leaves each key's side its room. */
   .tabs {
     display: flex;
-    gap: clamp(3px, 1.6cqi, 6px);
+    gap: clamp(6px, 2.2cqi, 8px);
   }
 
-  .tab {
+  .part {
     flex: 1 1 0;
     min-width: 0;
     min-height: 52px;
     flex-direction: column;
     gap: 1px;
     padding: 0 clamp(1px, 0.8cqi, 4px);
-    border-radius: var(--radius);
   }
 
-  .tab .k,
-  .tab .v {
+  .part .k,
+  .part .v {
     max-width: 100%;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  .tab .k {
+  .part .k {
     font-size: clamp(8.5px, 2.75cqi, 10.5px);
     font-weight: 400;
     color: var(--fg-dim);
   }
 
-  .tab .v {
+  .part .v {
     font-size: clamp(9.5px, 3.5cqi, 13px);
   }
 
-  .tab .v.mono {
+  .part .v.mono {
     font-family: var(--font-mono);
     font-weight: 400;
     font-size: clamp(10.5px, 3.9cqi, 14.5px);
   }
 
-  .tab.on,
-  .tab.on:hover:not(:disabled) {
-    background: var(--accent-soft);
-  }
-
-  .tab.on .k,
-  .tab.on .v {
+  .part.on .k,
+  .part.on .v {
     color: var(--accent);
   }
 
@@ -396,12 +393,10 @@
     padding: 4px clamp(1px, 0.8cqi, 4px);
     font-size: clamp(11px, 3.4cqi, 13px);
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
   .drawer :global(.bmp) {
-    gap: clamp(3px, 1.4cqi, 6px);
+    gap: clamp(6px, 2.2cqi, 8px);
   }
 
   .drawer :global(.chip) {
@@ -422,10 +417,10 @@
   .line {
     display: flex;
     align-items: center;
-    gap: clamp(4px, 1.6cqi, 6px);
+    gap: clamp(6px, 2.2cqi, 8px);
   }
 
-  /* Round buttons: Edit crop and Clear, Pictures and Sounds. */
+  /* Keys: Edit crop and Clear, Pictures and Sounds. */
   .pill {
     position: relative;
     flex: 1 1 0;
@@ -433,7 +428,6 @@
     min-height: 36px;
     padding: 4px clamp(4px, 1.5cqi, 10px);
     gap: clamp(4px, 1.6cqi, 7px);
-    border-radius: 999px;
     font-size: clamp(11.5px, 3.4cqi, 13px);
     font-weight: 400;
     white-space: nowrap;
@@ -456,7 +450,6 @@
     min-width: clamp(36px, 11cqi, 44px);
     min-height: 36px;
     padding: 4px clamp(6px, 2cqi, 10px);
-    border-radius: 999px;
     font-size: clamp(11.5px, 3.4cqi, 13px);
     font-weight: 400;
     font-variant-numeric: tabular-nums;
@@ -465,7 +458,6 @@
   /* On: cropped, a library open, or zoomed in. */
   .pill.on,
   .zoom.on {
-    background: var(--accent-soft);
     color: var(--accent);
   }
 

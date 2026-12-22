@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TAB, TAB_BEND, TAB_HEIGHT, bendRadius, hangingCurve, hangingPath, roomFor, settlesOut, tabPath } from './edgetab';
+import { TAB, TAB_BEND, TAB_HEIGHT, TAB_THICK, bendRadius, hangingCurve, roomFor, settlesOut, tabPath, tabShape } from './edgetab';
 
 /** The numbers in a path, in order. */
 const nums = (d: string) => d.match(/-?\d+(\.\d+)?/g)!.map(Number);
@@ -71,9 +71,15 @@ describe('hanging tabs (the top bar)', () => {
     expect(s).toBeLessThan(TAB.flare + 4);
   });
 
-  it('starts at the foot and ends on the top edge', () => {
-    const p = hangingPath(58, 47, 0.7);
-    expect(p.startsWith('M 0 0 L 0 58 L 1 58 C ')).toBe(true);
-    expect(p.endsWith(' 48 0 Z')).toBe(true);
+  it('ends its face on the top edge, its side thicker below', () => {
+    const { face, line, side } = tabShape(140, 48, { s: 47, k: 0.7 }, false);
+    expect(face).toBe('M -8 0 L -8 48 L 93 48 C 125.9 48 107.1 0 140 0 Z');
+    expect(line.endsWith(' 140 0')).toBe(true);
+    expect(side.startsWith(`M -8 0 L -8 ${48 + TAB_THICK} `)).toBe(true);
+    expect(side.endsWith(' 140 0 Z')).toBe(true);
+  });
+
+  it('shows its side along the curve too, leaning', () => {
+    expect(tabShape(140, 48, { s: 47, k: 0.7 }, true).side.endsWith(' 143.4 0 Z')).toBe(true);
   });
 });

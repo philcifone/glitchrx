@@ -38,10 +38,10 @@
         <p>Replace it with this export, or keep both under the next free name.</p>
       {/if}
       <div class="buttons" class:three={ask.replaceable}>
-        <button onclick={() => answer(null)}>Cancel</button>
-        <button onclick={() => answer('keep_both')} class:primary={!ask.replaceable}>Keep both</button>
+        <button class="button" onclick={() => answer(null)}>Cancel</button>
+        <button class="button" onclick={() => answer('keep_both')} class:primary={!ask.replaceable}>Keep both</button>
         {#if ask.replaceable}
-          <button class="primary" onclick={() => answer('replace')}>Replace</button>
+          <button class="button primary" onclick={() => answer('replace')}>Replace</button>
         {/if}
       </div>
     </div>

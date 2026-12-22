@@ -167,7 +167,7 @@
   <div class="adds" role="group" aria-label="Add to the mask">
     {#each SHAPES as shape (shape)}
       {@const Icon = ICON[shape]}
-      <button onclick={() => add(shape)} disabled={!usable}>
+      <button class="button" onclick={() => add(shape)} disabled={!usable}>
         <Icon size={16} strokeWidth={1.75} />
         <span>{SHAPE_LABEL[shape]}</span>
       </button>
@@ -376,7 +376,7 @@
               {#if app.penPlacing}
                 <div class="row sub">
                   <span class="grow note dim">{PLACING_HINT}</span>
-                  <button onclick={() => app.finishPen()} title="Stop adding points (Enter)">
+                  <button class="button" onclick={() => app.finishPen()} title="Stop adding points (Enter)">
                     <Check size={15} strokeWidth={1.75} /> Finish
                   </button>
                 </div>
@@ -503,7 +503,7 @@
   .adds {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    gap: 9px;
   }
 
   .adds button {
@@ -528,6 +528,7 @@
     flex-direction: column;
     gap: 8px;
     padding: 6px 8px;
+    --under: color-mix(in srgb, var(--fg) 8%, var(--card)); /* --fill on a card, opaque */
     background: var(--fill);
     border-radius: var(--radius);
     /* The outline is drawn inside, so selecting a row does not move it. */

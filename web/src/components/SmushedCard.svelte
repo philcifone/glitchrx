@@ -84,6 +84,7 @@
 <style>
   /* A jam card's shape, with a pressed look: a hairline stack under it. */
   .smushed {
+    --under: var(--card);
     background: var(--card);
     border-radius: var(--radius-lg);
     padding: 0 12px;
@@ -91,7 +92,8 @@
       0 3px 0 -1px var(--card),
       0 3px 0 0 var(--line, rgb(0 0 0 / 0.1)),
       0 6px 0 -2px var(--card),
-      0 6px 0 -1px var(--line, rgb(0 0 0 / 0.1));
+      0 6px 0 -1px var(--line, rgb(0 0 0 / 0.1)),
+      var(--raised-low);
     margin-bottom: 6px;
   }
 

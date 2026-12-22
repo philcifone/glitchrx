@@ -446,7 +446,19 @@
       onclick={tabClick}
     >
       <svg class="shape" width={width.current} height={TAB_HEIGHT} viewBox="0 0 {width.current} {TAB_HEIGHT}" aria-hidden="true">
+        <!-- Lit from above, as the top bar's green tab (rx-ui's depth.css,
+             whose stops these are): its side, its face, the dome. -->
+        <defs>
+          <linearGradient id="add-tab-dome" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" class="up-top" />
+            <stop offset="0.5" class="no-light" />
+            <stop offset="0.5" class="no-shade" />
+            <stop offset="1" class="up-foot" />
+          </linearGradient>
+        </defs>
+        <path class="under" d={outline} />
         <path d={outline} />
+        <path class="dome" d={outline} />
       </svg>
       <span class="glyph" style:right="{width.current / 2}px"><Plus size={22} strokeWidth={2.4} /></span>
     </button>
@@ -517,6 +529,9 @@
     right: 0;
     bottom: var(--foot);
     z-index: 4;
+    --light: var(--green-light);
+    --shade: var(--green-shade);
+    --curve: var(--scan-curve);
     width: var(--tab-w);
     height: var(--tab-h);
     min-height: 0;
@@ -539,7 +554,7 @@
     outline: none;
   }
 
-  .tab:focus-visible path {
+  .tab:focus-visible path:not(.under, .dome) {
     stroke: var(--fg);
     stroke-width: 2px;
   }
@@ -565,6 +580,15 @@
 
   .shape path {
     fill: var(--accent);
+  }
+
+  .shape .under {
+    fill: rgb(0 0 0 / var(--key-edge));
+    transform: translateY(var(--key-dy));
+  }
+
+  .shape .dome {
+    fill: url(#add-tab-dome);
   }
 
   /* The plus, centered on the tab however far it is pressed in; it turns
@@ -655,9 +679,7 @@
     border-radius: 22px;
     background: color-mix(in srgb, var(--card) 86%, transparent);
     backdrop-filter: saturate(180%) blur(22px);
-    box-shadow:
-      0 2px 6px rgb(0 0 0 / 0.12),
-      0 12px 32px rgb(0 0 0 / 0.2);
+    box-shadow: var(--raised);
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -709,9 +731,7 @@
     border-radius: 20px 0 0 20px;
     background: color-mix(in srgb, var(--card) 86%, transparent);
     backdrop-filter: saturate(180%) blur(22px);
-    box-shadow:
-      0 2px 6px rgb(0 0 0 / 0.12),
-      0 12px 32px rgb(0 0 0 / 0.2);
+    box-shadow: var(--raised);
   }
 
   /* The scrolling part, inside the glass so the glass's own edges stay

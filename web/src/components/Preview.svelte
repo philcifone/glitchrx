@@ -24,7 +24,7 @@
   import { onMount } from 'svelte';
   import CropTool from './CropTool.svelte';
   import RecipePicker from './RecipePicker.svelte';
-  import X from '@lucide/svelte/icons/x';
+  import XMark from './XMark.svelte';
   import Check from '@lucide/svelte/icons/check';
   import Save from '@lucide/svelte/icons/save';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -322,7 +322,7 @@
     <img class="standin" src={app.standIn.url} alt="" draggable="false" />
   {:else if shown}
     <img
-      class="photo"
+      class="picture"
       class:sharpen={shown === app.sharpenUrl}
       src={shown}
       alt={app.comparing ? 'Original photo' : 'Glitched preview'}
@@ -338,7 +338,7 @@
            once. -->
       {#each app.pieces as piece (piece.url)}
         <img
-          class="photo patch"
+          class="picture patch"
           class:pixelated
           src={piece.url}
           alt=""
@@ -354,7 +354,7 @@
       <!-- Part of the full-resolution render, placed over the same part of
            the picture; it moves with a pan until the next one arrives. -->
       <img
-        class="photo patch"
+        class="picture patch"
         class:pixelated
         class:sharpen={patch.url === freshPatch}
         src={patch.url}
@@ -396,7 +396,7 @@
   {:else if !app.doc}
     <div class="empty">
       <p>Open a photo to start: JPEG, PNG, TIFF, BMP, or a raw (RAF, CR2, DNG).</p>
-      <button class="primary" onclick={onopen}>Open a photo</button>
+      <button class="button primary" onclick={onopen}>Open a photo</button>
       <p class="dim hint">
         {app.desktop ? 'Or drop one here.' : 'Or drop one here. Photos go to this glitchrx server only.'}
       </p>
@@ -412,8 +412,8 @@
     {@const known = r.stage === 'render' && r.total > 0}
     <div class="working export" role="status">
       <span class="what">{app.exportLabel()}</span>
-      <button class="icon" onclick={() => app.cancelExport()} title="Cancel" aria-label="Cancel the export">
-        <X size={18} strokeWidth={1.75} />
+      <button class="icon-btn flat" onclick={() => app.cancelExport()} title="Cancel" aria-label="Cancel the export">
+        <XMark size={18} />
       </button>
       <span class="track" aria-hidden="true">
         <span class="fill" class:sliding={!known} style:width={known ? `${(100 * r.done) / r.total}%` : null}></span>
@@ -422,7 +422,7 @@
   {:else if app.ready && !drawing}
     <div class="working export" role="status">
       <span class="what">{app.ready.name} is ready</span>
-      <button class="primary save" onclick={() => app.share()} title="Save" aria-label="Save">
+      <button class="button primary save" onclick={() => app.share()} title="Save" aria-label="Save">
         <Save size={18} strokeWidth={2} />
       </button>
       <button class="icon danger" onclick={() => (app.ready = null)} title="Discard" aria-label="Discard">
@@ -439,7 +439,7 @@
   {:else if app.heavy}
     <div class="working heavy" role="status">
       {app.heavy}.
-      <button onclick={() => app.render('exact')}>Try exact</button>
+      <button class="button" onclick={() => app.render('exact')}>Try exact</button>
     </div>
   {/if}
 
@@ -455,9 +455,9 @@
       {#if app.continueFrom.length > 1}
         <button class="plain" onclick={() => recipes.open()}>More</button>
       {/if}
-      <button class="primary go" onclick={() => app.loadSaved(r)}>Continue</button>
-      <button class="icon" onclick={() => (app.continueFrom = [])} aria-label="Not now" title="Not now">
-        <X size={18} strokeWidth={1.75} />
+      <button class="button primary go" onclick={() => app.loadSaved(r)}>Continue</button>
+      <button class="icon-btn flat" onclick={() => (app.continueFrom = [])} aria-label="Not now" title="Not now">
+        <XMark size={18} />
       </button>
     </div>
   {/if}
@@ -481,6 +481,7 @@
     gap: 6px;
     padding: 4px 4px 4px 14px;
     border-radius: 999px;
+    --under: var(--card); /* the glass is the cards' color */
     background: var(--glass);
     backdrop-filter: saturate(180%) blur(16px);
     box-shadow: var(--shadow);
@@ -514,7 +515,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
+    /* The stage clips (App.svelte), so a zoomed photo shows behind the
+       phone sheet's rounded corners. */
     /* The stage handles pinch and pan itself. */
     touch-action: none;
     user-select: none;
@@ -523,7 +525,7 @@
   }
 
   /* Placed by the view; may be far larger than the stage when zoomed. */
-  .photo {
+  .picture {
     position: absolute;
     max-width: none;
     display: block;
@@ -540,7 +542,11 @@
   .empty {
     text-align: center;
     padding: var(--pad);
-    color: var(--fg);
+    color: var(--stage-fg);
+  }
+
+  .empty .dim {
+    color: color-mix(in srgb, var(--stage-fg) 70%, var(--stage));
   }
 
   .hint {
@@ -573,7 +579,7 @@
     }
   }
 
-  .photo.sharpen {
+  .picture.sharpen {
     animation: sharpen 0.35s ease-out both;
   }
 
@@ -592,13 +598,14 @@
       filter: blur(3px);
     }
 
-    .photo.sharpen {
+    .picture.sharpen {
       animation: none;
     }
   }
 
   /* Floating "glass" elements over the photo: blurred, rounded pills. */
   .working {
+    --under: var(--card); /* the glass is the cards' color */
     background: var(--glass);
     backdrop-filter: saturate(180%) blur(16px);
     box-shadow: var(--shadow);
@@ -620,7 +627,6 @@
     gap: 6px;
     max-width: calc(100% - 24px);
     padding: 3px 4px 5px 14px;
-    overflow: hidden;
   }
 
   .export .what {

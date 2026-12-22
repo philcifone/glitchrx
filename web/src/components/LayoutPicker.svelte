@@ -1,7 +1,7 @@
 <script lang="ts">
   // The pixel layout picker (0.10.0): Normal, BMP or Planar as a segmented
   // control, and BMP's options (8-bit, and with it Unsorted; padding) as
-  // pills under it. The Source card's Layout tab sets the setlist's; a
+  // keys under it. The Source card's Layout tab sets the setlist's; a
   // jam's Toolbox sets its own, with a
   // Setlist segment first that follows the setlist's (`inherit`).
   import { LAYOUT_CHOICES, layoutLabel, layoutName, parseLayout } from '../lib/layout';
@@ -54,7 +54,7 @@
 {#if (own ?? (inherit === undefined ? now : null))?.base === 'bmp'}
   <div class="bmp" role="group" aria-label="BMP options">
     <button
-      class="chip"
+      class="chip raised"
       class:on={now.palette}
       aria-pressed={now.palette}
       onclick={() => onchange(layoutName({ ...now, palette: !now.palette }))}
@@ -65,7 +65,7 @@
     </button>
     {#if now.palette}
       <button
-        class="chip"
+        class="chip raised"
         class:on={now.unsorted}
         aria-pressed={now.unsorted}
         onclick={() => onchange(layoutName({ ...now, unsorted: !now.unsorted }))}
@@ -76,7 +76,7 @@
       </button>
     {/if}
     <button
-      class="chip"
+      class="chip raised"
       class:on={now.padding}
       aria-pressed={now.padding}
       onclick={() => onchange(layoutName({ ...now, padding: !now.padding }))}
@@ -101,10 +101,10 @@
     font-size: 0.85rem;
   }
 
-  /* BMP's options: pills that light up when on. */
+  /* BMP's options: keys, tinted when on. */
   .bmp {
     display: flex;
-    gap: 6px;
+    gap: 8px;
   }
 
   .chip {
@@ -112,17 +112,12 @@
     min-width: 0;
     min-height: 32px;
     padding: 4px 8px;
-    border-radius: 999px;
     font-size: 0.82rem;
     font-weight: 400;
     white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
   }
 
-  .chip.on,
-  .chip.on:hover:not(:disabled) {
-    background: var(--accent-soft);
+  .chip.on {
     color: var(--accent);
   }
 </style>

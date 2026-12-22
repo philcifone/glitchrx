@@ -270,13 +270,6 @@
     flex: 1;
   }
 
-  /* Engaged: the photo takes this tool's gestures (until Done). */
-  .mode button.engaged,
-  .mode button.engaged:hover:not(:disabled) {
-    background: var(--accent);
-    color: var(--accent-fg);
-  }
-
   .note {
     font-size: 0.85rem;
     margin: 4px 0 0;

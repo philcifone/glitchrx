@@ -5,7 +5,9 @@
   // PicturesCard.svelte for the motion), and the two take turns.
   //
   // Each sound is a row, not a tile, since a waveform needs width: the
-  // waveform, then its name and length. Tapping a row shows its details
+  // waveform on its small sunk screen, then its name and length. The card
+  // is a list like the folders' (`.listcard`), a row sunk in while open.
+  // Tapping a row shows its details
   // and Remove, which waits until no jam uses it. Sounds come from this
   // device only (a file picker): music is rarely in the photo library.
   import Plus from '@lucide/svelte/icons/plus';
@@ -55,19 +57,18 @@
 <div class="snds" class:open={app.soundsOpen} id="sounds-card" inert={!app.soundsOpen}>
   <div>
     <section class="card" bind:this={card} style:--x={originX} aria-label="Sounds">
-      <div class="rows">
+      <ul class="listcard">
         {#each app.sounds as s, k (s.id)}
           {@const n = uses(s.id)}
           {@const info = app.soundInfo[s.id]}
+          <li class="row lrow" class:on={shown === s.id} style:--k={k}>
           <button
-            class="row"
-            class:on={shown === s.id}
-            style:--k={k}
+            class="open bare"
             onclick={() => (shown = shown === s.id ? null : s.id)}
             aria-expanded={shown === s.id}
             title={s.name}
           >
-            <span class="wave">
+            <span class="wave screen">
               {#if app.soundMissing(s.id)}
                 <span class="missing"><AudioLinesOff size={20} strokeWidth={1.75} /></span>
               {:else}
@@ -98,24 +99,27 @@
               {#if details.users}
                 <div class="locked dim"><Lock size={15} strokeWidth={1.75} /> Remove: choose another sound in {details.users} first</div>
               {:else}
-                <button class="remove" onclick={() => app.removeSound(details.id)}>Remove</button>
+                <button class="button remove" onclick={() => app.removeSound(details.id)}>Remove</button>
               {/if}
             </div>
           {/if}
+          </li>
         {/each}
         {#each app.soundsAdding as name, i (i)}
-          <span class="row adding" style:--k={app.sounds.length + i} aria-label="Adding {name}">
-            <span class="wave"><span class="line"></span></span>
-            <span class="meta"><span class="n">{name}</span><span class="d">Reading…</span></span>
-          </span>
+          <li class="row lrow" style:--k={app.sounds.length + i} aria-label="Adding {name}">
+            <span class="open adding">
+              <span class="wave screen"><span class="line"></span></span>
+              <span class="meta"><span class="n">{name}</span><span class="d">Reading…</span></span>
+            </span>
+          </li>
         {/each}
         {#if !app.sounds.length && !app.soundsAdding.length}
-          <p class="hint">Songs and recordings for jams such as the vocoder. MP3, M4A, FLAC, WAV or Ogg, up to 20 minutes.</p>
+          <li class="hint">Songs and recordings for jams such as the vocoder. MP3, M4A, FLAC, WAV or Ogg, up to 20 minutes.</li>
         {/if}
-        <button class="add" style:--k={app.sounds.length + app.soundsAdding.length} onclick={() => input.click()}>
-          <Plus size={18} strokeWidth={1.75} /> Add a sound
-        </button>
-      </div>
+        <li class="row lrow" style:--k={app.sounds.length + app.soundsAdding.length}>
+          <button class="open bare add" onclick={() => input.click()}><Plus size={18} strokeWidth={1.75} /> Add a sound</button>
+        </li>
+      </ul>
       <input bind:this={input} type="file" accept={SOUND_ACCEPT} multiple hidden onchange={picked} />
     </section>
   </div>
@@ -142,15 +146,26 @@
       margin-top 0.38s var(--ease-out);
   }
 
+  /* It clips while easing open; the margins and as much padding leave the
+     card's shadow its room, at the foot only while open (shut, the row must
+     come down to nothing). */
   .snds > div {
     overflow: hidden;
     min-height: 0;
+    margin: 0 -12px;
+    padding: 0 12px;
+    transition:
+      margin-bottom 0.26s var(--ease-in),
+      padding-bottom 0.26s var(--ease-in);
+  }
+
+  .snds.open > div {
+    margin-bottom: -14px;
+    padding-top: 1px;
+    padding-bottom: 14px;
   }
 
   .card {
-    background: var(--card);
-    border-radius: var(--radius-lg);
-    padding: 10px;
     clip-path: circle(0 at var(--x, 85%) -18px);
     transition: clip-path 0.24s var(--ease-in);
   }
@@ -160,25 +175,16 @@
     transition: clip-path 0.48s var(--ease-out);
   }
 
-  .rows {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  /* A row settles in, each 45 ms after the one before. Room is left
-     around it for the selection ring. */
-  .row,
-  .add {
+  /* A row settles in, each 45 ms after the one before. */
+  .row {
     opacity: 0;
-    transform: translateY(6px) scale(0.98);
+    transform: translateY(6px);
     transition:
       opacity 0.12s ease,
       transform 0.12s ease;
   }
 
-  .open .row,
-  .open .add {
+  .open .row {
     opacity: 1;
     transform: none;
     transition:
@@ -186,30 +192,22 @@
       transform 0.42s var(--ease-out) calc(120ms + var(--k) * 45ms);
   }
 
-  .row {
+  .row > .open {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 12px;
     width: 100%;
-    min-height: 0;
-    padding: 8px;
-    border: 0;
-    border-radius: var(--radius);
-    background: var(--fill);
-    color: inherit;
+    min-height: 52px;
+    padding: 8px 14px;
     text-align: left;
-    font-weight: 400;
-  }
-
-  .row.on {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
   }
 
   .wave {
     flex: 1;
     min-width: 0;
-    height: 34px;
+    height: 36px;
+    padding: 2px 6px;
+    border-radius: 6px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -256,31 +254,23 @@
     }
   }
 
-  .add {
-    display: flex;
-    align-items: center;
+  .row > .add {
     justify-content: center;
     gap: 8px;
     min-height: 44px;
-    border: 1.5px dashed var(--line);
-    border-radius: var(--radius);
-    background: none;
     color: var(--accent);
-  }
-
-  .add:hover:not(:disabled) {
-    background: var(--fill);
+    font-weight: 500;
   }
 
   .hint {
-    margin: 2px 4px 0;
+    padding: 12px 14px;
     font-size: 0.85rem;
     color: var(--fg-dim);
     line-height: 1.35;
   }
 
   .details {
-    padding: 0 4px 2px;
+    padding: 0 14px 10px;
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -303,12 +293,11 @@
   @media (prefers-reduced-motion: reduce) {
     .snds,
     .snds.open,
+    .snds > div,
     .card,
     .open .card,
     .row,
-    .open .row,
-    .add,
-    .open .add {
+    .open .row {
       transition: none !important;
     }
 
