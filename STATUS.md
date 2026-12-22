@@ -8,6 +8,10 @@ Updated 2026-12-22.
 
 ## Released
 
+- **0.11.2** (2026-12-22), merged, tagged `v0.11.2` and pushed. The
+  family's depth in the app and the site, and Edit mode, the Toolbox, the
+  group panel and Shake on `rx-ui` 0.2.2, level with photoRx 0.17.1.
+  Tested in Chromium only.
 - **0.11.1** (2026-12-19), merged, tagged `v0.11.1` and pushed. Brings
   glitchRx level with photoRx 0.17.0: the zoom prefetch on `rx-ui`
   v0.1.0's tiles (pinned as the tag's tarball, allowed for npm 12 by
@@ -28,9 +32,10 @@ Updated 2026-12-22.
 
 ## Waiting on Phil
 
-- **Install 0.11.1 on the desktop** (it still has 0.10.1): `just aur
-  0.11.1`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
+- **Install 0.11.2 on the desktop** (it still has 0.10.1): `just aur
+  0.11.2`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).
+- **Deploy the site** for its new look: `just site-deploy`.
 - **To check on the phone, zoomed in at 100%:** after the screen
   sharpens, pan: the neighbors should already be sharp, with only the
   far edge filling in. The first zoom should feel as quick as before.
@@ -65,13 +70,7 @@ Updated 2026-12-22.
 
 ## In progress
 
-- **Branch `edit-mode`**, waiting for the word to merge: Edit mode, the
-  Toolbox, the group panel and Shake uniform with photoRx, and scrolling
-  areas as wells, on `rx-ui` 0.2.2. Tested in Chromium only. photoRx takes
-  the wells on its `glitchrx-0.11.2-back`.
-- **0.11.2, depth** (the family's look): on main, the app and the site. The
-  release waits for `edit-mode` and photoRx's branch. Tested here in Chromium only.
-- **Then: 0.11.3, two windows on one server, surviving bad files, logs, a
+- Nothing under way. **Next: 0.11.3, two windows on one server, surviving bad files, logs, a
   release check and fuzzing,** then photoRx's list for it (plan: `docs/roadmap.md`), not
   started; the nightly compiler and `cargo-fuzz` are approved, fuzzing
   on one core at nice 19, 15 minutes a target. photoRx copies it as its
