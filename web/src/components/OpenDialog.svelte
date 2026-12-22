@@ -6,7 +6,7 @@
   // Add Picture: no Open .glrx, projects and raws greyed out, and picking
   // adds a picture rather than replacing the open photo. It opens when
   // something asks for a picture (app.pictureAsk).
-  import X from '@lucide/svelte/icons/x';
+  import XMark from './XMark.svelte';
   import Upload from '@lucide/svelte/icons/upload';
   import FileArchive from '@lucide/svelte/icons/file-archive';
   import DirList from './DirList.svelte';
@@ -159,9 +159,9 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="open-title">
-  <div class="head">
+  <div class="window-head closes">
     <h2 id="open-title">{picture ? 'Add Picture' : 'Open'}</h2>
-    <button class="icon" onclick={() => dialog.close()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
+    <button class="icon-btn flat" onclick={() => dialog.close()} title="Close" aria-label="Close"><XMark /></button>
   </div>
 
   <div class="body" bind:this={scroller}>
@@ -175,11 +175,11 @@
       <div class="pick" class:one={!!picture}>
         <!-- Two equal buttons, neither the obvious default (Phil, 2026-11-25):
              a project picked under the photo button is greyed out by iOS. -->
-        <button onclick={() => fileInput.click()} title="A photo from this device: JPEG, PNG, TIFF, BMP, or a raw (RAF, CR2, DNG)">
+        <button class="button" onclick={() => fileInput.click()} title="A photo from this device: JPEG, PNG, TIFF, BMP, or a raw (RAF, CR2, DNG)">
           <Upload size={18} strokeWidth={1.75} /> From Device
         </button>
         {#if !picture}
-          <button onclick={() => projectInput.click()} title="A .glrx project: the original, its jams and a preview">
+          <button class="button" onclick={() => projectInput.click()} title="A .glrx project: the original, its jams and a preview">
             <FileArchive size={18} strokeWidth={1.75} /> Open .glrx
           </button>
         {/if}
@@ -237,18 +237,6 @@
 </dialog>
 
 <style>
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 10px 10px var(--pad);
-    border-bottom: var(--hairline);
-  }
-
-  .head h2 {
-    font-size: 1.2rem;
-  }
-
   .body {
     padding: var(--pad);
     display: flex;
@@ -256,20 +244,20 @@
     gap: var(--pad);
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
+    --under: var(--bg);
+    background: var(--bg);
   }
 
   /* The photo button takes the room; the project button its own width. */
   .pick {
     display: flex;
-    gap: 8px;
+    gap: 10px;
   }
 
   .pick button {
     flex: 1 1 0;
     min-width: 0;
     min-height: 44px;
-    background: var(--fill-strong);
-    color: var(--fg);
   }
 
   .small {
@@ -343,6 +331,7 @@
     aspect-ratio: 4 / 3;
     border-radius: 10px;
     background: var(--fill);
+    box-shadow: var(--cast); /* the photo itself is never shaded */
     overflow: hidden;
   }
 

@@ -23,7 +23,8 @@
   import SquareSplitHorizontal from '@lucide/svelte/icons/square-split-horizontal';
   import Settings from '@lucide/svelte/icons/settings';
   import { app } from '../lib/app.svelte';
-  import { hangingCurve, hangingPath } from '../lib/edgetab';
+  import HangingTab from './HangingTab.svelte';
+  import { hangingCurve } from '../lib/edgetab';
 
   let {
     onopen,
@@ -32,21 +33,16 @@
     onsettings,
   }: { onopen: () => void; onexport: () => void; onpresets: () => void; onsettings: () => void } = $props();
 
-  // A tab is a plain block for its flat part and, at its inner end, the
-  // curve, drawn on its own so it keeps its shape whatever the tab's width.
-  // Its corners bend exactly as the add tab's do (Phil, 2026-11-30; the
-  // geometry is in lib/edgetab.ts). The tabs are measured, because their
-  // depth changes in a home-screen app (they reach up behind the status
-  // bar) and their width with the screen; the curve leaves the Export tab
-  // room for its icon.
+  // The tabs are drawn by HangingTab, their corners bending exactly as the
+  // add tab's do (Phil, 2026-11-30; the geometry is in lib/edgetab.ts).
+  // They are measured, because their depth changes in a home-screen app
+  // (they reach up behind the status bar) and their width with the screen;
+  // the curve leaves the Export tab room for its icon.
   const DEPTH = 48; // px below the safe area: the bar's 44, and 4 more (the family's 44/48, 2026-12-01; was 52/58)
   let tabH = $state(DEPTH);
   let nameW = $state(124);
   let endW = $state(124);
-  const curve = $derived.by(() => {
-    const { s, k } = hangingCurve(tabH, Math.min(52, Math.min(nameW, endW) - 24));
-    return { s, path: hangingPath(tabH, s, k), box: `0 0 ${(s + 1).toFixed(2)} ${tabH}` };
-  });
+  const curve = $derived(hangingCurve(tabH, Math.min(52, Math.min(nameW, endW) - 24)));
 
   const drawing = $derived(app.maskTarget ?? app.pullTarget);
 </script>
@@ -54,8 +50,7 @@
 <header style:--flare="{curve.s.toFixed(2)}px" style:--tab-h="{DEPTH}px">
   <!-- The name, in its dark tab at the left. -->
   <div class="tab name" bind:clientHeight={tabH} bind:clientWidth={nameW}>
-    <svg viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
-    <h1>glitchRx</h1>
+    <HangingTab id="tab-name" w={nameW} h={tabH} visible={DEPTH}><h1>glitchRx</h1></HangingTab>
   </div>
 
   {#if drawing}
@@ -71,7 +66,7 @@
       <div class="tools">
         <!-- Holding the photo paints here, so comparing has its own button. -->
         <button
-          class="icon compare"
+          class="icon-btn flat compare"
           class:on={app.comparing}
           onpointerdown={(e) => {
             (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -88,10 +83,10 @@
                whatever shape the button's touch area is. -->
           <span class="disc"><SquareSplitHorizontal size={18} strokeWidth={1.75} /></span>
         </button>
-        <button class="icon" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo the last stroke (Ctrl+Z)" aria-label="Undo">
+        <button class="icon-btn flat" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo the last stroke (Ctrl+Z)" aria-label="Undo">
           <Undo2 size={18} strokeWidth={1.75} />
         </button>
-        <button class="icon" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+        <button class="icon-btn flat" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
           <Redo2 size={18} strokeWidth={1.75} />
         </button>
       </div>
@@ -103,37 +98,35 @@
       title={pull ? 'Done pulling (Enter)' : 'Done painting (Enter)'}
       aria-label="Done"
     >
-      <svg viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
-      <span class="in"><Check size={20} strokeWidth={2} /><span class="label">Done</span></span>
+      <HangingTab id="tab-done" w={endW} h={tabH} visible={DEPTH} flip><Check size={20} strokeWidth={2} /><span class="label">Done</span></HangingTab>
     </button>
   {:else}
     <div class="middle">
       <div class="tools">
-        <button class="plain" onclick={onopen} title="Open a photo" aria-label="Open">
+        <button class="icon-btn flat open" onclick={onopen} title="Open a photo" aria-label="Open">
           <FolderOpen size={18} strokeWidth={1.75} />
           <span class="label">Open</span>
         </button>
         {#if app.config?.presets}
-          <button class="icon" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
+          <button class="icon-btn flat" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
             <ListRestart size={18} strokeWidth={1.75} />
           </button>
         {/if}
-        <button class="icon" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
+        <button class="icon-btn flat" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
           <Undo2 size={18} strokeWidth={1.75} />
         </button>
-        <button class="icon" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
+        <button class="icon-btn flat" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
           <Redo2 size={18} strokeWidth={1.75} />
         </button>
         <!-- Beside Export on wider screens; the fifth of the row on phones. -->
-        <button class="icon settings" onclick={onsettings} title="Settings: appearance, folders" aria-label="Settings">
+        <button class="icon-btn flat settings" onclick={onsettings} title="Settings: appearance, folders" aria-label="Settings">
           <Settings size={18} strokeWidth={1.75} />
         </button>
       </div>
     </div>
     <!-- Export, in the name tab's mirror image, green. -->
     <button class="tab end" bind:clientWidth={endW} onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
-      <svg viewBox={curve.box} preserveAspectRatio="none" aria-hidden="true"><path d={curve.path} /></svg>
-      <span class="in"><Download size={18} strokeWidth={2} /><span class="label">Export</span></span>
+      <HangingTab id="tab-end" w={endW} h={tabH} visible={DEPTH} flip><Download size={18} strokeWidth={2} /><span class="label">Export</span></HangingTab>
     </button>
   {/if}
 </header>
@@ -184,6 +177,7 @@
     z-index: -1;
     border-bottom: 1px solid var(--line);
     background: color-mix(in srgb, var(--card) 78%, transparent);
+    box-shadow: var(--cast);
     /* Only the standard property: the build adds Safari's -webkit- copy
        (cssTarget in vite.config.ts). */
     backdrop-filter: saturate(180%) blur(20px);
@@ -201,56 +195,23 @@
   .tab {
     position: relative;
     align-self: start;
+    width: 100%;
     /* Up through the safe area (home-screen mode) and down past the bar. */
     margin-top: calc(-1 * var(--safe-top));
     height: calc(var(--tab-h) + var(--safe-top));
-    padding-top: var(--safe-top);
-    display: grid;
-    align-items: center;
-    filter: drop-shadow(0 2px 6px rgb(0 0 0 / 0.25));
+    /* The words: level with the bar's icons, in its middle rather than the
+       tab's, and centered on the visible body, the screen's edge to the
+       curve's middle. */
+    --foot: calc(var(--tab-h) - var(--bar-h));
   }
-
-  /* The flat part, up to where the curve starts... */
-  .tab::before {
-    content: '';
-    position: absolute;
-    inset: 0 var(--flare) 0 0;
-    background: var(--fill);
-  }
-
-  /* ...and the curve, its own fixed length. */
-  .tab svg {
-    position: absolute;
-    top: 0;
-    left: calc(100% - var(--flare) - 1px);
-    width: calc(var(--flare) + 1px);
-    height: 100%;
-    fill: var(--fill);
-  }
-
-  /* Each tab's contents are centered on its visible body: from the
-     screen edge to the middle of its curve, which is about where the
-     curve crosses the line the icons sit on. */
 
   /* The name: the dark page background and a light grey, the same in
      light and dark mode. */
   .name {
+    --tab-face: #1d2021;
+    --cap-pad: var(--safe-top) calc(var(--flare) / 2) var(--foot) var(--safe-left);
     grid-column: 1;
-    padding-left: var(--safe-left);
-    padding-right: calc(var(--flare) / 2);
-    justify-items: center;
     color: #d5c4a1;
-  }
-
-  .name {
-    --fill: #1d2021;
-  }
-
-  /* Level with the bar's icons, in the bar's middle rather than the tab's. */
-  .name h1,
-  .end .in {
-    position: relative;
-    margin-bottom: calc(var(--tab-h) - var(--bar-h));
   }
 
   .name h1 {
@@ -260,22 +221,18 @@
 
   /* Export (or Done): the name tab's mirror image, in the accent. */
   .end {
+    --tab-face: var(--accent);
+    --cap-pad: var(--safe-top) var(--safe-right) var(--foot) calc(var(--flare) / 2);
     grid-column: 3;
+    grid-row: 1;
     min-height: 0;
-    border: 0;
-    border-radius: 0;
+    padding: 0;
     background: none;
-    padding: var(--safe-top) var(--safe-right) 0 calc(var(--flare) / 2);
-    justify-items: center;
     color: var(--accent-fg);
     font-weight: 600;
-    cursor: pointer;
-  }
-
-  /* The mirror image: the flat part from the right edge, the curve at
-     the left end, flipped. */
-  .end {
-    --fill: var(--accent);
+    /* Only the painted tab takes taps (HangingTab.svelte), not the empty
+       corner above its curve, which on phones lies just right of Settings. */
+    pointer-events: none;
   }
 
   /* Its word in the heading face, regular weight (Young Serif has one;
@@ -285,52 +242,18 @@
     font-weight: 400;
   }
 
-  .end::before {
-    inset: 0 0 0 var(--flare);
-  }
-
-  .end svg {
-    left: 0;
-    transform: scaleX(-1);
-  }
-
-  .end .in {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  /* Only the painted tab takes taps, not the empty corner above its
-     curve, which on phones lies just right of Settings. (Taps on the
-     parts still reach the button's handler.) */
-  .end {
-    pointer-events: none;
-  }
-
-  .end::before,
-  .end svg path,
-  .end .in {
-    pointer-events: auto;
-  }
-
   .end:disabled {
+    --tab-face: color-mix(in srgb, var(--accent) 45%, var(--fg-dim));
     opacity: 1;
+    color: color-mix(in srgb, var(--accent-fg) 60%, transparent);
     cursor: default;
-  }
-
-  .end:disabled {
-    --fill: color-mix(in srgb, var(--accent) 45%, var(--fg-dim));
-  }
-
-  .end:disabled .in {
-    opacity: 0.6;
   }
 
   .end:focus-visible {
     outline: none;
   }
 
-  .end:focus-visible .in {
+  .end:focus-visible :global(.words) {
     outline: 2px solid var(--accent-fg);
     outline-offset: 4px;
     border-radius: 6px;
@@ -413,9 +336,25 @@
     color: var(--accent-fg);
   }
 
-  .tools .icon {
+  .tools .icon-btn {
     touch-action: none;
-    -webkit-touch-callout: none;
+  }
+
+  /* With a mouse the icons stand closer than a finger needs. */
+  @media (pointer: fine) {
+    .tools .icon-btn {
+      min-width: 34px;
+      min-height: 34px;
+    }
+  }
+
+  .tools .open {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding-inline: 8px;
+    font-weight: 500;
   }
 
   /* Text labels only where there is room: tablets and desktops. Every

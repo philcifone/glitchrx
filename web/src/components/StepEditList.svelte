@@ -368,7 +368,7 @@
   <!-- Group the selected jams, or with one group of the user's selected
        whole, ungroup it (0.10.0). -->
   <button
-    class="plain act"
+    class="button act"
     onclick={group}
     disabled={!whole && !groupable}
     title={whole ? 'Keep the jams, drop the group' : 'Group the selected jams: one switch, one blend'}
@@ -378,7 +378,7 @@
   <!-- Smush through the selection, all of it, or back (0.10.0). -->
   <div class="smush">
     <button
-      class="plain act"
+      class="button act"
       onclick={() => (smushMenu = !smushMenu)}
       disabled={!app.doc || (!app.recipe.steps.length && !kept)}
       aria-haspopup="menu"
@@ -414,8 +414,8 @@
   </div>
   <span class="grow"></span>
   <!-- Done at the foot too, beside the thumb (Phil, 2026-11-27, D-81). -->
-  <button class="icon" {@attach tip} onclick={() => app.stopEditingSteps()} title="Done: back to the cards" aria-label="Done">
-    <Check size={20} strokeWidth={1.75} />
+  <button class="button primary done" {@attach tip} onclick={() => app.stopEditingSteps()} title="Done: back to the cards" aria-label="Done">
+    <Check size={20} strokeWidth={2} />
   </button>
   <button class="icon" {@attach tip} onclick={duplicate} disabled={!live.length} title="Duplicate the selected jams (new seeds)" aria-label="Duplicate the selected jams">
     <Copy size={19} strokeWidth={1.75} />
@@ -454,7 +454,9 @@
     display: flex;
     align-items: center;
     gap: 4px;
+    --under: var(--card);
     background: var(--card);
+    box-shadow: var(--raised-low);
     border-radius: 12px;
     min-height: 48px;
     padding: 0 4px;
@@ -466,7 +468,9 @@
   /* Selected: a green ring inside the edge, and the row sinks a little,
      as iOS does when it picks up an item. Neither changes the layout. */
   .row.sel {
-    box-shadow: inset 0 0 0 2.5px var(--accent);
+    box-shadow:
+      inset 0 0 0 2.5px var(--accent),
+      var(--raised-low);
     transform: scale(0.975);
   }
 
@@ -552,7 +556,7 @@
     gap: 2px;
   }
 
-  /* No outline while typing (Phil, 2026-11-27): the fill alone says it is
+  /* No outline while typing (Phil, 2026-11-27): the well alone says it is
      a field. The effect's name is hidden until the name is kept. */
   .rename-field input,
   .rename-field input:focus,
@@ -563,11 +567,10 @@
     /* 16px, not 1rem (15px): iOS zooms into a field with smaller text and
        stays zoomed (app.css sets this for fields, but this rule outranks it). */
     font-size: 16px;
-    background: var(--fill);
     border: none;
     border-radius: 8px;
     outline: none;
-    box-shadow: none;
+    box-shadow: var(--field);
   }
 
   .rename {
@@ -640,6 +643,7 @@
     gap: 4px;
     padding: 8px 4px calc(8px + env(safe-area-inset-bottom));
     margin-top: auto;
+    --under: var(--bg);
     background: var(--bg);
     border-top: var(--hairline);
     z-index: 2;
@@ -654,9 +658,16 @@
     gap: 6px;
     min-height: 40px;
     padding: 4px 12px;
-    background: var(--fill);
     color: var(--accent);
     font-size: 0.9rem;
+  }
+
+  /* Done, the same green key as at the top (StepStack). */
+  .done {
+    flex: none;
+    min-height: 40px;
+    padding: 4px 12px;
+    margin-right: 4px;
   }
 
   .smush {
@@ -686,9 +697,7 @@
     border-radius: 16px;
     background: color-mix(in srgb, var(--card) 97%, transparent);
     backdrop-filter: saturate(180%) blur(22px);
-    box-shadow:
-      0 2px 6px rgb(0 0 0 / 0.12),
-      0 12px 32px rgb(0 0 0 / 0.2);
+    box-shadow: var(--raised);
     display: flex;
     flex-direction: column;
     gap: 1px;

@@ -11,7 +11,7 @@
   //
   // New folder (D-65) makes one inside the folder shown and opens it; only
   // when asked, the app never makes folders by itself.
-  import X from '@lucide/svelte/icons/x';
+  import XMark from './XMark.svelte';
   import FolderPlus from '@lucide/svelte/icons/folder-plus';
   import DirList from './DirList.svelte';
   import { working } from '../lib/work.svelte';
@@ -99,10 +99,14 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="folder-title" onclose={() => finish(null)}>
-  <div class="head">
-    <button class="icon" onclick={() => finish(null)} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
+  <!-- A press here leaves the cursor in the New folder field: losing it puts
+       the keyboard away, and the window, growing back, would take the buttons
+       out from under the finger. -->
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div class="window-head" onmousedown={(e) => e.preventDefault()}>
+    <button class="icon-btn flat" onclick={() => finish(null)} title="Cancel" aria-label="Cancel"><XMark /></button>
     <h2 id="folder-title">{title}</h2>
-    <button class="plain strong" onclick={() => finish(listing?.path ?? null)} disabled={!listing}>Choose</button>
+    <button class="button primary" onclick={() => finish(listing?.path ?? null)} disabled={!listing}>Choose</button>
   </div>
   <div class="body">
     {#if listing && listing.places.length > 1}
@@ -132,6 +136,7 @@
       {:else}
         <form class="new-row" onsubmit={makeFolder}>
           <input
+            type="text"
             bind:this={nameInput}
             bind:value={newName}
             placeholder="Folder name"
@@ -141,8 +146,8 @@
             spellcheck="false"
             onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), e.preventDefault(), (newName = null))}
           />
-          <button type="button" class="icon" onclick={() => (newName = null)} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
-          <button type="submit" class="primary" class:busy={making} disabled={!newName.trim() || making}>Make</button>
+          <button type="button" class="icon-btn flat" onclick={() => (newName = null)} title="Cancel" aria-label="Cancel"><XMark /></button>
+          <button type="submit" class="button primary" class:busy={making} disabled={!newName.trim() || making}>Make{#if making}<i class="run"></i>{/if}</button>
         </form>
         {#if newError}<p class="err small">{newError}</p>{/if}
       {/if}
@@ -158,31 +163,12 @@
     overflow-x: auto;
   }
 
-  .head {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    align-items: center;
-    gap: 8px;
-    padding: 10px;
-    border-bottom: var(--hairline);
-  }
-
-  .head h2 {
-    font-size: 1.1rem;
-    text-align: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .strong {
-    font-weight: 600;
-  }
-
   .body {
     padding: var(--pad);
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
+    --under: var(--bg);
+    background: var(--bg);
   }
 
   .crumbs {

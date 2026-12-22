@@ -41,15 +41,15 @@
   const open = $derived(!!app.toolboxOpen[uid] || held);
 </script>
 
-<section class="toolbox" class:shut={!open} aria-label="Toolbox">
+<section class="toolbox" aria-label="Toolbox">
   <button class="head" onclick={() => app.toggleToolbox(uid)} aria-expanded={open} disabled={held}>
     <ToolboxIcon size={16} strokeWidth={1.75} />
-    <!-- The words wrap on a phone rather than being cut off; the icon,
-         the dot and the chevron stay on the first line. -->
+    <!-- One run of text, so on a phone it wraps between any two words
+         rather than being cut off or dropping the whole list a line. -->
     <span class="words">
       <span class="section-label">Toolbox</span>
-      {#if tag}<span class="section-label tag">· {tag}</span>{/if}
-      <span class="section-label tag">· {holds}</span>
+      {#if tag}<span class="section-label tag">·&nbsp;{tag}</span>{/if}
+      <span class="section-label tag">·&nbsp;{holds}</span>
     </span>
     {#if set}<span class="dot" aria-label="in use"></span>{/if}
     <span class="grow"></span>
@@ -68,12 +68,10 @@
     flex-direction: column;
   }
 
-  .toolbox.shut {
-    padding-bottom: 6px;
-  }
-
-  /* The heading is the toggle: the whole row takes the tap. */
+  /* The heading is the toggle: the whole row takes the tap. The space
+     under it is the same open or shut, so the line below never moves. */
   .head {
+    margin-bottom: 6px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -85,13 +83,14 @@
     text-align: left;
   }
 
-  /* The heading's words: they wrap as a phrase, word by word. */
+  /* The icon keeps its size however long the words. */
+  .head > :global(svg) {
+    flex: none;
+  }
+
   .words {
     flex: 0 1 auto;
     min-width: 0;
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 6px;
   }
 
   /* In use: the changed-tab dot (as on a tab's label). */

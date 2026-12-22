@@ -75,7 +75,8 @@
          the bar room for Group). -->
     {#if editing && app.pickedLive.length}<span class="count">· {app.pickedLive.length} selected</span>{/if}
     {#if editing}
-      <button class="icon" onclick={() => app.stopEditingSteps()} title="Done: back to the cards (or hold a jam)" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
+      <!-- The same green key as at the foot (StepEditList). -->
+      <button class="button primary done" onclick={() => app.stopEditingSteps()} title="Done: back to the cards (or hold a jam)" aria-label="Done"><Check size={20} strokeWidth={2} /></button>
     {:else if app.recipe.steps.length}
       <!-- Fold every card shut or open them all, and Edit mode, which
            holding a step also starts (Phil, 2026-11-25). -->
@@ -246,6 +247,10 @@
     gap: 2px;
     padding: 4px 0 0 4px;
     min-height: 38px;
+  }
+
+  .done {
+    padding: 4px 12px;
   }
 
   .head h2 {

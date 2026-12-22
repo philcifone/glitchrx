@@ -3,6 +3,12 @@
  * accent, Young Serif headings, Outfit for text and Courier Prime for code
  * and setlists (approved for the site and the app, 2026-11-29). The color
  * tokens are copied from the app; keep the two in step.
+ *
+ * Depth: the family's raised keys and cards. The values are those of rx-ui's
+ * depth.css at v0.1.1, under the same names, so a retuned one pastes straight
+ * in. The file itself is not imported: most of it is the apps' (windows,
+ * fields, segmented controls, tabs), and it would restyle a page's own
+ * dialogs and header.
  */
 @import '@fontsource/young-serif/400.css';
 @import '@fontsource-variable/outfit/wght.css';
@@ -18,6 +24,44 @@
   --accent: #79740e;
   --accent-fg: #fbf7ec;
   --line: #ddd3ba; /* hairlines */
+
+  /* Light from above, leaning left, so shade falls to the right. */
+  --light-x: 0.4;
+  /* Raised (cards, screenshots): a lit rim, a shaded foot, a shadow. */
+  --raised-rim: 0.9;
+  --raised-rim-w: 1px;
+  --raised-foot: 0.09;
+  --raised-shadow: 0.195;
+  --raised-y: 2px;
+  --raised-blur: 9px;
+  /* Keys: the face (a tint over --under, the opaque color a key stands on),
+     how far its side shows right and down, its edges and its shadow. */
+  --under: var(--bg);
+  --key: rgb(60 56 54 / 0.07);
+  --key-dx: 3px;
+  --key-dy: 3.5px;
+  --key-rim: 0.6;
+  --key-foot: 0.06;
+  --key-edge: 0.11;
+  --key-soft: 0.17;
+  --key-blur: 11px;
+  /* Pressed: the share of its side a key goes down, how fast it goes and
+     comes back, and the shade that falls in. */
+  --press: 0.3;
+  --in: 30ms;
+  --out: 120ms;
+  --gray-sunk: 0.2;
+  --green-sunk: 0.5;
+  --sunk-dark: 0.06;
+  --sunk-dim: 0.2;
+  /* The green key's dome. */
+  --green-light: 255 255 215;
+  --green-shade: 28 30 0;
+  --green-curve: 0.1;
+  --green-spread: 0.5;
+  --green-rim: 0.4;
+  --green-foot: 0.4;
+  --green-bevel: 3px;
 
   --head: 'Young Serif', Georgia, serif;
   --sans: 'Outfit Variable', -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, sans-serif;
@@ -42,7 +86,38 @@
     --accent: #b8bb26;
     --accent-fg: #1d2021;
     --line: #3a3735;
+
+    --raised-rim: 0.12;
+    --raised-foot: 0.27;
+    --raised-shadow: 0.54;
+    --key: rgb(235 219 178 / 0.08);
+    --key-rim: 0.075;
+    --key-foot: 0.15;
+    --key-edge: 0.14;
+    --key-soft: 0.34;
+    --green-sunk: 0.45;
+    --sunk-dark: 0.1;
+    --green-curve: 0.11;
+    --green-rim: 0.41;
+    --green-foot: 0.45;
   }
+}
+
+/* The raised edge, for a component's own CSS: `box-shadow: var(--raised)`.
+   --rims is the edge alone, --cast the shadow alone. */
+:root {
+  --cast: calc(var(--light-x) * var(--raised-y)) var(--raised-y) var(--raised-blur) rgb(0 0 0 / var(--raised-shadow));
+  --rims:
+    inset calc(var(--light-x) * var(--raised-rim-w)) var(--raised-rim-w) 0 rgb(255 255 255 / var(--raised-rim)),
+    inset calc(var(--light-x) * var(--raised-rim-w) * -1) calc(var(--raised-rim-w) * -1) 0 rgb(0 0 0 / var(--raised-foot));
+  --raised: var(--rims), var(--cast);
+}
+
+/* 0 up, 1 pressed: registered as a number, so it can animate. */
+@property --sunk {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
 }
 
 * {
@@ -110,30 +185,132 @@ img {
   color: var(--fg-dim);
 }
 
+/*
+ * Buttons are the apps' keys. The button moves down when pressed, its words
+ * with it; ::before is its face; ::after, its side and shadow, moves back by
+ * as much, so it stands still. Only transforms move, which the browser runs
+ * together. A key must not clip its overflow: that would cut its side off.
+ */
 .btn {
+  --face: var(--key);
+  --down: 0;
+  --time: var(--out);
+  --pace: ease-out;
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 11px 18px;
-  border-radius: 12px;
-  background: var(--fill);
+  /* The space under it is for the next row, where buttons wrap. */
+  margin: 0 12px 12px 0;
+  padding: 10px 18px;
+  border-radius: 6px;
   color: var(--fg);
   font-weight: 500;
   font-size: 0.95rem;
+  transform: translate(calc(var(--key-dx) * var(--down)), calc(var(--key-dy) * var(--down)));
+  transition:
+    transform var(--time) var(--pace),
+    --sunk var(--time) var(--pace);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Buttons side by side keep apart. */
-.btn + .btn {
-  margin-left: 12px;
+.btn::before,
+.btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
 }
 
-.btn:hover {
-  background: var(--fill-strong);
+.btn::before {
+  z-index: -1;
+  background:
+    linear-gradient(var(--face), var(--face)),
+    var(--under);
+  box-shadow:
+    inset calc(var(--light-x) * 2px) 2px 5px rgb(0 0 0 / calc(var(--sunk) * var(--gray-sunk))),
+    inset calc(var(--light-x) * 1px) 1px 0 rgb(255 255 255 / var(--key-rim)),
+    inset calc(var(--light-x) * -1px) -1px 0 rgb(0 0 0 / var(--key-foot));
 }
 
+.btn::after {
+  z-index: -2;
+  transform: translate(calc(var(--key-dx) * var(--down) * -1), calc(var(--key-dy) * var(--down) * -1));
+  transition: transform var(--time) var(--pace);
+  box-shadow:
+    var(--key-dx) var(--key-dy) 0 rgb(0 0 0 / var(--key-edge)),
+    calc(var(--key-dx) * 1.3) calc(var(--key-dy) * 1.3) var(--key-blur) rgb(0 0 0 / var(--key-soft));
+}
+
+/* Safari shows :active only on a page that listens for touches, which the
+   layout's script does. */
+.btn:active {
+  --down: var(--press);
+  --sunk: 1;
+  --time: var(--in);
+  --pace: ease-in;
+}
+
+/* Hover only where there is a mouse: iOS keeps a tapped link "hovered". */
+@media (hover: hover) {
+  .btn:hover {
+    --face: var(--fill-strong);
+  }
+
+  .btn.primary:hover::before {
+    filter: brightness(1.08);
+  }
+}
+
+/* The green key: domed, light above and shade below. */
 .btn.primary {
-  background: var(--accent);
   color: var(--accent-fg);
+  font-weight: 600;
+}
+
+.btn.primary::before {
+  --reach: calc(var(--green-spread) * 100%);
+  --dark: rgb(var(--green-shade) / calc(var(--sunk) * var(--sunk-dark)));
+  --edges: calc(1 - var(--sunk) * var(--sunk-dim));
+  background:
+    linear-gradient(var(--dark), var(--dark)),
+    linear-gradient(
+      rgb(var(--green-light) / var(--green-curve)),
+      rgb(var(--green-light) / 0) var(--reach),
+      rgb(var(--green-shade) / 0) calc(100% - var(--reach)),
+      rgb(var(--green-shade) / var(--green-curve))
+    ),
+    var(--accent);
+  box-shadow:
+    inset calc(var(--light-x) * 3px) 3px 6px rgb(var(--green-shade) / calc(var(--sunk) * var(--green-sunk))),
+    inset calc(var(--light-x) * 1px) 1px var(--green-bevel) rgb(var(--green-light) / calc(var(--green-rim) * var(--edges))),
+    inset calc(var(--light-x) * -1px) -1px var(--green-bevel) rgb(var(--green-shade) / calc(var(--green-foot) * var(--edges)));
+}
+
+/* A screenshot's frame: a block (a div or a link) around its picture. The
+   edge is drawn over the picture, which would hide it on the frame. */
+.shot {
+  position: relative;
+  display: block;
+  border-radius: 12px;
+  box-shadow: var(--cast);
+}
+
+.shot img {
+  width: 100%;
+  border-radius: inherit;
+}
+
+.shot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow: var(--rims);
 }
 
 /*

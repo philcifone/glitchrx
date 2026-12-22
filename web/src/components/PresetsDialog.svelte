@@ -3,9 +3,9 @@
   // device that uses it. Tap one to use it (undo brings the old recipe
   // back), or add its steps to the current recipe.
   import Save from '@lucide/svelte/icons/save';
-  import Check from '@lucide/svelte/icons/check';
   import ListPlus from '@lucide/svelte/icons/list-plus';
   import Trash2 from '@lucide/svelte/icons/trash-2';
+  import XMark from './XMark.svelte';
   import { app } from '../lib/app.svelte';
 
   let dialog: HTMLDialogElement;
@@ -46,9 +46,9 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="presets-title">
-  <div class="head">
+  <div class="window-head closes">
     <h2 id="presets-title">Setlists</h2>
-    <button class="icon" onclick={() => dialog.close()} title="Done" aria-label="Done"><Check size={20} strokeWidth={1.75} /></button>
+    <button class="icon-btn flat" onclick={() => dialog.close()} title="Close" aria-label="Close"><XMark /></button>
   </div>
 
   <div class="body">
@@ -63,7 +63,7 @@
         spellcheck="false"
         aria-label="Setlist name"
       />
-      <button class="primary" class:busy={saving} type="submit" disabled={!canSave || saving} title="Save" aria-label="Save"><Save size={20} strokeWidth={1.75} /></button>
+      <button class="button primary" class:busy={saving} type="submit" disabled={!canSave || saving} title="Save" aria-label="Save"><Save size={20} strokeWidth={1.75} />{#if saving}<i class="run"></i>{/if}</button>
     </form>
     <p class="dim small note">
       Jams, settings, seeds and masks, saved on this glitchrx server, so every device using it sees them.
@@ -73,10 +73,10 @@
     {#if app.presets.length === 0}
       <p class="dim small note">None yet. Build a setlist you like and save it above.</p>
     {:else}
-      <ul class="group list">
+      <ul class="listcard">
         {#each app.presets as p (p.name)}
-          <li>
-            <button class="use" onclick={() => use(p.name, false)} disabled={!!p.error} title={p.error ?? `Use ${p.name} (replaces the jams; undo brings them back)`}>
+          <li class="lrow">
+            <button class="use open bare" onclick={() => use(p.name, false)} disabled={!!p.error} title={p.error ?? `Use ${p.name} (replaces the jams; undo brings them back)`}>
               <span class="name">{p.name}</span>
               {#if p.error}
                 <span class="small err">{p.error}</span>
@@ -84,10 +84,10 @@
                 <span class="small dim">{p.steps} {p.steps === 1 ? 'jam' : 'jams'}: {summary(p.effects)}</span>
               {/if}
             </button>
-            <button class="icon" onclick={() => use(p.name, true)} disabled={!!p.error} title="Add its jams after the current ones" aria-label="Add the jams of {p.name}">
+            <button class="icon-btn flat" onclick={() => use(p.name, true)} disabled={!!p.error} title="Add its jams after the current ones" aria-label="Add the jams of {p.name}">
               <ListPlus size={18} strokeWidth={1.75} />
             </button>
-            <button class="icon danger" onclick={() => remove(p.name)} title="Delete" aria-label="Delete {p.name}">
+            <button class="icon-btn flat danger" onclick={() => remove(p.name)} title="Delete" aria-label="Delete {p.name}">
               <Trash2 size={18} strokeWidth={1.75} />
             </button>
           </li>
@@ -99,18 +99,6 @@
 </dialog>
 
 <style>
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 10px 10px var(--pad);
-    border-bottom: var(--hairline);
-  }
-
-  .head h2 {
-    font-size: 1.2rem;
-  }
-
   .body {
     padding: 8px var(--pad) var(--pad);
     display: flex;
@@ -118,6 +106,7 @@
     gap: 8px;
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
+    --under: var(--bg);
     background: var(--bg);
   }
 
@@ -126,7 +115,9 @@
   }
 
   .group {
+    --under: var(--card);
     background: var(--card);
+    box-shadow: var(--raised-low);
     border-radius: 12px;
   }
 
@@ -145,32 +136,23 @@
     margin: 0 4px;
   }
 
-  .list {
-    list-style: none;
-    margin: 0;
-    padding: 0 6px 0 0;
-  }
-
-  .list li {
+  .lrow {
     display: flex;
     align-items: center;
-    gap: 2px;
-  }
-
-  .list li + li {
-    border-top: var(--hairline);
+    padding-right: 6px;
   }
 
   .use {
     flex: 1;
     min-width: 0;
+    min-height: 56px;
+    display: flex;
     flex-direction: column;
     align-items: flex-start;
+    justify-content: center;
     gap: 2px;
-    background: none;
-    padding: 10px 14px;
+    padding: 8px 8px 8px 16px;
     text-align: left;
-    border-radius: 12px;
   }
 
   .use span {

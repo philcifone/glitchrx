@@ -6,9 +6,19 @@ import '@fontsource/young-serif/400.css';
 import '@fontsource-variable/outfit/wght.css';
 import '@fontsource/courier-prime/400.css';
 import './app.css';
+import 'rx-ui/depth.css';
+import './depth-glitchrx.css';
 
 import { mount } from 'svelte';
 import App from './App.svelte';
+
+// iOS shows :active, a key going down, only on a page that listens for touches.
+document.addEventListener('touchstart', () => {}, { passive: true });
+// Whether someone is moving by Tab, for the flat buttons' focus (depth.css).
+addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') document.documentElement.dataset.tabbing = '';
+});
+addEventListener('pointerdown', () => delete document.documentElement.dataset.tabbing, { passive: true });
 
 mount(App, { target: document.getElementById('app')! });
 

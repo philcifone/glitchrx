@@ -16,7 +16,7 @@
   // Once the photo has been saved on the server, Save over sits on top
   // (D-96, Phil's option A): the same file, format and settings, with the
   // current jams, at one tap. Everything under it is exporting as.
-  import X from '@lucide/svelte/icons/x';
+  import XMark from './XMark.svelte';
   import Download from '@lucide/svelte/icons/download';
   import Save from '@lucide/svelte/icons/save';
   import { shownFolder } from '../lib/folders';
@@ -213,9 +213,9 @@
 {/snippet}
 
 <dialog bind:this={dialog} aria-labelledby="export-title">
-  <div class="head">
+  <div class="window-head closes">
     <h2 id="export-title">Export</h2>
-    <button class="icon" onclick={() => dialog.close()} title="Close" aria-label="Close"><X size={20} strokeWidth={1.75} /></button>
+    <button class="icon-btn flat" onclick={() => dialog.close()} title="Close" aria-label="Close"><XMark /></button>
   </div>
 
   <div class="body">
@@ -281,22 +281,22 @@
       {/if}
       <div class="buttons">
         {#if app.desktop}
-          <button class="primary" onclick={() => run(() => app.saveAs(opts, false))} disabled={!doc}>
+          <button class="button primary" onclick={() => run(() => app.saveAs(opts, false))} disabled={!doc}>
             <Save size={18} strokeWidth={2} /> Save as...
           </button>
         {:else}
-          <button class="primary" onclick={() => run(() => app.download(opts))} disabled={!doc}>
+          <button class="button primary" onclick={() => run(() => app.download(opts))} disabled={!doc}>
             <Download size={18} strokeWidth={2} /> Download
           </button>
         {/if}
         {#if doc?.path && !app.desktop}
           {#if doc.project}
-            <button onclick={replaceProject}>
+            <button class="button" onclick={replaceProject}>
               <Save size={18} strokeWidth={1.75} /> Save over {doc.project}
             </button>
-            <button onclick={() => run(() => app.saveOnServer(opts, false))}>Save as new</button>
+            <button class="button" onclick={() => run(() => app.saveOnServer(opts, false))}>Save as new</button>
           {:else}
-            <button onclick={() => run(() => app.saveOnServer(opts, false))}>
+            <button class="button" onclick={() => run(() => app.saveOnServer(opts, false))}>
               <Save size={18} strokeWidth={1.75} /> Save next to original
             </button>
           {/if}
@@ -361,16 +361,16 @@
 
       <div class="buttons">
         {#if app.desktop}
-          <button class="primary" onclick={() => run(() => app.saveAs(opts, withRecipe))} disabled={!doc || blocked}>
+          <button class="button primary" onclick={() => run(() => app.saveAs(opts, withRecipe))} disabled={!doc || blocked}>
             <Save size={18} strokeWidth={2} /> Save as...
           </button>
         {:else}
-          <button class="primary" onclick={() => run(() => app.download(opts))} disabled={!doc || blocked}>
+          <button class="button primary" onclick={() => run(() => app.download(opts))} disabled={!doc || blocked}>
             <Download size={18} strokeWidth={2} /> Download
           </button>
         {/if}
         {#if doc?.path && !app.desktop}
-          <button onclick={() => run(() => app.saveOnServer(opts, withRecipe))} disabled={blocked}>
+          <button class="button" onclick={() => run(() => app.saveOnServer(opts, withRecipe))} disabled={blocked}>
             <Save size={18} strokeWidth={1.75} /> {doc.project ? 'Save next to project' : 'Save next to original'}
           </button>
         {/if}
@@ -418,7 +418,7 @@
         </div>
         <div class="buttons">
           <button
-            class="primary"
+            class="button primary"
             onclick={() => run(() => app.saveTo(opts, folder ?? '', name.trim(), recipeBeside))}
             disabled={!doc || blocked || !name.trim() || folder === null}
           >
@@ -444,10 +444,10 @@
       </p>
       <div class="buttons">
         {#if !app.desktop}
-          <button onclick={() => run(() => app.downloadRecipe())} disabled={app.recipe.steps.length === 0}>Download setlist</button>
+          <button class="button" onclick={() => run(() => app.downloadRecipe())} disabled={app.recipe.steps.length === 0}>Download setlist</button>
         {/if}
-        <button onclick={() => recipeInput.click()}>Load setlist</button>
-        <button onclick={() => recipes.open()}>Saved on the server</button>
+        <button class="button" onclick={() => recipeInput.click()}>Load setlist</button>
+        <button class="button" onclick={() => recipes.open()}>Saved on the server</button>
         <!-- No accept filter: iOS has no file type for .toml and would grey the
              recipe out. The server checks what is picked. -->
         <input bind:this={recipeInput} type="file" class="visually-hidden" onchange={loadRecipe} tabindex="-1" />
@@ -469,18 +469,6 @@
     min-width: 0;
   }
 
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 10px 10px 10px var(--pad);
-    border-bottom: var(--hairline);
-  }
-
-  .head h2 {
-    font-size: 1.2rem;
-  }
-
   .body {
     padding: 8px var(--pad) var(--pad);
     display: flex;
@@ -488,6 +476,7 @@
     gap: 8px;
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
+    --under: var(--bg);
     background: var(--bg);
   }
 
@@ -551,7 +540,9 @@
   }
 
   .group {
+    --under: var(--card);
     background: var(--card);
+    box-shadow: var(--raised-low);
     border-radius: 12px;
     padding: 14px;
     display: flex;
@@ -569,7 +560,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 10px;
+    --under: var(--card);
     background: var(--card);
+    box-shadow: var(--raised-low);
     border-radius: 12px;
     padding: 12px 14px;
     cursor: pointer;
@@ -659,7 +652,7 @@
   .buttons {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
   }
 
   .small {

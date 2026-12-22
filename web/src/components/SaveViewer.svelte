@@ -9,7 +9,7 @@
   // A native <dialog> shown modally: it covers everything in the top layer,
   // keeps focus inside, closes on Escape and hands focus back to the Save
   // button.
-  import X from '@lucide/svelte/icons/x';
+  import XMark from './XMark.svelte';
   import Download from '@lucide/svelte/icons/download';
   import { app } from '../lib/app.svelte';
   import * as api from '../lib/api';
@@ -52,8 +52,8 @@
 <dialog class="viewer" bind:this={dialog} aria-label={link?.name ?? 'Export'} onclose={() => (app.viewing = null)}>
   {#if link}
     <header>
-      <button class="icon" onclick={() => dialog.close()} title="Close" aria-label="Close">
-        <X size={20} strokeWidth={1.75} />
+      <button class="icon-btn flat" onclick={() => dialog.close()} title="Close" aria-label="Close">
+        <XMark />
       </button>
       <span class="name">{link.name}</span>
     </header>
@@ -86,7 +86,7 @@
         <p class="hint">Press and hold the picture to save it to Photos.</p>
       {/if}
       {#if status !== 'expired'}
-        <button onclick={() => (app.desktop ? delivery.save(link) : api.follow(link))}>
+        <button class="button" onclick={() => (app.desktop ? delivery.save(link) : api.follow(link))}>
           <Download size={18} strokeWidth={1.75} />
           Download file
         </button>
@@ -105,6 +105,7 @@
     margin: 0;
     border-radius: 0;
     box-shadow: none;
+    --under: var(--bg);
     background: var(--bg);
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
       env(safe-area-inset-left);

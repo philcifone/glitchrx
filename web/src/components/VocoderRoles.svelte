@@ -68,21 +68,24 @@
   <span class="role right">Texture</span>
   <div class="slots">
     {#each order as o (o.key)}
-      <div class="slot" animate:flip={{ duration: reduced ? 0 : 420, easing: (t) => 1 - Math.pow(1 - t, 3) }}>
+      <div class="slot screen" animate:flip={{ duration: reduced ? 0 : 420, easing: (t) => 1 - Math.pow(1 - t, 3) }}>
         <span class="thumb" class:empty={!o.src && !o.peaks} class:sound={!!o.peaks}>
           {#if o.src}<img src={o.src} alt="" decoding="async" use:fadeIn />{:else if o.peaks}<Waveform peaks={o.peaks} bars={14} />{/if}
         </span>
         <span class="name" title={o.name}>{o.name}</span>
       </div>
     {/each}
-    <button
-      class="swap"
-      onclick={swap}
-      title="Swap: let the {shapesFrom === 'picture' ? 'photo' : onSound ? 'sound' : 'picture'} give the shapes"
-      aria-label="Swap shapes and texture"
-    >
-      <ArrowLeftRight size={18} strokeWidth={1.75} />
-    </button>
+    <!-- The span centers it, as the key moves itself when pressed. -->
+    <span class="swap">
+      <button
+        class="raised"
+        onclick={swap}
+        title="Swap: let the {shapesFrom === 'picture' ? 'photo' : onSound ? 'sound' : 'picture'} give the shapes"
+        aria-label="Swap shapes and texture"
+      >
+        <ArrowLeftRight size={18} strokeWidth={1.75} />
+      </button>
+    </span>
   </div>
 </div>
 
@@ -121,7 +124,6 @@
     min-width: 0;
     padding: 6px;
     border-radius: var(--radius);
-    background: var(--fill);
   }
 
   .slot:nth-child(2) {
@@ -161,34 +163,20 @@
     text-overflow: ellipsis;
   }
 
-  /* Centered in the gap between the two: a raised round button (a
-     hairline and a shadow, as the swap in Apple Maps' directions), so it
-     reads as something to press. */
+  /* Centered in the gap between the two: a round key. */
   .swap {
     position: absolute;
     left: 50%;
     top: 50%;
     transform: translate(-50%, -50%);
+  }
+
+  .swap button {
     width: 40px;
     height: 40px;
     min-height: 0;
     padding: 0;
     border-radius: 50%;
-    background: var(--card);
-    box-shadow:
-      0 0 0 1px var(--line),
-      0 1px 4px rgb(0 0 0 / 0.14);
     color: var(--accent);
-  }
-
-  .swap:hover:not(:disabled) {
-    background: var(--card);
-    box-shadow:
-      0 0 0 1px var(--accent),
-      0 1px 4px rgb(0 0 0 / 0.14);
-  }
-
-  .swap:active:not(:disabled) {
-    transform: translate(-50%, -50%) scale(0.94);
   }
 </style>

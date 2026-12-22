@@ -3,7 +3,7 @@
   // the library and export folders, newest first, with those made on the
   // open photo at the top. No file picker, which on iOS cannot see the
   // server's folders anyway.
-  import X from '@lucide/svelte/icons/x';
+  import XMark from './XMark.svelte';
   import FileText from '@lucide/svelte/icons/file-text';
   import * as api from '../lib/api';
   import { app } from '../lib/app.svelte';
@@ -51,10 +51,9 @@
 </script>
 
 <dialog bind:this={dialog} aria-labelledby="recipes-title">
-  <div class="head">
-    <span></span>
+  <div class="window-head closes">
     <h2 id="recipes-title">Saved setlists</h2>
-    <button class="icon" onclick={() => dialog.close()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
+    <button class="icon-btn flat" onclick={() => dialog.close()} title="Close" aria-label="Close"><XMark /></button>
   </div>
   <div class="body">
     {#if error}
@@ -68,10 +67,10 @@
     {:else}
       {#each sections as s (s.title)}
         <h3 class="section-label">{s.title}</h3>
-        <ul class="list">
+        <ul class="listcard">
           {#each s.list as r (key(r))}
-            <li>
-              <button onclick={() => choose(r)}>
+            <li class="lrow">
+              <button class="open bare" onclick={() => choose(r)}>
                 <FileText size={18} strokeWidth={1.75} />
                 <span class="text">
                   <span class="name">{recipeTitle(r.name)}</span>
@@ -90,28 +89,12 @@
 </dialog>
 
 <style>
-  .head {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    align-items: center;
-    gap: 8px;
-    padding: 10px;
-    border-bottom: var(--hairline);
-  }
-
-  .head .icon {
-    justify-self: end;
-  }
-
-  .head h2 {
-    font-size: 1.1rem;
-    text-align: center;
-  }
-
   .body {
     padding: var(--pad);
     overflow-y: auto;
     max-height: calc(100dvh - 120px);
+    --under: var(--bg);
+    background: var(--bg);
   }
 
   .section-label {
@@ -122,31 +105,17 @@
     margin-top: 0;
   }
 
-  .list {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    background: var(--card);
-    border-radius: 12px;
-    overflow: hidden;
-  }
-
-  .list li + li {
-    border-top: var(--hairline);
-  }
-
-  .list button {
+  .open {
     width: 100%;
-    justify-content: flex-start;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
     gap: 12px;
-    padding: 10px 14px;
-    background: none;
-    border-radius: 0;
+    padding: 8px 16px;
     text-align: left;
-    font-weight: 400;
   }
 
-  .list button :global(svg) {
+  .open :global(svg) {
     color: var(--accent);
     flex: none;
   }

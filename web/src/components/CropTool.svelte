@@ -17,7 +17,7 @@
   // quarter (the setlist's `[frame] turns`): the frame, the crop and every
   // mask turn with it. Until the turned picture comes, the last one is
   // drawn turned.
-  import X from '@lucide/svelte/icons/x';
+  import XMark from './XMark.svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import RotateCw from '@lucide/svelte/icons/rotate-cw';
   import FlipHorizontal from '@lucide/svelte/icons/rectangle-horizontal';
@@ -309,10 +309,10 @@
       </button>
     </div>
     <div class="row">
-      <button class="icon" onclick={() => app.cancelCrop()} title="Cancel" aria-label="Cancel"><X size={20} strokeWidth={1.75} /></button>
+      <button class="icon-btn flat" onclick={() => app.cancelCrop()} title="Cancel" aria-label="Cancel"><XMark /></button>
       <button class="plain" onclick={reset}>Reset</button>
       <span class="size dim">{px.w}x{px.h}</span>
-      <button class="primary" onclick={() => app.applyCrop()}>Crop</button>
+      <button class="button primary" onclick={() => app.applyCrop()}>Crop</button>
     </div>
   </div>
 </div>
@@ -518,7 +518,9 @@
     flex-direction: column;
     gap: 6px;
     padding: 8px 12px 10px;
-    background: var(--glass);
+    --under: var(--card);
+    background: var(--bar);
+    box-shadow: var(--raised);
     backdrop-filter: saturate(180%) blur(16px);
     border-top: var(--hairline);
   }

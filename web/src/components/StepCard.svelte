@@ -265,8 +265,11 @@
 </article>
 
 <style>
+  /* In place of the first section, so it brings the same hairline. */
   .pixels-note {
-    margin: 0 4px;
+    margin: 0;
+    padding: 10px 4px;
+    border-top: var(--hairline);
     font-size: 0.8rem;
   }
 
@@ -284,7 +287,9 @@
 
   /* A grouped card, as in iOS Settings. */
   article {
+    --under: var(--card);
     background: var(--card);
+    box-shadow: var(--raised-low);
     border-radius: var(--radius-lg);
     overflow: hidden;
     transition:

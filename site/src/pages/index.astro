@@ -110,9 +110,15 @@ const end = picture('penn-6384', '1') ?? rooms.at(-1)?.versions[0]?.image;
            and the add tab pulled out). Columns in proportion to each
            picture's shape, so all three stand the same height. -->
       <div class="shots">
-        <Image src={shotDesktop} alt="glitchRx on a computer: a glitched photo of rooftops beside its four jams, the last of them, highpass, open" widths={[800, 1400, 2000]} sizes="(max-width: 720px) 100vw, 60vw" format="avif" quality={78} />
-        <Image src={shotPhone} alt="glitchRx on a phone: the photo, with the encoding, canvas and jams in a sheet below" widths={[390, 780]} sizes="(max-width: 720px) 50vw, 20vw" format="avif" quality={78} />
-        <Image src={shotPalette} alt="glitchRx on a phone, the add tab pulled out to show the audio effects" widths={[390, 780]} sizes="(max-width: 720px) 50vw, 20vw" format="avif" quality={78} />
+        <div class="shot">
+          <Image src={shotDesktop} alt="glitchRx on a computer: a glitched photo of rooftops beside its four jams, the last of them, highpass, open" widths={[800, 1400, 2000]} sizes="(max-width: 720px) 100vw, 60vw" format="avif" quality={78} />
+        </div>
+        <div class="shot">
+          <Image src={shotPhone} alt="glitchRx on a phone: the photo, with the Source card and the jams in a sheet below" widths={[390, 780]} sizes="(max-width: 720px) 50vw, 20vw" format="avif" quality={78} />
+        </div>
+        <div class="shot">
+          <Image src={shotPalette} alt="glitchRx on a phone, the add tab pulled out to show the effect groups and the delay effects" widths={[390, 780]} sizes="(max-width: 720px) 50vw, 20vw" format="avif" quality={78} />
+        </div>
       </div>
       <a class="btn primary" href="/docs/install/">Install</a>
       <a class="btn" href="/docs/first-jam/">Your first jam</a>
@@ -286,10 +292,15 @@ const end = picture('penn-6384', '1') ?? rooms.at(-1)?.versions[0]?.image;
     color: var(--fg-dim);
   }
 
+  /* The buttons leave 12px under them. */
+  .end .beta {
+    margin-top: 4px;
+  }
+
   /* The author's site: a quiet link under the two buttons, as the beta
      line below it (Phil, 2026-12-05). */
   .pitch .author {
-    margin: 16px 0 0;
+    margin: 4px 0 0;
     font-size: 0.9rem;
   }
 
@@ -313,13 +324,6 @@ const end = picture('penn-6384', '1') ?? rooms.at(-1)?.versions[0]?.image;
     grid-template-columns: 1.6fr 0.587fr 0.587fr;
     gap: 14px;
     margin: 8px 0 24px;
-  }
-
-  .shots img {
-    width: 100%;
-    height: auto;
-    border-radius: 12px;
-    border: 1px solid var(--line);
   }
 
   .viewer {
@@ -360,7 +364,7 @@ const end = picture('penn-6384', '1') ?? rooms.at(-1)?.versions[0]?.image;
       gap: 10px;
     }
 
-    .shots img:first-child {
+    .shots .shot:first-child {
       grid-column: 1 / -1;
     }
   }
@@ -379,6 +383,13 @@ const end = picture('penn-6384', '1') ?? rooms.at(-1)?.versions[0]?.image;
     @media (max-width: 380px) {
       .gallery-head {
         --size: 2.6rem;
+      }
+
+      /* ...and under that, two even lines, not a page wider than the
+         screen. */
+      .gallery-head .hint {
+        white-space: normal;
+        text-wrap: balance;
       }
     }
 

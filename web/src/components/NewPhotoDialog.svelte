@@ -40,8 +40,8 @@
       <p class="dim small">You can change this later in Settings.</p>
     {/if}
     <div class="buttons">
-      <button onclick={() => choose(false)}>Keep {n === 1 ? 'jam' : 'jams'}</button>
-      <button class="primary" onclick={() => choose(true)}>Start fresh</button>
+      <button class="button" onclick={() => choose(false)}>Keep {n === 1 ? 'jam' : 'jams'}</button>
+      <button class="button primary" onclick={() => choose(true)}>Start fresh</button>
     </div>
   </div>
 </dialog>

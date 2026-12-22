@@ -14,7 +14,7 @@
   {#if app.error}
     <span class="err" role="alert">
       {app.error}
-      <button class="dismiss" onclick={() => app.dismissError()} aria-label="Dismiss">ok</button>
+      <button class="button dismiss" onclick={() => app.dismissError()} aria-label="Dismiss">ok</button>
     </span>
   {:else if app.notice}
     <span class="ok" role="status">{app.notice}</span>
@@ -56,6 +56,7 @@
     padding: 6px var(--pad);
     padding-bottom: max(6px, env(safe-area-inset-bottom));
     border-top: var(--hairline);
+    --under: var(--card);
     background: var(--bar);
     color: var(--fg-dim);
     font-size: 0.78rem;
@@ -64,7 +65,8 @@
     position: relative;
     z-index: 2;
     white-space: nowrap;
-    overflow: hidden;
+    /* No clipping of its own: the bar's wrapper (App) does it, and here it
+       would cut the ok key's side off. */
   }
 
   /* The version tag at the bar's right end. */
@@ -101,7 +103,6 @@
   .dismiss {
     min-height: 24px;
     padding: 0 10px;
-    border-radius: 999px;
   }
 
   @media (max-width: 760px) {

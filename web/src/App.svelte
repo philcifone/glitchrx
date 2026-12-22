@@ -441,8 +441,13 @@
   .stage {
     grid-area: stage;
     min-height: 0;
+    --under: var(--stage);
     background: var(--stage);
     position: relative;
+    /* Clipped here, not at the preview's own edge: on a phone the preview
+       ends where the sheet begins, and a zoomed photo runs on behind the
+       sheet's rounded corners. */
+    overflow: hidden;
   }
 
   .sheet {
@@ -452,6 +457,7 @@
     min-width: 0;
     overflow: hidden;
     border-left: var(--hairline);
+    --under: var(--bg);
     background: var(--bg);
     display: flex;
     flex-direction: column;
@@ -558,7 +564,8 @@
       border-left: none;
       border-radius: var(--radius-lg) var(--radius-lg) 0 0;
       margin-top: calc(-1 * var(--radius-lg));
-      box-shadow: 0 -4px 20px rgb(0 0 0 / 0.12);
+      /* Raised, its shadow falling up, over the photo. */
+      box-shadow: var(--rims), 0 -4px 20px rgb(0 0 0 / var(--raised-shadow));
       position: relative;
       z-index: 1;
       transition:

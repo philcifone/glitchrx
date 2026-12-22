@@ -295,7 +295,8 @@
     <div class="line" class:dragging={drag?.moved} class:armed={drag?.live && !drag.moved} style:transform="translateY({offset}px)">
       <span class="rule"></span>
       <button
-        class="handle"
+        class="handle button"
+        class:primary={drag?.live}
         class:up={passed === -1}
         onpointerdown={grab}
         onclick={toggle}
@@ -373,17 +374,19 @@
     transition: background 0.15s ease;
   }
 
+  .armed .rule,
   .dragging .rule {
     background: var(--accent);
   }
 
+  /* A key on the line, tinted; held, it is the green one (.primary). */
   .handle {
     flex: none;
+    z-index: 1;
     gap: 6px;
-    min-height: 28px;
-    padding: 2px 12px;
+    min-height: 30px;
+    padding: 3px 14px;
     border-radius: 999px;
-    background: var(--accent-soft);
     color: var(--accent);
     font-size: 0.78rem;
     font-weight: 500;
@@ -395,27 +398,14 @@
     /* No iOS callout on the hold. */
     -webkit-touch-callout: none;
   }
-
-  .handle:hover:not(:disabled) {
-    background: var(--accent-soft);
+  .handle:not(.primary) {
+    --face: color-mix(in srgb, var(--accent) 18%, var(--key));
   }
-
-  /* Held: ready to move. */
-  .armed .handle {
-    background: var(--accent);
-    color: var(--bg);
+  .handle.primary {
+    color: var(--accent-fg);
   }
-
-  .armed .rule {
-    background: var(--accent);
-  }
-
-  .dragging .handle,
-  .dragging .handle:hover:not(:disabled) {
-    background: var(--accent);
-    color: var(--bg);
+  .dragging .handle {
     cursor: grabbing;
-    box-shadow: 0 4px 14px rgb(0 0 0 / 0.25);
   }
 
   .scrim {
@@ -438,9 +428,7 @@
     border-radius: 16px;
     background: color-mix(in srgb, var(--card) 97%, transparent);
     backdrop-filter: saturate(180%) blur(22px);
-    box-shadow:
-      0 2px 6px rgb(0 0 0 / 0.12),
-      0 12px 32px rgb(0 0 0 / 0.2);
+    box-shadow: var(--raised);
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -465,11 +453,5 @@
 
   .mtext .dim {
     font-size: 0.8rem;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .rule {
-      transition: none;
-    }
   }
 </style>

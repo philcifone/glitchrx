@@ -23,7 +23,15 @@
   --danger: #9d0006;
   --rubylith: #cc241d; /* the mask overlay's red (the server draws it in this color) */
   --warn: #b57614;
-  --stage: #e9e1cb; /* behind the photo */
+  --stage: #c8c8c8; /* behind the photo: a neutral gray, as photoRx's, so its color reads true */
+  --stage-fg: #1a1a1a; /* text on the stage */
+  /* Keys: a key's face is a shade over whatever is under it, a segmented
+     control's track this much of its color over the same, and the deck the
+     plate a list stands on. Sides, shadows and light: rx-ui's depth.css. */
+  --deck: #fbf7ec;
+  --key: rgb(60 56 54 / 0.07);
+  --track: rgb(60 56 54);
+  --track-ink: 8%;
   --bar: rgb(251 247 236 / 0.82); /* translucent bars */
   --glass: rgb(251 247 236 / 0.72); /* buttons floating on the photo */
   --shadow: 0 1px 2px rgb(0 0 0 / 0.06), 0 4px 16px rgb(0 0 0 / 0.06);
@@ -44,7 +52,12 @@
     --accent-soft: rgb(184 187 38 / 0.18);
     --danger: #fb4934;
     --warn: #fabd2f;
-    --stage: #141617;
+    --stage: #2f2f2f;
+    --stage-fg: #d4d4d4;
+    --deck: #3a3a3a;
+    --key: rgb(235 219 178 / 0.08);
+    --track: rgb(0 0 0);
+    --track-ink: 16%;
     --bar: rgb(40 40 40 / 0.82);
     --glass: rgb(40 40 40 / 0.66);
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
@@ -65,7 +78,12 @@
   --accent-soft: rgb(184 187 38 / 0.18);
   --danger: #fb4934;
   --warn: #fabd2f;
-  --stage: #141617;
+  --stage: #2f2f2f;
+  --stage-fg: #d4d4d4;
+  --deck: #3a3a3a;
+  --key: rgb(235 219 178 / 0.08);
+  --track: rgb(0 0 0);
+  --track-ink: 16%;
   --bar: rgb(40 40 40 / 0.82);
   --glass: rgb(40 40 40 / 0.66);
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.25);
@@ -157,25 +175,33 @@ textarea {
 }
 
 /* ---------------------------------------------------------------------------
-   Buttons. The default is a soft filled button; `.primary` is the one solid
-   call to action; `.icon` and `.plain` are bare, tinted with the accent, like
-   iOS toolbar buttons. */
+   Buttons. A button with a word on it is a key: `.button`, `.primary` the
+   green one, or `.raised` where it is not a plain word (depth.css draws them
+   all; below is only their size and ink). `.icon` and `.plain` are bare,
+   tinted with the accent, like iOS toolbar buttons; `.icon-btn.flat` is a
+   bare icon of the family's (a window's X); `.bare` is a list's row.
+
+   The rules for a plain <button> leave the keys, and the top bar's green
+   tab, alone. :where() adds nothing to their weight. */
 
 button {
+  font: inherit;
+  border: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:where(:not(.button, .raised, .icon-btn, .bare, .end)) {
   min-height: 34px;
   padding: 6px 14px;
   background: var(--fill);
-  border: none;
   border-radius: var(--radius);
   font-weight: 500;
-  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   touch-action: manipulation;
-  /* No grey flash from iOS on tap: buttons show their own press. */
-  -webkit-tap-highlight-color: transparent;
   transition:
     background-color 0.15s,
     opacity 0.15s;
@@ -186,13 +212,8 @@ button {
    which would leave buttons looking pressed (or, worse, hide a segmented
    control's selection). */
 @media (hover: hover) {
-  button:hover:not(:disabled) {
+  button:where(:not(.button, .raised, .icon-btn, .bare, .end)):hover:not(:disabled) {
     background: var(--fill-strong);
-  }
-
-  button.primary:hover:not(:disabled) {
-    background: var(--accent);
-    filter: brightness(1.08);
   }
 
   button.icon:hover:not(:disabled),
@@ -201,7 +222,7 @@ button {
   }
 }
 
-button:active:not(:disabled) {
+button:where(:not(.button, .raised, .icon-btn, .bare, .end)):active:not(:disabled) {
   opacity: 0.6;
 }
 
@@ -210,20 +231,71 @@ button:disabled {
   cursor: default;
 }
 
+/* A row of a list (`.listcard`), which shows its own press. */
+.bare {
+  padding: 0;
+  background: none;
+  border-radius: 0;
+  font-weight: 400;
+  touch-action: manipulation;
+}
+
+/* A flat icon: a comfortable touch target around a small glyph. */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--touch);
+  min-height: var(--touch);
+  background: none;
+  color: var(--accent);
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* A key with a word on it. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 16px;
+  background: none;
+  font-weight: 500;
+}
+
+.button.primary {
+  font-weight: 600;
+}
+
+/* A key that is not a plain word: its component sizes it. */
+.raised {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  font-weight: 500;
+}
+
 /* A button whose work is under way: a short line runs along its bottom
    edge, so the click plainly registered, and it stays readable though
    disabled while it works. Standing still, in the middle, with reduced
-   motion. From photoRx 0.14.0 (D-80, options page 8 E). */
-button.busy {
-  position: relative;
-  overflow: hidden;
-}
-
-button.busy:disabled {
+   motion. From photoRx 0.14.0 (D-80, options page 8 E). The line is an
+   element of its own (<i class="run">), as a key's pseudo-elements are its
+   face and side. */
+.button.busy:disabled {
   opacity: 0.8;
 }
 
-button.busy::after {
+.button .run {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.button .run::after {
   content: '';
   position: absolute;
   bottom: 0;
@@ -243,18 +315,11 @@ button.busy::after {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  button.busy::after {
+  .button .run::after {
     animation: none;
     left: 35%;
   }
 }
-
-button.primary {
-  background: var(--accent);
-  color: var(--accent-fg);
-  font-weight: 600;
-}
-
 
 button.icon,
 button.plain {
@@ -285,18 +350,10 @@ input[type='number'],
 select {
   min-height: 34px;
   padding: 6px 10px;
-  background: var(--fill);
   border: none;
   border-radius: 8px;
   min-width: 0;
   font-variant-numeric: tabular-nums;
-}
-
-input[type='text']:focus,
-input[type='number']:focus,
-select:focus {
-  outline: none;
-  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 
 /* No spinner arrows: sliders and handles do that job, and the arrows took
@@ -428,13 +485,13 @@ input[type='radio'] {
 }
 
 /* ---------------------------------------------------------------------------
-   Segmented control: a grey track with the chosen segment raised. */
+   Segmented control: a row of keys in a sunk track. The room is the same
+   all round, enough for a key's side at the foot. */
 
 .segmented {
   display: flex;
-  padding: 2px;
-  gap: 2px;
-  background: var(--fill);
+  padding: 5px;
+  gap: 4px;
   border-radius: 9px;
 }
 
@@ -443,7 +500,6 @@ input[type='radio'] {
   min-height: 30px;
   padding: 4px 12px;
   background: none;
-  border-radius: 7px;
   font-size: 0.9rem;
 }
 
@@ -451,11 +507,11 @@ input[type='radio'] {
   background: none;
 }
 
-/* Listed with :hover too, so the selection always wins. */
-.segmented button.on,
-.segmented button.on:hover:not(:disabled) {
-  background: var(--card);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
+.segmented button:active:not(:disabled) {
+  opacity: 1;
+}
+
+.segmented button.on {
   font-weight: 600;
 }
 
@@ -518,7 +574,6 @@ dialog {
   color: var(--fg);
   border: none;
   border-radius: var(--radius-lg);
-  box-shadow: 0 10px 40px rgb(0 0 0 / 0.3);
   padding: 0;
   width: min(640px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);
@@ -531,8 +586,40 @@ dialog::backdrop {
   background: rgb(0 0 0 / 0.45);
 }
 
+/* A window's head, the family's: X at the left, which leaves without
+   saving; the title in the middle; the green key at the right, which does
+   it. A window with nothing to save (.closes) has its title at the left and
+   only an X, at the right. */
+.window-head {
+  flex: none;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-bottom: var(--hairline);
+}
+
+.window-head h2 {
+  font-size: 1.2rem;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.window-head.closes {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding: 4px 4px 4px var(--pad);
+}
+
+.window-head.closes h2 {
+  text-align: left;
+}
+
 @media (pointer: coarse) {
   button,
+  .button,
   input[type='text'],
   input[type='number'],
   select {

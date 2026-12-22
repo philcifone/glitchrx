@@ -1,0 +1,189 @@
+---
+// The drawing of a tab hanging from the top edge, as the apps' top bars draw
+// theirs (web/src/components/HangingTab.svelte, and the "tabs" part of
+// rx-ui's depth.css at v0.1.1, whose values these are): its side and shadow,
+// the domed face over them, and the edge that rolls into shade along the
+// foot and the curve. The words are the tab's own, laid over it.
+//
+// Pressed (the page sets --sunk to 1, registered in site.css so it animates),
+// the end tab's face slides out from the screen's edge a little, its dome
+// flattens and shade falls in; its side stands still. The name never moves.
+//
+// Drawn at a fixed size, so its curve keeps its shape. A tab whose width
+// changes with the screen's gets one drawing per width, and the page's CSS
+// shows the right one by its class.
+interface Props {
+  /** Names its gradients, so it must be the only one on the page. */
+  id: string;
+  kind: 'name' | 'end';
+  /** Px: how wide the tab is, how deep, how far its curve runs along the edge. */
+  w: number;
+  d: number;
+  s: number;
+  /** How far along the curve its control points sit (0 to 1). */
+  k: number;
+  class?: string;
+}
+
+const { id, kind, w, d, s, k, class: cls } = Astro.props;
+const flip = kind === 'end';
+
+const THICK = 4; // how far the side shows under the face
+// The shapes start well off the screen, so they also cover a phone's safe
+// areas (beside the notch, behind the status bar).
+const OUT = -200;
+const n = (v: number) => +v.toFixed(2);
+const curve = (x: number, y: number) => `L ${n(x - s)} ${n(y)} C ${n(x - s + k * s)} ${n(y)} ${n(x - k * s)} 0 ${n(x)} 0`;
+const face = `M ${OUT} ${OUT} L ${OUT} ${d} ${curve(w, d)} L ${w} ${OUT} Z`;
+const line = `M ${OUT} ${d} ${curve(w, d)}`;
+// The side shows along the name's curve too, as the light is from the left;
+// the end tab's curve faces the light.
+const wide = flip ? w : w + THICK * 0.85;
+const side = `M ${OUT} ${OUT} L ${OUT} ${d + THICK} ${curve(wide, d + THICK)} L ${n(wide)} ${OUT} Z`;
+const mirror = flip ? `translate(${w} 0) scale(-1 1)` : undefined;
+---
+
+<svg class:list={['hanging', kind, cls]} width={w} height={d} aria-hidden="true">
+  <defs>
+    <clipPath id={`${id}-clip`}><path d={face}></path></clipPath>
+    <linearGradient id={`${id}-dome`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={d}>
+      <stop offset="0" class="dome-top"></stop>
+      <stop offset="0.5" class="no-light"></stop>
+      <stop offset="0.5" class="no-shade"></stop>
+      <stop offset="1" class="dome-foot"></stop>
+    </linearGradient>
+    {
+      flip && (
+        <linearGradient id={`${id}-shade`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={d}>
+          <stop offset="0" class="press-top" />
+          <stop offset="0.5" class="no-shade" />
+        </linearGradient>
+      )
+    }
+    <linearGradient id={`${id}-lit`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={d}>
+      <stop offset="0" class="lit-top"></stop>
+      <stop offset="0.8" class="no-light"></stop>
+    </linearGradient>
+  </defs>
+  <g transform={mirror}>
+    <path class="side" d={side}></path>
+  </g>
+  <g class="cap"><g transform={mirror}>
+    <path class="face" d={face}></path>
+    <path fill={`url(#${id}-dome)`} d={face}></path>
+    {flip && <path fill={`url(#${id}-shade)`} d={face} />}
+    <g clip-path={`url(#${id}-clip)`}>
+      {[1, 2, 3, 4, 5].map((i) => <path class="roll" style={`--n: ${i}`} d={line} />)}
+      <path class="lit" stroke={`url(#${id}-lit)`} d={line}></path>
+    </g>
+    {flip && <path class="darker" d={face} />}
+  </g></g>
+</svg>
+
+<style>
+  .hanging {
+    --shadow: 0.28;
+    position: absolute;
+    top: env(safe-area-inset-top);
+    overflow: visible;
+    pointer-events: none;
+    filter: drop-shadow(calc(var(--light-x) * 3px) 3px 9px rgb(0 0 0 / var(--shadow)));
+  }
+
+  .name {
+    --light: 255 255 255;
+    --shade: 0 0 0;
+    --dome: 0.06;
+    --rolled: 0.45;
+    --lit: 0;
+    left: env(safe-area-inset-left);
+  }
+
+  .end {
+    --light: var(--green-light);
+    --shade: var(--green-shade);
+    --dome: 0.09;
+    --rolled: 0.4;
+    --lit: 0.15;
+    right: env(safe-area-inset-right);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    .hanging {
+      --shadow: 0.4;
+    }
+
+    .name {
+      --dome: 0.08;
+      --rolled: 0.1;
+      --lit: 0.25;
+    }
+
+    .end {
+      --dome: 0.28;
+      --rolled: 0.1;
+      --lit: 0.85;
+    }
+  }
+
+  .end .cap {
+    transform: translateX(calc(var(--sunk) * -1 * var(--tab-slide)));
+  }
+
+  .press-top {
+    stop-color: rgb(var(--shade));
+    stop-opacity: calc(var(--sunk) * var(--green-sunk) * 0.5);
+  }
+
+  .darker {
+    fill: rgb(var(--shade));
+    fill-opacity: calc(var(--sunk) * var(--sunk-dark));
+  }
+
+  .side {
+    fill: rgb(0 0 0 / var(--key-edge));
+  }
+
+  .face {
+    fill: var(--tab-face);
+  }
+
+  .dome-top {
+    stop-color: rgb(var(--light));
+    stop-opacity: calc(var(--dome) * (1 - var(--sunk)));
+  }
+
+  .dome-foot {
+    stop-color: rgb(var(--shade));
+    stop-opacity: calc(var(--dome) * (1 - var(--sunk)));
+  }
+
+  .no-light {
+    stop-color: rgb(var(--light));
+    stop-opacity: 0;
+  }
+
+  .no-shade {
+    stop-color: rgb(var(--shade));
+    stop-opacity: 0;
+  }
+
+  /* The rolled edge: five strokes, each wider than the last, laid over each
+     other; soft without a filter, as Safari ignores CSS blur inside an SVG. */
+  .roll {
+    fill: none;
+    stroke: rgb(var(--shade));
+    stroke-width: calc(16px * var(--n) / 5);
+    stroke-opacity: calc(var(--rolled) / 5 * (1 - var(--sunk) * var(--sunk-dim)));
+  }
+
+  .lit {
+    fill: none;
+    stroke-width: 2px;
+  }
+
+  .lit-top {
+    stop-color: rgb(var(--light));
+    stop-opacity: calc(var(--lit) * (1 - var(--sunk) * var(--sunk-dim)));
+  }
+</style>

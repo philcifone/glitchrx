@@ -74,10 +74,12 @@
             <small>Adding</small>
           </span>
         {/each}
-        <button class="tile add" style:--k={app.pictures.length + app.picturesAdding} onclick={() => app.askForPicture()} title="Add a picture">
-          <span class="thumb"><Plus size={22} strokeWidth={1.75} /></span>
-          <small>Add</small>
-        </button>
+        <!-- The tile settles in and the key inside it goes down: both are
+             transforms, so they need an element each. -->
+        <span class="tile add" style:--k={app.pictures.length + app.picturesAdding}>
+          <button class="raised" onclick={() => app.askForPicture()} title="Add a picture" aria-label="Add a picture"><Plus size={22} strokeWidth={1.75} /></button>
+          <small aria-hidden="true">Add</small>
+        </span>
         {#if !app.pictures.length && !app.picturesAdding}
           <p class="hint">Pictures for jams that use a second one, like the vocoder.</p>
         {/if}
@@ -96,7 +98,7 @@
           {#if details.users}
             <div class="locked dim"><Lock size={15} strokeWidth={1.75} /> Remove: choose another picture in {details.users} first</div>
           {:else}
-            <button class="remove" onclick={() => app.removePicture(details.id)}>Remove</button>
+            <button class="button remove" onclick={() => app.removePicture(details.id)}>Remove</button>
           {/if}
         </div>
       {/if}
@@ -125,14 +127,30 @@
       margin-top 0.38s var(--ease-out);
   }
 
+  /* It clips while easing open; the margins and as much padding leave the
+     card's shadow its room, at the foot only while open (shut, the row must
+     come down to nothing). */
   .pics > div {
     overflow: hidden;
     min-height: 0;
+    margin: 0 -12px;
+    padding: 0 12px;
+    transition:
+      margin-bottom 0.26s var(--ease-in),
+      padding-bottom 0.26s var(--ease-in);
+  }
+
+  .pics.open > div {
+    margin-bottom: -14px;
+    padding-top: 1px;
+    padding-bottom: 14px;
   }
 
   /* Revealed by a circle growing from under the button, just above the card. */
   .card {
+    --under: var(--card);
     background: var(--card);
+    box-shadow: var(--raised-low);
     border-radius: var(--radius-lg);
     padding: 10px;
     clip-path: circle(0 at var(--x, 85%) -18px);
@@ -147,7 +165,7 @@
   .tray {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    gap: 10px;
     align-items: flex-start;
   }
 
@@ -193,6 +211,7 @@
     height: 58px;
     border-radius: 10px;
     background: var(--fill);
+    box-shadow: var(--cast); /* a photo casts a shadow and is never shaded */
   }
 
   .thumb img {
@@ -243,8 +262,10 @@
     display: flex;
   }
 
-  .add .thumb {
-    border: 1.5px dashed var(--line);
+  .add button {
+    width: 58px;
+    height: 58px;
+    padding: 0;
     color: var(--accent);
   }
 
@@ -311,6 +332,7 @@
   @media (prefers-reduced-motion: reduce) {
     .pics,
     .pics.open,
+    .pics > div,
     .card,
     .open .card,
     .tile,
