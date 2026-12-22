@@ -5,7 +5,7 @@ section saying what goes in it, and that section is the plan it is built
 from. Once a version ships it leaves this file: what changed is in
 `CHANGELOG.md`, and `SPEC.md` is updated to match. Ideas without a version wait under
 [Later](#later-in-no-set-order), and the longer write-ups behind several
-items are under [Reference](#reference). Updated 2026-12-19.
+items are under [Reference](#reference). Updated 2026-12-22.
 
 ## Where it stands
 
@@ -61,16 +61,28 @@ the first item below asks for: what was missing or unclear goes into it.
 - **Trimming the README:** its reference parts into the site's docs, once
   each step has one home.
 
-## 0.11.2: surviving bad files, logs, a release check and fuzzing
+## 0.11.2: depth, the family's look
 
-Engineering first: nothing in the app looks or works differently, and
-every render stays byte for byte the same (the golden hashes do not
-move). From the senior-engineer review (Phil, 2026-12-15). Built here
-first; photoRx copies it as its 0.17.1 (its 0.17.0 "Logs", "The release
+The raised surfaces, wells and domed keys photoRx took in its 0.17.1,
+from `rx-ui`'s `depth.css` (`~/.claude/patterns/depth.md` says what is
+what). The look only: no setlist, render or format changes.
+
+- `rx-ui` pinned at 0.1.1; glitchRx's own differences in
+  `web/src/depth-glitchrx.css`.
+- One window head (X, the title, the green key); Settings changes on Save.
+- photoRx's folder list in the folder picker and Open.
+- The photo stands on photoRx's neutral gray.
+
+## 0.11.3: two windows, surviving bad files, logs, a release check and fuzzing
+
+Engineering: but for the two-window fix, nothing in the app looks or
+works differently, and every render stays byte for byte the same (the
+golden hashes do not move). From the senior-engineer review (Phil, 2026-12-15). Built here
+first; photoRx copies it as its 0.17.2 (its 0.17.0 "Logs", "The release
 check" and "Fuzzing" sections name these as the originals), and its
 "Surviving a panic" section is the model for the one below. Then
 photoRx's "To bring to glitchRx" list for this release
-([From photoRx](#from-photorx-in-0112)).
+([From photoRx](#from-photorx-in-0113)).
 
 - **Problem.** When something goes wrong in the running server (Keep
   running, or the desktop app), nothing records what happened: the server
@@ -89,6 +101,26 @@ photoRx's "To bring to glitchRx" list for this release
   never appears in a log. The CLI's own messages (not `serve`) stay as
   they are: they are its output, not logs.
 - **Out of scope.** Browser tests of the UI; crash reports sent anywhere.
+
+### Two windows on one server (a bug, found in ScanRx: fix first)
+
+○ **Problem.** Started a second time (a double-clicked `.glrx` while the
+app is open, or the launcher), `glitchrx-desktop` opens a second window,
+which joins the server running inside the first app (it joins any
+server on 2323 that answers to its secrets). Close the first window and
+the server goes with it, under the second window, which then fails
+every request ("Load failed"), with nothing said; an export running on
+it is cut short. Keep running turned off in one window does the same in
+the other direction. Found in ScanRx's copy of photoRx's desktop app
+(its slice 14), where a preview was cut short.
+
+○ **Fix, as ScanRx did** (ScanRx's `crates/scanrx-desktop/src/main.rs`,
+`second_start`; read it first): one app at a time with
+`tauri-plugin-single-instance` (2.4), registered first. A second start
+hands the running app its file (the `launch_file` path, then the page's
+launch event, as macOS's open event already does) and brings the window
+forward; the new copy quits. A relative file argument is taken from the
+second start's own folder.
 
 ### Surviving a panic
 
@@ -173,9 +205,9 @@ photoRx's "To bring to glitchRx" list for this release
   target. A first run: 15 minutes a target, about an hour in all. The
   nightly compiler and `cargo-fuzz` are approved to install.
 
-### From photoRx, in 0.11.2
+### From photoRx, in 0.11.3
 
-photoRx 0.17.0's ROADMAP, "To bring to glitchRx", "In glitchRx 0.11.2".
+photoRx 0.17.0's ROADMAP, "To bring to glitchRx", "In glitchRx 0.11.3".
 Marked **feature** where the item is a feature: by this project's
 SemVer (a feature raises the middle number), those belong in a minor
 release, not a patch; Phil decides where they go.
@@ -207,33 +239,13 @@ release, not a patch; Phil decides where they go.
   intersect jump in the list is a candidate; Phil, 2026-12-05: "leave
   it for now").
 
-### Also in 0.11.2
+### Also in 0.11.3
 
 - The DNG preview test skips without its raw fixture (already on `main`).
 - Public mode is no longer planned: taken out of the roadmap and
   `docs/hosting.md`.
 - `docs/vault-sync.md`: how the docs sync with the vault, and adding a
   project.
-
-### Two windows on one server (a bug, found in ScanRx: fix first)
-
-○ **Problem.** Started a second time (a double-clicked `.glrx` while the
-app is open, or the launcher), `glitchrx-desktop` opens a second window,
-which joins the server running inside the first app (it joins any
-server on 2323 that answers to its secrets). Close the first window and
-the server goes with it, under the second window, which then fails
-every request ("Load failed"), with nothing said; an export running on
-it is cut short. Keep running turned off in one window does the same in
-the other direction. Found in ScanRx's copy of photoRx's desktop app
-(its slice 14), where a preview was cut short.
-
-○ **Fix, as ScanRx did** (ScanRx's `crates/scanrx-desktop/src/main.rs`,
-`second_start`; read it first): one app at a time with
-`tauri-plugin-single-instance` (2.4), registered first. A second start
-hands the running app its file (the `launch_file` path, then the page's
-launch event, as macOS's open event already does) and brings the window
-forward; the new copy quits. A relative file argument is taken from the
-second start's own folder.
 
 ## 0.12.0: the .glrx format made official
 

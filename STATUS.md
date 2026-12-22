@@ -4,7 +4,7 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-19.
+Updated 2026-12-22.
 
 ## Released
 
@@ -34,10 +34,10 @@ Updated 2026-12-19.
 - **To check on the phone, zoomed in at 100%:** after the screen
   sharpens, pan: the neighbors should already be sharp, with only the
   far edge filling in. The first zoom should feel as quick as before.
-- **Where the 0.11.2 features go:** the geometry modes (with the
+- **Where the 0.11.3 features go:** the geometry modes (with the
   `[frame]` tilts), the Lighting step and opening projects from the
   library are feature-sized; by our SemVer they belong in a minor
-  release, not 0.11.2 (`docs/roadmap.md`, "From photoRx, in 0.11.2").
+  release, not 0.11.3 (`docs/roadmap.md`, "From photoRx, in 0.11.3").
 - **To check on the phone:** the color dots and "mixed" in Hue and
   saturation, the Curves ghosts, Turn left and right in the crop frame
   (with a mask on), the add tab on the desktop by hover.
@@ -65,11 +65,12 @@ Updated 2026-12-19.
 
 ## In progress
 
-- **Next: 0.11.2, surviving bad files, logs, a release check and
-  fuzzing,** then photoRx's list for it (plan: `docs/roadmap.md`), not
+- **0.11.2, depth** (the family's look): on the branch `depth`.
+- **Then: 0.11.3, two windows on one server, surviving bad files, logs, a
+  release check and fuzzing,** then photoRx's list for it (plan: `docs/roadmap.md`), not
   started; the nightly compiler and `cargo-fuzz` are approved, fuzzing
   on one core at nice 19, 15 minutes a target. photoRx copies it as its
-  0.17.1. Then the smush-line issue above.
+  0.17.2. Then the smush-line issue above.
 
 ## Next up (no order)
 
