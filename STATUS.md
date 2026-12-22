@@ -65,9 +65,15 @@ Updated 2026-12-22.
 
 ## In progress
 
+- **Branch `edit-mode`**, waiting for the word to merge: Edit mode, the
+  Toolbox, the group panel and Shake uniform with photoRx, on `rx-ui`
+  0.2.0's components. Tested in Chromium only.
+- **For `rx-ui` 0.2.1:** on touch, EditBar overflows a phone (each app
+  holds icon keys to 44 px): Remove ran 5 px off at 390 with Ungroup, up
+  to 25 at 320. Fixed here in `StepEditList.svelte`; photoRx has the same
+  44 px rule, so check it there. Once EditBar has the fix, drop ours.
 - **0.11.2, depth** (the family's look): on main, the app and the site. The
-  release waits until photoRx has taken its part (Edit mode, its site), in
-  case that changes a shared file. Tested here in Chromium only.
+  release waits for `edit-mode` and photoRx's branch. Tested here in Chromium only.
 - **Then: 0.11.3, two windows on one server, surviving bad files, logs, a
   release check and fuzzing,** then photoRx's list for it (plan: `docs/roadmap.md`), not
   started; the nightly compiler and `cargo-fuzz` are approved, fuzzing

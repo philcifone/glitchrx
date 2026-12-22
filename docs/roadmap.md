@@ -67,7 +67,7 @@ The raised surfaces, wells and domed keys photoRx took in its 0.17.1,
 from `rx-ui`'s `depth.css` (`~/.claude/patterns/depth.md` says what is
 what). The look only: no setlist, render or format changes.
 
-- `rx-ui` pinned at 0.1.1; glitchRx's own differences in
+- `rx-ui` pinned at 0.2.0; glitchRx's own differences in
   `web/src/depth-glitchrx.css`.
 - One window head (X, the title, the green key); Settings changes on Save.
 - photoRx's folder list in the folder picker and Open.
