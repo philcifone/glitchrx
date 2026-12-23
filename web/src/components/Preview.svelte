@@ -31,8 +31,9 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { ago, recipeTitle } from '../lib/age';
   import { app } from '../lib/app.svelte';
+  import { sameCanvas } from '../lib/canvas';
   import { photoRect } from '../lib/mask';
-  import { pan, pinch, placement, spread, wheelZoom, type Point, type Spread, type View } from '../lib/view';
+  import { clampView, matrix3d, pan, pinch, placement, spread, wheelZoom, type Point, type Spread, type View } from '../lib/view';
   import MaskPainter from './MaskPainter.svelte';
   import PullPainter from './PullPainter.svelte';
   import WorkingLine from './WorkingLine.svelte';
@@ -86,11 +87,23 @@
     !app.zoomed
       ? null
       : app.comparing
-        ? app.originalCrop
-        : app.crop && app.crop.rev >= app.imageRevision
+        ? sameCanvas(app.originalCrop?.canvas, app.canvasSize)
+          ? app.originalCrop
+          : null
+        : app.crop && app.crop.rev >= Math.max(app.imageRevision, app.justCropped?.rev ?? 0)
           ? app.crop
           : null,
   );
+  /** The patch of a new crop or turn came before the whole picture did:
+   *  shown alone, since it does not lie on the old one. */
+  const ahead = $derived(!!patch && !sameCanvas(patch.canvas, app.shownCanvas));
+  const shownCanvas = $derived(ahead ? patch!.canvas : app.shownCanvas);
+  /** Where the picture on screen sits: in its own shape, until the render of
+   *  a new crop, turn or undo replaces it (`rect` is already the new one's). */
+  const shownRect = $derived.by(() => {
+    const sg = app.geometryOf(shownCanvas);
+    return sg ? placement(clampView(app.view, sg), sg) : rect;
+  });
   // The working line (WorkingLine.svelte) shows while a render or an
   // opening is under way, by its own timing rules.
   $effect(() => {
@@ -322,18 +335,43 @@
          render sharpens in over it. Placed as the photo will be at fit. -->
     <img class="standin" src={app.standIn.url} alt="" draggable="false" />
   {:else if shown}
-    <img
-      class="picture"
-      class:sharpen={shown === app.sharpenUrl}
-      src={shown}
-      alt={app.comparing ? 'Original photo' : 'Glitched preview'}
-      draggable="false"
-      style:left="{rect.x}px"
-      style:top="{rect.y}px"
-      style:width="{rect.w}px"
-      style:height="{rect.h}px"
-    />
-    {#if app.zoomed && !app.comparing}
+    {#if ahead}
+      <!-- The patch below covers the screen. -->
+    {:else if app.justCropped && !(app.comparing && app.originalUrl)}
+      <!-- Just cropped: the crop screen's picture, cut here. -->
+      {@const s = app.justCropped}
+      <div
+        class="picture cut"
+        style:left="{shownRect.x}px"
+        style:top="{shownRect.y}px"
+        style:width="{shownRect.w}px"
+        style:height="{shownRect.h}px"
+      >
+        <img
+          src={s.url}
+          alt="Cropped preview"
+          draggable="false"
+          style:width="{s.size.w}px"
+          style:height="{s.size.h}px"
+          style:transform="scale({shownRect.w / s.crop.w}) translate({-s.crop.x}px, {-s.crop.y}px) {s.matrix
+            ? matrix3d(s.matrix)
+            : ''}"
+        />
+      </div>
+    {:else}
+      <img
+        class="picture"
+        class:sharpen={shown === app.sharpenUrl}
+        src={shown}
+        alt={app.comparing ? 'Original photo' : 'Glitched preview'}
+        draggable="false"
+        style:left="{shownRect.x}px"
+        style:top="{shownRect.y}px"
+        style:width="{shownRect.w}px"
+        style:height="{shownRect.h}px"
+      />
+    {/if}
+    {#if app.zoomed && !app.comparing && sameCanvas(app.canvasSize, shownCanvas)}
       <!-- The zoom prefetch (0.11.1, as photoRx 0.17.0's): sharp pieces
            made around the view, under the patch, so a pan shows them at
            once. -->
@@ -361,10 +399,10 @@
         src={patch.url}
         alt=""
         draggable="false"
-        style:left="{rect.x + patch.rect.x * rect.w}px"
-        style:top="{rect.y + patch.rect.y * rect.h}px"
-        style:width="{patch.rect.w * rect.w}px"
-        style:height="{patch.rect.h * rect.h}px"
+        style:left="{shownRect.x + patch.rect.x * shownRect.w}px"
+        style:top="{shownRect.y + patch.rect.y * shownRect.h}px"
+        style:width="{patch.rect.w * shownRect.w}px"
+        style:height="{patch.rect.h * shownRect.h}px"
       />
     {/if}
     {#if app.regionHint}
@@ -534,6 +572,18 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+  }
+
+  .cut {
+    overflow: hidden;
+  }
+
+  .cut img {
+    position: absolute;
+    left: 0;
+    top: 0;
+    max-width: none;
+    transform-origin: 0 0;
   }
 
   .patch.pixelated {
