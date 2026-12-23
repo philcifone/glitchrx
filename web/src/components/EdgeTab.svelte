@@ -69,7 +69,9 @@
     const el = anchor;
     if (!el) return;
     const measure = () => {
-      const r = el.getBoundingClientRect();
+      // The panel's own box, which the opened bottom bar does not shorten as
+      // it does the list: the tab stays put, and the bar slides over it.
+      const r = (el.closest('.sheet-body') ?? el).getBoundingClientRect();
       bottom = Math.max(0, window.innerHeight - r.bottom);
       left = phone.current ? 0 : Math.max(0, r.left);
       fits = r.height >= TAB_HEIGHT + 24;
@@ -85,6 +87,8 @@
   });
 
   const present = $derived(!away && fits && groups.length > 0);
+  /** Wholly under the opened bottom bar: not for the keyboard either. */
+  const hidden = $derived(!edgeTab.open && edgeTab.covered >= TAB_HEIGHT + 14);
 
   // -- Out and tucked away ---------------------------------------------------
 
@@ -346,6 +350,7 @@
     onfocusout={focusOut}
     class:present
     class:shown={edgeTab.shown}
+    inert={hidden}
     class:open={edgeTab.open}
     class:picked={picked !== null}
     class:dragging={edgeTab.drag !== null}
@@ -504,6 +509,15 @@
   }
 
   .edge.present {
+    /* Back under the opened bar once the columns have slid away. */
+    transition:
+      opacity 0.2s ease,
+      z-index 0s linear 0.36s;
+  }
+
+  /* The palette is over the opened bottom bar (51); the tab is under it. */
+  .edge.open {
+    z-index: 52;
     transition: opacity 0.2s ease;
   }
 

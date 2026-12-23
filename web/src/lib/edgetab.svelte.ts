@@ -6,6 +6,9 @@
 import { roomFor } from './edgetab';
 
 class EdgeTabState {
+  /** How far the opened bottom bar reaches over the closed one, in px: it
+   *  slides over the tab, which stays where it is (App.svelte). */
+  covered = $state(0);
   /** Out (a green tab with a plus), or tucked away with a sliver showing. */
   shown = $state(false);
   /** How far out while a finger drags it (0 to 1), else null. */

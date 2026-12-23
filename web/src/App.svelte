@@ -100,6 +100,10 @@
   const share = $derived(phone.current ? shares.phone : shares.desktop);
   let sizing = $state<{ y: number; h: number; moved: boolean; want: number } | null>(null);
 
+  $effect(() => {
+    edgeTab.covered = barOpen ? Math.max(0, drawerH - statusH) : 0;
+  });
+
   /** The room it may take: the jams' panel and the bar's own row. */
   function barRoom(): number {
     if (!sheetEl || !footEl) return 0;
@@ -397,7 +401,7 @@
     </div>
     <!-- Fades while the panel is down to its grabber. -->
     <!-- Shorter by the opened bottom bar, so the list scrolls to its last
-         jam and the add tab stands clear above it. -->
+         jam. The add tab stays put, and the bar slides over it. -->
     <div class="sheet-body" style:padding-bottom={barOpen ? `${Math.max(0, drawerH - statusH)}px` : undefined}>
       <StepStack />
     </div>
