@@ -528,6 +528,21 @@ The Toolbox, Edit mode's bar, the group panel, the Shake row and the Done key ar
 - **Settings** changes on Save: the library, export and Downloads folders, and what opening another photo does. If saving fails the window stays open and says why. These act at once: the theme, Keep running, Open to other devices, the token, and the folders other devices may browse.
 - **On a phone** the jam panel floats over the photo, which shows at its rounded corners.
 
+### 9.10 The desktop app: one at a time
+
+Started again while it runs (a `.glrx` double-clicked, or the launcher), the running app opens the file, comes forward, and the new copy quits (`second_start`, `tauri-plugin-single-instance`). A relative file is taken from the second start's own folder. "The same app" means the same settings folder: a copy with its own `$XDG_CONFIG_HOME` runs beside it.
+
+### 9.11 Staying up, and the log
+
+**A panic stops only what it was doing** (`panics.rs`). A request that panics answers 500 with nothing of what broke; the next is served. A lock held through a panic is recovered. A file that breaks its reader is logged and passed over: a thumbnail is missing, a setlist is listed without its photo, a kept picture or sound counts as missing.
+
+**The log** (`logs.rs`) stays on this machine. `glitchrx serve` writes it to stderr (the journal, under Keep running); the desktop app also writes `glitchrx.YYYY-MM-DD.log` (UTC days, the last 7 kept, in a folder only its owner can open) in `~/.local/state/glitchrx` (`$XDG_STATE_HOME`), or `~/Library/Logs/glitchRx` on macOS.
+
+- **Error:** a panic and where, an answer of 500 or over. **Warn:** a file that could not be opened and why, a sign-in with a wrong token and its address, settings that could not be read. **Info:** the start (version, address, library, cache, whether there is a token), every request (method, path, status, milliseconds, why it failed), each photo opened, each render and export with its size, jams and time. **Debug:** thumbnails made or kept, the paths opened, each jam's time (also with `GLITCHRX_TIMINGS=1`).
+- **`GLITCHRX_LOG`** sets how much: a level (`debug`, `warn`, `off`) for glitchRx's own crates, or `RUST_LOG`'s syntax for a part (`glitchrx_serve::requests=warn`). Libraries only warn.
+- **Never logged:** the token, cookies, a URL's query string, a download link's id, a photo's contents. File and folder names are.
+- The banner with the addresses, for a person at a terminal, stays plain text.
+
 ## 10. Testing and quality
 
 ### 10.1 Gate
@@ -553,6 +568,14 @@ Procedural, CC0, committed: JPEG (4:2:0, 4:4:4, grayscale, progressive, CMYK, EX
 ### 10.4 Contact sheets
 
 `tools/contact-sheet` sweeps one parameter or encoding per sheet. Claude reads them to tune and shows Phil the ones where the choice is his.
+
+### 10.5 The release check
+
+`just package-check` builds and tests `HEAD` as the package does: a clean `git archive`, then the PKGBUILD's own `prepare`, `build` and `check`. Run before tagging, and by CI on every push to `main`.
+
+### 10.6 Fuzzing
+
+`just fuzz TARGET [MINUTES]` feeds a reader mangled files on one core at the lowest priority (nightly Rust and `cargo-fuzz`): `decode` (JPEG, PNG, TIFF, BMP), `peek` (the thumbnails' partial readers), `project` (`.glrx`) and `setlist`. Raws are photoRx's `raw` target's. An input that finds something becomes a test in the normal suite. In the fuzzer's build the size limit is 2 megapixels, not 200.
 
 ## 11. Invariants
 

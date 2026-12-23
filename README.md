@@ -387,7 +387,7 @@ glitchrx serve --host 0.0.0.0 --token --root ~/Pictures   # from a phone over LA
 
 ## Desktop app
 
-The same GUI in a native window, for working on one computer. It runs its own copy of the server on port 2323, on this computer only unless **Open to other devices** is on in Settings, with a token it keeps between launches, so everything behaves as in the browser, except that **Open** and **Export** use the system's file dialogs, and double-clicking a project opens it.
+The same GUI in a native window, for working on one computer. It runs its own copy of the server on port 2323, on this computer only unless **Open to other devices** is on in Settings, with a token it keeps between launches, so everything behaves as in the browser, except that **Open** and **Export** use the system's file dialogs, and double-clicking a project opens it. There is one window: started again, the running app opens the file and comes forward.
 
 Linux (needs `webkit2gtk-4.1`; on Arch: `pacman -S webkit2gtk-4.1`):
 
@@ -425,6 +425,10 @@ The raster always keeps its length, so the image keeps its dimensions. The math 
 
 ## Privacy
 
+- **The log stays on your machine.** It says what the server did, how long it took and why anything failed, with file names, but never the access token or a photo's contents.
+  - With Keep running, read it with `journalctl --user -u glitchrx`; `glitchrx serve` prints it in the terminal.
+  - The desktop app keeps the last 7 days in `~/.local/state/glitchrx` (macOS: `~/Library/Logs/glitchRx`), as plain text only you can open. Delete the files whenever you like.
+  - `GLITCHRX_LOG=warn` logs only problems, `GLITCHRX_LOG=debug` more, and `GLITCHRX_LOG=off` nothing.
 - glitchRx makes **no outgoing network connections**, ever. `glitchrx serve` only answers the browsers that connect to it.
 - Every font, script and icon of the GUI is built into the program (Young Serif, Outfit and Courier Prime), and a Content-Security-Policy stops the page from loading anything from elsewhere. No analytics, no tracking.
 - **Exports carry the camera, not the place.** A JPEG, PNG, TIFF or DNG gets the camera, lens, date and exposure, in a small EXIF block written fresh (no camera serial, no maker notes). Where the photo was taken goes in only with **Include location** in Export (off by default; `--include-location` on the command line). WebP and AVIF carry no metadata yet. The color profile is kept.
