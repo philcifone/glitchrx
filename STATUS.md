@@ -60,13 +60,11 @@ Updated 2026-12-22.
 
 ## In progress
 
-- Nothing under way. **Next: 0.11.3** (plan: `docs/roadmap.md`), not
-  started: the engineering, then the small fixes, the smush line on the
-  desktop among them. The nightly compiler and `cargo-fuzz` are approved,
-  fuzzing on one core at nice 19, 15 minutes a target. photoRx copies it
-  as its 0.17.2.
-- Then 0.12.0 (editing, and photoRx's tools), 0.13.0 (several pictures,
-  and new looks) and 1.0.0 (the three apps' file formats made official).
+- **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`), alongside a
+  photoRx session doing its half.
+- Then its parts 2 (masks, with photoRx) and 3 (editing, and photoRx's
+  tools), 0.13.0 (several pictures, and new looks) and 1.0.0 (the three
+  apps' file formats made official).
 
 ## Loose ends
 

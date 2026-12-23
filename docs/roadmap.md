@@ -35,15 +35,27 @@ Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
 
-## 0.11.3: two windows, surviving bad files, logs, a release check and fuzzing
+## 0.12.0: solid ground, masks, and photoRx's tools
+
+Fewer, bigger releases (Phil, 2026-12-22): several finished pieces of
+work, each its own branch, merged when it is done; the version goes out
+when Phil says. A bug that bites in the meantime can still get a small fix
+release of its own. Three parts, in this order:
+
+1. [Engineering](#part-1-engineering)
+2. [Masks](#part-2-masks)
+3. [Editing, and photoRx's tools](#part-3-editing-and-photorxs-tools)
+
+### Part 1: engineering
 
 Engineering, and a few small fixes: but for those, nothing in the app
 looks or works differently, and every render stays byte for byte the same (the
 golden hashes do not move). From the senior-engineer review (Phil, 2026-12-15). Built here
-first; photoRx copies it as its 0.17.2 (its 0.17.0 "Logs", "The release
-check" and "Fuzzing" sections name these as the originals), and its
-"Surviving a panic" section is the model for the one below. Then
-the small fixes ([below](#small-fixes)).
+alongside photoRx's half (its 0.18.0, part 1): glitchRx builds Logs, the
+release check and the fuzzing setup with its `decode`, `peek`, `project`
+and `setlist` targets, and photoRx copies them; photoRx builds Surviving a
+panic and the `raw` target, and glitchRx copies those. One app fuzzes at a
+time. Then the small fixes ([below](#small-fixes)).
 
 - **Problem.** When something goes wrong in the running server (Keep
   running, or the desktop app), nothing records what happened: the server
@@ -63,7 +75,7 @@ the small fixes ([below](#small-fixes)).
   they are: they are its output, not logs.
 - **Out of scope.** Browser tests of the UI; crash reports sent anywhere.
 
-### Two windows on one server (a bug, found in ScanRx: fix first)
+#### Two windows on one server (a bug, found in ScanRx: fix first)
 
 ○ **Problem.** Started a second time (a double-clicked `.glrx` while the
 app is open, or the launcher), `glitchrx-desktop` opens a second window,
@@ -83,7 +95,7 @@ launch event, as macOS's open event already does) and brings the window
 forward; the new copy quits. A relative file argument is taken from the
 second start's own folder.
 
-### Surviving a panic
+#### Surviving a panic
 
 - **Requests.** A panic in a handler answers 500 instead of dropping the
   connection (tower-http's `CatchPanic`); work in `spawn_blocking`
@@ -99,7 +111,7 @@ second start's own folder.
 - A test per case: a reader that panics on one file, the rest still
   listed; a poisoned lock, the next request answered.
 
-### Logs
+#### Logs
 
 - **`tracing`** (the Rust ecosystem's standard: `tracing` and
   `tracing-subscriber` with `env-filter`), replacing the server's
@@ -131,7 +143,7 @@ second start's own folder.
 - The startup banner people read in a terminal (the LAN addresses, the
   token's note) stays as plain text.
 
-### The release check
+#### The release check
 
 - **`just package-check`:** builds and tests the way the package does,
   from a clean `git archive` of `HEAD` with no raw fixtures and the
@@ -142,7 +154,7 @@ second start's own folder.
 - Run in CI on every push to `main` (a job of its own, after the gate),
   and as a step in the release runbook before tagging.
 
-### Fuzzing
+#### Fuzzing
 
 - **`cargo-fuzz`** (libFuzzer) targets in `fuzz/`, outside the workspace
   and the gate (it needs the nightly compiler, installed for fuzzing
@@ -166,7 +178,7 @@ second start's own folder.
   target. A first run: 15 minutes a target, about an hour in all. The
   nightly compiler and `cargo-fuzz` are approved to install.
 
-### Small fixes
+#### Small fixes
 
 - **The smush line on the desktop** sits on top of the first jam card.
 - **The crop's ratio fit in whole pixels,** as photoRx has it, so a
@@ -178,7 +190,7 @@ second start's own folder.
 - **The Secure cookie flag** when a request came in over HTTPS
   (`X-Forwarded-Proto`, behind the tunnel).
 
-### Also in 0.11.3
+#### Also in this part
 
 - The DNG preview test skips without its raw fixture (already on `main`).
 - Public mode is no longer planned: taken out of the roadmap and
@@ -186,14 +198,22 @@ second start's own folder.
 - `docs/vault-sync.md`: how the docs sync with the vault, and adding a
   project.
 
-## 0.12.0: editing, and photoRx's tools
+### Part 2: masks
 
-The first of two big feature releases: the tools photoRx has and glitchRx
-lacks, and a smoother time editing long setlists. Each item is its own
-branch, merged when it is done; the release goes out when Phil is ready.
-Briefs and mock-ups first where an item says so.
+- **New mask tools, shared with photoRx.** The plan is photoRx's ROADMAP,
+  "0.18.0", part 2 (what each tool does, where it lives, the order of
+  work), with a brief and an options round first. Here: pin the `rx-ui`
+  tag the mask screen moves to and delete the copies, then build the new
+  mask kinds and the duplicating step in `glitchrx-core`. **photoRx 0.18.0
+  needs that engine in a `glitchrx-core` tag.** A new setlist version, so
+  before 1.0.0 publishes the format.
 
-### From photoRx
+### Part 3: editing, and photoRx's tools
+
+The tools photoRx has and glitchRx lacks, and a smoother time editing long
+setlists. Briefs and mock-ups first where an item says so.
+
+#### From photoRx
 
 - **The geometry modes and ruler dials** (`GeometryTool`,
   `Ruler`, and `CropTool`'s optional hooks), once glitchRx runs `rx-develop`'s warp, from a photoRx tag;
@@ -212,7 +232,7 @@ Briefs and mock-ups first where an item says so.
   zoomed patch renders only the part on screen instead of the whole
   picture. Speed only, no change on screen; larger work than a fix.
 
-### Editing
+#### Editing
 
 - **Drag to group, in Edit mode** (Phil, 2026-12-12). As in iOS Reminders: hold a row anywhere and it lifts
   under the finger (Done then leaves Edit mode, not a hold). Between rows
@@ -240,7 +260,7 @@ Briefs and mock-ups first where an item says so.
   rail's menu has no Home and End; group labels are about 11 px. And one
   pass with real VoiceOver on an iPhone.
 
-### Speed
+#### Speed
 
 - **Quick previews while dragging on long setlists.** Editing an early jam
   re-runs every jam after it: thirty chorus jams after a flanger take about
@@ -279,12 +299,10 @@ Briefs and mock-ups first where an item says so.
 
 ## 0.13.0: several pictures, and new looks
 
-The second big feature release.
-
 ### Several pictures
 
 - **Several photos in one window,** as photoRx is to have; built on
-  0.11.3's one app at a time.
+  0.12.0's one app at a time.
 - **Several pictures**, in this order: a library of mask cutouts to place
   on other photos as a jam; an "image" jam that blends in a second photo;
   only then tabs, linked edits or a project inside a project.
@@ -321,10 +339,8 @@ The second big feature release.
   picture from the original (and screenshots at several settings) could
   give a first draft for Phil to correct.
 
-### Masks and setlists
+### Setlists and mask parts
 
-- **New mask tools, shared through `rx-ui`:** photoRx plans and builds them
-  first. A new setlist version, so before 1.0.0 publishes the format.
 - **Data carried in pictures** (Phil's idea): an export carrying its
   setlist, or any payload, in its metadata (XMP or EXIF in a JPEG, a text
   chunk in a PNG), optionally encrypted with a passphrase of its own (not
