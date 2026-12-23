@@ -38,10 +38,6 @@ Updated 2026-12-22.
 - **To check on the phone, zoomed in at 100%:** after the screen
   sharpens, pan: the neighbors should already be sharp, with only the
   far edge filling in. The first zoom should feel as quick as before.
-- **Where the 0.11.3 features go:** the geometry modes (with the
-  `[frame]` tilts), the Lighting step and opening projects from the
-  library are feature-sized; by our SemVer they belong in a minor
-  release, not 0.11.3 (`docs/roadmap.md`, "From photoRx, in 0.11.3").
 - **To check on the phone:** the color dots and "mixed" in Hue and
   saturation, the Curves ghosts, Turn left and right in the crop frame
   (with a mask on), the add tab on the desktop by hover.
@@ -62,23 +58,18 @@ Updated 2026-12-22.
 - [ ] Group masks by hand: painting one on the phone, with a crop on, undo and Ungroup while painting.
 - [ ] Sanity: crop and work size locked while smushed; a new photo puts the kept jams back; before/after shows the photo.
 
-## Usability issues found in regular use
-
-- **Desktop: the smush line sits on top of the first jam card.** A fix
-  to make, small.
-
 ## In progress
 
-- Nothing under way. **Next: 0.11.3, two windows on one server, surviving bad files, logs, a
-  release check and fuzzing,** then photoRx's list for it (plan: `docs/roadmap.md`), not
-  started; the nightly compiler and `cargo-fuzz` are approved, fuzzing
-  on one core at nice 19, 15 minutes a target. photoRx copies it as its
-  0.17.2. Then the smush-line issue above.
+- Nothing under way. **Next: 0.11.3** (plan: `docs/roadmap.md`), not
+  started: the engineering, then the small fixes, the smush line on the
+  desktop among them. The nightly compiler and `cargo-fuzz` are approved,
+  fuzzing on one core at nice 19, 15 minutes a target. photoRx copies it
+  as its 0.17.2.
+- Then 0.12.0 (editing, and photoRx's tools), 0.13.0 (several pictures,
+  and new looks) and 1.0.0 (the three apps' file formats made official).
 
-## Next up (no order)
+## Loose ends
 
-- From photoRx: several photos in one window (with a single-instance
-  plugin) for both apps.
 - The Mac check from Linux (`cargo check --target aarch64-apple-darwin
   -p glitchrx-desktop`) fails in turbojpeg-sys and libwebp-sys: the
   desktop crate links glitchrx-core in-process, and those C libraries

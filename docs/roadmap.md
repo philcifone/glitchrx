@@ -2,9 +2,8 @@
 
 Where glitcharaxia is going, release by release. Each coming version has a
 section saying what goes in it, and that section is the plan it is built
-from. Once a version ships it leaves this file: what changed is in
-`CHANGELOG.md`, and `SPEC.md` is updated to match. Ideas without a version wait under
-[Later](#later-in-no-set-order), and the longer write-ups behind several
+from; every idea has a release, or is on hold. Once a version ships it leaves this file: what changed is in
+`CHANGELOG.md`, and `SPEC.md` is updated to match. The longer write-ups behind several
 items are under [Reference](#reference). Updated 2026-12-22.
 
 ## Where it stands
@@ -36,43 +35,15 @@ Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
 
-## 0.6.1: ready for beta testers
-
-The first tester (2026-12-02) is hosted by Phil from 0.4.2: their own
-container, with its own ZFS dataset under a quota and nothing of Phil's
-mounted, reached through Cloudflare Tunnel and Access (`docs/hosting.md`
-section 2). Phil's fresh install of that container is the walkthrough
-the first item below asks for: what was missing or unclear goes into it.
-
-- **One set of setup steps across the docs.** Setting up prod from the
-  README, `docs/hosting.md` and the rest felt scattered, with steps missing
-  from each (Phil, 2026-11-25). Review every place that tells someone how
-  to build, install, serve or host it (README, `docs/hosting.md`,
-  `docs/macos.md`, `CLAUDE.md`, `justfile` comments, the CLI's own help),
-  give each step one home, and have the others link to it instead of
-  repeating it. Then walk a fresh Arch container through the hosting doc
-  from top to bottom and fix whatever is missing: packages, users and the
-  idmap, the bind mounts, the env file, the unit, the tunnel, updating and
-  rolling back.
-- **Accessibility, small gaps:** on phones the effect descriptions are only
-  tooltips, which VoiceOver does not reliably read; opening the add tab
-  from a keyboard leaves focus on the + rather than in the groups; the
-  rail's menu has no Home and End; group labels are about 11 px. And one
-  pass with real VoiceOver on an iPhone.
-- **The site's about, contributing and licensing pages.**
-- **Trimming the README:** its reference parts into the site's docs, once
-  each step has one home.
-
 ## 0.11.3: two windows, surviving bad files, logs, a release check and fuzzing
 
-Engineering: but for the two-window fix, nothing in the app looks or
-works differently, and every render stays byte for byte the same (the
+Engineering, and a few small fixes: but for those, nothing in the app
+looks or works differently, and every render stays byte for byte the same (the
 golden hashes do not move). From the senior-engineer review (Phil, 2026-12-15). Built here
 first; photoRx copies it as its 0.17.2 (its 0.17.0 "Logs", "The release
 check" and "Fuzzing" sections name these as the originals), and its
 "Surviving a panic" section is the model for the one below. Then
-photoRx's "To bring to glitchRx" list for this release
-([From photoRx](#from-photorx-in-0113)).
+the small fixes ([below](#small-fixes)).
 
 - **Problem.** When something goes wrong in the running server (Keep
   running, or the desktop app), nothing records what happened: the server
@@ -195,39 +166,17 @@ second start's own folder.
   target. A first run: 15 minutes a target, about an hour in all. The
   nightly compiler and `cargo-fuzz` are approved to install.
 
-### From photoRx, in 0.11.3
+### Small fixes
 
-photoRx 0.17.0's ROADMAP, "To bring to glitchRx", "In glitchRx 0.11.3".
-Marked **feature** where the item is a feature: by this project's
-SemVer (a feature raises the middle number), those belong in a minor
-release, not a patch; Phil decides where they go.
-
-- **The crop screen's whole-pixel ratio fit**, and its **full-screen
-  phone layout** (glitchRx's own code). A fix and a small layout change.
-- **`CropTool`'s optional hooks** (D-58), unused by glitchRx until the
-  geometry modes. Internal only.
-- **feature: The geometry modes and ruler dials** (`GeometryTool`,
-  `Ruler`), once glitchRx runs `rx-develop`'s warp, from a photoRx tag;
-  with them the `[frame]` tilts (D-59: 0.11.0 reads `turns` and refuses
-  tilts). A new setlist field and new glitchrx-core API: better landed
-  before 0.12.0 publishes the `.glrx` format, so the spec includes the
-  tilts from the start.
-- **feature: Opening projects from the library as photoRx does.**
-  photoRx's note does not say what differs; compare the two before
-  sizing it.
-- **feature: The Lighting step** (highlights, shadows, white and black
-  point, from `rx-develop`'s `tone.rs`; Phil, 2026-12-07: "I'd like to
-  skip it for now ... I'll probably add eventually"). Depend on
-  `rx-develop` as on `rx-raw` rather than copy `tone.rs`.
-- **Rendering zoom patches by region** (photoRx `edit/part.rs`): a
-  zoomed patch renders only the part on screen instead of the whole
-  picture. Speed only, no change on screen; larger work than a fix.
-- **The soft-patch fix** (photoRx 08b6e86) is already in: taken in 0.7.1
-  ("Found and fixed in photoRx", `requestCrop`'s `shownCropKey`).
-  photoRx's note that glitchRx still has the bug is out of date.
-- **On hold:** the note on masks, once Phil has used them (the
-  intersect jump in the list is a candidate; Phil, 2026-12-05: "leave
-  it for now").
+- **The smush line on the desktop** sits on top of the first jam card.
+- **The crop's ratio fit in whole pixels,** as photoRx has it, so a
+  chosen ratio lands on whole pixels.
+- **The crop screen full-screen on the phone,** photoRx's layout of
+  glitchRx's own code.
+- **`rx-ui` 0.2.3 or later,** in place of the copies here (the "Do first"
+  note in `CLAUDE.md`).
+- **The Secure cookie flag** when a request came in over HTTPS
+  (`X-Forwarded-Proto`, behind the tunnel).
 
 ### Also in 0.11.3
 
@@ -237,14 +186,202 @@ release, not a patch; Phil decides where they go.
 - `docs/vault-sync.md`: how the docs sync with the vault, and adding a
   project.
 
-## 0.12.0: the .glrx format made official
+## 0.12.0: editing, and photoRx's tools
+
+The first of two big feature releases: the tools photoRx has and glitchRx
+lacks, and a smoother time editing long setlists. Each item is its own
+branch, merged when it is done; the release goes out when Phil is ready.
+Briefs and mock-ups first where an item says so.
+
+### From photoRx
+
+- **The geometry modes and ruler dials** (`GeometryTool`,
+  `Ruler`, and `CropTool`'s optional hooks), once glitchRx runs `rx-develop`'s warp, from a photoRx tag;
+  with them the `[frame]` tilts (D-59: 0.11.0 reads `turns` and refuses
+  tilts). A new setlist field and new glitchrx-core API: better landed
+  before 1.0.0 publishes the `.glrx` format, so the spec includes the
+  tilts from the start.
+- **Opening projects from the library as photoRx does.**
+  photoRx's note does not say what differs; compare the two before
+  sizing it.
+- **The Lighting step** (highlights, shadows, white and black
+  point, from `rx-develop`'s `tone.rs`; Phil, 2026-12-07: "I'd like to
+  skip it for now ... I'll probably add eventually"). Depend on
+  `rx-develop` as on `rx-raw` rather than copy `tone.rs`.
+- **Rendering zoom patches by region** (photoRx `edit/part.rs`): a
+  zoomed patch renders only the part on screen instead of the whole
+  picture. Speed only, no change on screen; larger work than a fix.
+
+### Editing
+
+- **Drag to group, in Edit mode** (Phil, 2026-12-12). As in iOS Reminders: hold a row anywhere and it lifts
+  under the finger (Done then leaves Edit mode, not a hold). Between rows
+  it reorders, as the grip does now; held a moment (about 0.4 s) over the
+  middle of a jam, that jam lights green ("Group with Echo") and letting
+  go groups the two; over a group, "Add to Wash"; dragged past a group's
+  edge, the jam leaves it. Groups stay one level, preset groups as they
+  are; the bar's Group buttons stay. Reuses the smush line's hold, the
+  line kept under the finger, and the waiting edge scroll.
+- **Full size with the work size's look** (Phil, 2026-12-12: the 1K
+  render looked better than the full one, "is there a way to resample a
+  smaller effect during export so that it's the full res but it retains
+  the same look?"). Settings in rows or % scale with the canvas; those
+  that work sample by sample (reverb's room and damping, filter cutoffs
+  and smoothing, grain) reach about 10 times further across the picture
+  at 1K than on a 10,000 px scan. Two parts; B is in 0.13.0:
+  - **A. Enlarged at export, smoothly**: export can
+    already enlarge the work-size render to the photo's size, with hard
+    pixel edges; add a smooth filter (Lanczos) as the other choice.
+    Exactly the look, as soft as the work size enlarged. About a day.
+- **Desktop keyboard shortcuts.** See [Desktop keyboard shortcuts](#desktop-keyboard-shortcuts).
+- **Accessibility, small gaps:** on phones the effect descriptions are only
+  tooltips, which VoiceOver does not reliably read; opening the add tab
+  from a keyboard leaves focus on the + rather than in the groups; the
+  rail's menu has no Home and End; group labels are about 11 px. And one
+  pass with real VoiceOver on an iPhone.
+
+### Speed
+
+- **Quick previews while dragging on long setlists.** Editing an early jam
+  re-runs every jam after it: thirty chorus jams after a flanger take about
+  2 s a preview even on a fast desktop. Options:
+  - *A smaller preview while a slider moves,* the full one when it stops.
+    Effort: small to medium, about a day. The page sends a smaller box
+    while a slider is held; the server keeps a second preview cache at
+    that size (today a new size drops the cached jams, so the jams before
+    the edited one would re-run at each switch).
+  - *The edited jam's own result first,* the jams after it catching up.
+    Effort: small to medium, about a day. The page asks for the setlist
+    cut at the edited jam (already cached up to there, so fast), then the
+    whole; the mask view already asks for such cut setlists. Needs a
+    separate request counter so the two do not cancel each other, and a
+    sign on the picture that the later jams are still coming.
+  - *Leave it as is* (the exact render is the point).
+
+  Phil (2026-12-02): "I would need to see and interact with both of these
+  to decide if it's worth changing or leaving as is." So: both as
+  prototypes behind a switch in Settings (they share the slider-held
+  detection, about two days together), tried on a long setlist, then
+  decided.
+- **The serial-effect slowdown** from 0.4.2's threading (speed +22%, echo
+  +14%, others +5 to 13%; `docs/speed/report.md` section 6): read the
+  generated code for those loops and steer the compiler's inlining.
+- **Speed on small machines, measured** (after 0.4.2's speed work;
+  measuring only, nothing changes). Run the speed benchmark limited to 1, 2, 3, 4 and 8
+  threads on the desktop (`RAYON_NUM_THREADS`, plus `taskset` to pin the
+  cores), for a curve of time against cores; check that glitchRx sees a
+  container's CPU limit (a cgroup quota as well as a core list) and sizes
+  its thread pool to it; run the same benchmark and the gallery's setlists
+  on the real 3-core server container; measure memory with kept masks and
+  three work sizes at 24 MP. Then write the hardware guidance in
+  `docs/hosting.md` and the speed report from measurements instead of
+  estimates.
+
+## 0.13.0: several pictures, and new looks
+
+The second big feature release.
+
+### Several pictures
+
+- **Several photos in one window,** as photoRx is to have; built on
+  0.11.3's one app at a time.
+- **Several pictures**, in this order: a library of mask cutouts to place
+  on other photos as a jam; an "image" jam that blends in a second photo;
+  only then tabs, linked edits or a project inside a project.
+- **The name tab's menu** (from 0.4.2, Phil, 2026-12-01: "I don't think we
+  have the options really to utilize it well"). A tap on "glitchRx" opens
+  a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
+  jam, Settings. Worth it once there is more to put there (several
+  pictures, project commands). Mock-ups first.
+- **A bigger project preview for desktop pickers** (Phil, 2026-12-02):
+  `preview.jpg` (1024 px) looks fine on a phone but could be a little
+  bigger for desktop use, where photoRx's grid shows `.glrx` files by it.
+  photoRx reads it by its exact entry name, so keep the name.
+
+### New looks
+
+- **Full size, keeping the look** (part B of 0.12.0's smooth enlarging;
+  brief and options round first): render at full size with every sample-based setting scaled
+  by the ratio to the work size, as audio sounds alike at 44.1 and
+  96 kHz. Full detail and nearly the look (grain comes out finer;
+  effects with sharp thresholds drift). Opt-in on the setlist, so old
+  setlists render as they did. Every effect's settings gone through.
+- **Odd uses of ordinary tools** as a batch: wild curves, posterize,
+  channel swaps, levels on one channel.
+- **More from Audacity:** the compressor's ideas (a sidechain from a
+  picture first) and one try each of the low-priority effects. See [More
+  Audacity effects](#more-audacity-effects).
+- **Sweet spots on the sliders** (Phil, 2026-12-03, a spark of an idea,
+  no action yet). Zones painted on each effect's sliders by taste: Gruvbox
+  green for the sweet spot, yellow for the danger zone, red for absolute
+  destruction, perhaps with the slider itself taking the zone's color and
+  a glowing marker on top (Phil has a glowing-button element from another
+  project to show when this comes up). Purely UI: no effect changes. The
+  zones are an artistic call; measuring how far each setting moves the
+  picture from the original (and screenshots at several settings) could
+  give a first draft for Phil to correct.
+
+### Masks and setlists
+
+- **New mask tools, shared through `rx-ui`:** photoRx plans and builds them
+  first. A new setlist version, so before 1.0.0 publishes the format.
+- **Data carried in pictures** (Phil's idea): an export carrying its
+  setlist, or any payload, in its metadata (XMP or EXIF in a JPEG, a text
+  chunk in a PNG), optionally encrypted with a passphrase of its own (not
+  the server token, or changing the token would orphan every earlier
+  picture), so it reads as noise without the key. A field of random bytes
+  shows that something is there, though not what. Hiding it in the pixels
+  themselves (steganography) survives only lossless formats and must come
+  after the effects. Brief and options round first.
+- Dragging mask parts from one step to another (copy and paste already
+  works).
+- Per-effect strength sliders (D-38 explains why opacity covers most of
+  this today).
+
+## 1.0.0: the file formats made official
+
+`.glrx`, photoRx's `.phrx` and ScanRx's `.snrx` together (Phil,
+2026-12-22), once all three apps are up to it. 1.0.0 because a published
+format is a promise to keep reading it. What is written below for `.glrx`
+is the model for the other two, each worked out in its own repository.
 
 The published spec, checksums and `glitchrx verify`, the version that made
 the file, the README inside it; then registration (IANA,
 shared-mime-info, `file`, PRONOM). Phil wants to be walked through each
 step. See [The .glrx project file](#the-glrx-project-file-archival-integrity-and-registration).
 
-## With photoRx 0.12.0: releases that deploy themselves
+### Setup docs and the site
+
+The first tester (2026-12-02) is hosted by Phil from 0.4.2: their own
+container, with its own ZFS dataset under a quota and nothing of Phil's
+mounted, reached through Cloudflare Tunnel and Access (`docs/hosting.md`
+section 2). Phil's fresh install of that container is the walkthrough
+the first item below asks for: what was missing or unclear goes into it.
+
+- **One set of setup steps across the docs.** Setting up prod from the
+  README, `docs/hosting.md` and the rest felt scattered, with steps missing
+  from each (Phil, 2026-11-25). Review every place that tells someone how
+  to build, install, serve or host it (README, `docs/hosting.md`,
+  `docs/macos.md`, `CLAUDE.md`, `justfile` comments, the CLI's own help),
+  give each step one home, and have the others link to it instead of
+  repeating it. Then walk a fresh Arch container through the hosting doc
+  from top to bottom and fix whatever is missing: packages, users and the
+  idmap, the bind mounts, the env file, the unit, the tunnel, updating and
+  rolling back.
+- **The site's about, contributing and licensing pages.**
+- **Trimming the README:** its reference parts into the site's docs, once
+  each step has one home.
+
+### Before sharing more widely (not code)
+
+- **Check the container's hardening** on the box: an unprivileged LXC, the
+  unit's sandboxing (section 7.4 of `docs/hosting.md`), write access to
+  the glitch dataset only. An hour with Phil.
+- Decide how friends will reach it: the desktop app (see
+  [macOS](#macos-build-for-friends)) or a hosted page (see
+  `docs/hosting.md`).
+
+### Releases that deploy themselves
 
 Planned in photoRx's roadmap (its 0.12.0, Phil, 2026-12-05: "I want it to
 automatically deploy after I tag and push"), for both apps. Pushing a tag
@@ -314,6 +451,40 @@ in the wrong folder). So, before beta deploys itself:
   saved after an upgrade may be refused by the build rolled back to. The
   rollback note should say so.
 
+## On hold until Phil asks
+
+Not planned, and not to be raised.
+
+- **The iPhone icon's background** (Phil is trying his icon theme first).
+  All three apps' icons have the same `#1d2021` background; iOS's dark
+  look swaps photoRx's and ScanRx's for its own gradient and leaves
+  glitchRx's as drawn, why is not known. To try, in order: remove it from
+  the home screen and add it again; redraw the slices in
+  `scripts/icon.py` without the hairlines between them; draw iOS's
+  gradient into `apple-touch-icon.png` (right in the dark look only).
+- ○ **Maybe, someday: the buttons and settings, as scanRx's and
+  photoRx's** (Phil, 2026-12-20; an idea for Phil to go over, not a plan).
+  **Hold: nothing here starts until Phil asks for it, and then only what
+  he names.** He considers this app's look finished and delicate: no key,
+  button or settings change on the strength of this note, scanRx's look
+  or the keys pattern. Its hardware keys (LEDs) are his call, setting by
+  setting.
+  For reference only: `~/.claude/patterns/keys.md`, "One key for
+  everything"; scanRx's `NamingDialog.svelte` and photoRx's
+  `SettingsDialog.svelte` for a settings layout.
+- **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
+  2026-12-01: the full render's time below the picture already says how
+  long a setlist takes; the work is making it faster). The server logs
+  each jam's time with `GLITCHRX_TIMINGS=1` in the meantime.
+- **Photo tools from photoRx, maybe, much later** (Phil, 2026-12-06:
+  glitchRx stays slim on photo effects; the tone equalizer (Zone EQ) and
+  the other EQ steps perhaps someday). Not Vignette, Grain, Lens,
+  Retouch or Draw lines. The Lighting step (0.12.0) is the exception.
+- **HTTPS on the LAN,** if the tunnel goes: a certificate the phones trust
+  (Caddy with its own CA installed on them, `mkcert`, or Tailscale's
+  `tailscale serve`). Brings the share sheet back in place of the save
+  viewer (D-92) and allows the Secure cookie flag. Setup, not code.
+
 ## Alongside photoRx: shared code
 
 How the family shares code is in `CLAUDE.md` ("The family"). The work:
@@ -325,160 +496,6 @@ How the family shares code is in `CLAUDE.md` ("The family"). The work:
   tab, the controls, the server shell): each moves into `rx-ui` or a
   shared crate only when it next changes in both apps; photoRx's roadmap
   keeps the list.
-
-## From scanRx, maybe
-
-- ○ **Maybe, someday: the buttons and settings, as scanRx's and
-  photoRx's** (Phil, 2026-12-20; an idea for Phil to go over, not a plan).
-  **Hold: nothing here starts until Phil asks for it, and then only what
-  he names.** He considers this app's look finished and delicate: no key,
-  button or settings change on the strength of this note, scanRx's look
-  or the keys pattern. Its hardware keys (LEDs) are his call, setting by
-  setting.
-  For reference only: `~/.claude/patterns/keys.md`, "One key for
-  everything"; scanRx's `NamingDialog.svelte` and photoRx's
-  `SettingsDialog.svelte` for a settings layout.
-
-## Later, in no set order
-
-- **Full size with the work size's look** (Phil, 2026-12-12: the 1K
-  render looked better than the full one, "is there a way to resample a
-  smaller effect during export so that it's the full res but it retains
-  the same look?"). Settings in rows or % scale with the canvas; those
-  that work sample by sample (reverb's room and damping, filter cutoffs
-  and smoothing, grain) reach about 10 times further across the picture
-  at 1K than on a 10,000 px scan. Two parts:
-  - **A. Enlarged at export, smoothly** (a point release): export can
-    already enlarge the work-size render to the photo's size, with hard
-    pixel edges; add a smooth filter (Lanczos) as the other choice.
-    Exactly the look, as soft as the work size enlarged. About a day.
-  - **B. Keep the look** (its own release, brief and options round
-    first): render at full size with every sample-based setting scaled
-    by the ratio to the work size, as audio sounds alike at 44.1 and
-    96 kHz. Full detail and nearly the look (grain comes out finer;
-    effects with sharp thresholds drift). Opt-in on the setlist, so old
-    setlists render as they did. Every effect's settings gone through.
-- **Drag to group, in Edit mode** (Phil, 2026-12-12; a point release
-  after 0.10.0). As in iOS Reminders: hold a row anywhere and it lifts
-  under the finger (Done then leaves Edit mode, not a hold). Between rows
-  it reorders, as the grip does now; held a moment (about 0.4 s) over the
-  middle of a jam, that jam lights green ("Group with Echo") and letting
-  go groups the two; over a group, "Add to Wash"; dragged past a group's
-  edge, the jam leaves it. Groups stay one level, preset groups as they
-  are; the bar's Group buttons stay. Reuses the smush line's hold, the
-  line kept under the finger, and the waiting edge scroll.
-- **The name tab's menu** (from 0.4.2, Phil, 2026-12-01: "I don't think we
-  have the options really to utilize it well"). A tap on "glitchRx" opens
-  a menu in the add tab's style: New photo, Setlists, Export As, Save, Add
-  jam, Settings. Worth it once there is more to put there (several
-  pictures, project commands). Mock-ups first.
-- **Speed, always welcome** (Phil, 2026-12-06: glitchRx is "pretty
-  quick" on a 3-core container already; any speed-up we can find is
-  still wanted). The candidates are this entry and the two after it.
-- **Speed on small machines, measured** (after 0.4.2's speed work;
-  measuring only, nothing changes). Run the speed benchmark limited to 1, 2, 3, 4 and 8
-  threads on the desktop (`RAYON_NUM_THREADS`, plus `taskset` to pin the
-  cores), for a curve of time against cores; check that glitchRx sees a
-  container's CPU limit (a cgroup quota as well as a core list) and sizes
-  its thread pool to it; run the same benchmark and the gallery's setlists
-  on the real 3-core server container; measure memory with kept masks and
-  three work sizes at 24 MP. Then write the hardware guidance in
-  `docs/hosting.md` and the speed report from measurements instead of
-  estimates.
-- **The serial-effect slowdown** from 0.4.2's threading (speed +22%, echo
-  +14%, others +5 to 13%; `docs/speed/report.md` section 6): read the
-  generated code for those loops and steer the compiler's inlining.
-- **Quick previews while dragging on long setlists.** Editing an early jam
-  re-runs every jam after it: thirty chorus jams after a flanger take about
-  2 s a preview even on a fast desktop. Options:
-  - *A smaller preview while a slider moves,* the full one when it stops.
-    Effort: small to medium, about a day. The page sends a smaller box
-    while a slider is held; the server keeps a second preview cache at
-    that size (today a new size drops the cached jams, so the jams before
-    the edited one would re-run at each switch).
-  - *The edited jam's own result first,* the jams after it catching up.
-    Effort: small to medium, about a day. The page asks for the setlist
-    cut at the edited jam (already cached up to there, so fast), then the
-    whole; the mask view already asks for such cut setlists. Needs a
-    separate request counter so the two do not cancel each other, and a
-    sign on the picture that the later jams are still coming.
-  - *Leave it as is* (the exact render is the point).
-
-  Phil (2026-12-02): "I would need to see and interact with both of these
-  to decide if it's worth changing or leaving as is." So: both as
-  prototypes behind a switch in Settings (they share the slider-held
-  detection, about two days together), tried on a long setlist, then
-  decided.
-- **Previews that match the export for the filters in Mono and Stereo**:
-  done in 0.5.0 for Bass and Treble, the four pass filters and the EQ
-  (`docs/archive/build-plans.md`, parts 5 and 5b).
-- **Original effects** (Phil, 2026-12-02: "I think you could create
-  something really unique"). All eight ideas were built; five shipped in
-  0.5.0 (`docs/archive/build-plans.md`, "0.5.1"). Phase Crush (phases rounded to a
-  few angles) and Keep the Loudest were dropped as not outstanding; Row
-  resonance became Plucked String at `size=1rows`. More ideas can join
-  here.
-- **Sweet spots on the sliders** (Phil, 2026-12-03, a spark of an idea,
-  no action yet). Zones painted on each effect's sliders by taste: Gruvbox
-  green for the sweet spot, yellow for the danger zone, red for absolute
-  destruction, perhaps with the slider itself taking the zone's color and
-  a glowing marker on top (Phil has a glowing-button element from another
-  project to show when this comes up). Purely UI: no effect changes. The
-  zones are an artistic call; measuring how far each setting moves the
-  picture from the original (and screenshots at several settings) could
-  give a first draft for Phil to correct.
-- **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
-  2026-12-01: the full render's time below the picture already says how
-  long a setlist takes; the work is making it faster). The server logs
-  each jam's time with `GLITCHRX_TIMINGS=1` in the meantime.
-
-- **Several pictures**, in this order: a library of mask cutouts to place
-  on other photos as a jam; an "image" jam that blends in a second photo;
-  only then tabs, linked edits or a project inside a project. Vocoder
-  waits for this.
-- **Data carried in pictures** (Phil's idea): an export carrying its
-  setlist, or any payload, in its metadata (XMP or EXIF in a JPEG, a text
-  chunk in a PNG), optionally encrypted with a passphrase of its own (not
-  the server token, or changing the token would orphan every earlier
-  picture), so it reads as noise without the key. A field of random bytes
-  shows that something is there, though not what. Hiding it in the pixels
-  themselves (steganography) survives only lossless formats and must come
-  after the effects. Brief and options round first.
-- **Odd uses of ordinary tools** as a batch: wild curves, posterize,
-  channel swaps, levels on one channel.
-- **BMP layout.** See [BMP layout](#bmp-layout).
-- **Desktop keyboard shortcuts.** See [Desktop keyboard shortcuts](#desktop-keyboard-shortcuts).
-- **The low-priority Audacity effects** and the second-priority ones not
-  yet built (vocoder, which waits for several pictures). See [More
-  Audacity effects](#more-audacity-effects).
-- **Photo tools from photoRx, maybe, much later** (Phil, 2026-12-06:
-  glitchRx stays slim on photo effects; the tone equalizer (Zone EQ) and
-  the other EQ steps perhaps someday). Not Vignette, Grain, Lens,
-  Retouch or Draw lines. The Lighting step is the exception noted above.
-- **A bigger project preview for desktop pickers** (Phil, 2026-12-02):
-  `preview.jpg` (1024 px) looks fine on a phone but could be a little
-  bigger for desktop use, where photoRx's grid shows `.glrx` files by it.
-  photoRx reads it by its exact entry name, so keep the name.
-- **Smaller ideas.** See [Smaller ideas](#smaller-ideas).
-
-## Serving over HTTPS
-
-- **The Secure cookie flag** once the page is served over HTTPS (behind the
-  tunnel): set it when the request came in over HTTPS
-  (`X-Forwarded-Proto`).
-- **HTTPS on the LAN,** if the tunnel goes: a certificate the phones trust
-  (Caddy with its own CA installed on them, `mkcert`, or Tailscale's
-  `tailscale serve`). Brings the share sheet back in place of the save
-  viewer (D-92) and allows the Secure cookie flag. Setup, not code.
-
-## Before sharing more widely (not code)
-
-- **Check the container's hardening** on the box: an unprivileged LXC, the
-  unit's sandboxing (section 7.4 of `docs/hosting.md`), write access to
-  the glitch dataset only. An hour with Phil.
-- Decide how friends will reach it: the desktop app (see
-  [macOS](#macos-build-for-friends)) or a hosted page (see
-  `docs/hosting.md`).
 
 ## Crossed off
 
@@ -544,7 +561,7 @@ code (Phil, 2026-11-27). Built 2026-11-29:
   section 8), published with `just site-deploy`. The README has badges
   and screenshots (`docs/images/`, shared with the site), and both call
   for beta testers at beta@glitchrx.app. **Still to come:** about,
-  contributing and licensing pages (0.6.1).
+  contributing and licensing pages (1.0.0).
 
 ### 16-bit pictures
 
@@ -650,16 +667,6 @@ keeps every pixel.
 
 **Effort.** Small to medium: the TIFF writer plus the DNG tags, checked in
 Lightroom and with Adobe's DNG validator. A good fit together with 16-bit.
-
-### BMP layout
-
-When people databend in Audacity, they often open a BMP file. BMP stores
-each pixel as blue, green, red (not red, green, blue) and the rows from the
-bottom of the picture to the top. So an echo that runs "forward" through
-the file runs upwards on the picture, and channel effects hit different
-colors. A recipe setting `layout = "bmp"` would reproduce that look.
-Small to medium effort; the main work is tests and making masks and the
-crop still line up.
 
 ### Desktop keyboard shortcuts
 
@@ -803,14 +810,7 @@ merged into it.
   2026-12-05: "each file should only open in its own app"). The
   workflow is to export from photoRx (a DNG or 16-bit TIFF) and glitch
   that export in glitchRx.
-- **The project preview's size:** under Later, above.
-
-### Smaller ideas
-
-- Dragging mask parts from one step to another (copy and paste already
-  works).
-- Per-effect strength sliders (D-38 explains why opacity covers most of
-  this today).
+- **The project preview's size:** in 0.13.0, above.
 
 ### RAW import
 
