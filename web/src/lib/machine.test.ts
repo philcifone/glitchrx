@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { format, hex, level, logLine, wave, type Heard } from './machine';
+import { foldLog, format, hex, level, logLine, wave, type Heard } from './machine';
 
 const side = { bytes: [], samples: [] };
 const heard: Heard = {
@@ -34,5 +34,22 @@ describe('logLine', () => {
   });
   it('shows what it cannot split as it is', () => {
     expect(logLine('and more')).toEqual({ time: '', level: 'info', text: 'and more' });
+  });
+});
+
+describe('foldLog', () => {
+  const at = (time: string, text: string, level: 'info' | 'warn' = 'info') => ({ time, level, text });
+  const render = (what: string, ms: number) => `rendered what="${what}" size=9x9 jams=5 cached=2 ms=${ms}`;
+
+  it('folds a drag, at its last time, and keeps one alone as it was', () => {
+    const got = foldLog([at('1', render('preview', 21)), at('2', render('preview', 10)), at('3', render('preview', 12)), at('4', render('full', 466))]);
+    expect(got).toEqual([at('3', 'rendered preview x3, 10-21 ms'), at('4', render('full', 466))]);
+  });
+  it('folds only what is side by side, and never a warning into a render', () => {
+    const got = foldLog([at('1', render('full', 5)), at('2', 'no thumbnail', 'warn'), at('3', render('full', 5)), at('4', render('full', 5))]);
+    expect(got.map((l) => l.text)).toEqual([render('full', 5), 'no thumbnail', 'rendered full x2, 5 ms']);
+  });
+  it('counts the same line said again', () => {
+    expect(foldLog([at('1', 'gone', 'warn'), at('2', 'gone', 'warn')])).toEqual([at('2', 'gone x2', 'warn')]);
   });
 });

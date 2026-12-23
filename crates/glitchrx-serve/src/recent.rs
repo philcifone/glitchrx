@@ -17,6 +17,9 @@ use crate::panics::Hold;
 /// How many lines are held.
 const KEEP: usize = 60;
 
+/// How a finished render's line reads (`Timings::log`).
+const RENDER: &str = " rendered what=";
+
 static LINES: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
 
 /// The lines held, the oldest first.
@@ -43,7 +46,10 @@ impl Drop for Line {
         let mut lines = LINES.hold();
         for line in text.lines().filter(|l| !l.trim().is_empty()) {
             if lines.len() == KEEP {
-                lines.pop_front();
+                // A long drag's renders make way first: they must not push
+                // out a warning.
+                let old = lines.iter().position(|l| l.contains(RENDER)).unwrap_or(0);
+                lines.remove(old);
             }
             lines.push_back(line.to_string());
         }
@@ -80,6 +86,16 @@ mod tests {
             }
         });
         let got = lines();
+        // Renders are the first to go.
+        let sub = tracing_subscriber::registry().with(layer());
+        tracing::subscriber::with_default(sub, || {
+            tracing::warn!("recent-test kept");
+            for _ in 0..KEEP * 2 {
+                tracing::info!(what = "preview", "rendered");
+            }
+        });
+        assert!(lines().iter().any(|l| l.contains("recent-test kept")));
+        assert!(lines().len() <= KEEP);
         assert!(got.len() <= KEEP);
         assert!(
             got.last()

@@ -23,6 +23,7 @@
   import SettingsDialog from './components/SettingsDialog.svelte';
   import Handle from 'rx-ui/Handle.svelte';
   import type { Place } from 'rx-ui/pane';
+  import { CLOSE_BELOW, limits, savedShare, saveShare, shareOf } from './lib/barheight';
   import { stepSize } from './lib/pull';
   import { clampWidth, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, saveWidth, savedWidth } from './lib/panelwidth';
 
@@ -83,7 +84,7 @@
   // RX-UI: the bottom bar opening as a drawer, copied from photoRx's editor.
   //
   // It opens (its chevron, a tap on it, or I) to what the last render did,
-  // over the lower half of the jams' room (photoRx's takes all of it), so
+  // over the lower part of the jams' room (photoRx's takes all of it), so
   // the jams above can be worked while their times show. The photo stays put.
   const phone = new MediaQuery('max-width: 760px');
   const calm = new MediaQuery('prefers-reduced-motion: reduce');
@@ -91,6 +92,69 @@
   let drawerEl = $state<HTMLElement>();
   let footEl = $state<HTMLElement>();
   let drawerH = $state(0);
+
+  // Its height is the user's: the line is dragged up or down, or the arrow
+  // keys move it from the grip. Kept on this device, as a share of the
+  // room, for a phone and a desktop apart.
+  let shares = $state({ phone: savedShare(true), desktop: savedShare(false) });
+  const share = $derived(phone.current ? shares.phone : shares.desktop);
+  let sizing = $state<{ y: number; h: number; moved: boolean; want: number } | null>(null);
+
+  /** The room it may take: the jams' panel and the bar's own row. */
+  function barRoom(): number {
+    if (!sheetEl || !footEl) return 0;
+    // A phone's panel laps over the photo by its rounded corners.
+    const lap = parseFloat(getComputedStyle(sheetEl).marginTop) || 0;
+    return footEl.getBoundingClientRect().bottom - sheetEl.getBoundingClientRect().top + lap;
+  }
+
+  function setBar(h: number) {
+    shares[phone.current ? 'phone' : 'desktop'] = shareOf(h, barRoom(), phone.current);
+  }
+
+  function sizeDown(e: PointerEvent) {
+    if (e.button !== 0 || !e.isPrimary || (e.target as HTMLElement).closest('.dismiss')) return;
+    sizing = { y: e.clientY, h: drawerH, moved: false, want: drawerH };
+  }
+
+  // Heard on the whole window: a quick mouse is off the thin line at once,
+  // and capturing the pointer would take the chevron's clicks.
+  function sizeMove(e: PointerEvent) {
+    if (!sizing) return;
+    const by = sizing.y - e.clientY;
+    // A few pixels are still a tap, which closes it.
+    if (!sizing.moved) {
+      if (Math.abs(by) < 5) return;
+      sizing.moved = true;
+    }
+    sizing.want = sizing.h + by;
+    setBar(sizing.want);
+  }
+
+  function sizeUp(e: PointerEvent) {
+    const s = sizing;
+    sizing = null;
+    if (!s?.moved) return;
+    // The click that follows a drag is not a tap on the bar.
+    const stop = (c: Event) => c.stopPropagation();
+    window.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', stop, { capture: true }));
+    if (s.want < statusH + CLOSE_BELOW && e.type === 'pointerup') {
+      // Dragged all the way down: closed, to open next time as it was.
+      setBar(s.h);
+      toggleBar();
+    } else saveShare(share, phone.current);
+  }
+
+  function sizeKey(e: KeyboardEvent) {
+    const step = e.shiftKey ? 96 : 24;
+    if (e.key === 'ArrowUp') setBar(drawerH + step);
+    else if (e.key === 'ArrowDown') setBar(drawerH - step);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    saveShare(share, phone.current);
+  }
 
   function toggleBar() {
     if (edgeTab.open || app.cropping) return; // the add tab's palette is up
@@ -255,14 +319,21 @@
 </script>
 
 <!-- A smaller window keeps the panel inside its limits. -->
-<svelte:window onkeydown={onKey} onkeyup={onKeyUp} onresize={() => setPanel(panelW)} />
+<svelte:window
+  onkeydown={onKey}
+  onkeyup={onKeyUp}
+  onresize={() => setPanel(panelW)}
+  onpointermove={sizeMove}
+  onpointerup={sizeUp}
+  onpointercancel={sizeUp}
+/>
 
 <div
   class="app"
   class:expanded={sheetExpanded}
   class:full
   class:cropping={!!app.cropping}
-  class:grabbing={dragShare !== null || resizing !== null}
+  class:grabbing={dragShare !== null || resizing !== null || !!sizing?.moved}
   style:--panel-w={`${panelW}px`}
   style:--status-h={statusH ? `${statusH}px` : undefined}
   style:grid-template-rows={dragRows}
@@ -333,8 +404,30 @@
   </aside>
   {#if barOpen}
     <!-- The bottom bar, opened: a drawer whose front is the bar's own line. -->
-    <section class="drawer" id="last-render" aria-label="The last render" bind:this={drawerEl} transition:drawer bind:offsetHeight={drawerH}>
-      <div class="front"><StatusBar open ontoggle={toggleBar} phone={phone.current} front /></div>
+    <section class="drawer" id="last-render" aria-label="The last render" bind:this={drawerEl} transition:drawer bind:offsetHeight={drawerH}
+      style:height={`${100 * share}%`} style:min-height={`${limits(0, phone.current).min}px`}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="front"
+        class:held={sizing?.moved}
+        title="Drag to make this taller or shorter"
+        onpointerdown={sizeDown}
+      >
+        <!-- A focusable separator with a value is ARIA's resizable splitter. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="grip"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Height of the last render's panel"
+          aria-valuenow={Math.round(100 * share)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          tabindex="0"
+          onkeydown={sizeKey}
+        ></div>
+        <StatusBar open ontoggle={toggleBar} phone={phone.current} front />
+      </div>
       <div class="inside"><Readout /></div>
     </section>
   {/if}
@@ -452,7 +545,7 @@
     visibility: hidden;
   }
 
-  /* The opened bar: over the lower half of the jams and the bar's own row, in the bar's
+  /* The opened bar: over the lower part of the jams and the bar's own row, in the bar's
      surface with square corners, so it does not read as the jams' panel.
      The window's foot hides what has not risen yet. */
   .drawer {
@@ -461,7 +554,6 @@
     grid-row: sheet-start / status-end;
     grid-column: sheet;
     align-self: end;
-    height: 50%;
     z-index: 51; /* the add tab is 50 */
     min-height: 0;
     display: flex;
@@ -473,6 +565,34 @@
   .front {
     --line-foot: 6px;
     flex: none;
+    position: relative;
+    cursor: row-resize;
+    touch-action: none; /* a finger moves the bar, not the page */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* In the line's own empty top edge, so it takes no room. */
+  .grip {
+    position: absolute;
+    top: 3px;
+    left: calc(50% - 16px);
+    width: 32px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--fg-dim);
+    opacity: 0.45;
+    transition: opacity 0.15s ease;
+  }
+  .held .grip,
+  .grip:focus-visible {
+    background: var(--accent);
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .front:hover .grip {
+      opacity: 1;
+    }
   }
 
   .inside {

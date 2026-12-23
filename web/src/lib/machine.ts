@@ -72,11 +72,43 @@ export function wave(samples: number[], channels: number): string {
   return one.map((y, i) => `${i ? 'L' : 'M'}${+(i * step).toFixed(2)} ${+(-y).toFixed(4)}`).join('');
 }
 
+export interface LogLine {
+  time: string;
+  level: 'info' | 'warn' | 'error';
+  text: string;
+}
+
 /** A log line in parts: the clock here, how loud, and the rest. */
-export function logLine(line: string): { time: string; level: 'info' | 'warn' | 'error'; text: string } {
+export function logLine(line: string): LogLine {
   const m = /^(\d{4}-\d\d-\d\dT\S+Z)\s+([A-Z]+)\s+(.*)$/.exec(line);
   if (!m) return { time: '', level: 'info', text: line };
   const d = new Date(m[1]);
   const time = [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, '0')).join(':');
   return { time, level: m[2] === 'ERROR' ? 'error' : m[2] === 'WARN' ? 'warn' : 'info', text: m[3] };
+}
+
+/**
+ * Runs of the same thing as one line, at the last one's time. A drag's
+ * renders become `rendered preview x6, 10-21 ms`, so they do not push out
+ * everything else; one alone keeps its details.
+ */
+export function foldLog(lines: LogLine[]): LogLine[] {
+  const out: LogLine[] = [];
+  let run = { key: '', n: 0, what: undefined as string | undefined, min: 0, max: 0 };
+  for (const l of lines) {
+    const m = l.level === 'info' ? /^rendered what="(\w+)".* ms=(\d+)/.exec(l.text) : null;
+    const key = `${l.level} ${m ? `rendered ${m[1]}` : l.text}`;
+    const ms = m ? Number(m[2]) : 0;
+    if (run.key !== key) {
+      run = { key, n: 1, what: m?.[1], min: ms, max: ms };
+      out.push(l);
+      continue;
+    }
+    run.n++;
+    run.min = Math.min(run.min, ms);
+    run.max = Math.max(run.max, ms);
+    const took = run.min === run.max ? `${run.min}` : `${run.min}-${run.max}`;
+    out[out.length - 1] = { ...l, text: run.what ? `rendered ${run.what} x${run.n}, ${took} ms` : `${l.text} x${run.n}` };
+  }
+  return out;
 }

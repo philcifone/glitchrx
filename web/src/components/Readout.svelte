@@ -9,7 +9,7 @@
   import { iconFor } from '../lib/icons';
   import { describeDevelop, isRawFormat } from '../lib/raw';
   import * as api from '../lib/api';
-  import { logLine, type Machine, type Signal } from '../lib/machine';
+  import { foldLog, logLine, type Machine, type Signal } from '../lib/machine';
   import SignalWell from './SignalWell.svelte';
   import { headline, rest, rows, shownMs, subline } from '../lib/readout';
 
@@ -71,7 +71,7 @@
   const shown = $derived(list.find((j) => j.n === picked) ?? list.find((_, i) => signal?.jams[i - signal.kept]?.pixels === false) ?? list[0]);
   const heard = $derived(shown && signal ? signal.jams[list.indexOf(shown) - signal.kept] : undefined);
 
-  const log = $derived((machine?.log ?? []).slice(-8).map(logLine));
+  const log = $derived(foldLog((machine?.log ?? []).map(logLine)).slice(-8));
 
   const held = $derived.by(() => {
     const out: [string, string][] = [];
