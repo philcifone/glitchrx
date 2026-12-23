@@ -30,8 +30,6 @@ Updated 2026-12-22.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Give photoRx its prompt,** for everything under "For photoRx to
-  copy" below.
 - [ ] **Say whether the smush line is fixed.** The one way found to get it
   onto the first jam card was a right click on its handle, which left it
   loose. If you saw it some other way, say what you were doing.
@@ -68,52 +66,18 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. photoRx takes the list below (a photoRx session).
-  2. Part 2, masks, shared with photoRx: a brief and an options round
+  1. Part 2, masks, shared with photoRx: a brief and an options round
      first, for Phil to choose from, then the build.
-  3. Part 3: photoRx's geometry tools, drag to group, quicker previews.
-  4. Release 0.12.0 when Phil says.
+  2. Part 3: photoRx's geometry tools, drag to group, quicker previews.
+  3. Release 0.12.0 when Phil says.
 - After it: 0.13.0 (several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).
 
-## For photoRx to copy
-
-From `main`. Delete
-this list when a photoRx session has taken it.
-
-- **Logs:** `crates/glitchrx-serve/src/logs.rs` and `tests/logs.rs` (the
-  test that no secret is ever logged); in `src/api.rs` the order of the
-  layers in `router`, `Why`, `BadToken` and `panicked`; in `src/lib.rs` the
-  connect-info service and `started`; `logs::init` in
-  `crates/glitchrx-cli/src/serve_cmd.rs` (stderr) and
-  `crates/glitchrx-desktop/src/main.rs` (a file too). photoRx's
-  `/api/downloads/{id}` links need the same masking (`SafePath`).
-- **The release check:** `scripts/package-check.sh`, `package-check` in the
-  `justfile`, the `package` job in `.github/workflows/check.yml`.
-- **Fuzzing:** `fuzz/fuzz_targets/{decode,peek,project,setlist}.rs`,
-  `fuzz/seeds/`, and `seed` in `scripts/fuzz.sh`. For `peek`, the `_from`
-  readers over any `Read + Seek` in `crates/glitchrx-serve/src/peek.rs`,
-  with `sampled_tiff_from`'s new check that a row fits in the file.
-- **An idea:** `instance_name` in `crates/glitchrx-desktop/src/main.rs`, so
-  a development copy of the desktop app runs beside the installed one.
-- **Small fixes its copies need too:** in `SmushLine.svelte`, `grab`'s
-  button check and `move`'s lost release; `ratioSize` in
-  `web/src/lib/canvas.ts` (photoRx's fit can lose a pixel on Original, and
-  a corner's drag is not on whole pixels).
-- **The crop:** the phone's crop screen to the foot of the screen
-  (`.app.cropping` in `web/src/App.svelte`, `.room` and the bar's padding
-  in `CropTool.svelte`); and Crop as a hardware key, its icon under an LED
-  (`.part.hk` in `SourceCard.svelte`), if Phil wants it there too.
-- **CI:** `.github/workflows/check.yml`: no run for docs alone, caches
-  that stay under GitHub's 10 GB, `package` beside `check`.
-- **The Secure cookie:** `over_https` and `SECURE_PREFIX` in
-  `crates/glitchrx-serve/src/api.rs`, with their test.
-
 ## Loose ends
 
-- photoRx's fuzzing found that `rawler` can ask for gigabytes on a damaged
-  raw. glitchRx reads raws through the same code (`rx-raw`), so it needs
-  the fix too, by moving its `rx-raw` pin once photoRx has it.
+- `rawler` can ask for gigabytes on a damaged raw (photoRx's fuzzing found
+  it). glitchRx reads raws through the same code, `rx-raw`: move its pin to
+  photoRx v0.18.0 once that is tagged.
 - The Mac check from Linux (`cargo check --target aarch64-apple-darwin
   -p glitchrx-desktop`) fails in turbojpeg-sys and libwebp-sys: the
   desktop crate links glitchrx-core in-process, and those C libraries
