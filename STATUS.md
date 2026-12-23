@@ -36,7 +36,8 @@ Tick a box when it is done; the next session clears it.
   Three branches, each on top of the last, so merging one brings those
   before it: `bar-opens` (each jam's time, full height), `bar-half` (half
   height, the jams usable above it; Phil likes it), `bar-signal` (the bytes
-  as sound, memory and the log). On the phone too: tested in Chromium only.
+  as sound, memory and the log, and dragging the bar taller or shorter). On
+  the phone too: tested in Chromium only.
 - [ ] **Try and merge `add-tab-room`:** the cards above the jams keep their
   width while the add tab is out; only the jams make room.
 - [ ] **Try and merge `step-key`:** a jam's on/off switch as a hardware key.
