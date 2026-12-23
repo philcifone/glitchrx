@@ -34,10 +34,6 @@ Updated 2026-12-22.
 
 - **Merge `rx-ui-0.2.3` and `engineering`** (0.12.0, part 1), both gated
   and finished. They touch different code.
-- **A first fuzzing run,** once photoRx is not fuzzing: `just fuzz decode`,
-  then `peek`, `project` and `setlist`, 15 minutes each on one core.
-- **To check on the iPhone:** the jam panel's grabber, now `rx-ui`'s (tap,
-  drag, short swipe). Tested in Chromium only.
 - **To check with the installed app, after the release:** with glitchRx
   open, double-click a `.glrx`: it opens in the window you have. Tested on
   a virtual screen only.
@@ -70,9 +66,9 @@ Updated 2026-12-22.
 ## In progress
 
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): built, on the
-  two branches above. Left in it: the first fuzzing run, and the small
-  fixes (the smush line, the crop's whole pixels and its phone screen, the
-  Secure cookie flag).
+  two branches above. The first fuzzing run (15 minutes a target) found
+  nothing. Left in it: the small fixes (the smush line, the crop's whole
+  pixels and its phone screen, the Secure cookie flag).
 - Then its parts 2 (masks, with photoRx) and 3 (editing, and photoRx's
   tools), 0.13.0 (several pictures, and new looks) and 1.0.0 (the three
   apps' file formats made official).

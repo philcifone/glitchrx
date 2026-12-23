@@ -154,7 +154,7 @@ second start's own folder.
 - Run in CI on every push to `main` (a job of its own, after the gate),
   and as a step in the release runbook before tagging.
 
-#### Fuzzing (✓ set up; ○ the first run, when Phil says)
+#### ✓ Fuzzing
 
 - **`cargo-fuzz`** (libFuzzer) targets in `fuzz/`, outside the workspace
   and the gate (it needs the nightly compiler, installed for fuzzing
