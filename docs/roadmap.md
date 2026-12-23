@@ -55,7 +55,7 @@ alongside photoRx's half (its 0.18.0, part 1): glitchRx builds Logs, the
 release check and the fuzzing setup with its `decode`, `peek`, `project`
 and `setlist` targets, and photoRx copies them; photoRx builds Surviving a
 panic and the `raw` target, and glitchRx copies those. One app fuzzes at a
-time. Then the small fixes ([below](#small-fixes)).
+time. Then the small fixes ([below](#-small-fixes)).
 
 - **Problem.** When something goes wrong in the running server (Keep
   running, or the desktop app), nothing records what happened: the server
@@ -75,7 +75,7 @@ time. Then the small fixes ([below](#small-fixes)).
   they are: they are its output, not logs.
 - **Out of scope.** Browser tests of the UI; crash reports sent anywhere.
 
-#### Two windows on one server (a bug, found in ScanRx: fix first)
+#### ✓ Two windows on one server (a bug, found in ScanRx)
 
 ○ **Problem.** Started a second time (a double-clicked `.glrx` while the
 app is open, or the launcher), `glitchrx-desktop` opens a second window,
@@ -95,7 +95,7 @@ launch event, as macOS's open event already does) and brings the window
 forward; the new copy quits. A relative file argument is taken from the
 second start's own folder.
 
-#### Surviving a panic
+#### ✓ Surviving a panic
 
 - **Requests.** A panic in a handler answers 500 instead of dropping the
   connection (tower-http's `CatchPanic`); work in `spawn_blocking`
@@ -111,7 +111,7 @@ second start's own folder.
 - A test per case: a reader that panics on one file, the rest still
   listed; a poisoned lock, the next request answered.
 
-#### Logs
+#### ✓ Logs
 
 - **`tracing`** (the Rust ecosystem's standard: `tracing` and
   `tracing-subscriber` with `env-filter`), replacing the server's
@@ -131,7 +131,7 @@ second start's own folder.
   are documented in `docs/hosting.md` and the site's guide). `glitchrx serve` writes to stderr, which systemd
   keeps in the journal under Keep running (`journalctl --user -u
   glitchrx`) and a terminal shows. The desktop app has no terminal, so
-  it also writes a file: `~/.local/state/glitchrx/glitchrx.log`
+  it also writes a file: `~/.local/state/glitchrx/glitchrx.DATE.log`
   (`$XDG_STATE_HOME`), a new one each day and the last 7 kept (macOS:
   `~/Library/Logs/glitchRx/`).
 - **How much:** info by default; `GLITCHRX_LOG=debug` (the usual
@@ -143,7 +143,7 @@ second start's own folder.
 - The startup banner people read in a terminal (the LAN addresses, the
   token's note) stays as plain text.
 
-#### The release check
+#### ✓ The release check
 
 - **`just package-check`:** builds and tests the way the package does,
   from a clean `git archive` of `HEAD` with no raw fixtures and the
@@ -154,17 +154,15 @@ second start's own folder.
 - Run in CI on every push to `main` (a job of its own, after the gate),
   and as a step in the release runbook before tagging.
 
-#### Fuzzing
+#### Fuzzing (✓ set up; ○ the first run, when Phil says)
 
 - **`cargo-fuzz`** (libFuzzer) targets in `fuzz/`, outside the workspace
   and the gate (it needs the nightly compiler, installed for fuzzing
   only):
-  - `decode`: `codec::decode` on any bytes (JPEG, PNG, TIFF, BMP, WebP
-    and raws, as sniffed).
+  - `decode`: `codec::decode` on any bytes (JPEG, PNG, TIFF and BMP, as
+    sniffed). Raws are photoRx's `raw` target's.
   - `project`: `Project::from_bytes` and `project::preview_of`.
-  - `peek`: the RAF, CR2, DNG and TIFF readers. They read from a path
-    today; they take any `Read + Seek` instead, so the target feeds them
-    bytes in memory.
+  - `peek`: the RAF, CR2, DNG and TIFF readers, on bytes in memory.
   - `setlist`: `Recipe::from_toml` on any text (setlists are shared
     files too).
 - Each starts from the test fixtures, runs with a time limit per input
@@ -178,15 +176,14 @@ second start's own folder.
   target. A first run: 15 minutes a target, about an hour in all. The
   nightly compiler and `cargo-fuzz` are approved to install.
 
-#### Small fixes
+#### ○ Small fixes
 
 - **The smush line on the desktop** sits on top of the first jam card.
 - **The crop's ratio fit in whole pixels,** as photoRx has it, so a
   chosen ratio lands on whole pixels.
 - **The crop screen full-screen on the phone,** photoRx's layout of
   glitchRx's own code.
-- **`rx-ui` 0.2.3 or later,** in place of the copies here (the "Do first"
-  note in `CLAUDE.md`).
+- ✓ **`rx-ui` 0.2.3,** in place of the copies here (branch `rx-ui-0.2.3`).
 - **The Secure cookie flag** when a request came in over HTTPS
   (`X-Forwarded-Proto`, behind the tunnel).
 

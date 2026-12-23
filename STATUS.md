@@ -32,6 +32,15 @@ Updated 2026-12-22.
 
 ## Waiting on Phil
 
+- **Merge `rx-ui-0.2.3` and `engineering`** (0.12.0, part 1), both gated
+  and finished. They touch different code.
+- **A first fuzzing run,** once photoRx is not fuzzing: `just fuzz decode`,
+  then `peek`, `project` and `setlist`, 15 minutes each on one core.
+- **To check on the iPhone:** the jam panel's grabber, now `rx-ui`'s (tap,
+  drag, short swipe). Tested in Chromium only.
+- **To check with the installed app, after the release:** with glitchRx
+  open, double-click a `.glrx`: it opens in the window you have. Tested on
+  a virtual screen only.
 - **Install 0.11.2 on the desktop** (it still has 0.10.1): `just aur
   0.11.2`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).
@@ -60,14 +69,40 @@ Updated 2026-12-22.
 
 ## In progress
 
-- **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`), alongside a
-  photoRx session doing its half.
+- **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): built, on the
+  two branches above. Left in it: the first fuzzing run, and the small
+  fixes (the smush line, the crop's whole pixels and its phone screen, the
+  Secure cookie flag).
 - Then its parts 2 (masks, with photoRx) and 3 (editing, and photoRx's
   tools), 0.13.0 (several pictures, and new looks) and 1.0.0 (the three
   apps' file formats made official).
 
+## For photoRx to copy
+
+From the branch `engineering` until it is merged, then `main`. Delete this
+list when a photoRx session has taken it.
+
+- **Logs:** `crates/glitchrx-serve/src/logs.rs` and `tests/logs.rs` (the
+  test that no secret is ever logged); in `src/api.rs` the order of the
+  layers in `router`, `Why`, `BadToken` and `panicked`; in `src/lib.rs` the
+  connect-info service and `started`; `logs::init` in
+  `crates/glitchrx-cli/src/serve_cmd.rs` (stderr) and
+  `crates/glitchrx-desktop/src/main.rs` (a file too). photoRx's
+  `/api/downloads/{id}` links need the same masking (`SafePath`).
+- **The release check:** `scripts/package-check.sh`, `package-check` in the
+  `justfile`, the `package` job in `.github/workflows/check.yml`.
+- **Fuzzing:** `fuzz/fuzz_targets/{decode,peek,project,setlist}.rs`,
+  `fuzz/seeds/`, and `seed` in `scripts/fuzz.sh`. For `peek`, the `_from`
+  readers over any `Read + Seek` in `crates/glitchrx-serve/src/peek.rs`,
+  with `sampled_tiff_from`'s new check that a row fits in the file.
+- **An idea:** `instance_name` in `crates/glitchrx-desktop/src/main.rs`, so
+  a development copy of the desktop app runs beside the installed one.
+
 ## Loose ends
 
+- photoRx's fuzzing found that `rawler` can ask for gigabytes on a damaged
+  raw. glitchRx reads raws through the same code (`rx-raw`), so it needs
+  the fix too, by moving its `rx-raw` pin once photoRx has it.
 - The Mac check from Linux (`cargo check --target aarch64-apple-darwin
   -p glitchrx-desktop`) fails in turbojpeg-sys and libwebp-sys: the
   desktop crate links glitchrx-core in-process, and those C libraries
@@ -79,6 +114,9 @@ Updated 2026-12-22.
   `exif_out.rs` at its next glitchrx-core bump (a photoRx session's call).
 
 ## Release runbook (desktop package)
+
+Before tagging: `just package-check` on the release commit builds and tests
+the package from a clean copy.
 
 After you push a tag and the GitHub Release is up. Nothing goes to the
 AUR: new-account registration is closed, so `~/aur/glitchrx` is a local
