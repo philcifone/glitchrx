@@ -35,7 +35,6 @@ Updated 2026-12-22.
 - **Install 0.11.2 on the desktop** (it still has 0.10.1): `just aur
   0.11.2`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).
-- **Deploy the site** for its new look: `just site-deploy`.
 - **To check on the phone, zoomed in at 100%:** after the screen
   sharpens, pan: the neighbors should already be sharp, with only the
   far edge filling in. The first zoom should feel as quick as before.
