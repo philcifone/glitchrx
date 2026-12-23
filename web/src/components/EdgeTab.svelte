@@ -162,16 +162,6 @@
     });
   });
 
-  // Covered by the opened bottom bar, it keeps as it was, out or tucked,
-  // and is found so when the bar closes; then the usual pause.
-  $effect(() => {
-    const covered = edgeTab.covered;
-    untrack(() => {
-      if (covered) cancelLater();
-      else if (edgeTab.shown && hasJams && !edgeTab.open && !pending && !held) later(() => show(false, true), 4000);
-    });
-  });
-
   // -- Hover (a desktop) -----------------------------------------------------
 
   /** How long the mouse rests on the edge before the tab comes out. */
@@ -198,7 +188,7 @@
     if (e.pointerType !== 'mouse' || !hover.current) return;
     hovering = false;
     clearTimeout(hoverTimer);
-    if (!edgeTab.covered && edgeTab.shown && hasJams && !edgeTab.open && !held && !drag) {
+    if (edgeTab.shown && hasJams && !edgeTab.open && !held && !drag) {
       later(() => !edgeTab.open && !hovering && show(false, true), LEAVE_MS);
     }
   }
@@ -356,7 +346,6 @@
     onfocusout={focusOut}
     class:present
     class:shown={edgeTab.shown}
-    inert={edgeTab.covered}
     class:open={edgeTab.open}
     class:picked={picked !== null}
     class:dragging={edgeTab.drag !== null}

@@ -83,12 +83,14 @@
   // RX-UI: the bottom bar opening as a drawer, copied from photoRx's editor.
   //
   // It opens (its chevron, a tap on it, or I) to what the last render did,
-  // over the jams' room: the photo, the jams and the add tab stay put.
+  // over the lower half of the jams' room (photoRx's takes all of it), so
+  // the jams above can be worked while their times show. The photo stays put.
   const phone = new MediaQuery('max-width: 760px');
   const calm = new MediaQuery('prefers-reduced-motion: reduce');
   let barOpen = $state(false);
   let drawerEl = $state<HTMLElement>();
   let footEl = $state<HTMLElement>();
+  let drawerH = $state(0);
 
   function toggleBar() {
     if (edgeTab.open || app.cropping) return; // the add tab's palette is up
@@ -115,12 +117,6 @@
   // The photo filling the screen (full view, cropping) closes it.
   $effect(() => {
     if (full) barOpen = false;
-  });
-
-  /** The add tab waits under it, until it has slid all the way shut. */
-  let drawn = $state(false);
-  $effect(() => {
-    edgeTab.covered = barOpen || drawn;
   });
 
   /** I opens and closes the bar, and Escape closes it, before Escape's
@@ -318,7 +314,7 @@
       onkeydown={resizeKey}
     ></div>
     <!-- Phones: the panel's grabber (hidden on wider screens). -->
-    <div class="grabber" inert={barOpen}>
+    <div class="grabber">
       <Handle
         {place}
         onplace={goTo}
@@ -329,13 +325,15 @@
       />
     </div>
     <!-- Fades while the panel is down to its grabber. -->
-    <div class="sheet-body" inert={barOpen}>
+    <!-- Shorter by the opened bottom bar, so the list scrolls to its last
+         jam and the add tab stands clear above it. -->
+    <div class="sheet-body" style:padding-bottom={barOpen ? `${Math.max(0, drawerH - statusH)}px` : undefined}>
       <StepStack />
     </div>
   </aside>
   {#if barOpen}
     <!-- The bottom bar, opened: a drawer whose front is the bar's own line. -->
-    <section class="drawer" id="last-render" aria-label="The last render" bind:this={drawerEl} transition:drawer onintrostart={() => (drawn = true)} onoutroend={() => (drawn = false)}>
+    <section class="drawer" id="last-render" aria-label="The last render" bind:this={drawerEl} transition:drawer bind:offsetHeight={drawerH}>
       <div class="front"><StatusBar open ontoggle={toggleBar} phone={phone.current} front /></div>
       <div class="inside"><Readout /></div>
     </section>
@@ -454,7 +452,7 @@
     visibility: hidden;
   }
 
-  /* The opened bar: over the jams and the bar's own row, in the bar's
+  /* The opened bar: over the lower half of the jams and the bar's own row, in the bar's
      surface with square corners, so it does not read as the jams' panel.
      The window's foot hides what has not risen yet. */
   .drawer {
@@ -462,6 +460,8 @@
     --under: var(--card);
     grid-row: sheet-start / status-end;
     grid-column: sheet;
+    align-self: end;
+    height: 50%;
     z-index: 51; /* the add tab is 50 */
     min-height: 0;
     display: flex;
@@ -569,7 +569,20 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    transition: opacity 0.25s var(--ease);
+    /* The foot moves as the drawer does (its times, and a sine in and out). */
+    transition:
+      opacity 0.25s var(--ease),
+      padding-bottom 0.375s cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  .app.grabbing .sheet-body {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-body {
+      transition: none;
+    }
   }
 
   .app.full .sheet-body {
@@ -633,9 +646,8 @@
       flex: none;
     }
 
-    /* Over the sheet's rounded top too. */
-    .drawer {
-      margin-top: calc(-1 * var(--radius-lg));
+    .sheet-body {
+      transition-duration: 0.25s, 0.3s;
     }
 
     /* Cropping: the crop screen to the foot of the screen, over the
