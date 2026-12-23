@@ -18,6 +18,8 @@ earlier version always open in a later one.
 
 ### Changed
 
+- **Crop is a key with the crop icon,** and a light that is on while the
+  photo is cropped.
 - **The crop screen fills a phone's screen**, down to the foot, clear of
   the status bar and the home bar.
 - **The sign-in cookie is marked Secure over HTTPS** (behind a tunnel or a
