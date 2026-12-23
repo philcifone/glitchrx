@@ -32,9 +32,10 @@ Tick a box when it is done; the next session clears it.
 
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
   a crop, a turn or an undo while its new render is on its way.
-- [ ] **Pick what the opened bottom bar shows** (branch `bar-opens`):
-  `docs/options/2026-12-23-bottom-bar.html` there, one from each part.
-  Nothing is built yet.
+- [ ] **Try and merge `bar-opens`:** the bottom bar opens to what the last
+  render did, jam by jam (SPEC 9.12 there). On the phone too: tested in
+  Chromium only. It merges cleanly with `add-tab-room`, `crop-warp` and
+  `step-key`, each on its own.
 - [ ] **Try and merge `add-tab-room`:** the cards above the jams keep their
   width while the add tab is out; only the jams make room.
 - [ ] **Try and merge `step-key`:** a jam's on/off switch as a hardware key.
