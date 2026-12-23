@@ -191,7 +191,14 @@ impl Image {
 /// "decompression bomb". Checking the header before decoding refuses one
 /// before any memory is spent on it. Medium-format cameras make about 100
 /// megapixels, so real photos fit with room to spare.
-pub const MAX_PIXELS: usize = 200_000_000;
+///
+/// The fuzzer's build stops far lower, or it would spend its time (and hit
+/// its memory limit) on large pictures that are fine.
+pub const MAX_PIXELS: usize = if cfg!(fuzzing) {
+    2_000_000
+} else {
+    200_000_000
+};
 
 /// Refuse a picture larger than [`MAX_PIXELS`], from its header's size.
 pub(crate) fn check_pixels(w: usize, h: usize) -> Result<()> {
