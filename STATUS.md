@@ -30,12 +30,8 @@ Updated 2026-12-22.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Merge `small-fixes` and `ci-speed`** (0.12.0, the end of part 1),
-  then push once. That push is the first real run of the new CI: check
-  that `check` and `package` pass. The next docs-only push should start
-  nothing.
-- [ ] **Give photoRx its prompt,** once that is pushed: everything under
-  "For photoRx to copy" below.
+- [ ] **Give photoRx its prompt,** for everything under "For photoRx to
+  copy" below.
 - [ ] **Say whether the smush line is fixed.** The one way found to get it
   onto the first jam card was a right click on its handle, which left it
   loose. If you saw it some other way, say what you were doing.
@@ -69,8 +65,8 @@ Tick a box when it is done; the next session clears it.
 
 ## In progress
 
-- **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished. The
-  small fixes are on `small-fixes`, gated; the rest is on `main`.
+- **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
+  merged.
 - **Next, in this order:**
   1. photoRx takes the list below (a photoRx session).
   2. Part 2, masks, shared with photoRx: a brief and an options round
@@ -82,8 +78,7 @@ Tick a box when it is done; the next session clears it.
 
 ## For photoRx to copy
 
-From `main` (the last four from `small-fixes` and `ci-speed` until they
-are merged). Delete
+From `main`. Delete
 this list when a photoRx session has taken it.
 
 - **Logs:** `crates/glitchrx-serve/src/logs.rs` and `tests/logs.rs` (the
