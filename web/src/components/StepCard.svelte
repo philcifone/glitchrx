@@ -121,8 +121,11 @@
     {#if opacity < 1}<span class="enc">{Math.round(opacity * 100)}%</span>{/if}
     <span class="grow"></span>
     <label class="toggle" title={step.enabled ? 'Turn this jam off' : 'Turn this jam on'}>
-      <input class="switch" type="checkbox" checked={step.enabled} onchange={() => app.toggleStep(step.uid)} />
-      <span class="visually-hidden">Enabled</span>
+      <!-- A hardware key lying on its side, the switch's own size: the LED is
+           lit while the step is on (~/.claude/patterns/keys.md). -->
+      <button class="raised hk" class:lit={step.enabled} role="switch" aria-checked={step.enabled} aria-label="Enabled" onclick={() => app.toggleStep(step.uid)}>
+        <i class="led"></i>
+      </button>
     </label>
   </header>
 
@@ -377,6 +380,31 @@
     padding: 0 6px;
     min-height: 36px;
     cursor: pointer;
+  }
+
+  .hk {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 26px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+  }
+
+  .led {
+    width: 20px;
+    height: 4px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--fg) 24%, transparent);
+    transition:
+      background 0.1s,
+      box-shadow 0.1s;
+  }
+
+  .lit .led {
+    background: var(--accent);
+    box-shadow: 0 0 6px 1px var(--accent);
   }
 
   .body {
