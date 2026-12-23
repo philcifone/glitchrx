@@ -2,13 +2,17 @@
   // Layout shell: top bar, preview stage, step stack, status bar.
   // Desktop: stage centre, stack on the right. Phone: stage on top, the
   // stack as a bottom sheet that can be expanded.
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { sineInOut } from 'svelte/easing';
+  import { MediaQuery } from 'svelte/reactivity';
   import { app } from './lib/app.svelte';
   import { applySavedTheme } from './lib/theme';
   import TopBar from './components/TopBar.svelte';
   import Preview from './components/Preview.svelte';
   import StepStack from './components/StepStack.svelte';
   import StatusBar from './components/StatusBar.svelte';
+  import Readout from './components/Readout.svelte';
+  import { edgeTab } from './lib/edgetab.svelte';
   import OpenDialog from './components/OpenDialog.svelte';
   import ExportDialog from './components/ExportDialog.svelte';
   import PresetsDialog from './components/PresetsDialog.svelte';
@@ -76,6 +80,61 @@
     return `${top} minmax(0, ${dragShare}fr) minmax(var(--peek), ${100 - dragShare}fr) ${status}`;
   });
 
+  // RX-UI: the bottom bar opening as a drawer, copied from photoRx's editor.
+  //
+  // It opens (its chevron, a tap on it, or I) to what the last render did,
+  // over the jams' room: the photo, the jams and the add tab stay put.
+  const phone = new MediaQuery('max-width: 760px');
+  const calm = new MediaQuery('prefers-reduced-motion: reduce');
+  let barOpen = $state(false);
+  let drawerEl = $state<HTMLElement>();
+  let footEl = $state<HTMLElement>();
+
+  function toggleBar() {
+    if (edgeTab.open || app.cropping) return; // the add tab's palette is up
+    // It takes the jams' room, which full view gives to the photo.
+    if (!barOpen) app.fullView = false;
+    const held = document.activeElement?.closest('.opener');
+    barOpen = !barOpen;
+    // The chevron rides on the drawer: the keyboard's focus goes along.
+    if (held) void tick().then(() => (barOpen ? drawerEl : footEl)?.querySelector<HTMLElement>('.opener')?.focus());
+  }
+
+  /** The drawer starts with its line exactly on the closed bar's, and rises
+   *  by the rest of its height. `--lift` (0 to 1) flips the chevron along
+   *  the way. */
+  function drawer(_: Element) {
+    return {
+      // A desktop's has about twice as far to go.
+      duration: calm.current ? 0 : phone.current ? 300 : 375,
+      easing: sineInOut,
+      css: (t: number, u: number) => `transform: translateY(calc((100% - ${statusH}px) * ${u})); --lift: ${t}`,
+    };
+  }
+
+  // The photo filling the screen (full view, cropping) closes it.
+  $effect(() => {
+    if (full) barOpen = false;
+  });
+
+  /** The add tab waits under it, until it has slid all the way shut. */
+  let drawn = $state(false);
+  $effect(() => {
+    edgeTab.covered = barOpen || drawn;
+  });
+
+  /** I opens and closes the bar, and Escape closes it, before Escape's
+   *  other uses: it lies over them. True when the key was for it. */
+  function barKey(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false;
+    const i = e.key.toLowerCase() === 'i';
+    if (!i && !(e.key === 'Escape' && barOpen)) return false;
+    // A dialog on top has the keys, and so does the add tab's palette.
+    if (edgeTab.open || document.querySelector('dialog[open]')) return false;
+    toggleBar();
+    return true;
+  }
+
   onMount(() => {
     applySavedTheme();
     void app.init();
@@ -86,7 +145,9 @@
     const el = e.target as HTMLElement;
     if (el.closest('input[type="text"], input[type="number"], textarea, select')) return;
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'z') {
+    if (barKey(e)) {
+      e.preventDefault();
+    } else if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) app.redo();
       else app.undo();
@@ -257,7 +318,7 @@
       onkeydown={resizeKey}
     ></div>
     <!-- Phones: the panel's grabber (hidden on wider screens). -->
-    <div class="grabber">
+    <div class="grabber" inert={barOpen}>
       <Handle
         {place}
         onplace={goTo}
@@ -268,15 +329,24 @@
       />
     </div>
     <!-- Fades while the panel is down to its grabber. -->
-    <div class="sheet-body">
+    <div class="sheet-body" inert={barOpen}>
       <StepStack />
     </div>
   </aside>
-  <div class="bar status">
+  {#if barOpen}
+    <!-- The bottom bar, opened: a drawer whose front is the bar's own line. -->
+    <section class="drawer" id="last-render" aria-label="The last render" bind:this={drawerEl} transition:drawer onintrostart={() => (drawn = true)} onoutroend={() => (drawn = false)}>
+      <div class="front"><StatusBar open ontoggle={toggleBar} phone={phone.current} front /></div>
+      <div class="inside"><Readout /></div>
+    </section>
+  {/if}
+  <!-- On a phone the opened bar covers this one. On a desktop its chevron
+       stands under the jams, whose place the opened bar takes. -->
+  <footer class="bar status" class:open={barOpen} inert={barOpen && phone.current} bind:this={footEl}>
     <div class="bar-in" bind:offsetHeight={statusH}>
-      <StatusBar />
+      <StatusBar open={barOpen} ontoggle={toggleBar} phone={phone.current} />
     </div>
-  </div>
+  </footer>
 </div>
 
 <OpenDialog bind:this={openDialog} />
@@ -374,6 +444,49 @@
 
   .bar.status {
     grid-area: status;
+    --under: var(--card);
+    background: var(--bar);
+  }
+
+  /* A desktop's chevron and version have gone up with the drawer. */
+  .bar.status.open :global(.opener),
+  .bar.status.open :global(.version) {
+    visibility: hidden;
+  }
+
+  /* The opened bar: over the jams and the bar's own row, in the bar's
+     surface with square corners, so it does not read as the jams' panel.
+     The window's foot hides what has not risen yet. */
+  .drawer {
+    --lift: 1;
+    --under: var(--card);
+    grid-row: sheet-start / status-end;
+    grid-column: sheet;
+    z-index: 51; /* the add tab is 50 */
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(var(--bar), var(--bar)) var(--bg);
+    will-change: transform;
+  }
+
+  .front {
+    --line-foot: 6px;
+    flex: none;
+  }
+
+  .inside {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px var(--pad) calc(12px + env(safe-area-inset-bottom));
+    border-top: var(--hairline);
+    font-size: 0.86rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .bar-in {
@@ -518,6 +631,11 @@
     .grabber {
       display: block;
       flex: none;
+    }
+
+    /* Over the sheet's rounded top too. */
+    .drawer {
+      margin-top: calc(-1 * var(--radius-lg));
     }
 
     /* Cropping: the crop screen to the foot of the screen, over the

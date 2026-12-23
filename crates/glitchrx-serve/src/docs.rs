@@ -585,6 +585,19 @@ impl Doc {
         max_h: usize,
         cancel: Cancel<'_>,
     ) -> Result<Raster> {
+        self.preview_ran(recipe, max_w, max_h, cancel, &mut Ran::default())
+    }
+
+    /// [`Doc::preview`], saying in `ran` what it did jam by jam, also when
+    /// it is stopped part of the way.
+    fn preview_ran(
+        &self,
+        recipe: &Recipe,
+        max_w: usize,
+        max_h: usize,
+        cancel: Cancel<'_>,
+        ran: &mut Ran,
+    ) -> Result<Raster> {
         // Validate every step before touching the cache.
         let prepared = recipe.prepare_for(self.photo_size())?;
         self.smushed(recipe)?;
@@ -628,6 +641,7 @@ impl Doc {
         let units = Self::units(canvas.size(), size.0, size.1);
         let max_cached = (STEP_CACHE_BYTES / byte_len(&pic).max(1)).max(1);
         let mut timings = Timings::new("preview", size, keep);
+        *ran = Ran::from(keep, prepared.len());
         for (i, (key, p)) in keys.into_iter().zip(&prepared).enumerate().skip(keep) {
             let t = Instant::now();
             if group::starting(&spans, i).is_some() {
@@ -639,7 +653,7 @@ impl Doc {
             {
                 blend(s, &before, &mut pic, &units, cancel)?;
             }
-            timings.jam(p, t);
+            ran.ms.push(timings.jam(p, t));
             if base.steps.len() < max_cached {
                 base.steps.push((key, pic.clone()));
             }
@@ -662,16 +676,17 @@ impl Doc {
     }
 
     /// A preview of what the file shows: [`Doc::preview`], then, with a
-    /// crop of the result, that part of it.
+    /// crop of the result, that part of it. `ran` is told what each jam did.
     pub fn preview_framed(
         &self,
         recipe: &Recipe,
         max_w: usize,
         max_h: usize,
         cancel: Cancel<'_>,
+        ran: &mut Ran,
     ) -> Result<Raster> {
         let (bw, bh) = self.whole_box(recipe, max_w, max_h);
-        let whole = self.preview(recipe, bw, bh, cancel)?;
+        let whole = self.preview_ran(recipe, bw, bh, cancel, ran)?;
         Ok(match recipe.result_rect(whole.width, whole.height) {
             Some((x, y, w, h)) => whole.crop(x, y, w, h),
             None => whole,
@@ -774,7 +789,7 @@ impl Doc {
     /// a cached intermediate gives the same bytes as running them all,
     /// since each step only sees the bytes the one before it left.
     pub fn render_full(&self, recipe: &Recipe, cancel: Cancel<'_>) -> Result<Arc<Picture>> {
-        self.render_full_with(recipe, cancel, &|_, _| {})
+        self.render_full_ran(recipe, cancel, &|_, _| {}, &mut Ran::default())
     }
 
     /// [`Doc::render_full`], telling `progress` how many of the jams are
@@ -786,6 +801,18 @@ impl Doc {
         cancel: Cancel<'_>,
         progress: &dyn Fn(usize, usize),
     ) -> Result<Arc<Picture>> {
+        self.render_full_ran(recipe, cancel, progress, &mut Ran::default())
+    }
+
+    /// [`Doc::render_full_with`], saying in `ran` what it did jam by jam,
+    /// also when it is stopped part of the way.
+    pub fn render_full_ran(
+        &self,
+        recipe: &Recipe,
+        cancel: Cancel<'_>,
+        progress: &dyn Fn(usize, usize),
+        ran: &mut Ran,
+    ) -> Result<Arc<Picture>> {
         let prepared = recipe.prepare_for(self.photo_size())?;
         self.smushed(recipe)?;
         let canvas = self.canvas(recipe);
@@ -796,6 +823,7 @@ impl Doc {
             if let Some((done, picture)) = &full.done
                 && *done == keys
             {
+                *ran = Ran::from(keys.len(), keys.len());
                 return Ok(picture.clone());
             }
             // With nothing to compare with yet, guess the last step: it is
@@ -825,6 +853,7 @@ impl Doc {
         let units = Self::units((w, h), w, h);
         progress(start, prepared.len());
         let mut timings = Timings::new("full", (w, h), start);
+        *ran = Ran::from(start, prepared.len());
         for (i, p) in prepared.iter().enumerate().skip(start) {
             if i == edit && i > start {
                 // Keep the picture as it arrives at the step being edited,
@@ -842,13 +871,43 @@ impl Doc {
             {
                 blend(s, &before, &mut pic, &units, cancel)?;
             }
-            timings.jam(p, t);
+            ran.ms.push(timings.jam(p, t));
             progress(i + 1, prepared.len());
         }
         timings.log();
         let picture = Arc::new(pic);
         self.lock_full().done = Some((keys, picture.clone()));
         Ok(picture)
+    }
+}
+
+/// What a render did, jam by jam, for the page's opened bottom bar. A
+/// render that was stopped has times for the jams it finished: the next one
+/// is where it stopped.
+#[derive(Debug, Default)]
+pub struct Ran {
+    /// Jams whose picture was already in the cache, from the top.
+    pub kept: usize,
+    /// Jams in the setlist sent.
+    pub total: usize,
+    /// How long each jam that ran took, in ms, in order after the kept ones.
+    /// A group's blend counts in its last jam.
+    pub ms: Vec<f64>,
+}
+
+impl Ran {
+    fn from(kept: usize, total: usize) -> Ran {
+        Ran {
+            kept,
+            total,
+            ms: Vec::new(),
+        }
+    }
+
+    /// As the `X-Jams` header: `3/5 412.0,1204.3`.
+    pub fn header(&self) -> String {
+        let ms: Vec<String> = self.ms.iter().map(|ms| format!("{ms:.1}")).collect();
+        format!("{}/{} {}", self.kept, self.total, ms.join(","))
     }
 }
 
@@ -884,10 +943,11 @@ impl Timings {
         }
     }
 
-    /// A jam just finished, started at `t`.
-    fn jam(&mut self, p: &Prepared, t: Instant) {
-        self.jams
-            .push((p.info.id, t.elapsed().as_secs_f64() * 1000.0));
+    /// A jam just finished, started at `t`: how long it took, in ms.
+    fn jam(&mut self, p: &Prepared, t: Instant) -> f64 {
+        let ms = t.elapsed().as_secs_f64() * 1000.0;
+        self.jams.push((p.info.id, ms));
+        ms
     }
 
     fn log(&self) {
@@ -1262,6 +1322,51 @@ mod tests {
         let mut want = d.image.raster.clone();
         r.apply(&mut want).unwrap();
         assert_eq!(*d.render_full(&r, NEVER).unwrap(), Picture::Eight(want));
+    }
+
+    /// What a render says it did: every jam the first time, only the edited
+    /// one after that, none when nothing changed, and where it stopped.
+    #[test]
+    fn a_render_says_what_each_jam_did() {
+        let d = doc("baseline-420.jpg");
+        let at = |seed| {
+            recipe(
+                &[("echo", "", 1), ("shift", "", 2), ("stutter", "", seed)],
+                Encoding::U8,
+            )
+        };
+        let live = |r: &Recipe| {
+            let mut ran = Ran::default();
+            d.preview_framed(r, 120, 120, NEVER, &mut ran).unwrap();
+            (ran.kept, ran.total, ran.ms.len())
+        };
+        let exact = |r: &Recipe| {
+            let mut ran = Ran::default();
+            d.render_full_ran(r, NEVER, &|_, _| {}, &mut ran).unwrap();
+            (ran.kept, ran.total, ran.ms.len())
+        };
+        assert_eq!(live(&at(3)), (0, 3, 3));
+        assert_eq!(live(&at(4)), (2, 3, 1));
+        assert_eq!(live(&at(4)), (3, 3, 0));
+        assert_eq!(exact(&at(3)), (0, 3, 3));
+        assert_eq!(exact(&at(4)), (2, 3, 1));
+        assert_eq!(exact(&at(4)), (3, 3, 0));
+
+        // Stopped at once, in the first jam it had to run.
+        let mut ran = Ran::default();
+        let r = recipe(&[("echo", "", 9), ("shift", "", 2)], Encoding::U8);
+        assert!(
+            d.render_full_ran(&r, &|| true, &|_, _| {}, &mut ran)
+                .is_err()
+        );
+        assert_eq!((ran.kept, ran.total, ran.ms.len()), (0, 2, 0));
+
+        let ran = Ran {
+            kept: 1,
+            total: 3,
+            ms: vec![412.04, 7.0],
+        };
+        assert_eq!(ran.header(), "1/3 412.0,7.0");
     }
 
     /// Whatever order edits arrive in, and even after a cancelled render,

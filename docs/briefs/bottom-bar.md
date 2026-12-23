@@ -1,8 +1,8 @@
 # Brief: the bottom bar opens
 
-Size: feature. Options round, waiting for a pick:
-`docs/options/2026-12-23-bottom-bar.html` (it also says what the engine
-measures today, and what measuring more would cost).
+Size: feature. Built as 1A and 2A of
+`docs/options/2026-12-23-bottom-bar.html`, with the version kept on a
+phone's closed bar. How it behaves: SPEC 9.12.
 
 **Problem.** A slow setlist does not say which jam makes it slow, and "too
 heavy live" does not say why. On a phone, a crop or a smaller work size

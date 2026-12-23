@@ -301,6 +301,10 @@ async fn exact_preview_and_budget() {
     let (s, h, b) = send(&app, req(true, &id)).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(h["x-width"], "480");
+    // Both jams ran, each with its time.
+    let jams = h["x-jams"].to_str().unwrap();
+    let times = jams.strip_prefix("0/2 ").unwrap();
+    assert_eq!(times.split(',').count(), 2, "{jams}");
     let mut want = codec::decode(&bytes).unwrap();
     core_recipe().apply(&mut want.raster).unwrap();
     let got = codec::decode(&b).unwrap().raster;
@@ -327,6 +331,9 @@ async fn exact_preview_and_budget() {
         let (s, h, b) = send(&app, req(exact, &id)).await;
         assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(h["x-too-heavy"], "1");
+        // It says where it stopped: in the first jam of two.
+        assert_eq!(h["x-jams"], "0/2 ");
+        assert!(h.contains_key("x-render-ms"));
         assert!(
             json_of(&b)["error"]
                 .as_str()

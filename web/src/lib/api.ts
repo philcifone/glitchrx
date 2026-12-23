@@ -19,6 +19,8 @@ import type {
   LastSave,
 } from './types';
 
+import { parseJams, type JamTimes } from './readout';
+
 /** An error from the server, with its HTTP status. */
 export class ApiError extends Error {
   constructor(
@@ -30,7 +32,17 @@ export class ApiError extends Error {
 }
 
 /** A preview that ran over the server's time budget (SPEC 9.2). */
-export class TooHeavyError extends ApiError {}
+export class TooHeavyError extends ApiError {
+  constructor(
+    status: number,
+    message: string,
+    /** When it stopped, in ms, and what the jams had taken by then. */
+    public ms = 0,
+    public jams: JamTimes | null = null,
+  ) {
+    super(status, message);
+  }
+}
 
 /**
  * A save found its name taken (D-93): ask Replace, Keep both or Cancel,
@@ -163,6 +175,8 @@ export interface PreviewResult {
   width: number;
   height: number;
   ms: number;
+  /** What each jam took; null from a server that does not say. */
+  jams: JamTimes | null;
   /** For a crop: the full-resolution pixels it shows (x, y, w, h). */
   crop: { x: number; y: number; w: number; h: number } | null;
   /** Pictures the jams use that the server does not hold (passed through). */
@@ -213,7 +227,7 @@ export async function preview(
     } catch {
       // keep the default message
     }
-    throw new TooHeavyError(res.status, msg);
+    throw new TooHeavyError(res.status, msg, Number(res.headers.get('x-render-ms') ?? 0), parseJams(res.headers.get('x-jams')));
   }
   if (!res.ok) await fail(res);
   const h = res.headers;
@@ -222,6 +236,7 @@ export async function preview(
     width: Number(h.get('x-width') ?? 0),
     height: Number(h.get('x-height') ?? 0),
     ms: Number(h.get('x-render-ms') ?? 0),
+    jams: parseJams(h.get('x-jams')),
     crop: parseCrop(h.get('x-crop')),
     missing: (h.get('x-missing-pictures') ?? '').split(' ').filter(Boolean),
     missingSounds: (h.get('x-missing-sounds') ?? '').split(' ').filter(Boolean),

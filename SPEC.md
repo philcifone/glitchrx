@@ -544,6 +544,22 @@ Started again while it runs (a `.glrx` double-clicked, or the launcher), the run
 - **Never logged:** the token, cookies, a URL's query string, a download link's id, a photo's contents. File and folder names are.
 - The banner with the addresses, for a person at a terminal, stays plain text.
 
+### 9.12 The bottom bar
+
+One line: the file's name, the photo's size (and the canvas's where a crop or work size makes it differ), format and raw size, the last render's time, and the version at the right end. A phone shows the name, the time and the version only. A name too long gives way in its middle, so its ending shows. An error or a notice takes the facts' place.
+
+**It opens** by the chevron, a tap anywhere on it, or I, to what the last render did; I, the chevron or Escape closes it, and so do full view and cropping. As photoRx's: a drawer whose front is the bar's own line, starting exactly on the closed bar and rising over the jams' room in 300 ms (375 ms on a desktop), with the bar's surface, square corners and no handle. The photo, the jams and the add tab stay as they were; a tab left out goes back after the usual pause once the bar has closed. The chevron is at the left end on a phone, and where the jams' panel begins on a desktop, whose bar keeps its facts below. With the add tab's palette or a dialog up, I does nothing.
+
+**What it shows:**
+
+- The last render's time, exact or approximate, and how many jams ran.
+- A row for each jam that is on, with its number in the list: its time and a bar, the slowest in green (when more than one ran), or `kept` for one whose picture was still in the cache. A group's blend counts in its last jam. Smushed jams are one row, not run. "The rest" is the total less the jams: fitting, encoding and any wait.
+- Stopped at its time limit (9.2): when, which jam it was in, and which it did not reach.
+- A remembered picture says so, with the times from when it was made.
+- The photo, file, color profile and work size, and how long the last approximate render took ("While you drag").
+
+Only measured numbers. The server sends them with each preview, stopped ones too: `X-Render-Ms`, and `X-Jams: 3/5 412.0,1204.3` (jams kept, jams in all, then the ms of each that ran).
+
 ## 10. Testing and quality
 
 ### 10.1 Gate
