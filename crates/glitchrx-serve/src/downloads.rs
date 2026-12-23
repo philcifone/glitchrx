@@ -16,6 +16,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::docs::random_hex;
+use crate::panics::Hold;
 
 /// How long a link works. Long enough for a slow phone to start the
 /// download, short enough that exports do not pile up in memory.
@@ -48,7 +49,7 @@ impl Downloads {
     /// Hold `bytes` and return the id of its link.
     pub fn put(&self, name: String, mime: String, bytes: Vec<u8>) -> String {
         let id = random_hex(16);
-        let mut items = self.items.lock().unwrap_or_else(|e| e.into_inner());
+        let mut items = self.items.hold();
         prune(&mut items);
         items.push(Entry {
             id: id.clone(),
@@ -70,7 +71,7 @@ impl Downloads {
     /// The file behind a live link. Not removed on the first fetch: some
     /// download managers ask twice (once to look, once to save).
     pub fn get(&self, id: &str) -> Option<Download> {
-        let mut items = self.items.lock().unwrap_or_else(|e| e.into_inner());
+        let mut items = self.items.hold();
         prune(&mut items);
         items
             .iter()

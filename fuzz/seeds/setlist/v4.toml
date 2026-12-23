@@ -1,0 +1,28 @@
+format = "glitcharaxia-recipe"
+version = 4
+encoding = "u8"
+channels = 1
+source = "orient-6.jpg"
+
+[crop]
+x = 0.1
+y = 0.0
+w = 0.8
+h = 1.0
+
+[[step]]
+effect = "echo"
+effect_version = 1
+seed = 11
+
+[[step]]
+effect = "bitcrush"
+effect_version = 1
+seed = 12
+
+[[step.mask.op]]
+shape = "radial"
+from = [0.5, 0.5]
+to = [0.8, 0.5]
+hardness = 1.0
+mode = "add"

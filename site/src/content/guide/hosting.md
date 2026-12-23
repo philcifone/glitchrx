@@ -83,6 +83,8 @@ journalctl -u glitchrx -n 5      # the addresses it listens on (the token stays 
 
 **5. Open it** at `http://SERVER-ADDRESS:2323/?token=YOUR-TOKEN` once on each device. `cat ~/.config/glitchrx/env` shows the token.
 
+**The log:** `journalctl -u glitchrx` says what the server did, how long it took and why anything failed. It stays on the server, and names the files opened and exported, but never holds the token or a photo's contents. `GLITCHRX_LOG=warn` in `~/.config/glitchrx/env` keeps it to problems, `GLITCHRX_LOG=debug` says more, and `GLITCHRX_LOG=off` turns it off.
+
 **Updating:**
 
 ```sh

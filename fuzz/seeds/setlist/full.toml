@@ -1,0 +1,58 @@
+format = "glitchrx-setlist"
+version = 14
+encoding = "s16le"
+channels = 2
+work_size = 1024
+source = "photo.jpg"
+
+[crop]
+x = 0.1
+y = 0.0
+w = 0.8
+h = 1.0
+
+[frame]
+turns = 3
+
+[[group]]
+name = "Wash"
+opacity = 0.5
+
+[[jam]]
+effect = "echo"
+effect_version = 1
+seed = 7
+group = 1
+delay = "0.33rows"
+decay = 0.5
+opacity = 0.6
+
+[[jam]]
+effect = "curves"
+effect_version = 2
+seed = 1
+group = 1
+channel = "green"
+points = "0:30/255:220"
+
+[[jam]]
+effect = "bitcrush"
+effect_version = 1
+seed = 12
+
+[[jam.mask.op]]
+shape = "radial"
+from = [0.5, 0.5]
+to = [0.8, 0.5]
+hardness = 1.0
+mode = "add"
+
+[[jam]]
+effect = "pull"
+effect_version = 1
+seed = 0
+
+[[jam.pull]]
+size = 0.1
+strength = 0.6
+points = [0.5, 0.5, 0.6, 0.5]

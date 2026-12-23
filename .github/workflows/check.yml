@@ -82,3 +82,44 @@ jobs:
 
       - name: just check
         run: just check
+
+  # The package's own build and tests, from a clean `git archive` with no
+  # raw fixtures: what the gate above cannot see (scripts/package-check.sh).
+  # On main only, once the gate has passed.
+  package:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    defaults:
+      run:
+        shell: runuser -u builder -- bash -eo pipefail {0}
+    steps:
+      - name: System packages
+        shell: bash
+        run: |
+          pacman -Syu --noconfirm --needed \
+            git rustup nodejs npm just pkgconf libjpeg-turbo webkit2gtk-4.1
+          useradd --create-home builder
+
+      - uses: actions/checkout@v4
+
+      - name: Cache crates, builds and npm
+        uses: actions/cache@v4
+        with:
+          path: |
+            .ci
+            target/package-check/build
+          key: package-${{ hashFiles('Cargo.lock', 'web/package-lock.json') }}
+          restore-keys: package-
+
+      - name: Hand the workspace to the build user
+        shell: bash
+        run: chown -R builder:builder "$GITHUB_WORKSPACE"
+
+      - name: Rust
+        # The package builds with stable, not rust-toolchain.toml's version.
+        run: rustup toolchain install stable --profile minimal
+
+      - name: just package-check
+        run: just package-check

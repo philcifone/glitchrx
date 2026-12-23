@@ -27,6 +27,7 @@ use glitchrx_core::{Raster, Recipe};
 use serde::Serialize;
 
 use crate::api::{ApiError, ApiResult};
+use crate::panics::{Hold as _, survive};
 
 /// Pictures held in memory at once: about 70 MB each at 24 MP.
 const MAX_HELD: usize = 48;
@@ -133,7 +134,7 @@ impl PictureStore {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.hold()
     }
 
     /// Keep a picture file, named `name`: decoded, fingerprinted, written
@@ -151,7 +152,7 @@ impl PictureStore {
             && let Err(e) = write(dir, &id, &bytes)
         {
             // Still usable until the server stops; say why it will not last.
-            eprintln!("  could not keep picture {name} in {}: {e}", dir.display());
+            tracing::warn!("could not keep picture {name} in {}: {e}", dir.display());
         }
         let info = self.hold(&id, name, bytes, raster)?;
         Ok(info)
@@ -190,14 +191,18 @@ impl PictureStore {
             let Ok(bytes) = std::fs::read(&path) else {
                 continue;
             };
-            // A file changed by hand is not this picture.
-            match picture::decode(&bytes) {
-                Ok((found, raster)) if found == id => {
+            // A file changed by hand is not this picture, and one that
+            // breaks its reader is missing.
+            let read = survive(&format!("reading {}", path.display()), || {
+                picture::decode(&bytes)
+            });
+            match read {
+                Some(Ok((found, raster))) if found == id => {
                     return self
                         .hold(id, &format!("picture.{e}"), bytes, raster)
                         .is_ok();
                 }
-                _ => eprintln!("  {} is not the picture its name says", path.display()),
+                _ => tracing::warn!("{} is not the picture its name says", path.display()),
             }
         }
         false

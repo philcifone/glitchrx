@@ -108,8 +108,8 @@ pub fn default_dir() -> Option<PathBuf> {
 fn carry_over(old: &Path, new: &Path) -> PathBuf {
     if !new.exists() && old.is_dir() {
         if std::fs::rename(old, new).is_ok() {
-            eprintln!(
-                "  moved saved setlists from {} to {}",
+            tracing::info!(
+                "moved saved setlists from {} to {}",
                 old.display(),
                 new.display()
             );

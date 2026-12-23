@@ -5,6 +5,16 @@
 check:
     scripts/check.sh
 
+# Build and test HEAD the way the package does, before tagging a release.
+package-check:
+    scripts/package-check.sh
+
+# Feed one file reader mangled files for some minutes, on one core at the
+# lowest priority: `just fuzz decode 15` (decode, peek, project, setlist).
+# Needs nightly Rust and cargo-fuzz.
+fuzz target minutes="15":
+    scripts/fuzz.sh {{target}} {{minutes}}
+
 # Release build of the glitchrx binary (target/release/glitchrx).
 build:
     cargo build --release -p glitchrx-cli

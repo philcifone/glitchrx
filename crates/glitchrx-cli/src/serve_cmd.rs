@@ -77,6 +77,8 @@ const TOKEN_ENV: &str = "GLITCHRX_TOKEN";
 
 pub fn main(args: Vec<OsString>) -> ExitCode {
     let cli = ServeCli::parse_from(std::iter::once(OsString::from("glitchrx serve")).chain(args));
+    // After the arguments, so --help and mistakes in them stay plain text.
+    glitchrx_serve::logs::init(false);
     let from_file = match cli.token_file.as_deref().map(read_token_file).transpose() {
         Ok(t) => t,
         Err(e) => {

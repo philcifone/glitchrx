@@ -42,7 +42,7 @@ Run `just check` (or `scripts/check.sh`) before calling any work done. It prints
   - write the CHANGELOG section for the version, from the merges since the last release, with its compare link at the foot; update the README and the site where the release changes what they say;
   - bump the version in `Cargo.toml` (then `cargo update -p glitchrx-cli --offline`), `crates/glitchrx-desktop/tauri.conf.json`, `web/package.json`, `web/package-lock.json` (two places), the README's status line and `site/src/layouts/Base.astro`'s footer;
   - take the version out of `docs/roadmap.md`;
-  - commit `chore(release): X.Y.Z`; when Phil asks, merge as `Merge branch 'release-X.Y.Z': glitchRx X.Y.Z` and tag that merge commit `git tag -a vX.Y.Z -m "glitchRx X.Y.Z"`.
+  - commit `chore(release): X.Y.Z` and run `just package-check` (the package's own build and tests, from a clean copy of that commit); when Phil asks, merge as `Merge branch 'release-X.Y.Z': glitchRx X.Y.Z` and tag that merge commit `git tag -a vX.Y.Z -m "glitchRx X.Y.Z"`.
   - pushing the tag runs `.github/workflows/release.yml`, which publishes the GitHub Release.
   - then `just aur X.Y.Z` (sets the PKGBUILD's version and checksum, copies it to `~/aur/glitchrx`, a plain local folder), and there `makepkg -si`: that pacman package is Phil's desktop prod. Commit the PKGBUILD here as `chore(aur): X.Y.Z`. **Nothing is ever pushed to the AUR** (registration is closed); never suggest it. The steps are also in STATUS.md's release runbook.
 - At a release, or when a planned block of work ends, stop and summarize briefly: what was built, the gate result, open questions, next step. Don't start the next release without Phil's go-ahead.

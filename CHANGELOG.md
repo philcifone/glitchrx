@@ -8,6 +8,23 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- **A log** of what the server did, how long it took and why anything
+  failed. It stays on your machine: `journalctl --user -u glitchrx` with
+  Keep running, or the desktop app's files in `~/.local/state/glitchrx`
+  (the last 7 days). It names files, and never holds the access token or a
+  photo's contents. `GLITCHRX_LOG` sets how much.
+
+### Fixed
+
+- **One desktop window at a time.** A second one shared the first one's
+  server, and stopped working when the first was closed. Started again,
+  glitchRx now opens the file in the window you have.
+- **A damaged file cannot take the server down with it:** it is passed
+  over and logged, and everything else carries on. One bad setlist in the
+  library could have kept every photo from opening.
+
 ## [0.11.2] - 2026-12-22
 
 ### Changed

@@ -1,0 +1,53 @@
+# Fuzzing (cargo-fuzz, libFuzzer): each file reader fed mangled files, to
+# find crashes, hangs and runaway memory. Outside the workspace and the
+# gate, as it needs the nightly compiler. Run with `just fuzz TARGET`.
+# Laid out as photoRx's fuzz/, whose `raw` target covers rx-raw for both.
+[package]
+name = "glitchrx-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+# Its own workspace, so `cargo test --workspace` never sees it.
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+glitchrx-core = { path = "../crates/glitchrx-core" }
+glitchrx-serve = { path = "../crates/glitchrx-serve" }
+
+# rawler wraps some indexes below zero on purpose (the main Cargo.toml).
+[profile.release.package.rawler]
+overflow-checks = false
+
+[[bin]]
+name = "decode"
+path = "fuzz_targets/decode.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "peek"
+path = "fuzz_targets/peek.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "project"
+path = "fuzz_targets/project.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "setlist"
+path = "fuzz_targets/setlist.rs"
+test = false
+doc = false
+bench = false

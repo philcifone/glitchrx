@@ -14,6 +14,8 @@ use glitchrx_core::raster::Picture;
 use glitchrx_core::recipe::Recipe;
 use glitchrx_core::smush;
 
+use crate::panics::Hold;
+
 /// How many smushed pictures are kept: the one in use, the one before it
 /// (for undo), and one more.
 const KEEP: usize = 3;
@@ -32,7 +34,7 @@ pub struct Smushes {
 
 impl Smushes {
     fn lock(&self) -> MutexGuard<'_, VecDeque<Held>> {
-        self.held.lock().unwrap_or_else(|p| p.into_inner())
+        self.held.hold()
     }
 
     /// Hold a picture (and its PNG, if encoded already) under its

@@ -13,6 +13,8 @@
 //! - [`render`]: preview decode/re-encode and full-resolution export
 //! - [`browse`]: listing photos under `--root`, confined to it
 //! - [`dto`]: the JSON shapes the frontend uses
+//! - [`logs`]: the log, and what never goes into it
+//! - [`panics`]: staying up after one
 //! - [`serving`]: the desktop app's secrets and how other devices reach it
 //! - [`settings`]: the library and export folders, in `config.toml`
 
@@ -23,7 +25,9 @@ pub mod docs;
 pub mod downloads;
 pub mod dto;
 pub mod jobs;
+pub mod logs;
 mod notify;
+pub mod panics;
 pub mod peek;
 pub mod pictures;
 pub mod presets;
@@ -154,7 +158,9 @@ pub fn serve(config: Config) -> io::Result<()> {
             {
                 state = state.with_restart(std::sync::Arc::new(|| {
                     let e = exec_self();
-                    eprintln!("glitchrx: could not start again ({e}); the change applies at the next start");
+                    tracing::error!(
+                        "could not start again ({e}); the change applies at the next start"
+                    );
                 }));
             }
         }
@@ -166,13 +172,16 @@ pub fn serve(config: Config) -> io::Result<()> {
                 lib.display()
             );
         }
+        logs_start(&config, addr.ip(), port, state.current_root().as_deref());
         // Listening: tell systemd, when it started us (the Status: line).
         notify::ready(state.current_root().as_deref());
         let app = router(state);
+        // With the address each request comes from, for the log.
+        let app = app.into_make_service_with_connect_info::<SocketAddr>();
         axum::serve(listener, app)
             .with_graceful_shutdown(async {
                 let _ = tokio::signal::ctrl_c().await;
-                eprintln!("\nglitchrx: stopped");
+                tracing::info!("stopping");
             })
             .await
     })
@@ -192,6 +201,29 @@ fn exec_self() -> io::Error {
     std::process::Command::new(exe)
         .args(std::env::args_os().skip(1))
         .exec()
+}
+
+/// The first line of the log. The banner below it is for a person at a
+/// terminal, and stays plain text.
+fn logs_start(config: &Config, host: IpAddr, port: u16, library: Option<&std::path::Path>) {
+    started(
+        &SocketAddr::new(host, port).to_string(),
+        library,
+        config.token.is_some(),
+    );
+}
+
+/// Log that a server started: also the desktop app's own.
+pub fn started(address: &str, library: Option<&std::path::Path>, token: bool) {
+    let shown = |p: Option<PathBuf>| p.map_or("none".into(), |p| p.display().to_string());
+    tracing::info!(
+        version = env!("CARGO_PKG_VERSION"),
+        address,
+        library = shown(library.map(Into::into)),
+        cache = shown(thumbs::default_dir()),
+        token,
+        "started"
+    );
 }
 
 /// Print where to point a browser, plus warnings about exposure.

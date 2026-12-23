@@ -20,6 +20,7 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 
 use crate::browse;
+use crate::panics::survive;
 
 /// The ending of a setlist (recipe) file written beside an export.
 pub const SUFFIX: &str = ".setlist.toml";
@@ -60,78 +61,97 @@ pub struct Found {
     pub source: Option<String>,
 }
 
+/// One scan under way.
+struct Scan<'a> {
+    found: Vec<Found>,
+    seen: std::collections::HashSet<PathBuf>,
+    /// Entries still to look at under this root.
+    budget: usize,
+    /// Reads the photo a setlist file names.
+    source: &'a dyn Fn(&Path) -> Option<String>,
+}
+
 /// Every recipe under the given (canonical) folders, newest first. A
 /// folder given twice (the export folder inside the library, say) is only
 /// listed once, under the first name.
 pub fn scan(roots: &[(Place, PathBuf)]) -> Vec<Found> {
-    let mut found = Vec::new();
-    let mut seen = std::collections::HashSet::new();
+    scan_with(roots, &source_of)
+}
+
+/// The scan itself, with the reader named so a test can break it.
+fn scan_with(roots: &[(Place, PathBuf)], source: &dyn Fn(&Path) -> Option<String>) -> Vec<Found> {
+    let mut scan = Scan {
+        found: Vec::new(),
+        seen: Default::default(),
+        budget: MAX_ENTRIES,
+        source,
+    };
     for (place, root) in roots {
-        let mut budget = MAX_ENTRIES;
-        walk(*place, root, root, 0, &mut budget, &mut found, &mut seen);
+        scan.budget = MAX_ENTRIES;
+        scan.walk(*place, root, root, 0);
     }
+    let mut found = scan.found;
     found.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.path.cmp(&b.path)));
     found.truncate(MAX_FOUND);
     found
 }
 
-fn walk(
-    place: Place,
-    root: &Path,
-    dir: &Path,
-    depth: usize,
-    budget: &mut usize,
-    found: &mut Vec<Found>,
-    seen: &mut std::collections::HashSet<PathBuf>,
-) {
-    let Ok(entries) = fs::read_dir(dir) else {
-        return;
-    };
-    let mut subdirs = Vec::new();
-    for entry in entries.flatten() {
-        if *budget == 0 {
+impl Scan<'_> {
+    fn walk(&mut self, place: Place, root: &Path, dir: &Path, depth: usize) {
+        let Ok(entries) = fs::read_dir(dir) else {
             return;
-        }
-        *budget -= 1;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
-            continue;
-        }
-        // Symlinks are followed only to places inside the root.
-        let Ok(real) = entry.path().canonicalize() else {
-            continue;
         };
-        if !real.starts_with(root) {
-            continue;
+        let mut subdirs = Vec::new();
+        for entry in entries.flatten() {
+            if self.budget == 0 {
+                return;
+            }
+            self.budget -= 1;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') {
+                continue;
+            }
+            // Symlinks are followed only to places inside the root.
+            let Ok(real) = entry.path().canonicalize() else {
+                continue;
+            };
+            if !real.starts_with(root) {
+                continue;
+            }
+            let Ok(meta) = fs::metadata(&real) else {
+                continue;
+            };
+            if meta.is_dir() {
+                subdirs.push(real);
+            } else if meta.is_file()
+                && strip(&name).is_some()
+                && meta.len() <= MAX_BYTES
+                && self.seen.insert(real.clone())
+            {
+                let modified = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map_or(0, |d| d.as_secs());
+                self.found.push(Found {
+                    place,
+                    path: browse::relative(root, &dir.join(&name)),
+                    // A setlist that breaks its reader is listed with no
+                    // photo named; the others are not lost with it.
+                    source: survive(&format!("reading {}", real.display()), || {
+                        (self.source)(&real)
+                    })
+                    .flatten(),
+                    name,
+                    modified,
+                });
+            }
         }
-        let Ok(meta) = fs::metadata(&real) else {
-            continue;
-        };
-        if meta.is_dir() {
-            subdirs.push(real);
-        } else if meta.is_file()
-            && strip(&name).is_some()
-            && meta.len() <= MAX_BYTES
-            && seen.insert(real.clone())
-        {
-            let modified = meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map_or(0, |d| d.as_secs());
-            found.push(Found {
-                place,
-                path: browse::relative(root, &dir.join(&name)),
-                source: source_of(&real),
-                name,
-                modified,
-            });
-        }
-    }
-    if depth < DEPTH {
-        subdirs.sort();
-        for d in subdirs {
-            walk(place, root, &d, depth + 1, budget, found, seen);
+        if depth < DEPTH {
+            subdirs.sort();
+            for d in subdirs {
+                self.walk(place, root, &d, depth + 1);
+            }
         }
     }
 }
@@ -229,5 +249,22 @@ mod tests {
         assert!(names.contains(&(Place::Library, "a/b/two.recipe.toml")));
         let one = list.iter().find(|f| f.name == "one.recipe.toml").unwrap();
         assert_eq!(one.source.as_deref(), Some("x.jpg"));
+    }
+
+    #[test]
+    fn a_setlist_that_breaks_its_reader_is_listed_and_the_rest_are_read() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().canonicalize().unwrap();
+        for name in ["a", "bad", "c"] {
+            fs::write(root.join(format!("{name}.setlist.toml")), "").unwrap();
+        }
+        let list = scan_with(&[(Place::Library, root)], &|p| {
+            assert!(!p.ends_with("bad.setlist.toml"), "mangled");
+            Some("x.jpg".into())
+        });
+        assert_eq!(list.len(), 3);
+        for f in &list {
+            assert_eq!(f.source.is_none(), f.name.starts_with("bad"), "{f:?}");
+        }
     }
 }

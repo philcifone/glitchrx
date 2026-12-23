@@ -58,3 +58,7 @@ turbojpeg-sys = { workspace = true, features = ["cmake"] }
 proptest.workspace = true
 insta.workspace = true
 tempfile.workspace = true
+
+# cargo-fuzz builds with `--cfg fuzzing` (codec.rs, MAX_PIXELS).
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }

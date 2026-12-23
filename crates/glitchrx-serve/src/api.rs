@@ -24,12 +24,15 @@ use glitchrx_core::raster::{Picture, Sample};
 use glitchrx_core::raw;
 use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
+use tower_http::catch_panic::CatchPanicLayer;
 
 use crate::browse::{self, BrowseError};
 use crate::docs::{Doc, LastSave, MaskOf, Store, View, random_hex};
 use crate::downloads::Downloads;
 use crate::dto::{self, DocDto, RecipeDto};
 use crate::jobs::{self, Job, JobGuard, Jobs};
+use crate::logs::{self, BadToken, Why};
+use crate::panics::{self, Hold, HoldRw};
 use crate::presets::{PresetError, PresetInfo, Presets};
 use crate::recipes;
 use crate::render::{self, Format};
@@ -177,11 +180,11 @@ impl AppState {
 
     /// The folder Open browses, if any.
     pub fn current_root(&self) -> Option<PathBuf> {
-        self.root.read().unwrap_or_else(|e| e.into_inner()).clone()
+        self.root.hold_read().clone()
     }
 
     fn set_root(&self, root: Option<PathBuf>) {
-        *self.root.write().unwrap_or_else(|e| e.into_inner()) = root;
+        *self.root.hold_write() = root;
     }
 
     /// The desktop app's server: its window proves itself with `key` (see
@@ -317,7 +320,21 @@ pub fn router(state: AppState) -> Router {
         .fallback(crate::assets::serve)
         .layer(DefaultBodyLimit::max(MAX_UPLOAD))
         .layer(middleware::from_fn_with_state(state.clone(), guard))
+        // A handler that panics answers 500 instead of dropping the
+        // connection.
+        .layer(CatchPanicLayer::custom(panicked))
+        // Outermost: every answer is logged, that one too.
+        .layer(middleware::from_fn(logs::requests))
         .with_state(state)
+}
+
+/// What a page is told when something panicked. What broke is for the log.
+const BROKE: &str = "something went wrong inside glitchRx";
+
+/// The answer to a request whose handler panicked (the hook in `logs` has
+/// logged where).
+fn panicked(_: Box<dyn std::any::Any + Send>) -> Response {
+    ApiError::internal(BROKE).into_response()
 }
 
 // ---------------------------------------------------------------------------
@@ -345,7 +362,10 @@ impl IntoResponse for ApiError {
         struct Body {
             error: String,
         }
-        (self.0, Json(Body { error: self.1 })).into_response()
+        let why = Why(self.1.clone());
+        let mut res = (self.0, Json(Body { error: self.1 })).into_response();
+        res.extensions_mut().insert(why);
+        res
     }
 }
 
@@ -390,9 +410,13 @@ pub(crate) type ApiResult<T> = Result<T, ApiError>;
 async fn blocking<T: Send + 'static>(
     f: impl FnOnce() -> ApiResult<T> + Send + 'static,
 ) -> ApiResult<T> {
-    tokio::task::spawn_blocking(f)
-        .await
-        .map_err(|e| ApiError::internal(format!("worker failed: {e}")))?
+    tokio::task::spawn_blocking(f).await.map_err(|e| {
+        if !e.is_panic() {
+            return ApiError::internal(format!("worker failed: {e}"));
+        }
+        tracing::error!("a request's work: {}", panics::reason(&*e.into_panic()));
+        ApiError::internal(BROKE)
+    })?
 }
 
 fn find(st: &AppState, id: &str) -> ApiResult<Arc<Doc>> {
@@ -701,8 +725,8 @@ async fn check_token(st: &Shared, req: Request, next: Next) -> Response {
                 }
                 return res;
             }
-            if wants_html(&req) {
-                return (
+            let mut res = if wants_html(&req) {
+                (
                     StatusCode::UNAUTHORIZED,
                     [
                         (header::CONTENT_TYPE, "text/html; charset=utf-8"),
@@ -710,14 +734,20 @@ async fn check_token(st: &Shared, req: Request, next: Next) -> Response {
                     ],
                     SIGN_IN,
                 )
-                    .into_response();
+                    .into_response()
+            } else {
+                (
+                    StatusCode::UNAUTHORIZED,
+                    "glitchrx: access token required. Open the URL printed by `glitchrx serve` \
+                     (it ends in ?token=...).\n",
+                )
+                    .into_response()
+            };
+            // A token was given, and it is not this one: worth a line.
+            if query_token(&req).is_some() {
+                res.extensions_mut().insert(BadToken);
             }
-            return (
-                StatusCode::UNAUTHORIZED,
-                "glitchrx: access token required. Open the URL printed by `glitchrx serve` \
-                 (it ends in ?token=...).\n",
-            )
-                .into_response();
+            return res;
         }
     }
     next.run(req).await
@@ -816,8 +846,17 @@ fn open_doc(
     source: Option<PathBuf>,
     bytes: &[u8],
 ) -> ApiResult<DocDto> {
-    let (doc, recipe, pictures, sounds, smushed) =
-        Doc::open(random_hex(8), file_name, source, bytes)?;
+    let started = Instant::now();
+    let name = file_name.clone();
+    let opened = panics::survive(&format!("opening {name}"), || {
+        Doc::open(random_hex(8), file_name, source, bytes)
+    });
+    let (doc, recipe, pictures, sounds, smushed) = opened
+        .ok_or_else(|| ApiError::internal(BROKE))?
+        .inspect_err(|e| tracing::warn!("could not open {name}: {e}"))?;
+    let (w, h) = (doc.image.raster.width, doc.image.raster.height);
+    let ms = started.elapsed().as_millis() as u64;
+    tracing::info!(name, size = %format_args!("{w}x{h}"), ms, "opened");
     // A project's pictures, held under the names its setlist gives them.
     // One that does not decode stays missing; the jams using it say so.
     if let Some(r) = &recipe {
@@ -872,6 +911,7 @@ async fn open(State(st): State<Shared>, Json(req): Json<OpenRequest>) -> ApiResu
     }
     let st2 = st.clone();
     blocking(move || {
+        tracing::debug!("opening {}", path.display());
         let bytes = std::fs::read(&path).map_err(|e| ApiError::internal(e.to_string()))?;
         let name = path
             .file_name()
@@ -1415,6 +1455,30 @@ fn export_name(doc_name: &str, ext: &str) -> String {
 /// the recipe and a preview of the same render. With a job, it reports
 /// its progress there and stops when the job is cancelled (D-85).
 fn output_bytes(
+    doc: &Doc,
+    recipe: &Recipe,
+    files: &[(String, Arc<Vec<u8>>)],
+    req: &ExportRequest,
+    settings: &codec::EncodeSettings,
+    job: Option<&Job>,
+) -> ApiResult<Vec<u8>> {
+    let started = Instant::now();
+    let bytes = make_output(doc, recipe, files, req, settings, job)?;
+    let (w, h) = (doc.image.raster.width, doc.image.raster.height);
+    tracing::info!(
+        name = doc.name,
+        size = %format_args!("{w}x{h}"),
+        jams = recipe.steps.len(),
+        kind = req.ext(),
+        bytes = bytes.len(),
+        ms = started.elapsed().as_millis() as u64,
+        "exported"
+    );
+    Ok(bytes)
+}
+
+/// [`output_bytes`]'s work.
+fn make_output(
     doc: &Doc,
     recipe: &Recipe,
     files: &[(String, Arc<Vec<u8>>)],
@@ -2085,7 +2149,7 @@ async fn save_download(
             }
         };
         {
-            let mut saved = st2.saved.lock().unwrap_or_else(|e| e.into_inner());
+            let mut saved = st2.saved.hold();
             saved.push(path.clone());
             let over = saved.len().saturating_sub(64);
             saved.drain(..over);
@@ -2118,12 +2182,7 @@ async fn reveal(
 ) -> ApiResult<Response> {
     window_only(&st, &headers)?;
     let path = PathBuf::from(&req.path);
-    if !st
-        .saved
-        .lock()
-        .unwrap_or_else(|e| e.into_inner())
-        .contains(&path)
-    {
+    if !st.saved.hold().contains(&path) {
         return Err(ApiError::bad("only a file glitchRx just saved"));
     }
     blocking(move || {
@@ -2327,10 +2386,10 @@ async fn save_as(
 /// `glitchrx serve`), the change waits for the next start.
 fn restart_soon(st: &AppState, why: &str) -> bool {
     let Some(restart) = st.restart.clone() else {
-        eprintln!("glitchrx: {why}; applies at the next start");
+        tracing::info!("{why}; applies at the next start");
         return false;
     };
-    eprintln!("glitchrx: {why}; starting again");
+    tracing::info!("{why}; starting again");
     tokio::spawn(async move {
         // Let the answer leave first.
         tokio::time::sleep(Duration::from_millis(300)).await;
@@ -3253,5 +3312,39 @@ mod tests {
         assert!(same_secret("abc", "abc"));
         assert!(!same_secret("abc", "abd"));
         assert!(!same_secret("abc", "ab"));
+    }
+
+    #[tokio::test]
+    async fn work_that_panics_answers_500_and_the_next_request_is_served() {
+        use http_body_util::BodyExt;
+        use tower::ServiceExt;
+        async fn breaks() -> &'static str {
+            panic!("a mangled file")
+        }
+        async fn breaks_in_a_worker() -> ApiResult<&'static str> {
+            blocking(|| panic!("a mangled file")).await
+        }
+        let app: Router = Router::new()
+            .route("/breaks", get(breaks))
+            .route("/worker", get(breaks_in_a_worker))
+            .route("/works", get(|| async { "fine" }))
+            .layer(CatchPanicLayer::custom(panicked));
+        let ask = |path: &'static str| {
+            let app = app.clone();
+            async move {
+                let req = axum::http::Request::get(path).body(Body::empty()).unwrap();
+                let res = app.oneshot(req).await.unwrap();
+                let status = res.status();
+                let body = res.into_body().collect().await.unwrap().to_bytes();
+                (status, String::from_utf8_lossy(&body).into_owned())
+            }
+        };
+        for path in ["/breaks", "/worker"] {
+            let (status, body) = ask(path).await;
+            assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+            // What broke is for the log, not the page.
+            assert!(body.contains(BROKE) && !body.contains("mangled"), "{body}");
+        }
+        assert_eq!(ask("/works").await, (StatusCode::OK, "fine".into()));
     }
 }

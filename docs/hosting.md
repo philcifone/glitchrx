@@ -715,9 +715,12 @@ Everything here as root, in the container.
         printf 'GLITCHRX_TOKEN=%s\n' "$(openssl rand -hex 16)" > ~/.config/glitchrx/env
         chmod 600 ~/.config/glitchrx/env
 
-    `GLITCHRX_TIMINGS=1` in the same file logs each render's jams and
-    times (effect names, sizes and milliseconds; no file names), useful
-    for seeing how a small container copes. Tell the tester if it is on.
+    **The log names the tester's photos** (the ones opened and exported,
+    never what is in them). `GLITCHRX_LOG=warn` in the same file keeps it
+    to problems, which still name a file that could not be opened;
+    `GLITCHRX_LOG=off` turns it off. Tell the tester which it is.
+    `GLITCHRX_TIMINGS=1` adds each jam's time to each render's line, useful
+    for seeing how a small container copes.
 
 13. **The service,** `/etc/systemd/system/glitchrx.service` (as root):
 
