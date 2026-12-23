@@ -5,8 +5,9 @@
   // and, free of a ratio, an edge to move that side. Ratio, Reset, Cancel
   // and Crop sit under the photo; Enter and Escape work too.
   //
-  // The frame is worked out in the photo's own pixels, so a ratio holds
-  // exactly whatever the screen size, and stored as shares of the photo.
+  // The frame is worked out in the photo's own whole pixels, so a ratio
+  // holds to the pixel whatever the screen size, and stored as shares of
+  // the photo.
   //
   // Photo | Result (D-69): crop the photo before the steps, or frame the
   // finished picture. For the photo, the picture shown is unbent, because
@@ -25,7 +26,7 @@
   import FlipVertical from '@lucide/svelte/icons/rectangle-vertical';
   import { untrack } from 'svelte';
   import { app } from '../lib/app.svelte';
-  import { CROP_RATIOS, cropRect, ratioLabel, ratioValue } from '../lib/canvas';
+  import { CROP_RATIOS, cropRect, ratioLabel, ratioSize, ratioValue } from '../lib/canvas';
 
   const doc = $derived(app.doc!);
   /** The photo the right way up: turned by the setlist's quarter turns. */
@@ -78,19 +79,19 @@
 
   type Px = { x: number; y: number; w: number; h: number };
 
+  /** Keep the frame on whole pixels: each edge rounded, as the crop itself is. */
   function store(p: Px) {
-    app.setCropRect({ x: p.x / W, y: p.y / H, w: p.w / W, h: p.h / H });
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    const w = Math.round(p.x + p.w) - x;
+    const h = Math.round(p.y + p.h) - y;
+    app.setCropRect({ x: x / W, y: y / H, w: w / W, h: h / H });
   }
 
   /** The largest frame of `rr` inside the photo, centred where the frame is. */
   function fitRatio(rr: number | null) {
     if (rr === null) return;
-    let w = Math.min(W, H * rr);
-    let h = w / rr;
-    if (h > H) {
-      h = H;
-      w = h * rr;
-    }
+    const { w, h } = ratioSize(rr, W, H);
     const cx = r.x + r.w / 2;
     const cy = r.y + r.h / 2;
     store({ x: clamp(cx - w / 2, 0, W - w), y: clamp(cy - h / 2, 0, H - h), w, h });
@@ -152,7 +153,7 @@
         // Follow whichever way the finger went further.
         nw = Math.max(nw, nh * ratio);
         nw = clamp(nw, min * Math.max(1, ratio), Math.min(maxW, maxH * ratio));
-        nh = nw / ratio;
+        ({ w: nw, h: nh } = ratioSize(ratio, nw, maxH));
       } else {
         nw = clamp(nw, min, maxW);
         nh = clamp(nh, min, maxH);
