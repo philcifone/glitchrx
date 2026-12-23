@@ -19,6 +19,7 @@ import type {
   LastSave,
 } from './types';
 
+import type { Machine } from './machine';
 import { parseJams, type JamTimes } from './readout';
 
 /** An error from the server, with its HTTP status. */
@@ -39,6 +40,7 @@ export class TooHeavyError extends ApiError {
     /** When it stopped, in ms, and what the jams had taken by then. */
     public ms = 0,
     public jams: JamTimes | null = null,
+    public id: number | null = null,
   ) {
     super(status, message);
   }
@@ -177,6 +179,8 @@ export interface PreviewResult {
   ms: number;
   /** What each jam took; null from a server that does not say. */
   jams: JamTimes | null;
+  /** The render's number, for asking what its jams read and wrote. */
+  id: number | null;
   /** For a crop: the full-resolution pixels it shows (x, y, w, h). */
   crop: { x: number; y: number; w: number; h: number } | null;
   /** Pictures the jams use that the server does not hold (passed through). */
@@ -196,6 +200,18 @@ export interface PreviewResult {
 function parseCrop(v: string | null): PreviewResult['crop'] {
   const n = (v ?? '').split(',').map(Number);
   return n.length === 4 && n.every(Number.isFinite) ? { x: n[0], y: n[1], w: n[2], h: n[3] } : null;
+}
+
+const renderId = (h: Headers): number | null => Number(h.get('x-render-id')) || null;
+
+/** What the server is doing, for the opened bottom bar. */
+export async function machine(docId?: string, render?: number | null): Promise<Machine> {
+  const q = new URLSearchParams();
+  if (docId) q.set('doc', docId);
+  if (render) q.set('render', String(render));
+  const res = await fetch(`/api/machine?${q}`, { cache: 'no-store' });
+  if (!res.ok) await fail(res);
+  return res.json();
 }
 
 export async function preview(
@@ -227,7 +243,7 @@ export async function preview(
     } catch {
       // keep the default message
     }
-    throw new TooHeavyError(res.status, msg, Number(res.headers.get('x-render-ms') ?? 0), parseJams(res.headers.get('x-jams')));
+    throw new TooHeavyError(res.status, msg, Number(res.headers.get('x-render-ms') ?? 0), parseJams(res.headers.get('x-jams')), renderId(res.headers));
   }
   if (!res.ok) await fail(res);
   const h = res.headers;
@@ -237,6 +253,7 @@ export async function preview(
     height: Number(h.get('x-height') ?? 0),
     ms: Number(h.get('x-render-ms') ?? 0),
     jams: parseJams(h.get('x-jams')),
+    id: renderId(h),
     crop: parseCrop(h.get('x-crop')),
     missing: (h.get('x-missing-pictures') ?? '').split(' ').filter(Boolean),
     missingSounds: (h.get('x-missing-sounds') ?? '').split(' ').filter(Boolean),

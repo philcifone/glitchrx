@@ -36,6 +36,8 @@ export interface Render {
   remembered: boolean;
   jams: JamName[];
   times: JamTimes | null;
+  /** What to ask the server for its bytes by (lib/machine.ts). */
+  id: number | null;
 }
 
 export interface Row extends JamName {

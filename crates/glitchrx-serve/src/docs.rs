@@ -38,7 +38,7 @@ use glitchrx_core::group::{self, Span};
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Depth, Picture, Raster16, fit_size};
 use glitchrx_core::raw::{self, Develop};
-use glitchrx_core::recipe::Prepared;
+use glitchrx_core::recipe::{Heard, Prepared};
 use glitchrx_core::{Encoding, Raster, Recipe, Result, Step, Units};
 
 use crate::panics::Hold;
@@ -121,6 +121,9 @@ pub struct Doc {
     /// their canvases and renders (0.4.2 phase 3b), so switching back to a
     /// work size shows its render at once instead of starting over.
     earlier: Mutex<VecDeque<Earlier>>,
+    /// What the last few renders did, by their number, for the opened
+    /// bottom bar, which asks for the one it is showing.
+    renders: Mutex<VecDeque<(u64, Ran)>>,
     /// The name (without extension) this photo was last exported under,
     /// so Export suggests it again (D-93). Kept for the session only: lost
     /// when the photo is closed or the server restarts.
@@ -215,10 +218,16 @@ impl<'a> View<'a> {
 }
 
 /// Run one prepared step on a picture, at its depth.
-fn apply(p: &Prepared, pic: &mut Picture, units: &Units, cancel: Cancel<'_>) -> Result<()> {
+fn apply(
+    p: &Prepared,
+    pic: &mut Picture,
+    units: &Units,
+    cancel: Cancel<'_>,
+    heard: &mut Option<Heard>,
+) -> Result<()> {
     match pic {
-        Picture::Eight(r) => p.apply(&mut r.bytes, units, cancel),
-        Picture::Sixteen(r) => p.apply(&mut r.bytes, units, cancel),
+        Picture::Eight(r) => p.apply_heard(&mut r.bytes, units, cancel, heard),
+        Picture::Sixteen(r) => p.apply_heard(&mut r.bytes, units, cancel, heard),
     }
 }
 
@@ -358,6 +367,7 @@ impl Doc {
             full: Mutex::new(FullCache::default()),
             canvas: Mutex::new((((None, None, 0), Depth::Eight, None), None)),
             earlier: Mutex::new(VecDeque::new()),
+            renders: Mutex::default(),
             export_name: Mutex::new(None),
             last_save: Mutex::new(None),
             image: Arc::new(image),
@@ -435,6 +445,61 @@ impl Doc {
 
     pub fn is_current_zoom(&self, generation: u64) -> bool {
         self.zoom_generation.load(Ordering::SeqCst) == generation
+    }
+
+    /// Keep what a render did, and give the number to ask for it by.
+    pub fn keep_ran(&self, ran: Ran) -> u64 {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let id = NEXT.fetch_add(1, Ordering::Relaxed);
+        let mut renders = self.renders.hold();
+        renders.push_front((id, ran));
+        renders.truncate(RENDERS_KEPT);
+        id
+    }
+
+    /// Look at what render `id` did, while it is kept.
+    pub fn ran<R>(&self, id: u64, look: impl FnOnce(&Ran) -> R) -> Option<R> {
+        let renders = self.renders.hold();
+        renders.iter().find(|(n, _)| *n == id).map(|(_, r)| look(r))
+    }
+
+    /// What this photo takes in memory; none while a render has the caches,
+    /// as this must not wait for it.
+    pub fn memory(&self) -> Option<Memory> {
+        let cache = self.cache.try_lock().ok()?;
+        let full = self.full.try_lock().ok()?;
+        let earlier = self.earlier.try_lock().ok()?;
+        let base = |c: &RenderCache| {
+            c.base.as_ref().map_or((0, 0), |b| {
+                let jams: usize = b.steps.iter().map(|(_, p)| byte_len(p)).sum();
+                (b.steps.len(), byte_len(&b.raster) + jams)
+            })
+        };
+        let (jams, mut previews) = base(&cache);
+        // One picture may be held in two places: count it once.
+        let mut held: Vec<&Arc<Picture>> = Vec::new();
+        let mut hold = |p| {
+            if !held.iter().any(|h| Arc::ptr_eq(h, p)) {
+                held.push(p);
+            }
+        };
+        full.before.iter().for_each(|(_, p)| hold(p));
+        full.done.iter().for_each(|(_, p)| hold(p));
+        for e in earlier.iter() {
+            previews += base(&e.cache).1;
+            e.done.iter().for_each(|(_, p)| hold(p));
+            e.canvas.iter().for_each(&mut hold);
+        }
+        Some(Memory {
+            file: self.file_len,
+            photo: self.image.raster.bytes.len()
+                + self.image.wide.as_ref().map_or(0, |w| w.bytes.len() * 2),
+            jams,
+            previews,
+            previews_limit: STEP_CACHE_BYTES,
+            fulls: held.len(),
+            full: held.iter().map(|p| byte_len(p)).sum(),
+        })
     }
 
     fn lock(&self) -> MutexGuard<'_, RenderCache> {
@@ -641,19 +706,21 @@ impl Doc {
         let units = Self::units(canvas.size(), size.0, size.1);
         let max_cached = (STEP_CACHE_BYTES / byte_len(&pic).max(1)).max(1);
         let mut timings = Timings::new("preview", size, keep);
-        *ran = Ran::from(keep, prepared.len());
+        *ran = Ran::from(keep, prepared.len(), size);
         for (i, (key, p)) in keys.into_iter().zip(&prepared).enumerate().skip(keep) {
             let t = Instant::now();
             if group::starting(&spans, i).is_some() {
                 held = Some(pic.clone());
             }
-            apply(p, &mut pic, &units, cancel)?;
+            let mut heard = None;
+            apply(p, &mut pic, &units, cancel, &mut heard)?;
             if let Some(s) = group::ending(&spans, i)
                 && let Some(before) = held.take()
             {
                 blend(s, &before, &mut pic, &units, cancel)?;
             }
             ran.ms.push(timings.jam(p, t));
+            ran.heard.push(heard);
             if base.steps.len() < max_cached {
                 base.steps.push((key, pic.clone()));
             }
@@ -823,7 +890,7 @@ impl Doc {
             if let Some((done, picture)) = &full.done
                 && *done == keys
             {
-                *ran = Ran::from(keys.len(), keys.len());
+                *ran = Ran::from(keys.len(), keys.len(), canvas.size());
                 return Ok(picture.clone());
             }
             // With nothing to compare with yet, guess the last step: it is
@@ -853,7 +920,7 @@ impl Doc {
         let units = Self::units((w, h), w, h);
         progress(start, prepared.len());
         let mut timings = Timings::new("full", (w, h), start);
-        *ran = Ran::from(start, prepared.len());
+        *ran = Ran::from(start, prepared.len(), (w, h));
         for (i, p) in prepared.iter().enumerate().skip(start) {
             if i == edit && i > start {
                 // Keep the picture as it arrives at the step being edited,
@@ -865,13 +932,15 @@ impl Doc {
             if group::starting(&spans, i).is_some() {
                 held = Some(pic.clone());
             }
-            apply(p, &mut pic, &units, cancel)?;
+            let mut heard = None;
+            apply(p, &mut pic, &units, cancel, &mut heard)?;
             if let Some(s) = group::ending(&spans, i)
                 && let Some(before) = held.take()
             {
                 blend(s, &before, &mut pic, &units, cancel)?;
             }
             ran.ms.push(timings.jam(p, t));
+            ran.heard.push(heard);
             progress(i + 1, prepared.len());
         }
         timings.log();
@@ -879,6 +948,27 @@ impl Doc {
         self.lock_full().done = Some((keys, picture.clone()));
         Ok(picture)
     }
+}
+
+/// How many renders' [`Ran`] a photo keeps: the page asks right after one,
+/// and zoomed tiles may finish in between.
+const RENDERS_KEPT: usize = 8;
+
+/// What a photo takes in memory, in bytes ([`Doc::memory`]).
+#[derive(Debug, serde::Serialize)]
+pub struct Memory {
+    /// The file as it was opened, kept for project files.
+    pub file: usize,
+    /// The photo, decoded.
+    pub photo: usize,
+    /// Jams whose preview is kept, and all previews' size.
+    pub jams: usize,
+    pub previews: usize,
+    /// The most one framing's previews may take.
+    pub previews_limit: usize,
+    /// Full-size pictures kept, and their size.
+    pub fulls: usize,
+    pub full: usize,
 }
 
 /// What a render did, jam by jam, for the page's opened bottom bar. A
@@ -893,14 +983,19 @@ pub struct Ran {
     /// How long each jam that ran took, in ms, in order after the kept ones.
     /// A group's blend counts in its last jam.
     pub ms: Vec<f64>,
+    /// The bytes each of those read and wrote, a short stretch of them.
+    pub heard: Vec<Option<Heard>>,
+    /// The size it ran at.
+    pub size: (usize, usize),
 }
 
 impl Ran {
-    fn from(kept: usize, total: usize) -> Ran {
+    fn from(kept: usize, total: usize, size: (usize, usize)) -> Ran {
         Ran {
             kept,
             total,
-            ms: Vec::new(),
+            size,
+            ..Ran::default()
         }
     }
 
@@ -1210,7 +1305,7 @@ mod tests {
                 let mut small = canvas.view().resize(size.0, size.1);
                 let units = Doc::units(canvas.size(), size.0, size.1);
                 for p in r.prepare_for(d.photo_size()).unwrap() {
-                    apply(&p, &mut small, &units, NEVER).unwrap();
+                    apply(&p, &mut small, &units, NEVER, &mut None).unwrap();
                 }
                 assert_eq!(got, into_8(small), "{name} {work:?} {crop:?}");
             }
@@ -1365,6 +1460,7 @@ mod tests {
             kept: 1,
             total: 3,
             ms: vec![412.04, 7.0],
+            ..Ran::default()
         };
         assert_eq!(ran.header(), "1/3 412.0,7.0");
     }

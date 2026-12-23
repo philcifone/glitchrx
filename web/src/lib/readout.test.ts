@@ -9,6 +9,7 @@ const render = (header: string, over: Partial<Render> = {}): Render => ({
   remembered: false,
   jams,
   times: parseJams(header),
+  id: null,
   ...over,
 });
 

@@ -258,7 +258,7 @@ impl AppState {
     }
 }
 
-type Shared = Arc<AppState>;
+pub(crate) type Shared = Arc<AppState>;
 
 /// Build the router (also used directly by the tests).
 pub fn router(state: AppState) -> Router {
@@ -272,6 +272,7 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/{id}/thumb", get(doc_thumb))
         .route("/docs/{id}/preview", post(preview))
         .route("/docs/{id}/mask", post(mask_view))
+        .route("/machine", get(crate::machine::machine))
         .route("/docs/{id}/histogram", post(histogram))
         .route("/docs/{id}/smush", post(smush))
         .route("/docs/{id}/export", post(export))
@@ -419,7 +420,7 @@ async fn blocking<T: Send + 'static>(
     })?
 }
 
-fn find(st: &AppState, id: &str) -> ApiResult<Arc<Doc>> {
+pub(crate) fn find(st: &AppState, id: &str) -> ApiResult<Arc<Doc>> {
     st.store.get(id).ok_or_else(|| {
         ApiError::new(
             StatusCode::NOT_FOUND,
@@ -1129,6 +1130,7 @@ async fn preview(
                         if let Ok(v) = HeaderValue::from_str(&ran.header()) {
                             h.insert("x-jams", v);
                         }
+                        h.insert("x-render-id", HeaderValue::from(doc.keep_ran(ran)));
                         return Ok(res);
                     }
                     Err(e) => return Err(e.into()),
@@ -1156,6 +1158,7 @@ async fn preview(
         set("x-render-ms", ms.to_string());
         if recipe.is_some() {
             set("x-jams", ran.header());
+            set("x-render-id", doc.keep_ran(ran).to_string());
         }
         if !missing.is_empty() {
             set("x-missing-pictures", missing);

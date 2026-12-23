@@ -558,6 +558,18 @@
     }
   }
 
+  /* The bar's terminal wells (the signal, the log): sunk as the stage's
+     strips are, in the monospace. */
+  .inside :global(.term) {
+    padding: 9px 11px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--track) calc(var(--track-ink) * 1.4), var(--under));
+    box-shadow: var(--well);
+    color: var(--fg);
+    font: 0.76rem/1.5 var(--font-mono);
+    font-variant-ligatures: none;
+  }
+
   @media (max-width: 760px) {
     .resizer {
       display: none;

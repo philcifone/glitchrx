@@ -1,11 +1,16 @@
 <!-- The opened bottom bar: what the last render did, jam by jam, then the
-     photo and the size it runs at. Only measured numbers; a jam that did
+     bytes one of them read and wrote as sound, what is held in memory, the
+     photo, and the log's last lines. Only measured numbers; a jam that did
      not run says so instead of showing a time. -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import FoldVertical from '@lucide/svelte/icons/fold-vertical';
   import { app } from '../lib/app.svelte';
   import { iconFor } from '../lib/icons';
   import { describeDevelop, isRawFormat } from '../lib/raw';
+  import * as api from '../lib/api';
+  import { logLine, type Machine, type Signal } from '../lib/machine';
+  import SignalWell from './SignalWell.svelte';
   import { headline, rest, rows, shownMs, subline } from '../lib/readout';
 
   const r = $derived(app.lastRender);
@@ -13,9 +18,79 @@
   const other = $derived(r && list.length ? rest(r) : null);
   /** Bars are to the slowest jam; the rest may be longer than that. */
   const slowest = $derived(Math.max(0, ...list.map((j) => j.ms ?? 0)));
+  // -- The server's side of it, asked for while this is open -----------------
+
+  let machine = $state.raw<Machine | null>(null);
+  /** The bytes of the last few renders, by their number, so a remembered
+   *  picture still has them. */
+  let signals = $state.raw(new Map<number, Signal>());
+  /** A render had the caches when asked: what was last seen stands. */
+  let memory = $state.raw<Machine['memory']>(null);
+  let asking = false;
+  let again = false;
+
+  /** One request at a time; renders that finish meanwhile make one more. */
+  async function ask() {
+    if (asking) {
+      again = true;
+      return;
+    }
+    asking = true;
+    const id = app.lastRender?.id;
+    try {
+      machine = await api.machine(app.doc?.id, id);
+      memory = machine.memory ?? memory;
+      if (id && machine.signal) {
+        signals = new Map([...signals, [id, machine.signal] as const].slice(-24));
+      }
+    } catch {
+      // The bar does without: a server that is gone says so elsewhere.
+    }
+    asking = false;
+    if (again) {
+      again = false;
+      void ask();
+    }
+  }
+  $effect(() => {
+    void app.doc?.id;
+    void app.lastRender;
+    void app.error;
+    untrack(ask);
+  });
+
+  // The jam whose bytes are shown: the one being edited (the first to run
+  // again after kept ones), until another row is tapped.
+  let picked = $state<number | null>(null);
+  $effect(() => {
+    const t = r?.times;
+    if (r && t && t.kept > 0 && t.kept < r.jams.length) picked = r.jams[t.kept].n;
+  });
+  const signal = $derived(r?.id ? signals.get(r.id) : undefined);
+  // Before either, the first that works on sound rather than on pixels.
+  const shown = $derived(list.find((j) => j.n === picked) ?? list.find((_, i) => signal?.jams[i - signal.kept]?.pixels === false) ?? list[0]);
+  const heard = $derived(shown && signal ? signal.jams[list.indexOf(shown) - signal.kept] : undefined);
+
+  const log = $derived((machine?.log ?? []).slice(-8).map(logLine));
+
+  const held = $derived.by(() => {
+    const out: [string, string][] = [];
+    if (machine?.process) out.push(['glitchRx, in all', mb(machine.process)]);
+    const m = memory;
+    if (m) {
+      out.push(['Photo, decoded', mb(m.photo)]);
+      out.push(['Previews', `${m.jams} ${m.jams === 1 ? 'jam' : 'jams'}, ${mb(m.previews)}`]);
+      out.push(['Full size', m.fulls ? `${m.fulls} ${m.fulls === 1 ? 'picture' : 'pictures'}, ${mb(m.full)}` : 'none']);
+    }
+    const b = app.resultsKept;
+    // Read again as each render lands.
+    if (r) out.push(['Finished, in this browser', b.count ? `${b.count}, ${mb(b.bytes)}` : 'none']);
+    return out;
+  });
+
   const NOTES = { ran: '', kept: 'kept', stopped: 'stopped here', waiting: 'not reached' };
 
-  const mb = (n: number) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
+  const mb = (n: number) => (n >= 1 << 30 ? `${(n / (1 << 30)).toFixed(2)} GB` : n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 
   const facts = $derived.by(() => {
     const d = app.doc;
@@ -65,10 +140,11 @@
       {/if}
       {#each list as j (j.n)}
         {@const Icon = iconFor(j.effect)}
-        <li>
+        <li class="pick" class:on={j === shown}>
           <span class="n">{j.n}</span>
           <span class="icon"><Icon size={16} strokeWidth={1.75} /></span>
-          <span class="jam" title={j.name}>{j.name}</span>
+          <!-- Its ::after covers the row, so all of it can be tapped. -->
+          <button class="jam" title="Show the bytes {j.name} read and wrote" aria-pressed={j === shown} onclick={() => (picked = j.n)}>{j.name}</button>
           <span class="track" aria-hidden="true">
             {#if j.state === 'ran'}<i class:slowest={j.slowest} style:width={`${100 * j.share}%`}></i>{/if}
           </span>
@@ -93,15 +169,73 @@
     </ul>
   {/if}
 
+  {#if shown && r}
+    <SignalWell jam={shown} {heard} asked={!!r.id && !signal} size={signal && `${signal.width} × ${signal.height}`} />
+  {/if}
+
+  {#if held.length}
+    <section>
+      <h3>Memory</h3>
+      <dl>
+        {#each held as [label, value] (label)}
+          <dt>{label}</dt>
+          <dd>{value}</dd>
+        {/each}
+      </dl>
+    </section>
+  {/if}
+
+  <section>
+  <h3>Photo</h3>
   <dl>
     {#each facts as [label, value] (label)}
       <dt>{label}</dt>
       <dd>{value}</dd>
     {/each}
   </dl>
+  </section>
+{/if}
+
+{#if log.length}
+  <section>
+    <h3>Log</h3>
+    <ol class="term log">
+      {#each log as l, i (i)}
+        <li class={l.level}><time>{l.time}</time> {l.text}</li>
+      {/each}
+    </ol>
+  </section>
 {/if}
 
 <style>
+  h3 {
+    margin: 0 0 6px;
+    font: 500 0.72rem/1.2 var(--font);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--fg-dim);
+  }
+
+  .log {
+    list-style: none;
+    margin: 0;
+  }
+  /* A long line goes on under its text, not under its time. */
+  .log li {
+    padding-left: 9ch;
+    text-indent: -9ch;
+    overflow-wrap: anywhere;
+  }
+  .log time {
+    color: var(--fg-dim);
+  }
+  .log .warn {
+    color: var(--warn);
+  }
+  .log .error {
+    color: var(--danger);
+  }
+
   p {
     margin: 0;
   }
@@ -147,6 +281,38 @@
     display: grid;
     place-items: center;
     color: var(--accent);
+  }
+  .pick {
+    position: relative;
+  }
+  .pick .jam {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    color: inherit;
+    font: inherit;
+    line-height: 1.35;
+    display: block;
+    border-radius: 0; /* or it cuts the first letter's foot off */
+    text-align: left;
+  }
+  .pick .jam::before {
+    content: none;
+  }
+  .pick .jam::after {
+    content: '';
+    position: absolute;
+    inset: -4px -6px;
+    border-radius: 6px;
+    background: none;
+    box-shadow: none;
+  }
+  .pick.on .jam::after {
+    background: var(--accent-soft);
+    z-index: -1;
   }
   .jam {
     min-width: 0;

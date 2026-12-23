@@ -3213,3 +3213,55 @@ async fn a_smush_survives_projects_kept_or_not_and_a_restart() {
 fn app_fresh() -> Router {
     app(None, None)
 }
+
+/// The opened bottom bar's page of facts: the bytes the jams of the render
+/// shown read and wrote, and the memory held.
+#[tokio::test]
+async fn the_machine_says_what_the_jams_read_and_wrote() {
+    let app = app(None, None);
+    let id = upload(&app, "a.jpg", fixture("baseline-420.jpg")).await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let ask = |uri: String| Request::get(uri).body(Body::empty()).unwrap();
+    let (_, h, _) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/preview"),
+            json!({"recipe": sample_recipe(), "max_w": 200, "max_h": 200, "exact": true}),
+        ),
+    )
+    .await;
+    let render = h["x-render-id"].to_str().unwrap();
+    let (s, _, b) = send(&app, ask(format!("/api/machine?doc={id}&render={render}"))).await;
+    assert_eq!(s, StatusCode::OK);
+    let m = json_of(&b);
+    let jams = m["signal"]["jams"].as_array().unwrap();
+    assert_eq!(jams.len(), 2);
+    assert_eq!(m["signal"]["width"], 480);
+    // The jams' own encodings, and each sample from its bytes.
+    let (echo, shift) = (&jams[0], &jams[1]);
+    assert_eq!(echo["encoding"], "ulaw");
+    assert_eq!(shift["encoding"], "s16le");
+    assert_eq!(echo["stream"], 480 * 320 * 3);
+    for (jam, enc) in [(echo, Encoding::ULaw), (shift, Encoding::S16Le)] {
+        for side in ["before", "after"] {
+            let bytes: Vec<u8> = serde_json::from_value(jam[side]["bytes"].clone()).unwrap();
+            let samples: Vec<f64> = serde_json::from_value(jam[side]["samples"].clone()).unwrap();
+            assert_eq!(samples.len(), bytes.len() / enc.width());
+            for (x, b) in samples.iter().zip(bytes.chunks_exact(enc.width())) {
+                assert!((x - enc.read(b)).abs() < 1e-4);
+            }
+        }
+    }
+    assert_eq!(m["memory"]["photo"], 480 * 320 * 3);
+    assert!(m["memory"]["full"].as_u64().unwrap() >= 480 * 320 * 3);
+
+    // No photo, or a render long gone: the rest still answers.
+    let (s, _, b) = send(&app, ask("/api/machine".into())).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(json_of(&b)["signal"].is_null());
+    let (_, _, b) = send(&app, ask(format!("/api/machine?doc={id}&render=0"))).await;
+    assert!(json_of(&b)["signal"].is_null());
+    assert!(json_of(&b)["memory"].is_object());
+}

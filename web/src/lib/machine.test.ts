@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { format, hex, level, logLine, wave, type Heard } from './machine';
+
+const side = { bytes: [], samples: [] };
+const heard: Heard = {
+  pixels: false, encoding: 's16le', channels: 1, layout: 'normal', width: 2, window: 1, windows: 1,
+  stream: 72_000_000, at: 0, changed: true, before: side, after: side,
+};
+
+describe('the signal', () => {
+  it('counts samples, not bytes', () => {
+    expect(format(heard)).toBe('s16le, mono, 36,000,000 samples');
+    expect(format({ ...heard, channels: 3, layout: 'bmp' })).toBe('s16le, RGB, bmp layout, 36,000,000 samples');
+    expect(format({ ...heard, pixels: true })).toBe('pixels, 24,000,000 of them');
+  });
+  it('groups the bytes by sample, whole ones only', () => {
+    expect(hex([0, 255, 16, 1, 9], 2)).toEqual(['00 ff', '10 01']);
+  });
+  it('lines the samples up', () => {
+    expect([0.5, -0.03125, 0].map(level)).toEqual(['+0.5000', '-0.0313', '+0.0000']);
+  });
+  it('draws the first channel, loud up', () => {
+    expect(wave([0.5, 9, -0.5, 9], 2)).toBe('M0 -0.5L100 0.5');
+    expect(wave([], 1)).toBe('');
+  });
+});
+
+describe('logLine', () => {
+  it('splits a line', () => {
+    const l = logLine('2026-12-23T17:20:16.796395Z  WARN could not read "a.jpg"');
+    expect(l.level).toBe('warn');
+    expect(l.text).toBe('could not read "a.jpg"');
+    expect(l.time).toMatch(/^\d\d:20:16$/);
+  });
+  it('shows what it cannot split as it is', () => {
+    expect(logLine('and more')).toEqual({ time: '', level: 'info', text: 'and more' });
+  });
+});

@@ -534,6 +534,10 @@ export class App {
   private queue = new LatestOnly(() => this.idle());
   /** Exact pictures already seen, so going back to one is instant. */
   private results = new ResultCache();
+  /** How many finished pictures the browser keeps, and their bytes. */
+  get resultsKept(): { count: number; bytes: number } {
+    return { count: this.results.size, bytes: this.results.byteSize };
+  }
   /** What the render behind each of those did, for as long as it is kept. */
   private madeBy = new WeakMap<Blob, Render>();
   /** Crops have their own lane, so a pan never waits behind a render. */
@@ -2915,7 +2919,7 @@ export class App {
         this.setPatch('crop', next);
       }
       this.renderMs = res.ms;
-      this.lastRender = { ms: res.ms, exact: true, heavy: false, remembered: false, jams, times: res.jams };
+      this.lastRender = { ms: res.ms, exact: true, heavy: false, remembered: false, jams, times: res.jams, id: res.id };
       this.heavy = null;
       // The screen is sharp: the tiles around it follow, if nothing moves.
       if (this.zoomed && made === JSON.stringify(this.dto())) this.schedulePrefetch();
@@ -3152,7 +3156,7 @@ export class App {
       this.notePictures(res.missing);
       this.noteSounds(res.missingSounds);
       const exact = quality === 'exact' || whole;
-      const made: Render = { ms: res.ms, exact, heavy: false, remembered: false, jams, times: res.jams };
+      const made: Render = { ms: res.ms, exact, heavy: false, remembered: false, jams, times: res.jams, id: res.id };
       if (exact && !res.missing.length && !res.missingSounds.length) {
         this.results.put(this.resultKey(docId, recipe), res.blob);
         this.madeBy.set(res.blob, made);
@@ -3178,7 +3182,7 @@ export class App {
   /** A render ran over its time limit. */
   private stopped(e: TooHeavyError, exact: boolean, jams: JamName[]): void {
     this.heavy = e.message;
-    this.lastRender = { ms: e.ms, exact, heavy: true, remembered: false, jams, times: e.jams };
+    this.lastRender = { ms: e.ms, exact, heavy: true, remembered: false, jams, times: e.jams, id: e.id };
   }
 
   /**
