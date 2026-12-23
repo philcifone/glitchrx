@@ -22,38 +22,42 @@ Updated 2026-12-22.
   first; photoRx pins `v0.11.0`), the Toolbox heading, the fixed top
   bar, the bottom bar, the add tab on the desktop, the systemd Status
   line and quarter turns.
-- **0.10.1** (2026-12-13), tagged and pushed; the GitHub Release is up.
-- **Your desktop (prod) has 0.10.1 installed** (`glitchrx` and
-  `glitchrx-desktop`, pacman from `~/aur/glitchrx`), built with
-  `--nocheck`: the DNG preview test needed a raw fixture the source
-  tarball lacks. Fixed on `main` (it skips without one), so the next
-  release builds with `makepkg -si` as usual.
+- **Your desktop (prod) has 0.11.1 installed** (`glitchrx` and
+  `glitchrx-desktop`, pacman from `~/aur/glitchrx`).
 - The old Arch LXC runs an older version and is retiring.
 
 ## Waiting on Phil
 
-- **Merge `rx-ui-0.2.3` and `engineering`** (0.12.0, part 1), both gated
-  and finished. They touch different code.
-- **To check with the installed app, after the release:** with glitchRx
-  open, double-click a `.glrx`: it opens in the window you have. Tested on
-  a virtual screen only.
-- **Install 0.11.2 on the desktop** (it still has 0.10.1): `just aur
+Tick a box when it is done; the next session clears it.
+
+- [ ] **Merge `small-fixes` and `ci-speed`** (0.12.0, the end of part 1),
+  then push once. That push is the first real run of the new CI: check
+  that `check` and `package` pass. The next docs-only push should start
+  nothing.
+- [ ] **Give photoRx its prompt,** once that is pushed: everything under
+  "For photoRx to copy" below.
+- [ ] **Say whether the smush line is fixed.** The one way found to get it
+  onto the first jam card was a right click on its handle, which left it
+  loose. If you saw it some other way, say what you were doing.
+- [ ] **On the phone, from the home-screen app:** the crop screen reaches
+  the foot of the screen, with the frame's top handles clear of the status
+  bar and Crop clear of the home bar.
+- [ ] **Install 0.11.2 on the desktop** (it has 0.11.1): `just aur
   0.11.2`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).
-- **To check on the phone, zoomed in at 100%:** after the screen
-  sharpens, pan: the neighbors should already be sharp, with only the
-  far edge filling in. The first zoom should feel as quick as before.
-- **To check on the phone:** the color dots and "mixed" in Hue and
-  saturation, the Curves ghosts, Turn left and right in the crop frame
-  (with a mask on), the add tab on the desktop by hover.
-
-- **photoRx's vault sync:** its `STATUS.md` changed on both sides
-  (since 2026-12-12) and is not syncing; a prompt for a photoRx session
-  merges it. The sync no longer lets one project block another
-  (`docs/vault-sync.md`).
-- **With the installed desktop app:** Save As a project with Keep the
+- [ ] **On the phone, zoomed in at 100%:** after the screen sharpens, pan:
+  the neighbors should already be sharp, with only the far edge filling
+  in. The first zoom should feel as quick as before.
+- [ ] **On the phone:** the color dots and "mixed" in Hue and saturation,
+  the Curves ghosts, Turn left and right in the crop frame (with a mask
+  on).
+- [ ] **On the desktop:** the add tab by hover.
+- [ ] **With the installed desktop app:** Save As a project with Keep the
   smushed jams on and off, and open each again (the desktop's own save
   path is not tested). A problem means a point release.
+- [ ] **With the installed app, after 0.12.0:** with glitchRx open,
+  double-click a `.glrx`: it opens in the window you have. Tested on a
+  virtual screen only.
 
 ### 0.10.0, still to watch in real use
 
@@ -65,18 +69,22 @@ Updated 2026-12-22.
 
 ## In progress
 
-- **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): built, on the
-  two branches above. The first fuzzing run (15 minutes a target) found
-  nothing. Left in it: the small fixes (the smush line, the crop's whole
-  pixels and its phone screen, the Secure cookie flag).
-- Then its parts 2 (masks, with photoRx) and 3 (editing, and photoRx's
-  tools), 0.13.0 (several pictures, and new looks) and 1.0.0 (the three
+- **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished. The
+  small fixes are on `small-fixes`, gated; the rest is on `main`.
+- **Next, in this order:**
+  1. photoRx takes the list below (a photoRx session).
+  2. Part 2, masks, shared with photoRx: a brief and an options round
+     first, for Phil to choose from, then the build.
+  3. Part 3: photoRx's geometry tools, drag to group, quicker previews.
+  4. Release 0.12.0 when Phil says.
+- After it: 0.13.0 (several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).
 
 ## For photoRx to copy
 
-From the branch `engineering` until it is merged, then `main`. Delete this
-list when a photoRx session has taken it.
+From `main` (the last four from `small-fixes` and `ci-speed` until they
+are merged). Delete
+this list when a photoRx session has taken it.
 
 - **Logs:** `crates/glitchrx-serve/src/logs.rs` and `tests/logs.rs` (the
   test that no secret is ever logged); in `src/api.rs` the order of the
@@ -93,6 +101,18 @@ list when a photoRx session has taken it.
   with `sampled_tiff_from`'s new check that a row fits in the file.
 - **An idea:** `instance_name` in `crates/glitchrx-desktop/src/main.rs`, so
   a development copy of the desktop app runs beside the installed one.
+- **Small fixes its copies need too:** in `SmushLine.svelte`, `grab`'s
+  button check and `move`'s lost release; `ratioSize` in
+  `web/src/lib/canvas.ts` (photoRx's fit can lose a pixel on Original, and
+  a corner's drag is not on whole pixels).
+- **The crop:** the phone's crop screen to the foot of the screen
+  (`.app.cropping` in `web/src/App.svelte`, `.room` and the bar's padding
+  in `CropTool.svelte`); and Crop as a hardware key, its icon under an LED
+  (`.part.hk` in `SourceCard.svelte`), if Phil wants it there too.
+- **CI:** `.github/workflows/check.yml`: no run for docs alone, caches
+  that stay under GitHub's 10 GB, `package` beside `check`.
+- **The Secure cookie:** `over_https` and `SECURE_PREFIX` in
+  `crates/glitchrx-serve/src/api.rs`, with their test.
 
 ## Loose ends
 

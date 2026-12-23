@@ -204,6 +204,7 @@
   class="app"
   class:expanded={sheetExpanded}
   class:full
+  class:cropping={!!app.cropping}
   class:grabbing={dragShare !== null || resizing !== null}
   style:--panel-w={`${panelW}px`}
   style:--status-h={statusH ? `${statusH}px` : undefined}
@@ -517,6 +518,22 @@
     .grabber {
       display: block;
       flex: none;
+    }
+
+    /* Cropping: the crop screen to the foot of the screen, over the
+       panel's place, as photoRx's covers it. The panel shrinks away
+       grabber and all: there is nothing to pull up until Crop or Cancel. */
+    .app.cropping {
+      --peek: 0px;
+    }
+
+    .app.cropping .stage {
+      --under-sheet: 0px;
+    }
+
+    .app.cropping .sheet {
+      margin-top: 0;
+      box-shadow: none;
     }
   }
 </style>

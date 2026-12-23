@@ -176,14 +176,15 @@ second start's own folder.
   target. A first run: 15 minutes a target, about an hour in all. The
   nightly compiler and `cargo-fuzz` are approved to install.
 
-#### ○ Small fixes
+#### ✓ Small fixes
 
-- **The smush line on the desktop** sits on top of the first jam card.
-- **The crop's ratio fit in whole pixels,** as photoRx has it, so a
-  chosen ratio lands on whole pixels.
-- **The crop screen full-screen on the phone,** photoRx's layout of
-  glitchRx's own code.
-- ✓ **`rx-ui` 0.2.3,** in place of the copies here (branch `rx-ui-0.2.3`).
+- **The smush line on the desktop** sat on top of the first jam card: a
+  right click on its handle left it loose.
+- **The crop's ratio fit in whole pixels,** photoRx's, and for a corner's
+  drag too.
+- **The crop screen full-screen on the phone,** over the panel's place, as
+  photoRx's.
+- **`rx-ui` 0.2.3,** in place of the copies here.
 - **The Secure cookie flag** when a request came in over HTTPS
   (`X-Forwarded-Proto`, behind the tunnel).
 

@@ -578,8 +578,9 @@ needed for it (0.4.2 or later).
 
 Known gaps, acceptable for one trusted person: no cap on a picture's pixel
 count (a crafted file can use up memory; `MemoryMax` restarts the
-service), the session cookie lacks the Secure flag (turn on Always Use
-HTTPS in Cloudflare), and uploads stop at the tunnel's 100 MB.
+service), and uploads stop at the tunnel's 100 MB. Before 0.12.0 the
+session cookie also lacks the Secure flag; keep Always Use HTTPS on in
+Cloudflare either way.
 
 In the order it was first done. The names are examples: the dataset
 `tank/beta-glitchrx`, the container `beta-glitchrx` with id `ID`, and the

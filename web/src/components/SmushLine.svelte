@@ -78,6 +78,9 @@
 
   function grab(e: PointerEvent) {
     if (!app.doc || app.smushing || !home) return;
+    // The main button only: a right click's menu takes the release, which
+    // left the line loose, on top of the first card.
+    if (e.button !== 0) return;
     const touch = e.pointerType === 'touch';
     // A mouse would select text; a finger must be left to scroll.
     if (!touch) e.preventDefault();
@@ -132,7 +135,11 @@
   }
 
   function move(e: PointerEvent) {
-    if (drag && e.pointerId === drag.id) follow(e.clientY);
+    if (!drag || e.pointerId !== drag.id) return;
+    // Moving with no button down: the release never reached the page (a
+    // dialog or another window took it), so put the line back.
+    if (!drag.touch && !(e.buttons & 1)) cancel();
+    else follow(e.clientY);
   }
 
   function follow(y: number) {

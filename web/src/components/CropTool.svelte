@@ -5,8 +5,9 @@
   // and, free of a ratio, an edge to move that side. Ratio, Reset, Cancel
   // and Crop sit under the photo; Enter and Escape work too.
   //
-  // The frame is worked out in the photo's own pixels, so a ratio holds
-  // exactly whatever the screen size, and stored as shares of the photo.
+  // The frame is worked out in the photo's own whole pixels, so a ratio
+  // holds to the pixel whatever the screen size, and stored as shares of
+  // the photo.
   //
   // Photo | Result (D-69): crop the photo before the steps, or frame the
   // finished picture. For the photo, the picture shown is unbent, because
@@ -25,7 +26,7 @@
   import FlipVertical from '@lucide/svelte/icons/rectangle-vertical';
   import { untrack } from 'svelte';
   import { app } from '../lib/app.svelte';
-  import { CROP_RATIOS, cropRect, ratioLabel, ratioValue } from '../lib/canvas';
+  import { CROP_RATIOS, cropRect, ratioLabel, ratioSize, ratioValue } from '../lib/canvas';
 
   const doc = $derived(app.doc!);
   /** The photo the right way up: turned by the setlist's quarter turns. */
@@ -78,19 +79,19 @@
 
   type Px = { x: number; y: number; w: number; h: number };
 
+  /** Keep the frame on whole pixels: each edge rounded, as the crop itself is. */
   function store(p: Px) {
-    app.setCropRect({ x: p.x / W, y: p.y / H, w: p.w / W, h: p.h / H });
+    const x = Math.round(p.x);
+    const y = Math.round(p.y);
+    const w = Math.round(p.x + p.w) - x;
+    const h = Math.round(p.y + p.h) - y;
+    app.setCropRect({ x: x / W, y: y / H, w: w / W, h: h / H });
   }
 
   /** The largest frame of `rr` inside the photo, centred where the frame is. */
   function fitRatio(rr: number | null) {
     if (rr === null) return;
-    let w = Math.min(W, H * rr);
-    let h = w / rr;
-    if (h > H) {
-      h = H;
-      w = h * rr;
-    }
+    const { w, h } = ratioSize(rr, W, H);
     const cx = r.x + r.w / 2;
     const cy = r.y + r.h / 2;
     store({ x: clamp(cx - w / 2, 0, W - w), y: clamp(cy - h / 2, 0, H - h), w, h });
@@ -152,7 +153,7 @@
         // Follow whichever way the finger went further.
         nw = Math.max(nw, nh * ratio);
         nw = clamp(nw, min * Math.max(1, ratio), Math.min(maxW, maxH * ratio));
-        nh = nw / ratio;
+        ({ w: nw, h: nh } = ratioSize(ratio, nw, maxH));
       } else {
         nw = clamp(nw, min, maxW);
         nh = clamp(nh, min, maxH);
@@ -204,57 +205,57 @@
   <div
     class="area"
     bind:this={area}
-    bind:clientWidth={aw}
-    bind:clientHeight={ah}
     onpointermove={move}
     onpointerup={up}
     onpointercancel={up}
     role="presentation"
   >
-    {#if spin && spinBox}
-      <img
-        src={spin.url}
-        alt=""
-        draggable="false"
-        style:left="{spinBox.x}px"
-        style:top="{spinBox.y}px"
-        style:width="{spinBox.w}px"
-        style:height="{spinBox.h}px"
-        style:transform="rotate({spin.deg}deg)"
-      />
-    {/if}
-    {#if app.cropUrl}
-      <img
-        src={app.cropUrl}
-        alt={app.cropping?.result ? 'The whole result' : 'Uncropped original'}
-        draggable="false"
-        style:left="{img.x}px"
-        style:top="{img.y}px"
-        style:width="{img.w}px"
-        style:height="{img.h}px"
-      />
-    {/if}
-    <div
-      class="frame"
-      style:left="{frame.x}px"
-      style:top="{frame.y}px"
-      style:width="{frame.w}px"
-      style:height="{frame.h}px"
-      onpointerdown={(e) => down(e, 'move')}
-      role="button"
-      tabindex="-1"
-      aria-label="Crop frame: drag to move"
-    >
-      <span class="third v1"></span><span class="third v2"></span>
-      <span class="third h1"></span><span class="third h2"></span>
-      {#if ratio === null}
-        {#each EDGES as g (g)}
-          <span class="edge {g}" onpointerdown={(e) => down(e, g)} role="presentation"><i></i></span>
-        {/each}
+    <div class="room" bind:clientWidth={aw} bind:clientHeight={ah}>
+      {#if spin && spinBox}
+        <img
+          src={spin.url}
+          alt=""
+          draggable="false"
+          style:left="{spinBox.x}px"
+          style:top="{spinBox.y}px"
+          style:width="{spinBox.w}px"
+          style:height="{spinBox.h}px"
+          style:transform="rotate({spin.deg}deg)"
+        />
       {/if}
-      {#each CORNERS as g (g)}
-        <span class="corner {g}" onpointerdown={(e) => down(e, g)} role="presentation"><i></i></span>
-      {/each}
+      {#if app.cropUrl}
+        <img
+          src={app.cropUrl}
+          alt={app.cropping?.result ? 'The whole result' : 'Uncropped original'}
+          draggable="false"
+          style:left="{img.x}px"
+          style:top="{img.y}px"
+          style:width="{img.w}px"
+          style:height="{img.h}px"
+        />
+      {/if}
+      <div
+        class="frame"
+        style:left="{frame.x}px"
+        style:top="{frame.y}px"
+        style:width="{frame.w}px"
+        style:height="{frame.h}px"
+        onpointerdown={(e) => down(e, 'move')}
+        role="button"
+        tabindex="-1"
+        aria-label="Crop frame: drag to move"
+      >
+        <span class="third v1"></span><span class="third v2"></span>
+        <span class="third h1"></span><span class="third h2"></span>
+        {#if ratio === null}
+          {#each EDGES as g (g)}
+            <span class="edge {g}" onpointerdown={(e) => down(e, g)} role="presentation"><i></i></span>
+          {/each}
+        {/if}
+        {#each CORNERS as g (g)}
+          <span class="corner {g}" onpointerdown={(e) => down(e, g)} role="presentation"><i></i></span>
+        {/each}
+      </div>
     </div>
   </div>
 
@@ -336,6 +337,13 @@
     touch-action: none;
     user-select: none;
     -webkit-user-select: none;
+  }
+
+  /* Where the photo is fitted: in a home-screen app the area runs on under
+     the phone's status bar, and the frame's top handles stay below it. */
+  .room {
+    position: absolute;
+    inset: env(safe-area-inset-top) 0 0;
   }
 
   img {
@@ -518,7 +526,7 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 8px 12px 10px;
+    padding: 8px 12px max(10px, env(safe-area-inset-bottom));
     --under: var(--card);
     background: var(--bar);
     box-shadow: var(--raised);

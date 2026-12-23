@@ -68,3 +68,16 @@ export function ratioValue(sides: [number, number] | null, portrait: boolean, ph
   const r = sides[0] / sides[1];
   return portrait ? 1 / r : r;
 }
+
+/**
+ * The largest frame of ratio `rr` (width / height) inside `maxW` x `maxH`,
+ * in whole pixels, so 1:1 is square to the pixel (from photoRx: a
+ * fractional frame could round to 2942x2943). The height follows the width,
+ * so it is within half a pixel of the ratio. The hair added before rounding
+ * down is for a photo's own ratio, where H * (W / H) can come out just
+ * under W and lose a pixel.
+ */
+export function ratioSize(rr: number, maxW: number, maxH: number): { w: number; h: number } {
+  const w = Math.max(1, Math.floor(Math.min(maxW, maxH * rr) + 1e-6));
+  return { w, h: Math.max(1, Math.min(Math.floor(maxH + 1e-6), Math.round(w / rr))) };
+}

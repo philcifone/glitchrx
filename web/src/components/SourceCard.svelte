@@ -117,14 +117,24 @@
       {#each tabs as t (t.id)}
         <button
           class="part raised"
+          class:hk={t.id === 'crop'}
           class:on={shown === t.id}
+          class:lit={t.id === 'crop' && !!app.recipe.crop}
+          aria-label={t.id === 'crop' ? t.title : undefined}
           aria-expanded={shown === t.id}
           aria-controls="source-drawer"
           onclick={() => toggle(t.id)}
           title={t.title}
         >
-          <span class="k">{t.label}</span>
-          <span class="v" class:mono={t.mono}>{t.value}</span>
+          {#if t.id === 'crop'}
+            <!-- A hardware key (~/.claude/patterns/keys.md, as ScanRx's): the
+                 icon alone, and an LED lit while the photo is cropped. -->
+            <i class="led"></i>
+            <CropIcon size={22} strokeWidth={1.75} />
+          {:else}
+            <span class="k">{t.label}</span>
+            <span class="v" class:mono={t.mono}>{t.value}</span>
+          {/if}
         </button>
       {/each}
     </div>
@@ -360,6 +370,39 @@
   .part.on .k,
   .part.on .v {
     color: var(--accent);
+  }
+
+  /* Crop: its icon, green, under the LED bar. Open, the key is tinted as
+     any key that is on; only a crop lights the LED. */
+  .part.hk {
+    padding-top: 9px;
+  }
+
+  .part.hk :global(svg) {
+    color: var(--accent);
+  }
+
+  .part.hk.on {
+    --face: color-mix(in srgb, var(--accent) 16%, var(--key));
+  }
+
+  .led {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 14px;
+    height: 3px;
+    margin-left: -7px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--fg) 24%, transparent);
+    transition:
+      background 0.1s,
+      box-shadow 0.1s;
+  }
+
+  .lit .led {
+    background: var(--accent);
+    box-shadow: 0 0 6px 1px var(--accent);
   }
 
   /* The open tab's controls, and the libraries, each under a hairline. */
