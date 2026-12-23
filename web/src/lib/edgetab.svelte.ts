@@ -14,6 +14,9 @@ class EdgeTabState {
   gentle = $state(false);
   /** The palette's columns are open. */
   open = $state(false);
+  /** The panel is so short that the tab stands beside the cards above the
+   *  jams, which then make room for it too. */
+  tight = $state(false);
 
   /** How much room the jam cards make for it, 0 to 1. */
   get room(): number {

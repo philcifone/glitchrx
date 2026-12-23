@@ -37,6 +37,9 @@
   /** The panel's area: the add tab sits at its foot. */
   let wrap = $state<HTMLDivElement>();
 
+  /** The cards above the jams. */
+  let top = $state<HTMLDivElement>();
+
   /** Add a step and bring its card into view. */
   export async function add(effect: string) {
     app.addStep(effect);
@@ -64,12 +67,14 @@
   <!-- Editing the list is a focus mode (Phil, 2026-11-27, D-81): the
        cards and the palette step aside, and the Jams bar stays pinned. -->
   {#if !editing}
-  <SourceCard />
-  {#if app.doc}
-    <PicturesCard />
-    <SoundsCard />
-  {/if}
-
+    <!-- `clear`: they keep their full width while the add tab is out. -->
+    <div class="top" class:clear={!edgeTab.tight} bind:this={top}>
+      <SourceCard />
+      {#if app.doc}
+        <PicturesCard />
+        <SoundsCard />
+      {/if}
+    </div>
   {/if}
 
   <div class="head" class:lip={editing}>
@@ -171,7 +176,7 @@
 <!-- Away too while the photo fills the window (cropping, full view): on a
      desktop the panel's column shrinks to nothing but keeps its height, so
      the tab would still fit, over the photo. -->
-<EdgeTab anchor={wrap} away={editing || app.drawing || !!app.cropping || app.fullView} onpick={add} />
+<EdgeTab anchor={wrap} away={editing || app.drawing || !!app.cropping || app.fullView} {top} onpick={add} />
 </div>
 
 <style>
@@ -237,10 +242,34 @@
     transition: none;
   }
 
+  /* The cards above the jams stand above the tab, so they keep their width:
+     they take back the room the list gives up, in step with it. */
+  .stack:not(.editing) .top.clear {
+    margin-right: calc(var(--room, 0) * -20px);
+    transition: margin-right 0.38s cubic-bezier(0.32, 0.72, 0, 1) 0.04s;
+  }
+
+  .stack.tab-gentle:not(.editing) .top.clear {
+    transition: margin-right 0.5s cubic-bezier(0.37, 0, 0.63, 1) 0.07s;
+  }
+
+  .stack.tab-drag:not(.editing) .top.clear {
+    transition: none;
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .stack:not(.editing) {
+    .stack:not(.editing),
+    .stack:not(.editing) .top.clear {
       transition: none;
     }
+  }
+
+  /* The list's own gap, which the folded Pictures and Sounds cards count on. */
+  .top {
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
 
   /* As tall with the buttons as with Done, so nothing jumps between modes. */
