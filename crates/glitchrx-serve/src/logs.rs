@@ -45,6 +45,9 @@ const OURS: [&str; 4] = [
     "glitchrx_serve",
     "glitchrx_desktop",
 ];
+/// Where a request's line says it is from: `glitchrx_serve::requests=warn`
+/// quiets the routine ones.
+const REQUESTS: &str = "glitchrx_serve::requests";
 /// The days of log files kept.
 const KEEP: usize = 7;
 
@@ -200,9 +203,13 @@ pub async fn requests(req: Request, next: Next) -> Response {
     }
     // The level is fixed where an event is written, hence the arms.
     match level(status) {
-        Level::ERROR => tracing::error!(%method, %path, status = code, ms, why, "request"),
-        Level::WARN => tracing::warn!(%method, %path, status = code, ms, why, "request"),
-        _ => tracing::info!(%method, %path, status = code, ms, why, "request"),
+        Level::ERROR => {
+            tracing::error!(target: REQUESTS, %method, %path, status = code, ms, why, "request")
+        }
+        Level::WARN => {
+            tracing::warn!(target: REQUESTS, %method, %path, status = code, ms, why, "request")
+        }
+        _ => tracing::info!(target: REQUESTS, %method, %path, status = code, ms, why, "request"),
     }
     res
 }
