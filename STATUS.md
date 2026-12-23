@@ -30,7 +30,12 @@ Updated 2026-12-22.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Merge `small-fixes`** (0.12.0, the end of part 1), then push.
+- [ ] **Merge `small-fixes` and `ci-speed`** (0.12.0, the end of part 1),
+  then push once. That push is the first real run of the new CI: check
+  that `check` and `package` pass. The next docs-only push should start
+  nothing.
+- [ ] **Give photoRx its prompt,** once that is pushed: everything under
+  "For photoRx to copy" below.
 - [ ] **Say whether the smush line is fixed.** The one way found to get it
   onto the first jam card was a right click on its handle, which left it
   loose. If you saw it some other way, say what you were doing.
@@ -66,13 +71,19 @@ Tick a box when it is done; the next session clears it.
 
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished. The
   small fixes are on `small-fixes`, gated; the rest is on `main`.
-- Next: its parts 2 (masks, with photoRx) and 3 (editing, and photoRx's
-  tools), 0.13.0 (several pictures, and new looks) and 1.0.0 (the three
+- **Next, in this order:**
+  1. photoRx takes the list below (a photoRx session).
+  2. Part 2, masks, shared with photoRx: a brief and an options round
+     first, for Phil to choose from, then the build.
+  3. Part 3: photoRx's geometry tools, drag to group, quicker previews.
+  4. Release 0.12.0 when Phil says.
+- After it: 0.13.0 (several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).
 
 ## For photoRx to copy
 
-From `main` (the last two from `small-fixes` until it is merged). Delete
+From `main` (the last four from `small-fixes` and `ci-speed` until they
+are merged). Delete
 this list when a photoRx session has taken it.
 
 - **Logs:** `crates/glitchrx-serve/src/logs.rs` and `tests/logs.rs` (the
@@ -94,6 +105,12 @@ this list when a photoRx session has taken it.
   button check and `move`'s lost release; `ratioSize` in
   `web/src/lib/canvas.ts` (photoRx's fit can lose a pixel on Original, and
   a corner's drag is not on whole pixels).
+- **The crop:** the phone's crop screen to the foot of the screen
+  (`.app.cropping` in `web/src/App.svelte`, `.room` and the bar's padding
+  in `CropTool.svelte`); and Crop as a hardware key, its icon under an LED
+  (`.part.hk` in `SourceCard.svelte`), if Phil wants it there too.
+- **CI:** `.github/workflows/check.yml`: no run for docs alone, caches
+  that stay under GitHub's 10 GB, `package` beside `check`.
 - **The Secure cookie:** `over_https` and `SECURE_PREFIX` in
   `crates/glitchrx-serve/src/api.rs`, with their test.
 
