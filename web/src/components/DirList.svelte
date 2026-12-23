@@ -1,3 +1,4 @@
+<!-- RX-UI: the folder list, copied in all three apps. -->
 <script lang="ts">
   // The folders inside one folder, as a plain list like a file manager's:
   // `..` first (the folder above, when there is one), then each folder.

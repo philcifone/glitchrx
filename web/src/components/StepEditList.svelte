@@ -1,3 +1,4 @@
+<!-- RX-UI: the list being edited, a near copy of photoRx's. -->
 <script lang="ts">
   // Edit mode for the step stack (SPEC 9.5, Phase 5a), as in iOS Mail or
   // Reminders: every step on one line, a circle to select it on the left,
@@ -31,7 +32,7 @@
   import { app, MAX_JAM_NAME } from '../lib/app.svelte';
   import { blocksOf, isPreset, numbered } from '../lib/groups';
   import { iconFor } from '../lib/icons';
-  import { hold, tip } from '../lib/hold';
+  import { hold, tip } from 'rx-ui/hold';
   import { JAM } from '../lib/words';
   import type { StepState } from '../lib/types';
 

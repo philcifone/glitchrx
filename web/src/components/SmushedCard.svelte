@@ -1,3 +1,4 @@
+<!-- RX-UI: a smush's card, a near copy of photoRx's. -->
 <script lang="ts">
   // The smushed jams (0.10.0): one card at the top of the list, standing
   // for the picture they were pressed into. It says how many jams went in,

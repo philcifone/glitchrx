@@ -1,3 +1,4 @@
+// RX-UI: the histogram, the same in photoRx.
 // Histogram drawing shared by the curves and levels editors (6b): the
 // picture reaching a step, behind the controls, as in Photoshop.
 

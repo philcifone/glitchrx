@@ -1,3 +1,4 @@
+// RX-UI: moving older jams forward, a near copy of photoRx's.
 // Steps saved by an older build made current in the page (D-56), for the
 // recipe the page keeps in the browser (`glitchrx.recipe`). The setlist the
 // server reads is upgraded by glitchrx-core itself. As photoRx 0.17.0's

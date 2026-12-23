@@ -1,3 +1,4 @@
+// RX-UI: the working signal, a near copy of photoRx's.
 // The working signal: one sign, for the whole app, that glitchRx is busy
 // with something you are waiting for (opening a photo, a raw developing,
 // a render after a slider). Copied from photoRx 0.14.0 (its D-80,

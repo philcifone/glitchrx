@@ -1,3 +1,4 @@
+<!-- RX-UI: the close mark, copied in all three apps. -->
 <!--
   The close mark: Lucide's X, drawn as one path (ScanRx's). Lucide draws it as
   two strokes, each antialiased on its own, and where they cross their soft

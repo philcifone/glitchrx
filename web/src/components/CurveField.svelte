@@ -1,3 +1,4 @@
+<!-- RX-UI: the curve editor, also in photoRx, drifted. -->
 <script lang="ts">
   // The curve editor for the `curves` adjustment, as in Photoshop or
   // Lightroom: input runs left to right, output bottom to top. Every change

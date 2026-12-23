@@ -1,3 +1,4 @@
+// RX-UI: the saved-file notice's state, also in photoRx, drifted.
 // What happens when a file is ready to download, in the desktop app, and
 // the notice that says where it went (D-102, from photoRx 0.14.0's D-74).
 //

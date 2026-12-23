@@ -1,3 +1,4 @@
+// RX-UI: the panel's width by hand, a near copy of photoRx's.
 // The jam panel's width on a desktop, set by dragging its left edge
 // (Phil, 2026-12-07). Kept per device in localStorage, as the theme is:
 // a convenience, so a blocked or empty store just means the default.

@@ -1,3 +1,4 @@
+<!-- RX-UI: a row of a folder list, a near copy of photoRx's. -->
 <script lang="ts">
   // One row of a folder list (Open and the folder picker, by DirList): an
   // icon, the name, and with `go` a chevron, for a row that leads into the

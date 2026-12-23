@@ -1,3 +1,4 @@
+// RX-UI: the canvas size, a near copy of photoRx's.
 // The canvas size, worked out as the server does (Crop::rect and
 // fit_size in the core): integer arithmetic after one rounding, so the GUI
 // and the server agree to the pixel on how large the canvas is.

@@ -1,3 +1,4 @@
+<!-- RX-UI: a set parameter (color dots), the same in photoRx. -->
 <script lang="ts">
   // A `set` parameter (D-57): any of a few options, as a row of toggles.
   // Color names (hsl's `range`) show as color dots. Tap one to turn it

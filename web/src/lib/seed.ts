@@ -1,3 +1,4 @@
+// RX-UI: seeds, the same in photoRx.
 // When a step's seed matters.
 //
 // The seed places a step's hits, and shuffle also uses it inside each

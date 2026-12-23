@@ -1,3 +1,4 @@
+<!-- RX-UI: the folder picker, copied in all three apps. -->
 <script lang="ts">
   // Pick a folder on the server (SPEC 4c): for the library, the export
   // folder and Save As. Folders only, inside a place it may open: home,

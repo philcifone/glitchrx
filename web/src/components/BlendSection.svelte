@@ -1,3 +1,4 @@
+<!-- RX-UI: opacity and the mask list, a near copy of photoRx's. -->
 <script lang="ts">
   // A step's blend settings: opacity, and the mask that decides where the
   // step's result shows. The mask is a list of components; tapping one

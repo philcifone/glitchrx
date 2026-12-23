@@ -24,9 +24,7 @@ glitchRx is one of a family of photo apps; the sister is **photoRx** (a photo li
 - photoRx copies glitchRx's server shell, token auth, embedded assets and design tokens, so glitchRx is the original for those. When one of them changes here, tell Phil and leave photoRx's copy to a photoRx session.
 - photoRx's edit mode uses `glitchrx-core` as a git dependency pinned to a tag. Keep its public API stable (Step, Recipe, Raster, the Adjust effects, masks), or note a break in the CHANGELOG under "For code using glitchrx-core". glitchRx never opens `.phrx` files.
 - How they share code: three repos stay. Rust is shared by crates pinned to tags (as `glitchrx-core` and photoRx's `rx-raw` are now); the web side by one package, `rx-ui`, in its own repo and pinned to tags the same way, filled a piece at a time, starting with the zoom prefetch (photoRx builds it first). A piece copied between the apps today moves into `rx-ui` or a shared crate only when it next changes in both.
-- **Do first, in the next session here that touches code** (then delete this item):
-  1. Mark every web piece copied from or into a sister app with a one-line comment starting `RX-UI:`, saying what it is (examples: `just shared` in `~/coding/scanrx`, which lists them for all the apps). The comments are the list of what could move to `rx-ui`: keep no other, and delete each comment with its copy.
-  2. Move to `rx-ui` 0.2.3 or later: its CHANGELOG says which copies here each piece replaces.
+- Web pieces that exist in more than one of the apps carry a one-line comment starting `RX-UI:`, saying what they are. The comments are the list of what could move to `rx-ui` (`just shared` in `~/coding/scanrx` lists them for all the apps): keep no other, and delete each comment with its copy.
 - Before building something photoRx already has, read its version and reuse it, or say why not. Shared practice (git, releases, the gate) stays the same in both.
 - Shared UI patterns live in `~/.claude/patterns/` (`top-bar.md`, `edge-tab.md`); update them when a family decision changes here.
 - photoRx's dev server uses ports 7979 and 5174. Don't touch it.

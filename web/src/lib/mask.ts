@@ -1,3 +1,4 @@
+// RX-UI: mask editing, the same in photoRx.
 // Mask editing helpers: pure functions shared by the painter and the step
 // card, kept here so they can be tested.
 //

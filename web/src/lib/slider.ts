@@ -1,3 +1,4 @@
+// RX-UI: slider scales, the same in photoRx.
 // Slider scales for parameters with very different ranges.
 //
 // `hits` runs 0..10000 and `delay` 1..16M, but the interesting values sit

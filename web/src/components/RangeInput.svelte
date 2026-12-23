@@ -1,3 +1,4 @@
+<!-- RX-UI: the slider, a near copy of photoRx's. -->
 <script lang="ts">
   // A slider over 0..SLIDER_STEPS positions that knows where its default is:
   //   - a small tick under the track marks the default

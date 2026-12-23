@@ -1,3 +1,4 @@
+// RX-UI: thumbnails fading in, copied in all three apps.
 // A thumbnail that arrives fades in, briefly, instead of popping in, and
 // one still being made gets a sheen until it arrives. One the browser
 // already had (a folder seen before) shows at once. Copied from photoRx

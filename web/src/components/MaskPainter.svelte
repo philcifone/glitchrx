@@ -1,3 +1,4 @@
+<!-- RX-UI: the mask painter, the same in photoRx; mask.ts and shapes.ts go with it. -->
 <script lang="ts">
   // Editing a step's mask on the preview. Covers the stage: the server's
   // mask overlay laid over the picture at the bottom, a canvas of fresh

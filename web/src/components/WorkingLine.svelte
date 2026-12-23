@@ -1,3 +1,4 @@
+<!-- RX-UI: the working line, a near copy of photoRx's. -->
 <!-- The working line: while glitchRx is busy with something you are
      waiting for (lib/work.svelte.ts), a short green segment glides along
      the stage's top edge, just under the top bar, and stays there in full

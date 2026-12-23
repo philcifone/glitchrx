@@ -1,3 +1,4 @@
+<!-- RX-UI: the curves icon, the same in photoRx. -->
 <script lang="ts">
   // The curves adjustment's icon (Phil, 2026-11-28): Lucide's chart-spline
   // axes, with the classic tone-curve S of a photo editor in place of its

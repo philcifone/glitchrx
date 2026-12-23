@@ -1,3 +1,4 @@
+/* RX-UI: the tokens and base styles, copied in all three apps. */
 /* glitchrx web GUI: global styles.
  *
  * An iOS-style look in a muted Gruvbox palette: Outfit for text, Young
@@ -537,7 +538,7 @@ code {
   color: var(--fg-dim);
 }
 
-/* An icon button's name, shown while it is held (lib/hold.ts). Made by
+/* An icon button's name, shown while it is held (rx-ui/hold). Made by
    script outside any component, so it is styled here. */
 .tip-bubble {
   position: fixed;

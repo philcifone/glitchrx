@@ -1,3 +1,4 @@
+// RX-UI: quarter turns, from photoRx, whose copy also turns tilts and spots.
 // Quarter turns (0.11.0, from photoRx 0.17.0's lib/turn.ts): the
 // setlist's `[frame] turns`, which way up the photo is.
 //

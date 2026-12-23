@@ -1,3 +1,4 @@
+<!-- RX-UI: the saved-file notice, also in photoRx, drifted. -->
 <!-- Where a download went, in the desktop app (D-102; photoRx 0.14.0's
      D-74, copied with its wording): a short notice at the bottom of the
      window with the file's name and folder, and Show in folder. It leaves

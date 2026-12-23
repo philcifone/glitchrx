@@ -1,3 +1,4 @@
+// RX-UI: undo and redo, the same in photoRx.
 // Undo/redo over recipe states.
 //
 // The history stores whole snapshots (serialized recipes), not edit
