@@ -650,6 +650,48 @@ async fn token_gates_everything() {
     assert_eq!(s, StatusCode::OK);
 }
 
+/// The sign-in cookies are Secure when the browser came over HTTPS, as a
+/// proxy in front says; over plain HTTP they are not, or a browser would
+/// refuse them and nobody on the LAN could sign in.
+#[tokio::test]
+async fn sign_in_cookies_are_secure_over_https() {
+    let app = router(AppState::new(None, Some("s3cret".into())).with_desktop(KEY.into()));
+    let cases: &[(Option<&str>, bool)] = &[
+        (None, false),
+        (Some("http"), false),
+        (Some("https"), true),
+        (Some("HTTPS"), true),
+        // Through several proxies: the browser's own side comes first.
+        (Some("https, http"), true),
+        (Some("http, https"), false),
+        (Some(""), false),
+    ];
+    for (proto, secure) in cases {
+        let mut req = Request::get(format!("/?token=s3cret&desktop={KEY}"));
+        if let Some(p) = proto {
+            req = req.header("x-forwarded-proto", *p);
+        }
+        let (s, h, _) = send(&app, req.body(Body::empty()).unwrap()).await;
+        assert_eq!(s, StatusCode::SEE_OTHER);
+        let cookies: Vec<_> = h
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .map(|v| v.to_str().unwrap())
+            .collect();
+        // The token's and the desktop window's.
+        assert_eq!(cookies.len(), 2);
+        for c in &cookies {
+            assert_eq!(c.ends_with("; Secure"), *secure, "{proto:?}: {c}");
+        }
+        // Its own name over HTTPS, and the server takes it back.
+        let token = cookies[0].split(';').next().unwrap();
+        assert_eq!(token.starts_with("__Secure-"), *secure, "{token}");
+        let back = Request::get("/api/effects").header(header::COOKIE, token);
+        let (s, _, _) = send(&app, back.body(Body::empty()).unwrap()).await;
+        assert_eq!(s, StatusCode::OK);
+    }
+}
+
 /// A browser without the token gets a sign-in page (an app on the iOS home
 /// screen may start without the cookie); the manifest and icons are public,
 /// since browsers fetch them without cookies.
