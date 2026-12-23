@@ -4,7 +4,7 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-22.
+Updated 2026-12-23.
 
 ## Released
 
@@ -30,6 +30,11 @@ Updated 2026-12-22.
 
 Tick a box when it is done; the next session clears it.
 
+- [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
+  a crop, a turn or an undo while its new render is on its way.
+- [ ] **Try and merge `step-key`:** a jam's on/off switch as a hardware key.
+  A group's switch is still the old one: it is in `rx-ui`'s `GroupPanel`
+  (Loose ends).
 - [ ] **Say whether the smush line is fixed.** The one way found to get it
   onto the first jam card was a right click on its handle, which left it
   loose. If you saw it some other way, say what you were doing.
@@ -78,6 +83,10 @@ Tick a box when it is done; the next session clears it.
 - `rawler` can ask for gigabytes on a damaged raw (photoRx's fuzzing found
   it). glitchRx reads raws through the same code, `rx-raw`: move its pin to
   photoRx v0.18.0 once that is tagged.
+- **A group's on/off switch as a key too,** for both apps: one small key
+  component in `rx-ui` (photoRx's and glitchRx's step cards each hold a copy
+  now), used by `GroupPanel`, in its next release; then move both pins and
+  delete the copies.
 - The Mac check from Linux (`cargo check --target aarch64-apple-darwin
   -p glitchrx-desktop`) fails in turbojpeg-sys and libwebp-sys: the
   desktop crate links glitchrx-core in-process, and those C libraries
