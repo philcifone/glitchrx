@@ -87,6 +87,11 @@ const mirror = flip ? `translate(${w} 0) scale(-1 1)` : undefined;
     top: env(safe-area-inset-top);
     overflow: visible;
     pointer-events: none;
+    /* Nothing above the screen's top edge (the notch's area included): the
+       shapes start higher, and iOS Safari's see-through address bar showed
+       that part, as a green flash, while anything on the page was fading.
+       The other sides leave room for the shadow. */
+    clip-path: inset(calc(-1 * env(safe-area-inset-top, 0px)) -60px -60px);
     filter: drop-shadow(calc(var(--light-x) * 3px) 3px 9px rgb(0 0 0 / var(--shadow)));
   }
 
