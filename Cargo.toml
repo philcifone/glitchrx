@@ -57,6 +57,12 @@ serde_json = "1"
 if-addrs = "0.15"
 # QR codes of the address that signs a phone in (D-106, as photoRx).
 qrcode = { version = "0.15.0", default-features = false, features = ["svg"] }
+# Only its answer to a panic in a request.
+tower-http = { version = "0.6", default-features = false, features = ["catch-panic"] }
+# The server's log (crates/glitchrx-serve/src/logs.rs): local only.
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", default-features = false, features = ["ansi", "env-filter", "fmt", "std", "tracing-log"] }
+tracing-appender = "0.2"
 tower = { version = "0.5", features = ["util"] }
 http-body-util = "0.1"
 

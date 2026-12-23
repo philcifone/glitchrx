@@ -26,6 +26,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use crate::browse::{BrowseError, Places};
+use crate::panics::Hold;
 
 /// The values in the file. Unknown keys are kept out of the way (ignored),
 /// so a newer build's file still loads.
@@ -79,7 +80,7 @@ impl SettingsStore {
         let home = home.canonicalize()?;
         let mut values = match fs::read_to_string(&file) {
             Ok(text) => toml::from_str::<Settings>(&text).unwrap_or_else(|e| {
-                eprintln!("glitchrx: {}: {e}; using defaults", file.display());
+                tracing::warn!("{}: {e}; using defaults", file.display());
                 Settings::default()
             }),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Settings::default(),
@@ -94,8 +95,8 @@ impl SettingsStore {
                 match p.canonicalize() {
                     Ok(c) if c.is_dir() => *slot = Some(c),
                     _ => {
-                        eprintln!(
-                            "glitchrx: {}: {key} folder {} is gone; ignoring it",
+                        tracing::warn!(
+                            "{}: {key} folder {} is gone; ignoring it",
                             file.display(),
                             p.display()
                         );
@@ -116,10 +117,7 @@ impl SettingsStore {
     }
 
     pub fn get(&self) -> Settings {
-        self.values
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.values.hold().clone()
     }
 
     /// Where the desktop app saves downloads (D-102): the setting, or the
@@ -180,7 +178,7 @@ impl SettingsStore {
         tmp.write_all(b"# glitchrx settings, written by the GUI's Settings sheet.\n")?;
         tmp.write_all(text.as_bytes())?;
         tmp.persist(&self.file).map_err(|e| e.error)?;
-        *self.values.lock().unwrap_or_else(|e| e.into_inner()) = values;
+        *self.values.hold() = values;
         Ok(())
     }
 }

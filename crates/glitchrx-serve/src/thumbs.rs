@@ -26,6 +26,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use glitchrx_core::{Raster, codec};
 
+use crate::panics::survive;
 use crate::peek;
 use glitchrx_core::project::{self, Project};
 use tokio::sync::Semaphore;
@@ -93,6 +94,7 @@ impl Thumbs {
                 .await
                 .map_err(|e| e.to_string())?;
             if let Some(bytes) = hit {
+                tracing::debug!("kept thumbnail of {}", path.display());
                 return Ok(bytes);
             }
         }
@@ -100,7 +102,13 @@ impl Thumbs {
         // place here, before any work is done.
         let _turn = self.gate.acquire().await.map_err(|e| e.to_string())?;
         tokio::task::spawn_blocking(move || {
-            let jpeg = make(&path)?;
+            // A file that breaks its reader has no thumbnail; Open goes on.
+            let jpeg = survive(&format!("a thumbnail of {}", path.display()), || {
+                make(&path)
+            })
+            .unwrap_or_else(|| Err("this file could not be read".into()))
+            .inspect_err(|e| tracing::warn!("no thumbnail of {}: {e}", path.display()))?;
+            tracing::debug!("made a thumbnail of {}", path.display());
             if let Some(file) = kept {
                 // A cache that cannot be written only costs speed.
                 let _ = keep(&file, &jpeg);

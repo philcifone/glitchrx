@@ -23,6 +23,8 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 
+use crate::panics::Hold;
+
 /// A job id from the page: short, and plain enough to sit in a URL.
 pub fn valid_id(id: &str) -> bool {
     (1..=64).contains(&id.len())
@@ -108,7 +110,7 @@ pub struct Jobs {
 
 impl Jobs {
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, Arc<Job>>> {
-        self.items.lock().unwrap_or_else(|e| e.into_inner())
+        self.items.hold()
     }
 
     /// Track an export under `id` until the guard is dropped. A cancel

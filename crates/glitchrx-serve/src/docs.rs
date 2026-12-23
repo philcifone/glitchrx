@@ -41,6 +41,8 @@ use glitchrx_core::raw::{self, Develop};
 use glitchrx_core::recipe::Prepared;
 use glitchrx_core::{Encoding, Raster, Recipe, Result, Step, Units};
 
+use crate::panics::Hold;
+
 /// What decides a photo's canvas: work size and crop (`Recipe::framing`),
 /// and the depth it runs at.
 /// What decides the canvas: the work size, crop and quarter turns, the
@@ -302,34 +304,27 @@ struct Base {
 impl Doc {
     /// The name this photo was last exported under (D-93), if any.
     pub fn export_name(&self) -> Option<String> {
-        self.export_name
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.export_name.hold().clone()
     }
 
     /// Remember the file just written or downloaded (a path or a name)
     /// as this photo's export name: its stem, without the extension.
     pub fn remember_export(&self, file: &std::path::Path) {
         if let Some(stem) = file.file_stem() {
-            *self.export_name.lock().unwrap_or_else(|e| e.into_inner()) =
-                Some(stem.to_string_lossy().into_owned());
+            *self.export_name.hold() = Some(stem.to_string_lossy().into_owned());
         }
     }
 
     /// The last save to a file on the server (D-96), if any.
     pub fn last_save(&self) -> Option<LastSave> {
-        self.last_save
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone()
+        self.last_save.hold().clone()
     }
 
     /// Remember a save to a file on the server: its name for the next
     /// suggestion, and where and how, for Save over.
     pub fn remember_save(&self, save: LastSave) {
         self.remember_export(&save.path);
-        *self.last_save.lock().unwrap_or_else(|e| e.into_inner()) = Some(save);
+        *self.last_save.hold() = Some(save);
     }
 
     /// Decode `bytes` (JPEG, PNG, TIFF; a raw as shot) and wrap it as a
@@ -404,7 +399,7 @@ impl Doc {
     /// request waits and then finds the new doc rather than developing it
     /// again.
     pub fn developing(&self) -> MutexGuard<'_, ()> {
-        self.developing.lock().unwrap_or_else(|p| p.into_inner())
+        self.developing.hold()
     }
 
     /// This raw developed with `recipe`'s settings: a new doc with the same
@@ -444,11 +439,11 @@ impl Doc {
 
     fn lock(&self) -> MutexGuard<'_, RenderCache> {
         // A panic while rendering leaves at worst a stale cache; recover it.
-        self.cache.lock().unwrap_or_else(|p| p.into_inner())
+        self.cache.hold()
     }
 
     fn lock_full(&self) -> MutexGuard<'_, FullCache> {
-        self.full.lock().unwrap_or_else(|p| p.into_inner())
+        self.full.hold()
     }
 
     /// Free the full-resolution rasters (another photo is being worked on),
@@ -461,7 +456,7 @@ impl Doc {
     }
 
     fn lock_earlier(&self) -> MutexGuard<'_, VecDeque<Earlier>> {
-        self.earlier.lock().unwrap_or_else(|p| p.into_inner())
+        self.earlier.hold()
     }
 
     /// The picture `recipe`'s steps run on: the image at the recipe's
@@ -469,7 +464,7 @@ impl Doc {
     /// aside, and takes back its own if it was used lately (0.4.2 phase
     /// 3b); otherwise it starts with none.
     pub fn canvas(&self, recipe: &Recipe) -> Canvas<'_> {
-        let mut c = self.canvas.lock().unwrap_or_else(|p| p.into_inner());
+        let mut c = self.canvas.hold();
         let framing = (
             recipe.framing(),
             recipe.depth,
@@ -857,16 +852,17 @@ impl Doc {
     }
 }
 
-/// How long each jam took, written to the server's log (stderr, so the
-/// journal under systemd) when `GLITCHRX_TIMINGS` is set (0.4.2 phase 3a):
+/// How long a render took, for the log:
 ///
 /// ```text
-/// glitchrx: preview 1600x1067: 3 cached; echo 412 ms, flanger 1204 ms; 1616 ms
+/// INFO glitchrx_serve::docs: rendered what="preview" size=1600x1067 jams=5 cached=3 ms=1616
 /// ```
 ///
-/// Off, it does nothing but read a flag.
+/// With `GLITCHRX_TIMINGS` set (0.4.2 phase 3a), or at debug, each jam's
+/// own time is there too: `each="echo 412 ms, flanger 1204 ms"`.
 struct Timings {
-    on: bool,
+    /// Each jam's time as well, not only the whole.
+    each: bool,
     what: &'static str,
     size: (usize, usize),
     cached: usize,
@@ -876,11 +872,11 @@ struct Timings {
 impl Timings {
     fn new(what: &'static str, size: (usize, usize), cached: usize) -> Timings {
         static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-        let on = *ON.get_or_init(|| {
+        let each = *ON.get_or_init(|| {
             std::env::var_os("GLITCHRX_TIMINGS").is_some_and(|v| !v.is_empty() && v != "0")
         });
         Timings {
-            on,
+            each,
             what,
             size,
             cached,
@@ -890,29 +886,32 @@ impl Timings {
 
     /// A jam just finished, started at `t`.
     fn jam(&mut self, p: &Prepared, t: Instant) {
-        if self.on {
-            self.jams
-                .push((p.info.id, t.elapsed().as_secs_f64() * 1000.0));
-        }
+        self.jams
+            .push((p.info.id, t.elapsed().as_secs_f64() * 1000.0));
     }
 
     fn log(&self) {
-        if !self.on || self.jams.is_empty() {
+        // Everything cached: nothing was rendered.
+        if self.jams.is_empty() {
             return;
         }
-        let each: Vec<String> = self
-            .jams
-            .iter()
-            .map(|(id, ms)| format!("{id} {ms:.0} ms"))
-            .collect();
         let total: f64 = self.jams.iter().map(|(_, ms)| ms).sum();
-        eprintln!(
-            "glitchrx: {} {}x{}: {} cached; {}; {total:.0} ms",
-            self.what,
-            self.size.0,
-            self.size.1,
-            self.cached,
+        let each = (self.each || tracing::enabled!(tracing::Level::DEBUG)).then(|| {
+            let each: Vec<String> = self
+                .jams
+                .iter()
+                .map(|(id, ms)| format!("{id} {ms:.0} ms"))
+                .collect();
             each.join(", ")
+        });
+        tracing::info!(
+            what = self.what,
+            size = %format_args!("{}x{}", self.size.0, self.size.1),
+            jams = self.cached + self.jams.len(),
+            cached = self.cached,
+            ms = total.round() as u64,
+            each,
+            "rendered"
         );
     }
 }
@@ -975,7 +974,7 @@ impl Store {
     }
 
     fn lock(&self) -> MutexGuard<'_, VecDeque<Arc<Doc>>> {
-        self.docs.lock().unwrap_or_else(|p| p.into_inner())
+        self.docs.hold()
     }
 
     /// Add a document, closing the least recently used one if full. The

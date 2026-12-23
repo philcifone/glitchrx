@@ -21,3 +21,6 @@ tokio.workspace = true
 serde.workspace = true
 tauri = { version = "2.11", features = [] }
 tauri-plugin-dialog = "2.7"
+# One app at a time: a second start hands over its file. As ScanRx's.
+tauri-plugin-single-instance = "2.4"
+tracing.workspace = true

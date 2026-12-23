@@ -20,6 +20,7 @@ use std::time::UNIX_EPOCH;
 use serde::{Deserialize, Serialize};
 
 use crate::browse;
+use crate::panics::survive;
 
 /// The ending of a setlist (recipe) file written beside an export.
 pub const SUFFIX: &str = ".setlist.toml";
@@ -60,15 +61,32 @@ pub struct Found {
     pub source: Option<String>,
 }
 
+/// Reads the photo a setlist file names.
+type Source<'a> = &'a dyn Fn(&Path) -> Option<String>;
+
 /// Every recipe under the given (canonical) folders, newest first. A
 /// folder given twice (the export folder inside the library, say) is only
 /// listed once, under the first name.
 pub fn scan(roots: &[(Place, PathBuf)]) -> Vec<Found> {
+    scan_with(roots, &source_of)
+}
+
+/// The scan itself, with the reader named so a test can break it.
+fn scan_with(roots: &[(Place, PathBuf)], source: Source<'_>) -> Vec<Found> {
     let mut found = Vec::new();
     let mut seen = std::collections::HashSet::new();
     for (place, root) in roots {
         let mut budget = MAX_ENTRIES;
-        walk(*place, root, root, 0, &mut budget, &mut found, &mut seen);
+        walk(
+            *place,
+            root,
+            root,
+            0,
+            &mut budget,
+            &mut found,
+            &mut seen,
+            source,
+        );
     }
     found.sort_by(|a, b| b.modified.cmp(&a.modified).then(a.path.cmp(&b.path)));
     found.truncate(MAX_FOUND);
@@ -83,6 +101,7 @@ fn walk(
     budget: &mut usize,
     found: &mut Vec<Found>,
     seen: &mut std::collections::HashSet<PathBuf>,
+    source: Source<'_>,
 ) {
     let Ok(entries) = fs::read_dir(dir) else {
         return;
@@ -122,7 +141,9 @@ fn walk(
             found.push(Found {
                 place,
                 path: browse::relative(root, &dir.join(&name)),
-                source: source_of(&real),
+                // A setlist that breaks its reader is listed with no
+                // photo named; the others are not lost with it.
+                source: survive(&format!("reading {}", real.display()), || source(&real)).flatten(),
                 name,
                 modified,
             });
@@ -131,7 +152,7 @@ fn walk(
     if depth < DEPTH {
         subdirs.sort();
         for d in subdirs {
-            walk(place, root, &d, depth + 1, budget, found, seen);
+            walk(place, root, &d, depth + 1, budget, found, seen, source);
         }
     }
 }
@@ -229,5 +250,22 @@ mod tests {
         assert!(names.contains(&(Place::Library, "a/b/two.recipe.toml")));
         let one = list.iter().find(|f| f.name == "one.recipe.toml").unwrap();
         assert_eq!(one.source.as_deref(), Some("x.jpg"));
+    }
+
+    #[test]
+    fn a_setlist_that_breaks_its_reader_is_listed_and_the_rest_are_read() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path().canonicalize().unwrap();
+        for name in ["a", "bad", "c"] {
+            fs::write(root.join(format!("{name}.setlist.toml")), "").unwrap();
+        }
+        let list = scan_with(&[(Place::Library, root)], &|p| {
+            assert!(!p.ends_with("bad.setlist.toml"), "mangled");
+            Some("x.jpg".into())
+        });
+        assert_eq!(list.len(), 3);
+        for f in &list {
+            assert_eq!(f.source.is_none(), f.name.starts_with("bad"), "{f:?}");
+        }
     }
 }

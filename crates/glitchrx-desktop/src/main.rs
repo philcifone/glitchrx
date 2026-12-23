@@ -31,19 +31,24 @@
 //! opens that file first (`launch_file`). macOS passes no argument: it
 //! sends the app an "open these files" event instead, at startup or while
 //! it runs (`RunEvent::Opened`), which lands in the same place.
+//!
+//! One app at a time (`second_start`): started again, the running app
+//! opens the file it was given and comes forward.
 
 // Release builds on Windows should not open a console; harmless elsewhere.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::ffi::OsString;
 use std::io::Read;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, TcpListener, TcpStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 mod service;
 
+use glitchrx_serve::panics::Hold;
 use glitchrx_serve::serving::{self, DESKTOP_KEY_FILE, TOKEN_FILE};
 use glitchrx_serve::{AppState, DEFAULT_PORT, router, token_cookie};
 use tauri::{AppHandle, Manager, WebviewUrl, WebviewWindowBuilder};
@@ -241,7 +246,9 @@ impl Server {
         if let Some(dir) = glitchrx_serve::thumbs::default_dir() {
             state = state.with_thumb_dir(dir);
         }
-        let service = router(state);
+        glitchrx_serve::started(&addr.to_string(), state.current_root().as_deref(), true);
+        // With the address each request comes from, for the log.
+        let service = router(state).into_make_service_with_connect_info::<SocketAddr>();
         let (stop, stopped) = tokio::sync::oneshot::channel::<()>();
         // Tauri runs on tokio, so the server shares its runtime.
         let task = tauri::async_runtime::spawn(async move {
@@ -253,23 +260,20 @@ impl Server {
                         })
                         .await;
                     if let Err(e) = served {
-                        eprintln!("glitchrx: server stopped: {e}");
+                        tracing::error!("server stopped: {e}");
                     }
                 }
-                Err(e) => eprintln!("glitchrx: cannot start the server: {e}"),
+                Err(e) => tracing::error!("cannot start the server: {e}"),
             }
         });
-        *self.0.lock().unwrap() = Some(Running { stop, task });
-        if cfg!(debug_assertions) {
-            eprintln!("glitchrx desktop: serving on {addr}");
-        }
+        *self.0.hold() = Some(Running { stop, task });
         Ok(())
     }
 
     /// Stop it and wait until its port is free: requests under way finish
     /// first, for at most two seconds.
     fn stop(&self) {
-        let Some(Running { stop, task }) = self.0.lock().unwrap().take() else {
+        let Some(Running { stop, task }) = self.0.hold().take() else {
             return;
         };
         let _ = stop.send(());
@@ -363,7 +367,7 @@ fn open_window(app: &AppHandle, session: &Session) -> tauri::Result<()> {
             if !from_server {
                 // The opening page is up.
                 let opening = w.state::<Opening>();
-                opening.0.lock().unwrap().get_or_insert_with(Instant::now);
+                opening.0.hold().get_or_insert_with(Instant::now);
             } else if AGAIN.swap(false, Ordering::SeqCst)
                 && let Ok(url) = format!("{origin}/").parse()
             {
@@ -397,7 +401,7 @@ fn js_string(text: &str) -> String {
 /// Say on the opening page why glitchRx could not start; closing the
 /// window quits. Without the page, a dialog says it, then the app quits.
 fn fail(app: &AppHandle, message: String) {
-    eprintln!("glitchrx desktop: {message}");
+    tracing::error!("{message}");
     let said = app.get_webview_window(MAIN).is_some_and(|w| {
         w.eval(format!("window.glitchrxFailed({})", js_string(&message)))
             .is_ok()
@@ -427,7 +431,7 @@ fn launch(app: AppHandle, session: Session, opened: Instant) {
         // says, from when the window opened.
         let mut shown = None;
         while shown.is_none() && opened.elapsed() < OPENING_WAIT_AT_MOST {
-            shown = *app.state::<Opening>().0.lock().unwrap();
+            shown = *app.state::<Opening>().0.hold();
             if shown.is_none() {
                 std::thread::sleep(Duration::from_millis(20));
             }
@@ -443,7 +447,8 @@ fn launch(app: AppHandle, session: Session, opened: Instant) {
             session.key
         );
         // Debug builds say where, so the same session can be opened in a
-        // browser with its developer tools.
+        // browser with its developer tools. On the terminal only, never in
+        // the log: it has the token in it.
         if cfg!(debug_assertions) {
             eprintln!("glitchrx desktop: serving {url}");
         }
@@ -472,10 +477,73 @@ struct LaunchFile(Mutex<Option<PathBuf>>);
 fn launch_file(launch: tauri::State<'_, LaunchFile>) -> Option<String> {
     launch
         .0
-        .lock()
-        .unwrap()
+        .hold()
         .take()
         .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// The file named on the command line (a file manager's `%f`), in full.
+fn launch_arg() -> Option<PathBuf> {
+    file_arg(std::env::args_os().skip(1), Path::new("."))
+}
+
+/// The first of `args`, if it is a file; a relative one is taken from
+/// `cwd`.
+fn file_arg(mut args: impl Iterator<Item = OsString>, cwd: &Path) -> Option<PathBuf> {
+    let p = cwd.join(args.next()?);
+    p.is_file().then(|| p.canonicalize().unwrap_or(p))
+}
+
+/// glitchRx started again while it runs (a `.glrx` double-clicked, or the
+/// launcher): the running app takes it instead, and that copy quits
+/// (tauri-plugin-single-instance; as ScanRx's). The file opens in this
+/// window and the window comes forward. One window: two would share one
+/// server, and closing the first stopped it under the second.
+fn second_start(app: &AppHandle, argv: Vec<String>, cwd: String) {
+    let args = argv.into_iter().skip(1).map(OsString::from);
+    if let Some(path) = file_arg(args, Path::new(&cwd)) {
+        open_file(app, path);
+    }
+    if let Some(w) = app.get_webview_window(MAIN) {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+/// The name the running app is found by (on D-Bus, on Linux): the app's
+/// own, or, with `$XDG_CONFIG_HOME` somewhere unusual, one of that
+/// folder's. So a development copy with its own settings runs beside the
+/// installed app instead of handing its file to it.
+fn instance_name(settings: Option<&Path>, home: Option<&Path>) -> String {
+    const APP: &str = "app.glitchrx";
+    match (settings, home) {
+        (Some(s), Some(h)) if s != h.join(".config/glitchrx") => {
+            // FNV-1a, 64 bits: a few lines, and the same in every build,
+            // which the standard library's hasher does not promise.
+            let hash = s
+                .as_os_str()
+                .as_encoded_bytes()
+                .iter()
+                .fold(0xcbf2_9ce4_8422_2325_u64, |h, &b| {
+                    (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+                });
+            format!("{APP}.at{hash:016x}")
+        }
+        _ => APP.to_string(),
+    }
+}
+
+/// Open `path` in the running app: it becomes the launch file, and a page
+/// already open is told to ask for it. A page still on its way asks anyway
+/// as it starts (`launch_file` hands it out only once, so the two cannot
+/// both open it).
+fn open_file(app: &AppHandle, path: PathBuf) {
+    *app.state::<LaunchFile>().0.hold() = Some(path);
+    if let Some(w) = app.get_webview_window(MAIN) {
+        // Only the app's page listens; on the opening page this does nothing.
+        let _ = w.eval("window.dispatchEvent(new Event('glitchrx-launch'))");
+    }
 }
 
 /// What Settings shows for Keep running (D-106).
@@ -539,14 +607,18 @@ async fn set_keep_running(app: AppHandle, on: bool) -> Result<(), String> {
 }
 
 fn main() {
-    // The file to open, if the app was started with one.
-    let launch_path = std::env::args_os()
-        .nth(1)
-        .map(PathBuf::from)
-        .filter(|p| p.is_file())
-        .and_then(|p| p.canonicalize().ok());
-
+    // No terminal to say things on: the log has a file too.
+    glitchrx_serve::logs::init(true);
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let one = instance_name(serving::dir().as_deref(), home.as_deref());
     tauri::Builder::default()
+        // First, as the plugin asks: a second start must get no further.
+        .plugin(
+            tauri_plugin_single_instance::Builder::new()
+                .callback(second_start)
+                .dbus_id(one)
+                .build(),
+        )
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             keep_running,
@@ -555,7 +627,7 @@ fn main() {
         ])
         .manage(Server::default())
         .manage(Opening::default())
-        .manage(LaunchFile(Mutex::new(launch_path)))
+        .manage(LaunchFile(Mutex::new(launch_arg())))
         .setup(move |app| {
             let handle = app.handle().clone();
             let session = match Session::new() {
@@ -582,10 +654,7 @@ fn main() {
 }
 
 /// macOS: a `.glrx` double-clicked in Finder (or dropped on the Dock
-/// icon). The first file becomes the launch file, as an argument would on
-/// Linux. A page already open is told to ask for it; a page still on its
-/// way asks anyway as it starts (`launch_file` hands it out only once, so
-/// the two cannot both open it).
+/// icon). The first file opens, as an argument would on Linux.
 #[cfg(target_os = "macos")]
 fn opened(app: &AppHandle, urls: Vec<tauri::Url>) {
     let Some(path) = urls
@@ -596,16 +665,42 @@ fn opened(app: &AppHandle, urls: Vec<tauri::Url>) {
     else {
         return;
     };
-    *app.state::<LaunchFile>().0.lock().unwrap() = Some(path);
-    if let Some(w) = app.get_webview_window(MAIN) {
-        // Only the app's page listens; on the loading page this does nothing.
-        let _ = w.eval("window.dispatchEvent(new Event('glitchrx-launch'))");
-    }
+    open_file(app, path);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_second_start_names_its_file_from_its_own_folder() {
+        let dir = std::env::temp_dir().join(format!("glitchrx-second-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("lake.glrx"), "").unwrap();
+        let args = |a: &[&str]| a.iter().map(OsString::from).collect::<Vec<_>>().into_iter();
+        let want = dir.join("lake.glrx").canonicalize().unwrap();
+        // Relative to where it was started.
+        assert_eq!(file_arg(args(&["lake.glrx"]), &dir), Some(want.clone()));
+        // A full path stays as it is; nothing, or no such file, is none.
+        assert_eq!(
+            file_arg(args(&[want.to_str().unwrap()]), Path::new("/")),
+            Some(want)
+        );
+        assert_eq!(file_arg(args(&[]), &dir), None);
+        assert_eq!(file_arg(args(&["gone.glrx"]), &dir), None);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_copy_with_its_own_settings_is_another_app() {
+        let home = Path::new("/home/me");
+        let name = |s: &str| instance_name(Some(Path::new(s)), Some(home));
+        assert_eq!(name("/home/me/.config/glitchrx"), "app.glitchrx");
+        assert_eq!(instance_name(None, None), "app.glitchrx");
+        let dev = name("/tmp/dev/glitchrx");
+        assert!(dev.starts_with("app.glitchrx.at"), "{dev}");
+        assert_ne!(dev, name("/tmp/other/glitchrx"));
+    }
 
     #[test]
     fn an_error_is_a_safe_javascript_string() {

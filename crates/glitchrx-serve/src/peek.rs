@@ -10,6 +10,9 @@
 //! Anything else (a compressed or tiled TIFF, a DNG without a JPEG
 //! preview, an unusual header) answers `Err`, and the caller reads the
 //! file whole as before.
+//!
+//! Each reader comes twice: by path, and `_from` any `Read + Seek`, which
+//! is how the fuzzer hands it bytes in memory (`fuzz/fuzz_targets/peek.rs`).
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -33,9 +36,15 @@ fn ensure(ok: bool, msg: &str) -> io::Result<()> {
     }
 }
 
-/// Read `len` bytes at `off`, if they lie inside the file.
-fn read_at(f: &mut File, off: u64, len: u64) -> io::Result<Vec<u8>> {
-    let size = f.metadata()?.len();
+/// How long a file is, by going to its end.
+fn length(f: &mut impl Seek) -> io::Result<u64> {
+    let size = f.seek(SeekFrom::End(0))?;
+    f.rewind()?;
+    Ok(size)
+}
+
+/// Read `len` bytes at `off`, if they lie inside the file, `size` long.
+fn read_at(f: &mut (impl Read + Seek), size: u64, off: u64, len: u64) -> io::Result<Vec<u8>> {
     ensure(
         len <= MAX_READ && off.saturating_add(len) <= size,
         "out of range",
@@ -66,14 +75,19 @@ pub fn embedded_jpeg(path: &Path, side: usize) -> io::Result<(Vec<u8>, u8)> {
 /// "FUJIFILMCCD-RAW", then at byte 84 the preview's offset and at 88 its
 /// length, both big-endian u32. Its orientation is in its own EXIF.
 pub fn raf_preview(path: &Path) -> io::Result<Vec<u8>> {
-    let mut f = File::open(path)?;
+    raf_preview_from(File::open(path)?)
+}
+
+/// [`raf_preview`] from any reader.
+pub fn raf_preview_from(mut f: impl Read + Seek) -> io::Result<Vec<u8>> {
+    let len = length(&mut f)?;
     let mut head = [0u8; 92];
     f.read_exact(&mut head)?;
     ensure(head.starts_with(b"FUJIFILMCCD-RAW"), "not a RAF file")?;
     let off = u32::from_be_bytes([head[84], head[85], head[86], head[87]]) as u64;
     let size = u32::from_be_bytes([head[88], head[89], head[90], head[91]]) as u64;
     ensure(size > 0, "RAF has no preview")?;
-    let jpeg = read_at(&mut f, off, size)?;
+    let jpeg = read_at(&mut f, len, off, size)?;
     ensure(jpeg.starts_with(&[0xFF, 0xD8]), "RAF preview is not a JPEG")?;
     Ok(jpeg)
 }
@@ -83,7 +97,12 @@ pub fn raf_preview(path: &Path) -> io::Result<Vec<u8>> {
 /// file with "CR" at byte 8, whose first directory describes the preview:
 /// StripOffsets and StripByteCounts say where its JPEG is.
 pub fn cr2_preview(path: &Path) -> io::Result<(Vec<u8>, u8)> {
-    let mut t = Tiff::open(path)?;
+    cr2_preview_from(File::open(path)?)
+}
+
+/// [`cr2_preview`] from any reader.
+pub fn cr2_preview_from(f: impl Read + Seek) -> io::Result<(Vec<u8>, u8)> {
+    let mut t = Tiff::open(f)?;
     ensure(&t.head[8..10] == b"CR", "not a CR2 file")?;
     let ifd = t.ifd(t.first)?;
     let off = t
@@ -92,7 +111,7 @@ pub fn cr2_preview(path: &Path) -> io::Result<(Vec<u8>, u8)> {
     let len = t
         .one(&ifd, STRIP_BYTE_COUNTS)?
         .ok_or_else(|| io::Error::other("CR2 has no preview"))?;
-    let jpeg = read_at(&mut t.f, off, len)?;
+    let jpeg = t.read_at(off, len)?;
     ensure(jpeg.starts_with(&[0xFF, 0xD8]), "CR2 preview is not a JPEG")?;
     Ok((jpeg, t.orientation(&ifd)))
 }
@@ -104,7 +123,12 @@ pub fn cr2_preview(path: &Path) -> io::Result<(Vec<u8>, u8)> {
 /// smallest still at least `side` on its long side is read, since less to
 /// read is faster; with none that large, the largest.
 pub fn dng_preview(path: &Path, side: usize) -> io::Result<(Vec<u8>, u8)> {
-    let mut t = Tiff::open(path)?;
+    dng_preview_from(File::open(path)?, side)
+}
+
+/// [`dng_preview`] from any reader.
+pub fn dng_preview_from(f: impl Read + Seek, side: usize) -> io::Result<(Vec<u8>, u8)> {
+    let mut t = Tiff::open(f)?;
     let first = t.ifd(t.first)?;
     ensure(first.get(DNG_VERSION).is_some(), "not a DNG file")?;
     let orientation = t.orientation(&first);
@@ -159,7 +183,7 @@ pub fn dng_preview(path: &Path, side: usize) -> io::Result<(Vec<u8>, u8)> {
         .min_by_key(|p| p.0)
         .or_else(|| found.iter().max_by_key(|p| p.0))
         .ok_or_else(|| io::Error::other("DNG has no JPEG preview"))?;
-    let jpeg = read_at(&mut t.f, pick.1, pick.2)?;
+    let jpeg = t.read_at(pick.1, pick.2)?;
     ensure(jpeg.starts_with(&[0xFF, 0xD8]), "DNG preview is not a JPEG")?;
     Ok((jpeg, orientation))
 }
@@ -172,7 +196,12 @@ pub fn dng_preview(path: &Path, side: usize) -> io::Result<(Vec<u8>, u8)> {
 /// red-green-blue together (PlanarConfiguration 1). Returns the picture
 /// and the orientation.
 pub fn sampled_tiff(path: &Path, side: usize) -> io::Result<(Raster, u8)> {
-    let mut t = Tiff::open(path)?;
+    sampled_tiff_from(File::open(path)?, side)
+}
+
+/// [`sampled_tiff`] from any reader.
+pub fn sampled_tiff_from(f: impl Read + Seek, side: usize) -> io::Result<(Raster, u8)> {
+    let mut t = Tiff::open(f)?;
     let d = t.ifd(t.first)?;
     ensure(t.one(&d, COMPRESSION)?.unwrap_or(1) == 1, "compressed")?;
     ensure(d.get(TILE_WIDTH).is_none(), "tiled")?;
@@ -220,6 +249,9 @@ pub fn sampled_tiff(path: &Path, side: usize) -> io::Result<(Raster, u8)> {
         "strips do not cover the picture",
     )?;
     let row_bytes = w * spp * bytes;
+    // Before a row's memory is asked for: many samples a pixel would make
+    // one far larger than the file claiming them.
+    ensure(row_bytes as u64 <= t.len, "rows longer than the file")?;
     let orientation = t.orientation(&d);
 
     // The size read: within twice the thumbnail's box, never larger.
@@ -322,8 +354,8 @@ impl Ifd {
 }
 
 /// A classic (not Big) TIFF file, read by seeking: never whole.
-struct Tiff {
-    f: File,
+struct Tiff<F> {
+    f: F,
     /// Little-endian ("II") or big ("MM").
     le: bool,
     len: u64,
@@ -333,10 +365,9 @@ struct Tiff {
     first: u64,
 }
 
-impl Tiff {
-    fn open(path: &Path) -> io::Result<Tiff> {
-        let mut f = File::open(path)?;
-        let len = f.metadata()?.len();
+impl<F: Read + Seek> Tiff<F> {
+    fn open(mut f: F) -> io::Result<Tiff<F>> {
+        let len = length(&mut f)?;
         let mut head = [0u8; 16];
         f.read_exact(&mut head)?;
         let le = match &head[..4] {
@@ -353,6 +384,10 @@ impl Tiff {
         };
         t.first = t.u32(&head[4..8]) as u64;
         Ok(t)
+    }
+
+    fn read_at(&mut self, off: u64, len: u64) -> io::Result<Vec<u8>> {
+        read_at(&mut self.f, self.len, off, len)
     }
 
     fn u16(&self, b: &[u8]) -> u16 {
@@ -376,10 +411,10 @@ impl Tiff {
     /// The directory at `off`: a count, that many 12-byte entries, then
     /// the next directory's offset.
     fn ifd(&mut self, off: u64) -> io::Result<Ifd> {
-        let count = read_at(&mut self.f, off, 2)?;
+        let count = self.read_at(off, 2)?;
         let n = self.u16(&count) as u64;
         ensure(n > 0 && n < 1024, "implausible directory")?;
-        let body = read_at(&mut self.f, off + 2, n * 12 + 4)?;
+        let body = self.read_at(off + 2, n * 12 + 4)?;
         let entries = body[..(n * 12) as usize]
             .chunks_exact(12)
             .map(|e| {
@@ -414,7 +449,7 @@ impl Tiff {
             e.raw[..n * size].to_vec()
         } else {
             let at = self.u32(&e.raw) as u64;
-            read_at(&mut self.f, at, (n * size) as u64)?
+            self.read_at(at, (n * size) as u64)?
         };
         Ok(bytes
             .chunks_exact(size)

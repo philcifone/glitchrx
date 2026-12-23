@@ -23,6 +23,7 @@ use glitchrx_core::sound::{self, Sound, Sounds};
 use serde::Serialize;
 
 use crate::api::{ApiError, ApiResult};
+use crate::panics::{Hold as _, survive};
 
 /// Sounds held in memory at once: up to about 115 MB each.
 const MAX_HELD: usize = 8;
@@ -111,7 +112,7 @@ impl SoundStore {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+        self.inner.hold()
     }
 
     /// Keep a sound file (MP3, M4A, FLAC, WAV, Ogg), named `name`:
@@ -130,7 +131,7 @@ impl SoundStore {
         if let Some(dir) = &self.dir
             && let Err(e) = write(dir, &id, &wav)
         {
-            eprintln!("  could not keep sound {name} in {}: {e}", dir.display());
+            tracing::warn!("could not keep sound {name} in {}: {e}", dir.display());
         }
         Ok(self.hold(&id, name, wav, decoded))
     }
@@ -182,13 +183,17 @@ impl SoundStore {
         let Ok(bytes) = std::fs::read(&path) else {
             return false;
         };
-        match sound::decode(&bytes) {
-            Ok((found, decoded)) if found == id => {
+        // One that breaks its reader is missing, as a damaged one is.
+        let read = survive(&format!("reading {}", path.display()), || {
+            sound::decode(&bytes)
+        });
+        match read {
+            Some(Ok((found, decoded))) if found == id => {
                 self.hold(id, "sound.wav", bytes, decoded);
                 true
             }
             _ => {
-                eprintln!("  {} is not the sound its name says", path.display());
+                tracing::warn!("{} is not the sound its name says", path.display());
                 false
             }
         }
