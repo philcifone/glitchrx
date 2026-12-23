@@ -1,3 +1,4 @@
+// RX-UI: groups of steps, a near copy of photoRx's.
 // Preset groups (SPEC 4e, D-46). Steps added from a preset stay together
 // in the stack under its name. The group remembers the preset's steps as
 // they were added (its base), so it can tell when they have been edited

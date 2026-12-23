@@ -1,3 +1,4 @@
+// RX-UI: Shake, the same in photoRx.
 // "Shake": random settings for one step.
 //
 // The dice re-rolls a step's seed, which only moves where things land. Shake

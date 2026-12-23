@@ -1,3 +1,4 @@
+// RX-UI: zoom and pan, a near copy of photoRx's.
 // Zoom and pan (SPEC 9.6). Pure geometry, kept apart from the components so
 // it can be tested without a browser: where the picture sits on the stage
 // for a view, and how gestures change the view.

@@ -1,3 +1,4 @@
+<!-- RX-UI: the crop screen, also in photoRx, whose copy has hooks for geometry. -->
 <script lang="ts">
   // Crop (SPEC 5d), as in Photos or Lightroom: the whole photo, unbent,
   // with a frame over it. Drag a corner to size it, the middle to move it,

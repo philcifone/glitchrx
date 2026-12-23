@@ -1,3 +1,4 @@
+// RX-UI: the latest-wins queue, the same in photoRx.
 // Latest-wins job runner (SPEC 10.2).
 //
 // While a slider moves, changes arrive far faster than the server can render.

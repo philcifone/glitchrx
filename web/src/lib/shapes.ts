@@ -1,3 +1,4 @@
+// RX-UI: rectangle and pen editing, the same in photoRx.
 // Rectangle and pen path editing (SPEC 4b): what a press grabs, and what
 // dragging it does. Pure geometry, kept apart from the painter so it can be
 // tested. Positions here are display pixels from the picture's top-left

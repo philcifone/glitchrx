@@ -1,3 +1,4 @@
+<!-- RX-UI: the smush line, a near copy of photoRx's. -->
 <script lang="ts">
   // The smush line (0.10.0): a smush is a point in the list, so it is
   // drawn as one, a thin green line with a handle above the first jam

@@ -1,3 +1,4 @@
+// RX-UI: slider ticks, the same in photoRx.
 // Text with `backticked` names in it, as the effects' write-ups are
 // (crates/glitchrx-core/src/effects), split so the names can be set as code.
 

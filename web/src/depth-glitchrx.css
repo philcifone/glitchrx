@@ -1,18 +1,6 @@
 /* glitchRx's own differences from the family's depth (rx-ui's depth.css,
  * shared unchanged), loaded right after it. Only what the shared file has no
- * answer for belongs here. The first half is photoRx's depth-photorx.css. */
-
-/* A field it does not name: dropdowns. */
-select {
-  background-color: color-mix(in srgb, var(--track) var(--track-ink), transparent);
-  box-shadow: var(--field);
-}
-select:focus {
-  outline: none;
-  box-shadow:
-    var(--field),
-    0 0 0 3px var(--accent-soft);
-}
+ * answer for belongs here. */
 
 /* A raised key that is on (.raised: the Source card's), as
    .key.on. */

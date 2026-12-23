@@ -1,3 +1,4 @@
+// RX-UI: light, dark or system, copied in all three apps.
 // Light, dark, or the system's (CSS prefers-color-scheme). A choice is
 // stored per browser and set on <html>; System clears it.
 

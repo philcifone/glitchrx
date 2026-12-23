@@ -1,3 +1,4 @@
+<!-- RX-UI: the add tab, a near copy of photoRx's. -->
 <script lang="ts">
   // The add tab (D-86). On phones, adding a jam starts from a tab on the
   // screen's right edge, shaped like the iPhone's Camera Control overlay

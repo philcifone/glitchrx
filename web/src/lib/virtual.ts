@@ -1,3 +1,4 @@
+// RX-UI: the rows in view, from photoRx's virtual.ts.
 // The arithmetic behind Open's virtualized grid (0.10.1): only the rows
 // in view are drawn, so a folder of thousands of photos costs no more
 // than a screenful. `visibleRows` is photoRx's (web/src/lib/virtual.ts,

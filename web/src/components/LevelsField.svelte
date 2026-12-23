@@ -1,3 +1,4 @@
+<!-- RX-UI: levels, the same in photoRx. -->
 <script lang="ts">
   // The levels editor, laid out as in Photoshop: the histogram of the
   // picture reaching this step, with the input handles right under it

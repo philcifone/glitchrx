@@ -1,3 +1,4 @@
+// RX-UI: the tools' icons, a near copy of photoRx's.
 // An icon for each effect, for the effect palette and step headers.
 //
 // Picked by Phil from a contact sheet of Lucide icons: playful rather than

@@ -1,3 +1,4 @@
+// RX-UI: the desktop app's requests, also in photoRx and ScanRx, drifted.
 // What the page asks of the desktop app itself (D-106, after photoRx's
 // D-76 and D-83). In the app's window, pages from its server get Tauri's
 // IPC (`window.__TAURI_INTERNALS__`), allowed to call five things: the

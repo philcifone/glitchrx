@@ -1,3 +1,4 @@
+<!-- RX-UI: the export sheet, also in photoRx, drifted. -->
 <script lang="ts">
   // Export: download (or save on the server) at full resolution, and
   // save or load the recipe. The format and its settings are remembered

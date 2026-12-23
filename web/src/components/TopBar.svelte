@@ -1,3 +1,4 @@
+<!-- RX-UI: the bar and its tabs, copied in all three apps. -->
 <script lang="ts">
   // The top bar, as on the site (Phil, 2026-11-30): "glitchRx" in a dark
   // tab hanging from the top-left corner, its mirror image at the top right

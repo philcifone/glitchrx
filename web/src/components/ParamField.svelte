@@ -1,3 +1,4 @@
+<!-- RX-UI: a parameter's control, also in photoRx, drifted. -->
 <script lang="ts">
   // Editor for one effect parameter, chosen by its kind:
   //   int / float  slider (log scale for wide ranges) + exact number
@@ -20,7 +21,7 @@
   import * as api from '../lib/api';
   import { fadeIn } from '../lib/fade';
   import { app } from '../lib/app.svelte';
-  import { hold } from '../lib/hold';
+  import { hold } from 'rx-ui/hold';
   import { percentScale, pxScale, rowsScale, SLIDER_STEPS, sliderScale } from '../lib/slider';
   import type { ParamInfo } from '../lib/types';
   import DualRange from './DualRange.svelte';

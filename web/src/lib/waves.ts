@@ -1,3 +1,4 @@
+// RX-UI: wave shapes, the same in photoRx.
 // Drawings for choices that read better as pictures than as words: the
 // oscillators' wave shapes (Phil, 2026-12-03), shown in the tabs in place
 // of "sine", "triangle", "saw", "inverse-saw" and "square". Each is one

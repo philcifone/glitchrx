@@ -1,3 +1,4 @@
+<!-- RX-UI: the more-info button, the same in photoRx. -->
 <script lang="ts">
   // "More info" under a card's controls (Phil, 2026-11-26): tap to show a
   // short note inside the card, tap again to hide it. Each card has its

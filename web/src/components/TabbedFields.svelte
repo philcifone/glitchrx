@@ -1,3 +1,4 @@
+<!-- RX-UI: a tool with tabs, the same in photoRx. -->
 <script lang="ts">
   // Tabs that keep their own settings (0.11.0; the options round of
   // 2026-12-19, 1A 2A 3A 4B): Color balance's tones, Hue and saturation's

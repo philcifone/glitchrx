@@ -1,3 +1,4 @@
+<!-- RX-UI: a mask's switch, the same in photoRx. -->
 <script lang="ts">
   // The venetian mask as a switch (D-75): filled with the accent while the
   // mask is used, struck through and dim while it is off. The same control

@@ -1,3 +1,4 @@
+// RX-UI: the add tab's geometry, a near copy of photoRx's.
 // The add tab's shape and gesture rules (D-86), kept apart from its
 // component (EdgeTab.svelte) so they can be tested.
 

@@ -1,3 +1,4 @@
+<!-- RX-UI: a group in the list, over rx-ui's GroupPanel, a near copy of photoRx's. -->
 <script lang="ts">
   // A group of the user's own (0.10.0): the family's group panel (rx-ui)
   // around its jams' cards, with the Toolbox a jam has, which here says

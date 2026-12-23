@@ -1,3 +1,4 @@
+<!-- RX-UI: an icon struck through, the same in photoRx. -->
 <script lang="ts">
   // A Lucide icon struck through, for "off" states Lucide does not draw
   // (apple-off, venetian-mask-off). Lucide's own -off icons break the shape

@@ -1,3 +1,4 @@
+<!-- RX-UI: the two-ended slider, the same in photoRx. -->
 <script lang="ts">
   // A two-handle range slider: two range inputs stacked on one track. Only
   // their thumbs take pointer events, so each handle can be grabbed where

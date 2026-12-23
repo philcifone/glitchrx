@@ -1,3 +1,4 @@
+// RX-UI: curve math, also in photoRx, drifted.
 // Tone curves for the `curves` adjustment: the text form the core reads
 // (`IN:OUT/IN:OUT/...`, 0 to 255, inputs rising) and the same monotone
 // cubic the core draws through the points (Fritsch-Carlson), so the editor

@@ -1,3 +1,4 @@
+// RX-UI: tabs that keep their own settings, the same in photoRx.
 // Tabs that keep their own settings (0.11.0): Color balance's tones, Hue
 // and saturation's colors, and the channels of Curves and Levels. Each tab
 // holds the same settings; the master tab (RGB, All) under their plain

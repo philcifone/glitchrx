@@ -1,3 +1,4 @@
+<!-- RX-UI: a step's card, also in photoRx, drifted. -->
 <script lang="ts">
   // One step of the recipe: header (icon, name, on/off)
   // and, when open, its parameters, sample settings, placement (always
@@ -12,7 +13,7 @@
   import { layoutLabel } from '../lib/layout';
   import LayoutPicker from './LayoutPicker.svelte';
   import { iconFor } from '../lib/icons';
-  import { hold, tip } from '../lib/hold';
+  import { hold, tip } from 'rx-ui/hold';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
   import type { Channels, StepState } from '../lib/types';

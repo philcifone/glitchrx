@@ -1,3 +1,4 @@
+<!-- RX-UI: the name-taken question, a near copy of photoRx's. -->
 <script lang="ts">
   // Saving onto a name that is taken (D-93): Replace, Keep both or Cancel.
   // Replace writes over the file (and the setlist beside it); Keep both

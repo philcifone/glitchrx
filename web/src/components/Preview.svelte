@@ -1,3 +1,4 @@
+<!-- RX-UI: zoom and gestures; photoRx's ZoomStage.svelte, drifted. -->
 <script lang="ts">
   // The preview stage: shows the latest render (or the original while
   // comparing) at the current zoom, takes the gestures on the photo, draws

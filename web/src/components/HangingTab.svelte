@@ -1,3 +1,4 @@
+<!-- RX-UI: the hanging tab's drawing, a near copy of photoRx's. -->
 <!-- The drawing of a tab hanging from the top edge (the family top bar,
      ~/.claude/patterns/top-bar.md and depth.md): its side and shadow, which
      stand still, then its cap: the face, the light on it, and the words.

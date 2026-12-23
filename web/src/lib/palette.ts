@@ -1,3 +1,4 @@
+// RX-UI: the tool groups, a near copy of photoRx's.
 // How the effect picker groups effects.
 //
 // The server says which group each effect is in, which also decides how

@@ -1,3 +1,4 @@
+// RX-UI: the add tab's state, the same in photoRx.
 // The add tab's state (D-86), shared by its component (EdgeTab.svelte,
 // which drives it) and the jam list (StepStack.svelte), whose cards make
 // room for the tab as it comes out.

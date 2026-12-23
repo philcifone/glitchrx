@@ -1,3 +1,4 @@
+<!-- RX-UI: saving a file on a phone, a near copy of photoRx's. -->
 <script lang="ts">
   // The save viewer (D-92). Over plain HTTP a phone has no share sheet
   // (browsers offer it only on HTTPS), and a download opens the file in

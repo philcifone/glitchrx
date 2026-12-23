@@ -1,3 +1,4 @@
+// RX-UI: export's kept choices, a near copy of photoRx's.
 // The Export sheet's format and encoder settings, remembered per browser
 // (a convenience, like the brush size), and turned into what the server
 // takes: only the settings that apply to the chosen format.
