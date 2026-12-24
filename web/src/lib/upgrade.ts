@@ -16,7 +16,8 @@ import type { EffectInfo } from './types';
  * so an unversioned step there may predate the tabs (0.11.0). The move
  * into tabs leaves a current step as it is (its plain names are the master
  * tab's, and the default choice is the master), so it runs on every
- * unversioned step of a tabbed effect; nothing else does.
+ * unversioned step of a tabbed effect, and so do the upgrades after it
+ * (Hue and saturation's version 4), which such a step always predates.
  */
 export function upgrade<S extends { effect_version?: number; params: Record<string, string> }>(
   s: S,
@@ -25,8 +26,11 @@ export function upgrade<S extends { effect_version?: number; params: Record<stri
   if (!info) return s;
   let version = s.effect_version;
   if (version === undefined) {
-    const into = info.upgrades?.find((u) => u.into_tabs)?.into_tabs;
-    return into && info.tabs ? { ...s, params: moveIntoTabs(s.params, into, info.tabs) } : s;
+    const move = info.upgrades?.find((u) => u.into_tabs);
+    if (!move?.into_tabs || !info.tabs) return s;
+    let params = moveIntoTabs(s.params, move.into_tabs, info.tabs);
+    for (const up of info.upgrades!) if (up.to > move.to) params = { ...up.fill, ...params };
+    return { ...s, params };
   }
   let params = s.params;
   for (const up of info.upgrades ?? []) {

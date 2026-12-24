@@ -2,9 +2,13 @@
 //! each family of colors, as in Photoshop's Hue/Saturation.
 //!
 //! Each pixel goes to HSL, is turned round the color wheel, has its
-//! saturation scaled and its lightness pushed towards black or white, and
-//! comes back to RGB. Greys have no hue, and scaling their saturation (0)
+//! saturation scaled and its lightness changed, and comes back to RGB. Greys have no hue, and scaling their saturation (0)
 //! keeps them grey.
+//!
+//! **Lightness** (version 4, the setting `lighten`): `soft` moves the
+//! midtones most and leaves black and white where they are, so a small
+//! change no longer lifts the shadows to grey; `flat` is the way it was
+//! before, every tone the same share of its way to white (or black).
 //!
 //! **Tabs** (version 3): All (the master, under the plain names `hue`,
 //! `saturation`, `lightness`) and one per color range (`reds_hue`,
@@ -72,7 +76,7 @@ macro_rules! tab {
                     max: 100,
                 },
                 default: "0",
-                help: concat!($label, "-100 black, 0 unchanged, 100 white"),
+                help: concat!($label, "darker below 0, lighter above"),
             },
         ]
     };
@@ -94,10 +98,17 @@ const CYANS: [ParamSpec; 3] = tab!("cyans", "Cyans: ");
 const BLUES: [ParamSpec; 3] = tab!("blues", "Blues: ");
 const MAGENTAS: [ParamSpec; 3] = tab!("magentas", "Magentas: ");
 
+/// The setting for how Lightness works.
+const LIGHTEN: &str = "lighten";
+
+/// How strong a soft Lightness of 100 is. Above 1 a tone could pass a
+/// lighter one, turning part of the picture into a negative.
+const SOFT: f64 = 1.0;
+
 pub static INFO: EffectInfo = EffectInfo {
     id: "hsl",
     group: Group::Adjust,
-    version: 3,
+    version: 4,
     upgrades: &[
         // Version 1 started with a visible change; adjustments now start
         // neutral (D-58).
@@ -115,6 +126,12 @@ pub static INFO: EffectInfo = EffectInfo {
                 default: "all",
             }),
         },
+        // Version 4: a softer Lightness. Older steps keep the one they had.
+        Upgrade {
+            to: 4,
+            fill: &[(LIGHTEN, "flat")],
+            into_tabs: None,
+        },
     ],
     audacity: "none (an adjustment)",
     summary: "Turn the hues, and change saturation and lightness.",
@@ -124,8 +141,10 @@ pub static INFO: EffectInfo = EffectInfo {
               families apply first, then the three for every color. `hue` turns the \
               colors round the color wheel, in degrees (120 makes red green, green blue \
               and blue red). `saturation` from -100 (grey) to 100 (twice as vivid, \
-              clipping at full). `lightness` from -100 (black) to 100 (white). Greys stay \
-              grey under hue and saturation.",
+              clipping at full). `lightness` from -100 (darker) to 100 (lighter): with \
+              `lighten=soft` the midtones move most, and black and white stay; with \
+              `lighten=flat` every tone moves the same share of its way, reaching black \
+              at -100 and white at 100. Greys stay grey under hue and saturation.",
     params: &[
         ALL[0],
         ALL[1],
@@ -148,6 +167,12 @@ pub static INFO: EffectInfo = EffectInfo {
         MAGENTAS[0],
         MAGENTAS[1],
         MAGENTAS[2],
+        ParamSpec {
+            name: LIGHTEN,
+            kind: Kind::Choice(&["soft", "flat"]),
+            default: "soft",
+            help: "Lightness moves the midtones most (soft), or every tone alike (flat)",
+        },
     ],
     placement: PlacementDefaults {
         region: "0%:100%",
@@ -164,12 +189,14 @@ pub static INFO: EffectInfo = EffectInfo {
 };
 
 /// One tab's change: hue in sixths of a turn (the unit the conversion
-/// works in), the saturation's factor and the lightness's push.
+/// works in), the saturation's factor, and the lightness's push and
+/// whether it is the soft one.
 #[derive(Clone, Copy, PartialEq)]
 struct Change {
     turn: f64,
     sat: f64,
     light: f64,
+    soft: bool,
 }
 
 impl Change {
@@ -180,6 +207,7 @@ impl Change {
             turn: h as f64 / 60.0,
             sat: 1.0 + s as f64 / 100.0,
             light: l as f64 / 100.0,
+            soft: p.choice(LIGHTEN) == "soft",
         })
     }
 
@@ -192,7 +220,11 @@ impl Change {
             h -= 6.0;
         }
         let s = (s * self.sat).min(1.0);
-        let l = if self.light < 0.0 {
+        let l = if self.soft {
+            // A parabola on top of the tone: nothing at black and white,
+            // the most half way. (Clamped against rounding only.)
+            (l + l * (1.0 - l) * self.light * SOFT).clamp(0.0, 1.0)
+        } else if self.light < 0.0 {
             l * (1.0 + self.light)
         } else {
             l + (1.0 - l) * self.light
@@ -443,16 +475,20 @@ mod tests {
             [
                 "blues_hue=-10",
                 "blues_saturation=30",
+                "lighten=flat",
                 "reds_hue=-10",
                 "reds_saturation=30"
             ]
         );
         // All colors: the plain names, as they were.
-        assert_eq!(upgraded(&INFO, "range=all,lightness=5", 2), ["lightness=5"]);
-        assert_eq!(upgraded(&INFO, "", 1), ["saturation=30"]);
+        assert_eq!(
+            upgraded(&INFO, "range=all,lightness=5", 2),
+            ["lighten=flat", "lightness=5"]
+        );
+        assert_eq!(upgraded(&INFO, "", 1), ["lighten=flat", "saturation=30"]);
         assert_eq!(
             upgraded(&INFO, "range=yellows", 1),
-            ["yellows_saturation=30"]
+            ["lighten=flat", "yellows_saturation=30"]
         );
     }
 
@@ -475,6 +511,7 @@ mod tests {
                 turn: 25.0 / 60.0,
                 sat: 1.0 - 0.4,
                 light: 0.1,
+                soft: false,
             }
             .apply(h, s, l);
             let mix = |a: f64, b: f64| if k == 1.0 { b } else { a + (b - a) * k };
@@ -497,6 +534,51 @@ mod tests {
         assert_eq!(b, want);
     }
 
+    /// A soft Lightness: black and white stay, the midtones move most, and
+    /// a lighter tone never ends up darker than a darker one.
+    #[test]
+    fn soft_lightness_moves_the_midtones_most() {
+        let greys: Vec<u8> = (0..=255u8).flat_map(|v| [v; 3]).collect();
+        for light in [-100i32, -60, -30, 30, 60, 100] {
+            let e = make(&INFO, &format!("lightness={light}"));
+            let mut b = greys.clone();
+            run(e.as_ref(), &mut b, 256, Encoding::U8);
+            let v: Vec<i32> = b.chunks_exact(3).map(|p| p[0] as i32).collect();
+            assert_eq!((v[0], v[255]), (0, 255), "{light}");
+            assert!(v.windows(2).all(|w| w[0] <= w[1]), "{light}: {v:?}");
+            let moved = |i: usize| (v[i] - i as i32) * light.signum();
+            assert!(moved(128) > moved(40) && moved(128) > moved(220), "{light}");
+            assert!(moved(40) > 0 && moved(220) > 0, "{light}");
+        }
+    }
+
+    /// A version 3 step opens as `flat`, and makes the bytes it made:
+    /// version 3's arithmetic, kept here to compare.
+    #[test]
+    fn an_older_lightness_keeps_its_picture() {
+        for light in [-45i32, 30, 80] {
+            let list = upgraded(&INFO, &format!("lightness={light}"), 3).join(",");
+            let e = make(&INFO, &list);
+            let orig = noise(30_000, 8);
+            let mut b = orig.clone();
+            run(e.as_ref(), &mut b, 100, Encoding::U8);
+            let k = light as f64 / 100.0;
+            let mut want = orig;
+            for px in want.chunks_exact_mut(3) {
+                let f = |v: u8| v as f64 / 255.0;
+                let (h, s, l) = to_hsl(f(px[0]), f(px[1]), f(px[2]));
+                let l = if k < 0.0 {
+                    l * (1.0 + k)
+                } else {
+                    l + (1.0 - l) * k
+                };
+                let (r, g, b) = from_hsl(h, s, l);
+                px.copy_from_slice(&[to_byte(r), to_byte(g), to_byte(b)]);
+            }
+            assert_eq!(b, want, "{light}");
+        }
+    }
+
     #[test]
     fn hue_turns_and_the_extremes() {
         let e = make(&INFO, "hue=120,saturation=0");
@@ -507,7 +589,7 @@ mod tests {
         let mut b = vec![255, 0, 0];
         run(e.as_ref(), &mut b, 1, Encoding::U8);
         assert_eq!(b, vec![128, 128, 128]);
-        let e = make(&INFO, "saturation=0,lightness=100");
+        let e = make(&INFO, "lightness=100,lighten=flat");
         let mut b = vec![10, 90, 200];
         run(e.as_ref(), &mut b, 1, Encoding::U8);
         assert_eq!(b, vec![255, 255, 255]);

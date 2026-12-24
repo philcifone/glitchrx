@@ -1198,9 +1198,9 @@ glitchrx --curves points=0:0/64:52/192:204/255:255,blue_points=0:20/128:150/255:
 
 Turn the hues, and change saturation and lightness.
 
-`hue`, `saturation` and `lightness` change every color; each family of colors has its own three as well (`reds_hue`, `blues_saturation`, ...), fading softly into the neighboring ones, with greys left alone. The families apply first, then the three for every color. `hue` turns the colors round the color wheel, in degrees (120 makes red green, green blue and blue red). `saturation` from -100 (grey) to 100 (twice as vivid, clipping at full). `lightness` from -100 (black) to 100 (white). Greys stay grey under hue and saturation.
+`hue`, `saturation` and `lightness` change every color; each family of colors has its own three as well (`reds_hue`, `blues_saturation`, ...), fading softly into the neighboring ones, with greys left alone. The families apply first, then the three for every color. `hue` turns the colors round the color wheel, in degrees (120 makes red green, green blue and blue red). `saturation` from -100 (grey) to 100 (twice as vivid, clipping at full). `lightness` from -100 (darker) to 100 (lighter): with `lighten=soft` the midtones move most, and black and white stay; with `lighten=flat` every tone moves the same share of its way, reaching black at -100 and white at 100. Greys stay grey under hue and saturation.
 
-Version: 3.
+Version: 4.
 
 An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
 
@@ -1210,25 +1210,26 @@ The seed only picks where hits land, so it has no effect with `hits=0`.
 | --- | --- | --- |
 | `hue` | `0` | turn the colors round the wheel, in degrees |
 | `saturation` | `0` | -100 grey, 0 unchanged, 100 twice as vivid |
-| `lightness` | `0` | -100 black, 0 unchanged, 100 white |
+| `lightness` | `0` | darker below 0, lighter above |
 | `reds_hue` | `0` | Reds: turn the colors round the wheel, in degrees |
 | `reds_saturation` | `0` | Reds: -100 grey, 0 unchanged, 100 twice as vivid |
-| `reds_lightness` | `0` | Reds: -100 black, 0 unchanged, 100 white |
+| `reds_lightness` | `0` | Reds: darker below 0, lighter above |
 | `yellows_hue` | `0` | Yellows: turn the colors round the wheel, in degrees |
 | `yellows_saturation` | `0` | Yellows: -100 grey, 0 unchanged, 100 twice as vivid |
-| `yellows_lightness` | `0` | Yellows: -100 black, 0 unchanged, 100 white |
+| `yellows_lightness` | `0` | Yellows: darker below 0, lighter above |
 | `greens_hue` | `0` | Greens: turn the colors round the wheel, in degrees |
 | `greens_saturation` | `0` | Greens: -100 grey, 0 unchanged, 100 twice as vivid |
-| `greens_lightness` | `0` | Greens: -100 black, 0 unchanged, 100 white |
+| `greens_lightness` | `0` | Greens: darker below 0, lighter above |
 | `cyans_hue` | `0` | Cyans: turn the colors round the wheel, in degrees |
 | `cyans_saturation` | `0` | Cyans: -100 grey, 0 unchanged, 100 twice as vivid |
-| `cyans_lightness` | `0` | Cyans: -100 black, 0 unchanged, 100 white |
+| `cyans_lightness` | `0` | Cyans: darker below 0, lighter above |
 | `blues_hue` | `0` | Blues: turn the colors round the wheel, in degrees |
 | `blues_saturation` | `0` | Blues: -100 grey, 0 unchanged, 100 twice as vivid |
-| `blues_lightness` | `0` | Blues: -100 black, 0 unchanged, 100 white |
+| `blues_lightness` | `0` | Blues: darker below 0, lighter above |
 | `magentas_hue` | `0` | Magentas: turn the colors round the wheel, in degrees |
 | `magentas_saturation` | `0` | Magentas: -100 grey, 0 unchanged, 100 twice as vivid |
-| `magentas_lightness` | `0` | Magentas: -100 black, 0 unchanged, 100 white |
+| `magentas_lightness` | `0` | Magentas: darker below 0, lighter above |
+| `lighten` | `soft` | Lightness moves the midtones most (soft), or every tone alike (flat) |
 | `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
 | `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
 | `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
