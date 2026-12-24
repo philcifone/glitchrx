@@ -73,7 +73,10 @@
 //! after the strokes); version 7 put them among the strokes, in order, and
 //! added brushes; version 8 added `crop_result`; version 9 a mask's `off`;
 //! version 10 a jam's own `name`; version 11 `depth = 16`; version 12 a raw's
-//! `[develop]` table. A version 6 recipe loads
+//! `[develop]` table; version 13 pictures, sounds, layouts, groups and a
+//! smush; version 14 a turned photo and tabs of their own settings; version
+//! 15 named masks (`[[mask]]`), pieces to copy (`[[piece]]`) and new mask
+//! parts (0.12.0). A version 6 recipe loads
 //! with its pins after its strokes, the picture it made.
 //! Older recipes load unchanged (they have none of it) and are written
 //! back as the oldest version that holds them, 7 or newer (`needed_version`). A build that only knows an older version
@@ -129,15 +132,17 @@
 //! moving: the steps see the whole photo.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
 use crate::codec::Image;
+use crate::collage::Piece;
 use crate::effects::{self, Effect, EffectInfo, Window};
 use crate::error::{Error, Result};
 use crate::group::{Group, Span};
 use crate::layout::Layout;
-use crate::mask::{self, Mask};
+use crate::mask::{self, Area, Listed, Lists, Mask, Original};
 use crate::params::{Params, Units, parse_list};
 use crate::placement::{Placement, hit_rng};
 use crate::raster::{Depth, Picture, Raster, Sample, Samples, to_8};
@@ -154,7 +159,7 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 14;
+pub const VERSION: u32 = 15;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
@@ -250,6 +255,11 @@ pub struct Step {
     /// A `pull` step's strokes and pins, in the order made (`[[step.pull]]`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pull: Vec<crate::pull::Mark>,
+    /// A `collage` step's piece (0.12.0, version 15): its `[[piece]]`,
+    /// counted from 1; none while nothing is outlined yet. See
+    /// [`crate::collage`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub piece: Option<usize>,
     /// The group the jam is in (0.10.0, version 13): its `[[group]]`,
     /// counted from 1. See [`crate::group`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -299,6 +309,7 @@ impl Step {
             effect_version: info.version,
             seed,
             name: None,
+            piece: None,
             params: parse_list(effect, params)?,
             mask: None,
             pull: Vec::new(),
@@ -410,7 +421,11 @@ impl Step {
         given.remove(CHANNELS_KEY);
         given.remove(LAYOUT_KEY);
         given.remove(OPACITY_KEY);
-        if info.strokes {
+        let is_pull = info.id == crate::pull::INFO.id;
+        if self.piece.is_some() && info.id != crate::collage::ID {
+            return Err(self.param_error(Error::Recipe("only a collage jam has a piece".into())));
+        }
+        if is_pull {
             // Placement is not among its parameters, so `hits=` and the
             // like are refused as unknown below.
             crate::pull::validate_marks(&self.pull).map_err(|err| self.param_error(err))?;
@@ -421,9 +436,7 @@ impl Step {
         }
         let params = Params::new(info.id, &info.all_params(), &given)?;
         let effect = (info.build)(&params)?;
-        let pull = info
-            .strokes
-            .then(|| crate::pull::Pull::new(&params, &self.pull));
+        let pull = is_pull.then(|| crate::pull::Pull::new(&params, &self.pull));
         // A pull covers the whole raster; its placement is never used for
         // windows, but every step has one.
         let placement = if info.strokes {
@@ -447,6 +460,8 @@ impl Step {
             // A mask switched off is kept in the recipe but not used.
             mask: self.mask.clone().filter(|m| !m.off),
             pull,
+            collage: None,
+            original: None,
             pictures: crate::picture::Pictures::default(),
             sounds: crate::sound::Sounds::default(),
         })
@@ -469,6 +484,12 @@ pub struct Prepared {
     pub mask: Option<Mask>,
     /// A pull step's strokes, ready to run on the whole raster.
     pub pull: Option<crate::pull::Pull>,
+    /// A collage step's piece, looked up by [`Recipe::prepare_all`]; none
+    /// for one with nothing outlined yet, which changes nothing.
+    pub collage: Option<crate::collage::Collage>,
+    /// The original photo, for a mask or a piece that reads it: given by
+    /// whoever has the canvas ([`give_original`]).
+    pub original: Option<Arc<Original>>,
     /// The pictures this step may use (the setlist's, see
     /// [`Recipe::loaded`]); empty for a step prepared on its own.
     pub pictures: crate::picture::Pictures,
@@ -507,10 +528,66 @@ impl Prepared {
         units: &Units,
         cancel: Cancel<'_>,
     ) -> Result<()> {
+        if self.info.id == crate::collage::ID {
+            return self.apply_collage(bytes, units, cancel);
+        }
         match S::view(bytes) {
             Samples::Eight(b) => self.apply8(b, units, cancel),
             Samples::Sixteen(w) => self.apply16(w, units, cancel),
         }
+    }
+
+    /// A collage: copies pixels, so it keeps either depth as it is.
+    fn apply_collage<S: Sample>(
+        &self,
+        bytes: &mut [S],
+        units: &Units,
+        cancel: Cancel<'_>,
+    ) -> Result<()> {
+        let Some(c) = &self.collage else {
+            return Ok(());
+        };
+        let before = bytes.to_vec();
+        let all = mask::Area::whole(units.width, units.height);
+        c.draw(bytes, &all, &before, &all, self.original.as_deref(), cancel)?;
+        if self.blends() {
+            self.blend(&before, bytes, units, cancel)?;
+        }
+        Ok(())
+    }
+
+    /// Blend the result over the step's input through the mask and opacity.
+    fn blend<S: Sample>(
+        &self,
+        before: &[S],
+        after: &mut [S],
+        units: &Units,
+        cancel: Cancel<'_>,
+    ) -> Result<()> {
+        let coverage = match &self.mask {
+            Some(m) => Some(m.for_step(
+                units.width,
+                units.height,
+                before,
+                self.original.as_deref(),
+                cancel,
+            )?),
+            None => None,
+        };
+        mask::composite_at(
+            before,
+            after,
+            coverage.as_deref().map(|m| m.as_slice()),
+            self.opacity,
+        );
+        Ok(())
+    }
+
+    /// True if the mask or the piece reads the original photo, so
+    /// [`Prepared::original`] must be given.
+    pub fn reads_original(&self) -> bool {
+        self.mask.as_ref().is_some_and(Mask::reads_original)
+            || self.collage.as_ref().is_some_and(|c| c.reads_original())
     }
 
     /// True if this step runs on 16-bit samples itself (see `apply`).
@@ -539,19 +616,7 @@ impl Prepared {
         }
         let before = wide.to_vec();
         self.run16(wide, units, cancel)?;
-        // Masks read the picture at 8 bits, so a mask is the same at both
-        // depths.
-        let coverage = match &self.mask {
-            Some(m) => Some(m.render_kept(units.width, units.height, &to_8(&before), cancel)?),
-            None => None,
-        };
-        mask::composite_at(
-            &before,
-            wide,
-            coverage.as_deref().map(|m| m.as_slice()),
-            self.opacity,
-        );
-        Ok(())
+        self.blend(&before, wide, units, cancel)
     }
 
     /// The effect alone on 16-bit samples, window by window; the windows
@@ -589,17 +654,7 @@ impl Prepared {
         }
         let before = bytes.to_vec();
         self.run(bytes, units, cancel)?;
-        let coverage = match &self.mask {
-            Some(m) => Some(m.render_kept(units.width, units.height, &before, cancel)?),
-            None => None,
-        };
-        mask::composite(
-            &before,
-            bytes,
-            coverage.as_deref().map(|m| m.as_slice()),
-            self.opacity,
-        );
-        Ok(())
+        self.blend(&before, bytes, units, cancel)
     }
 
     /// The effect alone, window by window (a pull: the whole raster).
@@ -815,6 +870,14 @@ pub struct Recipe {
     /// own with `group = N`. See [`crate::group`].
     #[serde(rename = "group", default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Group>,
+    /// Masks with a name, which any jam can use (0.12.0, version 15),
+    /// `[[mask]]`; a mask part names one with `shape = "mask"`, `mask = N`.
+    #[serde(rename = "mask", default, skip_serializing_if = "Vec::is_empty")]
+    pub masks: Vec<Listed>,
+    /// Pieces of the photo to copy (0.12.0, version 15), `[[piece]]`. See
+    /// [`crate::collage`].
+    #[serde(rename = "piece", default, skip_serializing_if = "Vec::is_empty")]
+    pub pieces: Vec<Piece>,
     /// Written `[[jam]]`; `[[step]]` (before 0.4.0) still reads.
     #[serde(rename = "jam", alias = "step", default)]
     pub steps: Vec<Step>,
@@ -938,6 +1001,8 @@ impl Default for Recipe {
             smush: None,
             frame: None,
             groups: Vec::new(),
+            masks: Vec::new(),
+            pieces: Vec::new(),
             steps: Vec::new(),
         }
     }
@@ -972,7 +1037,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=14) => {}
+            Some(2..=15) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -1019,8 +1084,22 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, and version 14's tabbed adjustments raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, and version 15's named masks, pieces and new mask parts raise it.
     pub fn needed_version(&self) -> u32 {
+        // Anything of 0.12.0's masks, in a smush's kept jams too.
+        let kept = self.smush.iter().flat_map(|s| &s.jams);
+        let new_masks = kept
+            .chain(&self.steps)
+            .any(|s| s.piece.is_some() || s.mask.as_ref().is_some_and(Mask::is_new))
+            || self
+                .groups
+                .iter()
+                .any(|g| g.mask.as_ref().is_some_and(Mask::is_new))
+            || !self.masks.is_empty()
+            || !self.pieces.is_empty();
+        if new_masks {
+            return 15;
+        }
         // An adjustment whose tabs keep their own values (0.11.0).
         let tabbed = self
             .steps
@@ -1126,6 +1205,10 @@ impl Recipe {
             }
             check_picture_name(name)?;
         }
+        for m in &self.masks {
+            check_name(&m.name)?;
+        }
+        self.lists().check()?;
         self.check_groups()?;
         if let Some(smush) = &self.smush {
             smush.check()?;
@@ -1155,6 +1238,11 @@ impl Recipe {
     fn check_groups(&self) -> Result<()> {
         for g in &self.groups {
             g.check()?;
+            if let Some(m) = &g.mask {
+                self.lists()
+                    .resolve(m)
+                    .map_err(|e| Error::Recipe(format!("[[group]]: {e}")))?;
+            }
             if let Some(n) = &g.name {
                 check_name(n)?;
             }
@@ -1216,10 +1304,16 @@ impl Recipe {
                     start: i,
                     end,
                     opacity: group.opacity,
-                    mask: group.mask.as_ref().map(|m| match &frame {
-                        Some(f) => m.reframed(f),
-                        None => m.clone(),
+                    // One that cannot be looked up (`validate` refuses it)
+                    // stays as it is, and fails when drawn.
+                    mask: group.mask.as_ref().map(|m| {
+                        let m = self.lists().resolve(m).unwrap_or_else(|_| m.clone());
+                        match &frame {
+                            Some(f) => m.reframed(f),
+                            None => m,
+                        }
                     }),
+                    original: None,
                 });
             }
             i = end;
@@ -1390,6 +1484,24 @@ impl Recipe {
         })
     }
 
+    /// The named masks and pieces, for looking them up.
+    pub fn lists(&self) -> Lists<'_> {
+        Lists {
+            masks: &self.masks,
+            pieces: &self.pieces,
+        }
+    }
+
+    /// The picture the masks read as the original photo: the canvas before
+    /// any jam, kept or not in a smush, or a one-way smush's picture, whose
+    /// photo is no longer what the jams below it work on.
+    pub fn untouched<S: Sample>(&self, original: &Raster<S>) -> Result<Raster<S>> {
+        match &self.smush {
+            Some(s) if !s.kept() => self.start(original),
+            _ => Ok(self.canvas(original)),
+        }
+    }
+
     /// Validate and build every step.
     pub fn prepare_all(&self) -> Result<Vec<Prepared>> {
         parse_channels(&self.channels.to_string())?;
@@ -1404,6 +1516,13 @@ impl Recipe {
                 let mut p = s.prepare(self.encoding, self.channels)?;
                 if s.layout()?.is_none() {
                     p.layout = self.layout;
+                }
+                // The named masks and pieces, put in their places.
+                if let Some(m) = &mut p.mask {
+                    *m = self.lists().resolve(m).map_err(|e| s.param_error(e))?;
+                }
+                if let Some(n) = s.piece {
+                    p.collage = Some(self.lists().collage(n).map_err(|e| s.param_error(e))?);
                 }
                 p.pictures = self.loaded.clone();
                 p.sounds = self.loaded_sounds.clone();
@@ -1521,6 +1640,9 @@ impl Recipe {
                 if let Some(p) = &mut s.pull {
                     p.reframe(&f);
                 }
+                if let Some(c) = &mut s.collage {
+                    c.reframe(&f);
+                }
             }
         }
         Ok(steps)
@@ -1531,14 +1653,18 @@ impl Recipe {
         let mut canvas = self.start(original)?;
         let units = Units::full(canvas.width, canvas.height);
         let photo = (original.width, original.height);
-        let spans = self.spans_for(photo);
-        run_all(
-            &self.prepare_for(photo)?,
-            &spans,
-            &mut canvas.bytes,
-            &units,
-            NEVER,
-        )?;
+        let mut spans = self.spans_for(photo);
+        let mut prepared = self.prepare_for(photo)?;
+        if reads_original(&prepared, &spans) {
+            let o = match self.smush {
+                // The canvas is what `start` just gave.
+                None => to_8(&canvas.bytes),
+                Some(_) => to_8(&self.untouched(original)?.bytes),
+            };
+            let area = Area::whole(canvas.width, canvas.height);
+            give_original(&mut prepared, &mut spans, &Original::new(area, o));
+        }
+        run_all(&prepared, &spans, &mut canvas.bytes, &units, NEVER)?;
         Ok(self.finish(canvas, photo))
     }
 
@@ -1558,8 +1684,33 @@ impl Recipe {
         cancel: Cancel<'_>,
     ) -> Result<()> {
         // The raster is the canvas: masks need no moving.
-        let spans = self.spans_with(None);
-        run_all(&self.prepare_all()?, &spans, bytes, units, cancel)
+        let mut spans = self.spans_with(None);
+        let mut prepared = self.prepare_all()?;
+        if reads_original(&prepared, &spans) {
+            let area = Area::whole(units.width, units.height);
+            give_original(&mut prepared, &mut spans, &Original::new(area, to_8(bytes)));
+        }
+        run_all(&prepared, &spans, bytes, units, cancel)
+    }
+}
+
+/// True if a mask among them reads the original photo, so it must be made
+/// and given ([`give_original`]) before they run.
+pub fn reads_original(prepared: &[Prepared], spans: &[Span]) -> bool {
+    prepared.iter().any(Prepared::reads_original)
+        || spans
+            .iter()
+            .any(|s| s.mask.as_ref().is_some_and(Mask::reads_original))
+}
+
+/// Hand the original photo, at the size they will run at, to every jam and
+/// group. [`Recipe::untouched`] is the picture it is.
+pub fn give_original(prepared: &mut [Prepared], spans: &mut [Span], original: &Arc<Original>) {
+    for p in prepared {
+        p.original = Some(original.clone());
+    }
+    for s in spans {
+        s.original = Some(original.clone());
     }
 }
 
@@ -1770,6 +1921,7 @@ mod tests {
                         low: 0.3,
                         high: 1.0,
                         soft: 0.1,
+                        original: false,
                     },
                     Mode::Add,
                 )],
@@ -2094,12 +2246,14 @@ mod tests {
                             size: 0.05,
                             hardness: 0.25,
                             points: vec![0.1, 0.2, 0.3, 0.4],
+                            ..Stroke::default()
                         },
                         Stroke {
                             erase: true,
                             size: 0.02,
                             hardness: 0.5,
                             points: vec![0.2, 0.3],
+                            ..Stroke::default()
                         },
                     ],
                 },
@@ -2362,7 +2516,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 15")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 16")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.
@@ -2405,6 +2559,7 @@ mod tests {
                             size: 0.03125,
                             hardness: 1.0,
                             points: vec![0.5625, 0.75, 0.9375, 0.875],
+                            ..Stroke::default()
                         }],
                     },
                     Mode::Add,
@@ -2769,5 +2924,231 @@ mod tests {
         let mut bad = r.clone();
         bad.pictures.insert(id, "../texture.png".into());
         assert!(Recipe::from_toml(&bad.to_toml()).is_err());
+    }
+
+    /// A setlist with a named mask, a piece of it copied, and a jam on the
+    /// copy only.
+    const COLLAGE: &str = r#"format = "glitchrx-setlist"
+version = 15
+
+[[mask]]
+name = "Coat"
+
+[[mask.op]]
+shape = "rect"
+center = [0.25, 0.5]
+size = [0.2, 0.2]
+
+[[piece]]
+mask = 1
+center = [0.25, 0.5]
+
+[[piece.copy]]
+offset = [0.5, 0.0]
+
+[[jam]]
+effect = "collage"
+effect_version = 1
+seed = 1
+piece = 1
+
+[[jam]]
+effect = "invert"
+effect_version = INVERT
+seed = 1
+
+[[jam.mask.op]]
+shape = "piece"
+piece = 1
+"#;
+
+    fn collage() -> Recipe {
+        let v = effects::lookup("invert").unwrap().version.to_string();
+        Recipe::from_toml(&COLLAGE.replace("INVERT", &v)).unwrap()
+    }
+
+    fn pixel(r: &Raster, x: usize, y: usize) -> &[u8] {
+        &r.bytes[(y * r.width + x) * 3..][..3]
+    }
+
+    #[test]
+    fn a_glitch_goes_with_the_copy_of_a_piece() {
+        let photo = ramp(100, 60);
+        let r = collage();
+        assert_eq!(r.needed_version(), 15);
+        assert_eq!(Recipe::from_toml(&r.to_toml()).unwrap(), r);
+        let out = r.render(&photo).unwrap();
+        // What invert makes of a color, wherever it is (on samples, not
+        // quite 255 less it).
+        let not = |p: &[u8]| {
+            let mut one = Raster::new(1, 1, p.to_vec());
+            let mut alone = r.clone();
+            alone.steps.remove(0);
+            alone.steps[0].mask = None;
+            alone.apply(&mut one).unwrap();
+            one.bytes
+        };
+        // The copy, 50 pixels to the right, inverted; the original as it was.
+        assert_eq!(pixel(&out, 75, 30), not(pixel(&photo, 25, 30)));
+        assert_eq!(pixel(&out, 25, 30), pixel(&photo, 25, 30));
+        assert_eq!(pixel(&out, 50, 30), pixel(&photo, 50, 30));
+
+        // Dragged, both follow.
+        let mut moved = r.clone();
+        moved.pieces[0].copies[0].offset = [0.5, 0.25];
+        let out = moved.render(&photo).unwrap();
+        assert_eq!(pixel(&out, 75, 45), not(pixel(&photo, 25, 30)));
+
+        // The Collage jam gone, the glitch stays where it was.
+        let mut gone = r.clone();
+        gone.steps.remove(0);
+        let out = gone.render(&photo).unwrap();
+        assert_eq!(pixel(&out, 75, 30), not(pixel(&photo, 75, 30)));
+
+        // On the original instead, or on both.
+        for (which, here, there) in [("original", true, false), ("both", true, true)] {
+            let text = r
+                .to_toml()
+                .replace("which = \"copy\"", &format!("which = \"{which}\""));
+            let out = Recipe::from_toml(&text).unwrap().render(&photo).unwrap();
+            assert_eq!(
+                pixel(&out, 25, 30) != pixel(&photo, 25, 30),
+                here,
+                "{which}"
+            );
+            assert_eq!(
+                pixel(&out, 75, 30) != pixel(&photo, 25, 30),
+                there,
+                "{which}"
+            );
+        }
+
+        // At 16 bits, the same picture.
+        let wide = r.render(&photo.to_16()).unwrap();
+        assert_eq!(wide.to_8(), r.render(&photo).unwrap());
+    }
+
+    #[test]
+    fn a_crop_shows_the_same_collage() {
+        let photo = ramp(100, 60);
+        let mut r = collage();
+        let whole = r.render(&photo).unwrap();
+        r.crop = Some(Crop {
+            x: 0.1,
+            y: 0.1,
+            w: 0.8,
+            h: 0.8,
+        });
+        assert_eq!(r.render(&photo).unwrap(), whole.crop(10, 6, 80, 48));
+    }
+
+    #[test]
+    fn listed_masks_are_shared_and_read_the_original() {
+        use crate::mask::{MaskOp, Mode, Shape};
+        let photo = ramp(100, 60);
+        // "Bright", used by two jams. The first inverts it, so read at the
+        // second jam it would cover something else.
+        let mut r = collage();
+        r.pieces.clear();
+        r.masks[0].ops = vec![MaskOp::new(
+            Shape::Brightness {
+                low: 0.6,
+                high: 1.0,
+                soft: 0.0,
+                original: false,
+            },
+            Mode::Add,
+        )];
+        let mut s = Step::new("invert", "", 1).unwrap();
+        s.mask = Some(Mask {
+            ops: vec![MaskOp::new(Shape::Mask { mask: 1 }, Mode::Add)],
+            ..Mask::default()
+        });
+        r.steps = vec![s.clone(), s];
+        // Both jams cover the same pixels: those bright in the photo,
+        // though they are dark by the second.
+        let twice = r.render(&photo).unwrap();
+        r.steps.pop();
+        let once = r.render(&photo).unwrap();
+        let changed = |a: &Raster, b: &Raster| -> Vec<bool> {
+            let pairs = a.bytes.chunks(3).zip(b.bytes.chunks(3));
+            pairs.map(|(a, b)| a != b).collect()
+        };
+        let first = changed(&photo, &once);
+        assert!(first.contains(&true) && first.contains(&false));
+        assert_eq!(changed(&once, &twice), first);
+    }
+
+    #[test]
+    fn broken_lists_are_refused() {
+        let v = effects::lookup("invert").unwrap().version.to_string();
+        let good = COLLAGE.replace("INVERT", &v);
+        let refused = |from: &str, to: &str, why: &str| {
+            assert!(good.contains(from), "{from}");
+            let err = Recipe::from_toml(&good.replacen(from, to, 1)).unwrap_err();
+            assert!(err.to_string().contains(why), "{err}");
+        };
+        refused("piece = 1\n\n[[jam]]", "piece = 2\n\n[[jam]]", "no piece 2");
+        refused(
+            "shape = \"piece\"\npiece = 1",
+            "shape = \"mask\"\nmask = 0",
+            "no mask 0",
+        );
+        refused("[[piece]]\nmask = 1", "[[piece]]\nmask = 3", "no mask 3");
+        refused(
+            "offset = [0.5, 0.0]",
+            "offset = [0.5, 0.0]\nscale = 0.0",
+            "scale",
+        );
+        refused(
+            "shape = \"rect\"\ncenter = [0.25, 0.5]\nsize = [0.2, 0.2]",
+            "shape = \"mask\"\nmask = 1",
+            "uses itself",
+        );
+        refused("effect = \"collage\"", "effect = \"pixelsort\"", "");
+        // Masks that double at every step: refused before they fill memory.
+        let mut doubling = String::new();
+        for i in 1..40 {
+            let part = format!("[[mask.op]]\nshape = \"mask\"\nmask = {}\n", i + 1);
+            doubling += &format!("[[mask]]\nname = \"m\"\n{part}{part}");
+        }
+        doubling += "[[mask]]\nname = \"last\"\n";
+        let text = format!("format = \"glitchrx-setlist\"\nversion = 15\n{doubling}");
+        let err = Recipe::from_toml(&text).unwrap_err();
+        assert!(err.to_string().contains("too large"), "{err}");
+    }
+
+    /// Kept in a smush or not, the masks below it read the photo; after a
+    /// one-way smush, its picture.
+    #[test]
+    fn a_smush_keeps_what_the_masks_read() {
+        use crate::mask::{MaskOp, Mode, Shape};
+        let photo = ramp(100, 60);
+        let mut r = collage();
+        r.steps[1].mask = Some(Mask {
+            ops: vec![MaskOp::new(
+                Shape::Brightness {
+                    low: 0.5,
+                    high: 1.0,
+                    soft: 0.1,
+                    original: true,
+                },
+                Mode::Add,
+            )],
+            ..Mask::default()
+        });
+        let whole = r.render(&photo).unwrap();
+        let smushed = |keep: bool| {
+            let mut s = r.clone();
+            let below = s.steps.split_off(1);
+            let picture = Picture::Eight(s.render(&photo).unwrap());
+            let jams = if keep { s.steps } else { Vec::new() };
+            s.steps = below;
+            s.smush = Some(Smush::new(Arc::new(picture), 1, jams));
+            s.render(&photo).unwrap()
+        };
+        assert_eq!(smushed(true), whole);
+        // The copy's light is its own now, not what was under it.
+        assert_ne!(smushed(false), whole);
     }
 }

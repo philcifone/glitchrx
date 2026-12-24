@@ -153,7 +153,7 @@
             {#if samples && !info.audacity.startsWith('none')}<span class="from">In Audacity: {info.audacity}.</span>{/if}
           </MoreInfo>
         </section>
-        {#if drawn}
+        {#if step.effect === 'pull'}
         <!-- A pull's strokes are the jam itself, drawn on the stage: they
              stay out of the Toolbox, as its settings do. -->
         <PullSection {step} />

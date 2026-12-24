@@ -103,6 +103,10 @@ const ORDER = [
   'levels', 'curves', 'hsl', 'balance', 'invert',
 ];
 
+/** Effects the server has and the picker does not offer yet: a collage has
+ *  no way to outline its piece here (0.12.0). One in a setlist still runs. */
+const NOT_YET = ['collage'];
+
 /** The effects in picker order, by group; empty groups are left out. */
 export function groupEffects(effects: EffectInfo[]): Group[] {
   const rank = (id: string) => {
@@ -113,7 +117,7 @@ export function groupEffects(effects: EffectInfo[]): Group[] {
     id: g.id,
     label: g.label,
     about: g.about,
-    effects: effects.filter((e) => shelfOf(e) === g.id).sort((a, b) => rank(a.id) - rank(b.id)),
+    effects: effects.filter((e) => shelfOf(e) === g.id && !NOT_YET.includes(e.id)).sort((a, b) => rank(a.id) - rank(b.id)),
   })).filter((g) => g.effects.length > 0);
 }
 

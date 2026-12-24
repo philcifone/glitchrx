@@ -15,14 +15,20 @@
 //! - **rect**: a rectangle, which may be turned about its centre;
 //! - **path**: a closed outline drawn with the pen, of corners and smooth
 //!   points (whose handles bend the sides into curves);
-//! - **brightness**: the pixels whose brightness lies in a range, read from
-//!   the picture as it arrives at the step.
+//! - **ellipse**: an ellipse, which may be turned (0.12.0; `radial`, a
+//!   circle, stays readable);
+//! - **brightness**: the pixels whose brightness lies in a range;
+//! - **color** (0.12.0): the pixels near a few colors picked from the photo.
+//!
+//! The last two read the picture as it arrives at the step, or with
+//! `original = true` the original photo, before any step.
 //!
 //! Rectangles and paths are filled with exact area coverage (`fill.rs`), so
 //! their edges are anti-aliased and crisp; feather softens them.
 //!
-//! Each component has its own **feather** (a blur of its edges) and
-//! **opacity** (how strongly it counts). Starting from an empty mask
+//! Each component's edge can be **grown** or shrunk, **refined** to follow
+//! the photo's own edges, and **feathered** (blurred), in that order, and
+//! each has its **opacity** (how strongly it counts). Starting from an empty mask
 //! (nothing shows), the components are combined in order with their `mode`:
 //! **add** paints toward 1 and **subtract** toward 0, as painting white or
 //! black onto a layer mask does, and **intersect** keeps only what the shape
@@ -31,6 +37,12 @@
 //! Each component stays separate, so any of them can be adjusted later: a
 //! brush's eraser only takes back that brush's own paint. To cut into
 //! everything else, add a brush that subtracts.
+//!
+//! A setlist may also keep a list of **named masks** ([`Listed`]), which any
+//! step uses through a component (`shape = "mask"`), and pieces of the
+//! photo to copy ([`crate::collage`]), which one finds with `shape =
+//! "piece"`. Both are named by number, and put in their places before
+//! drawing ([`Lists::resolve`]).
 //!
 //! Positions are fractions of the image (x of the width, y of the height)
 //! and lengths fractions of its longer side, so the same mask lands on the
@@ -41,13 +53,20 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::collage::{Collage, Piece, Place};
 use crate::dsp;
 use crate::error::{Error, Result};
 use crate::fill::{self, Pt};
-use crate::raster::Sample;
+use crate::raster::{Sample, to_8};
 use crate::recipe::Cancel;
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+
+mod color;
+mod edge;
+
+pub use color::bands;
 
 /// How a component combines with the mask so far.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -99,6 +118,67 @@ pub struct Stroke {
     pub hardness: f64,
     /// Flat list of `x, y` pairs along the stroke.
     pub points: Vec<f64>,
+    /// How much paint the stroke lays down, 0..1: at 0.3, each stroke over
+    /// the same place adds 0.3 of what is left. Within a stroke paint never
+    /// adds up, so it does not depend on how the points are spaced.
+    #[serde(default = "one", skip_serializing_if = "is_one")]
+    pub flow: f64,
+    /// The pen's pressure at each point, 0..1; none for full pressure all
+    /// along (a finger or a mouse).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pressure: Vec<f64>,
+    /// What the pressure changes.
+    #[serde(default, skip_serializing_if = "Press::is_flow")]
+    pub press: Press,
+}
+
+impl Default for Stroke {
+    /// A stroke with no points yet, as a file's defaults have it.
+    fn default() -> Self {
+        Stroke {
+            erase: false,
+            size: 0.06,
+            hardness: default_hardness(),
+            points: Vec::new(),
+            flow: 1.0,
+            pressure: Vec::new(),
+            press: Press::Flow,
+        }
+    }
+}
+
+/// What a pen's pressure changes along a stroke.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Press {
+    /// How much paint: pressing harder lays down more.
+    #[default]
+    Flow,
+    /// How wide the stroke is.
+    Size,
+    Both,
+}
+
+impl Press {
+    fn is_flow(&self) -> bool {
+        *self == Press::Flow
+    }
+}
+
+/// A color picked from the photo, and how far around it a color part goes.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ColorPin {
+    /// The color found there.
+    pub rgb: [u8; 3],
+    /// Where on the photo it was picked, for the pin shown there. The mask
+    /// does not depend on it.
+    pub at: [f64; 2],
+    /// The span of hues: its middle and half its width, in turns ([`bands`]
+    /// gives a color's own). Not used for a gray, which has no hue.
+    pub hue: [f64; 2],
+    /// The span of lightness: middle and half width, OKLab's 0..1.
+    pub light: [f64; 2],
 }
 
 /// The shape of a mask component. In a recipe file its name is the
@@ -144,6 +224,26 @@ pub enum Shape {
     Path {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         points: Vec<Vec<f64>>,
+        /// Drawn as a loop by hand, not with the pen: what the app calls
+        /// it. Changes nothing in the mask.
+        #[serde(rename = "loop", default, skip_serializing_if = "is_false")]
+        looped: bool,
+    },
+    /// An ellipse, turned clockwise by `angle` degrees about its center;
+    /// hard-edged, its center and size as a rectangle's.
+    Ellipse {
+        center: [f64; 2],
+        size: [f64; 2],
+        #[serde(default, skip_serializing_if = "is_zero")]
+        angle: f64,
+    },
+    /// The pixels near any of a few colors (`[[step.mask.op.color]]`).
+    Color {
+        #[serde(rename = "color", default, skip_serializing_if = "Vec::is_empty")]
+        pins: Vec<ColorPin>,
+        /// Read the original photo, not the picture at the step.
+        #[serde(default, skip_serializing_if = "is_false")]
+        original: bool,
     },
     Brightness {
         /// Brightness range that is fully on, 0..1.
@@ -152,7 +252,210 @@ pub enum Shape {
         /// Width of the fade on either side of the range.
         #[serde(default)]
         soft: f64,
+        /// Read the original photo, not the picture at the step (which is
+        /// what every setlist before version 15 means).
+        #[serde(default, skip_serializing_if = "is_false")]
+        original: bool,
     },
+    /// One of the setlist's named masks, a `[[mask]]` counted from 1.
+    Mask {
+        mask: usize,
+    },
+    /// A piece of the photo ([`crate::collage`]), a `[[piece]]` counted
+    /// from 1, wherever it is now.
+    Piece {
+        piece: usize,
+        #[serde(default)]
+        which: Which,
+    },
+    /// Either of those two, looked up: what is drawn in its place. Never in
+    /// a file.
+    #[serde(skip)]
+    Found(Box<Found>),
+}
+
+/// Which of a piece's places a mask means.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Which {
+    /// Where its copies lie.
+    #[default]
+    Copy,
+    /// Where it was copied from.
+    Original,
+    Both,
+}
+
+/// A named mask or a piece, looked up (see [`Lists::resolve`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Found {
+    mask: Mask,
+    /// Shown where the mask itself is.
+    here: bool,
+    /// And where these copies of it are.
+    copies: Option<Piece>,
+}
+
+/// A mask of the setlist's own list (`[[mask]]`), which any step can use.
+/// Its brightness and color ranges always read the original photo, so it is
+/// the same on every step.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Listed {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub invert: bool,
+    #[serde(rename = "op", default, skip_serializing_if = "Vec::is_empty")]
+    pub ops: Vec<MaskOp>,
+}
+
+/// The setlist's named masks and pieces, for looking them up.
+#[derive(Clone, Copy)]
+pub struct Lists<'a> {
+    pub masks: &'a [Listed],
+    pub pieces: &'a [Piece],
+}
+
+/// What looking up may still add, so that masks within masks cannot grow
+/// without end: components and points.
+struct Room {
+    ops: usize,
+    points: usize,
+}
+
+impl Lists<'_> {
+    /// `mask`, checked, with the named masks and pieces it uses put in
+    /// their places, ready to draw. Refuses a number that is not there,
+    /// and masks that use each other in a circle.
+    pub fn resolve(&self, mask: &Mask) -> Result<Mask> {
+        self.put_in(mask, &mut Vec::new(), &mut Room::new())
+    }
+
+    /// A piece as a Collage step runs it.
+    pub(crate) fn collage(&self, piece: usize) -> Result<Collage> {
+        let p = self.piece(piece)?;
+        Ok(Collage {
+            outline: self.named(p.mask, &mut Vec::new(), &mut Room::new())?,
+            piece: p.clone(),
+        })
+    }
+
+    /// Check every named mask and piece, used or not.
+    pub fn check(&self) -> Result<()> {
+        for i in 1..=self.masks.len() {
+            self.named(i, &mut Vec::new(), &mut Room::new())
+                .map_err(|e| Error::Recipe(format!("[[mask]] {i}: {e}")))?;
+        }
+        for i in 1..=self.pieces.len() {
+            self.piece(i)?.check()?;
+            self.collage(i)?;
+        }
+        Ok(())
+    }
+
+    fn piece(&self, n: usize) -> Result<&Piece> {
+        n.checked_sub(1)
+            .and_then(|i| self.pieces.get(i))
+            .ok_or_else(|| {
+                Error::Recipe(format!(
+                    "there is no piece {n} (the setlist has {})",
+                    self.pieces.len()
+                ))
+            })
+    }
+
+    /// Named mask `n`, with what it uses in its place. `inside` holds the
+    /// masks being looked up on the way here.
+    fn named(&self, n: usize, inside: &mut Vec<usize>, room: &mut Room) -> Result<Mask> {
+        let listed = n
+            .checked_sub(1)
+            .and_then(|i| self.masks.get(i))
+            .ok_or_else(|| {
+                Error::Recipe(format!(
+                    "there is no mask {n} (the setlist has {})",
+                    self.masks.len()
+                ))
+            })?;
+        if inside.contains(&n) {
+            return Err(Error::Recipe(format!(
+                "mask {n} ({}) uses itself",
+                listed.name
+            )));
+        }
+        inside.push(n);
+        let mut mask = self.put_in(
+            &Mask {
+                invert: listed.invert,
+                off: false,
+                ops: listed.ops.clone(),
+            },
+            inside,
+            room,
+        )?;
+        inside.pop();
+        for op in &mut mask.ops {
+            if let Shape::Brightness { original, .. } | Shape::Color { original, .. } =
+                &mut op.shape
+            {
+                *original = true;
+            }
+        }
+        Ok(mask)
+    }
+
+    fn put_in(&self, mask: &Mask, inside: &mut Vec<usize>, room: &mut Room) -> Result<Mask> {
+        mask.validate()?;
+        room.take(mask)?;
+        let mut out = mask.clone();
+        for op in &mut out.ops {
+            let found = match &op.shape {
+                Shape::Mask { mask } => Found {
+                    mask: self.named(*mask, inside, room)?,
+                    here: true,
+                    copies: None,
+                },
+                Shape::Piece { piece, which } => {
+                    let p = self.piece(*piece)?;
+                    Found {
+                        mask: self.named(p.mask, inside, room)?,
+                        here: *which != Which::Copy,
+                        copies: (*which != Which::Original).then(|| p.clone()),
+                    }
+                }
+                _ => continue,
+            };
+            op.shape = Shape::Found(Box::new(found));
+        }
+        Ok(out)
+    }
+}
+
+impl Room {
+    fn new() -> Room {
+        Room {
+            ops: MAX_OPS,
+            points: MAX_POINTS,
+        }
+    }
+
+    fn take(&mut self, mask: &Mask) -> Result<()> {
+        let points = mask.ops.iter().map(|op| match &op.shape {
+            Shape::Brush { strokes } => strokes.iter().map(|s| s.points.len() / 2).sum(),
+            Shape::Path { points, .. } => points.len(),
+            _ => 0,
+        });
+        let left = (
+            self.ops.checked_sub(mask.ops.len()),
+            self.points.checked_sub(points.sum()),
+        );
+        let (Some(ops), Some(points)) = left else {
+            return Err(Error::Recipe(
+                "mask: with the masks it uses, it is too large".into(),
+            ));
+        };
+        *self = Room { ops, points };
+        Ok(())
+    }
 }
 
 /// One component of a mask: a shape and how it joins the rest. In a recipe
@@ -164,6 +467,8 @@ pub enum Shape {
 /// mode = "add"
 /// opacity = 0.8        # optional, default 1
 /// feather = 0.01       # optional, share of the longer side
+/// grow = 0.004         # optional: edges moved out, or in below 0
+/// refine = 0.02        # optional: how far around to look for the photo's edges
 /// off = true           # optional: kept but not used
 ///
 /// [[step.mask.op.stroke]]
@@ -191,6 +496,15 @@ pub struct MaskOp {
     /// Blur of this component's edges, as a share of the longer side.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub feather: f64,
+    /// How far the edges move out (in, below 0), as a share of the longer
+    /// side, keeping their softness.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub grow: f64,
+    /// How far around the edges to look for the photo's own, for the mask
+    /// to follow them, as a share of the longer side. It always reads the
+    /// original photo.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub refine: f64,
     /// Switched off: kept, but left out of the mask as if it were not
     /// there (D-75, recipe version 9). The rest combine without it.
     #[serde(default, skip_serializing_if = "is_false")]
@@ -205,8 +519,60 @@ impl MaskOp {
             mode,
             opacity: 1.0,
             feather: 0.0,
+            grow: 0.0,
+            refine: 0.0,
             off: false,
         }
+    }
+
+    /// The feather's box radius in pixels, on a canvas `long` pixels long.
+    fn blur(&self, long: f64) -> usize {
+        (self.feather * long).round() as usize
+    }
+
+    /// How far (pixels) the component's edge work looks around each pixel.
+    fn reach(&self, long: f64) -> usize {
+        (self.grow.abs() * long).ceil() as usize
+            + edge::refine_reach(self.refine * long)
+            + 3 * self.blur(long)
+    }
+
+    /// True if the shape reads the picture at the step.
+    fn reads_step(&self) -> bool {
+        match &self.shape {
+            Shape::Brightness { original, .. } | Shape::Color { original, .. } => !original,
+            Shape::Found(f) => f.mask.reads_step(),
+            _ => false,
+        }
+    }
+
+    /// True if the shape or its edge reads the original photo.
+    fn reads_original(&self) -> bool {
+        self.refine > 0.0
+            || match &self.shape {
+                Shape::Brightness { original, .. } | Shape::Color { original, .. } => *original,
+                Shape::Found(f) => f.mask.reads_original(),
+                _ => false,
+            }
+    }
+
+    /// True if it uses anything setlist version 15 added.
+    fn is_new(&self) -> bool {
+        self.grow != 0.0
+            || self.refine != 0.0
+            || match &self.shape {
+                Shape::Brush { strokes } => strokes
+                    .iter()
+                    .any(|s| s.flow != 1.0 || !s.pressure.is_empty()),
+                Shape::Path { looped, .. } => *looped,
+                Shape::Brightness { original, .. } => *original,
+                Shape::Ellipse { .. }
+                | Shape::Color { .. }
+                | Shape::Mask { .. }
+                | Shape::Piece { .. }
+                | Shape::Found(_) => true,
+                Shape::Linear { .. } | Shape::Radial { .. } | Shape::Rect { .. } => false,
+            }
     }
 }
 
@@ -262,9 +628,193 @@ impl Frame {
         }
     }
 
-    fn at(&self, x: f64, y: f64) -> (f64, f64) {
+    pub(crate) fn at(&self, x: f64, y: f64) -> (f64, f64) {
         ((x - self.x) * self.sx, (y - self.y) * self.sy)
     }
+}
+
+/// A part of a canvas, in its pixels: what a mask is drawn for. A zoomed
+/// view needs only what is on screen, and the mask drawn for that part has
+/// the values the whole mask has there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Area {
+    /// The whole canvas, which shares of the picture are measured by.
+    pub full: (usize, usize),
+    pub x: usize,
+    pub y: usize,
+    pub w: usize,
+    pub h: usize,
+}
+
+impl Area {
+    /// All of a `w` x `h` canvas.
+    pub fn whole(w: usize, h: usize) -> Area {
+        Area {
+            full: (w, h),
+            x: 0,
+            y: 0,
+            w,
+            h,
+        }
+    }
+
+    /// The part `(x, y, w, h)` of a canvas `full` in size, cut to it.
+    pub fn part(full: (usize, usize), rect: (usize, usize, usize, usize)) -> Area {
+        let (x, y) = (rect.0.min(full.0), rect.1.min(full.1));
+        Area {
+            full,
+            x,
+            y,
+            w: rect.2.min(full.0 - x),
+            h: rect.3.min(full.1 - y),
+        }
+    }
+
+    /// Pixels in it.
+    pub fn len(&self) -> usize {
+        self.w * self.h
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// This part with `m` pixels more on every side, as far as the canvas
+    /// goes.
+    pub fn grown(&self, m: usize) -> Area {
+        let (x, y) = (self.x.saturating_sub(m), self.y.saturating_sub(m));
+        Area {
+            full: self.full,
+            x,
+            y,
+            w: (self.x + self.w).saturating_add(m).min(self.full.0) - x,
+            h: (self.y + self.h).saturating_add(m).min(self.full.1) - y,
+        }
+    }
+
+    /// The smallest part that holds both this one and `other`.
+    pub(crate) fn with(&self, other: &Area) -> Area {
+        let (x, y) = (self.x.min(other.x), self.y.min(other.y));
+        Area {
+            full: self.full,
+            x,
+            y,
+            w: (self.x + self.w).max(other.x + other.w) - x,
+            h: (self.y + self.h).max(other.y + other.h) - y,
+        }
+    }
+
+    /// True if all of `other` (of the same canvas) lies in this part.
+    pub fn holds(&self, other: &Area) -> bool {
+        self.full == other.full
+            && self.x <= other.x
+            && self.y <= other.y
+            && self.x + self.w >= other.x + other.w
+            && self.y + self.h >= other.y + other.h
+    }
+
+    /// The longer side of the whole canvas, which lengths are shares of.
+    fn long(&self) -> f64 {
+        self.full.0.max(self.full.1) as f64
+    }
+}
+
+/// A picture (R, G, B bytes) covering a part of the canvas.
+#[derive(Clone, Copy)]
+pub struct Pixels<'a> {
+    pub area: Area,
+    pub rgb: &'a [u8],
+}
+
+impl<'a> Pixels<'a> {
+    pub fn new(area: Area, rgb: &'a [u8]) -> Pixels<'a> {
+        assert_eq!(rgb.len(), area.len() * 3, "a picture of {area:?}");
+        Pixels { area, rgb }
+    }
+
+    /// One row of `want`, which must lie in this picture (see `reading`).
+    fn row(&self, want: &Area, y: usize) -> &'a [u8] {
+        let i = ((want.y + y - self.area.y) * self.area.w + want.x - self.area.x) * 3;
+        &self.rgb[i..i + want.w * 3]
+    }
+}
+
+/// The original photo as the masks read it: the canvas before any step, at
+/// 8 bits, or a part of it. A one-way smush's picture stands in for it, as
+/// the photo under it is gone.
+#[derive(Debug)]
+pub struct Original {
+    area: Area,
+    rgb: Vec<u8>,
+    /// Tells one from another, for the kept masks ([`Mask::render_kept`]).
+    id: u64,
+}
+
+/// The same one, not merely one that looks the same: comparing tens of
+/// megapixels would cost more than what callers save by it.
+impl PartialEq for Original {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
+impl Original {
+    pub fn new(area: Area, rgb: Vec<u8>) -> Arc<Original> {
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        assert_eq!(rgb.len(), area.len() * 3, "a picture of {area:?}");
+        Arc::new(Original {
+            area,
+            rgb,
+            id: NEXT.fetch_add(1, Ordering::Relaxed),
+        })
+    }
+
+    /// The size of the canvas it is, or is a part of.
+    pub fn full(&self) -> (usize, usize) {
+        self.area.full
+    }
+
+    fn pixels(&self) -> Pixels<'_> {
+        Pixels::new(self.area, &self.rgb)
+    }
+}
+
+/// The pictures a mask may read. Only what it asks for need be there
+/// ([`Mask::reads_step`], [`Mask::reads_original`]).
+#[derive(Clone, Copy, Default)]
+pub struct Reads<'a> {
+    /// The picture as it arrives at the step.
+    pub step: Option<Pixels<'a>>,
+    pub original: Option<&'a Original>,
+}
+
+impl<'a> Reads<'a> {
+    fn step(&self, want: &Area) -> Result<Pixels<'a>> {
+        reading(self.step, want, "the picture at the step")
+    }
+
+    fn original(&self, want: &Area) -> Result<Pixels<'a>> {
+        reading(
+            self.original.map(|o| o.pixels()),
+            want,
+            "the original photo",
+        )
+    }
+
+    fn either(&self, original: bool, want: &Area) -> Result<Pixels<'a>> {
+        if original {
+            self.original(want)
+        } else {
+            self.step(want)
+        }
+    }
+}
+
+/// `p` if it covers `want`, else an error naming `what` is missing: a mask
+/// drawn from the wrong pixels would be wrong without a word.
+fn reading<'a>(p: Option<Pixels<'a>>, want: &Area, what: &str) -> Result<Pixels<'a>> {
+    p.filter(|p| p.area.holds(want))
+        .ok_or_else(|| Error::Recipe(format!("mask: it needs {what} there, which was not given")))
 }
 
 /// Limits that keep a hostile or broken recipe from eating the machine.
@@ -272,6 +822,12 @@ const MAX_OPS: usize = 2000;
 const MAX_POINTS: usize = 400_000;
 /// Largest feather, as a share of the longer side.
 pub const MAX_FEATHER: f64 = 0.25;
+/// The most an edge moves, and the farthest refine looks, as shares of the
+/// longer side.
+pub const MAX_GROW: f64 = 0.05;
+pub const MAX_REFINE: f64 = 0.06;
+/// The most colors in one color part.
+pub const MAX_COLORS: usize = 6;
 /// Largest rectangle side, as a share of the longer side: room to reach
 /// past every corner even when turned.
 const MAX_SIDE: f64 = 4.0;
@@ -295,15 +851,31 @@ impl Mask {
             if !(op.feather.is_finite() && (0.0..=MAX_FEATHER).contains(&op.feather)) {
                 return bad(format!("feather {} must be 0..{MAX_FEATHER}", op.feather));
             }
+            if !(op.grow.is_finite() && op.grow.abs() <= MAX_GROW) {
+                return bad(format!("grow {} must be -{MAX_GROW}..{MAX_GROW}", op.grow));
+            }
+            if !(op.refine.is_finite() && (0.0..=MAX_REFINE).contains(&op.refine)) {
+                return bad(format!("refine {} must be 0..{MAX_REFINE}", op.refine));
+            }
             match &op.shape {
                 Shape::Brush { strokes } => {
                     for Stroke {
                         size,
                         hardness,
                         points: p,
+                        flow,
+                        pressure,
                         ..
                     } in strokes
                     {
+                        if !unit(*flow) {
+                            return bad(format!("stroke flow {flow} must be 0..1"));
+                        }
+                        if !pressure.is_empty()
+                            && (pressure.len() * 2 != p.len() || !pressure.iter().all(|&v| unit(v)))
+                        {
+                            return bad("stroke pressure must be 0..1 for each point".into());
+                        }
                         if !(size.is_finite() && *size > 0.0 && *size <= 1.0) {
                             return bad(format!("stroke size {size} must be above 0, at most 1"));
                         }
@@ -333,21 +905,30 @@ impl Mask {
                     center,
                     size,
                     angle,
+                }
+                | Shape::Ellipse {
+                    center,
+                    size,
+                    angle,
                 } => {
+                    let what = match &op.shape {
+                        Shape::Ellipse { .. } => "ellipse",
+                        _ => "rectangle",
+                    };
                     if !center.iter().all(|&v| pos(v)) {
-                        return bad("rectangle center must be near the picture".into());
+                        return bad(format!("{what} center must be near the picture"));
                     }
                     if !size
                         .iter()
                         .all(|&v| v.is_finite() && (0.0..=MAX_SIDE).contains(&v))
                     {
-                        return bad(format!("rectangle size must be 0..{MAX_SIDE}"));
+                        return bad(format!("{what} size must be 0..{MAX_SIDE}"));
                     }
                     if !(angle.is_finite() && angle.abs() <= 360.0) {
-                        return bad(format!("rectangle angle {angle} must be -360..360"));
+                        return bad(format!("{what} angle {angle} must be -360..360"));
                     }
                 }
-                Shape::Path { points: p } => {
+                Shape::Path { points: p, .. } => {
                     for q in p {
                         if !(q.len() == 2 || q.len() == 4) || !q.iter().all(|&v| pos(v)) {
                             return bad(
@@ -358,7 +939,24 @@ impl Mask {
                     }
                     points += p.len();
                 }
-                Shape::Brightness { low, high, soft } => {
+                Shape::Color { pins, .. } => {
+                    if pins.len() > MAX_COLORS {
+                        return bad(format!("{} colors (at most {MAX_COLORS})", pins.len()));
+                    }
+                    for p in pins {
+                        if !p.at.iter().all(|&v| pos(v)) {
+                            return bad("a color's pin must be near the picture".into());
+                        }
+                        if !p.hue.iter().chain(&p.light).all(|&v| unit(v)) {
+                            return bad("a color's hue and light must be 0..1".into());
+                        }
+                    }
+                }
+                // Looked up, so checked, by `Lists`.
+                Shape::Mask { .. } | Shape::Piece { .. } | Shape::Found(_) => {}
+                Shape::Brightness {
+                    low, high, soft, ..
+                } => {
                     if !(unit(*low) && unit(*high) && unit(*soft) && low <= high) {
                         return bad(format!(
                             "brightness range {low}..{high} (soft {soft}) must be 0..1, low first"
@@ -440,7 +1038,17 @@ impl Mask {
                         size: [size[0] * f.sl, size[1] * f.sl],
                         angle: *angle,
                     },
-                    Shape::Path { points } => Shape::Path {
+                    Shape::Ellipse {
+                        center,
+                        size,
+                        angle,
+                    } => Shape::Ellipse {
+                        center: pt(center),
+                        size: [size[0] * f.sl, size[1] * f.sl],
+                        angle: *angle,
+                    },
+                    Shape::Path { points, looped } => Shape::Path {
+                        looped: *looped,
                         points: points
                             .iter()
                             .map(|q| {
@@ -453,11 +1061,21 @@ impl Mask {
                             })
                             .collect(),
                     },
-                    Shape::Brightness { .. } => op.shape.clone(),
+                    Shape::Found(found) => Shape::Found(Box::new(Found {
+                        mask: found.mask.reframed(f),
+                        here: found.here,
+                        copies: found.copies.as_ref().map(|p| p.reframed(f)),
+                    })),
+                    Shape::Brightness { .. }
+                    | Shape::Color { .. }
+                    | Shape::Mask { .. }
+                    | Shape::Piece { .. } => op.shape.clone(),
                 };
                 MaskOp {
                     shape,
                     feather: op.feather * f.sl,
+                    grow: op.grow * f.sl,
+                    refine: op.refine * f.sl,
                     ..op.clone()
                 }
             })
@@ -469,12 +1087,53 @@ impl Mask {
         }
     }
 
-    /// True if a component reads the picture (a brightness range), so the
-    /// mask can differ between two renders of the same size.
-    fn reads_picture(&self) -> bool {
+    /// True if a component reads the picture as it arrives at the step (a
+    /// brightness or color range), so the mask can differ between two
+    /// renders of the same size.
+    pub fn reads_step(&self) -> bool {
+        self.ops.iter().any(|op| !op.off && op.reads_step())
+    }
+
+    /// True if a component reads the original photo (refine, or a range
+    /// told to), so [`Reads::original`] must be given.
+    pub fn reads_original(&self) -> bool {
+        self.ops.iter().any(|op| !op.off && op.reads_original())
+    }
+
+    /// How many pixels past a part the original must reach for the mask to
+    /// be drawn there, as [`Mask::margin`] is for the picture at the step.
+    pub fn original_margin(&self, full: (usize, usize)) -> usize {
+        self.margin_of(full, MaskOp::reads_original)
+    }
+
+    fn margin_of(&self, full: (usize, usize), reads: fn(&MaskOp) -> bool) -> usize {
+        let long = full.0.max(full.1) as f64;
         self.ops
             .iter()
-            .any(|op| !op.off && matches!(op.shape, Shape::Brightness { .. }))
+            .filter(|op| !op.off && reads(op))
+            .map(|op| {
+                op.reach(long)
+                    + match &op.shape {
+                        // A copy may come from anywhere on the canvas.
+                        Shape::Found(f) if f.copies.is_some() => full.0.max(full.1),
+                        Shape::Found(f) => f.mask.margin(full).max(f.mask.original_margin(full)),
+                        _ => 0,
+                    }
+            })
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// True if it uses anything setlist version 15 added.
+    pub fn is_new(&self) -> bool {
+        self.ops.iter().any(MaskOp::is_new)
+    }
+
+    /// How many pixels past a part the picture at the step must reach for
+    /// the mask to be drawn there ([`Mask::render_area`]), on a canvas
+    /// `full` in size: none unless a component reads it.
+    pub fn margin(&self, full: (usize, usize)) -> usize {
+        self.margin_of(full, MaskOp::reads_step)
     }
 
     /// [`Mask::render`], kept for the next render that asks for the same
@@ -489,13 +1148,29 @@ impl Mask {
         input: &[u8],
         cancel: Cancel<'_>,
     ) -> Result<Arc<Vec<f32>>> {
-        if self.reads_picture() {
-            return self.render(w, h, input, cancel).map(Arc::new);
+        let area = Area::whole(w, h);
+        self.render_area_kept(area, self.reads_from(area, input), cancel)
+    }
+
+    /// [`Mask::render_area`], kept as [`Mask::render_kept`] keeps.
+    pub fn render_area_kept(
+        &self,
+        area: Area,
+        reads: Reads<'_>,
+        cancel: Cancel<'_>,
+    ) -> Result<Arc<Vec<f32>>> {
+        if self.reads_step() {
+            return self.render_area(area, reads, cancel).map(Arc::new);
         }
+        // Drawn from the same original, if it reads it.
+        let original = reads
+            .original
+            .filter(|_| self.reads_original())
+            .map_or(0, |o| o.id);
         let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(i) = kept
             .iter()
-            .position(|k| (k.w, k.h) == (w, h) && k.mask == *self)
+            .position(|k| k.area == area && k.original == original && k.mask == *self)
         {
             // The most recently used first; the oldest go when space runs out.
             let k = kept.remove(i).expect("found");
@@ -505,12 +1180,12 @@ impl Mask {
         }
         // Not held while drawing: another render may want another mask.
         drop(kept);
-        let m = Arc::new(self.render(w, h, input, cancel)?);
+        let m = Arc::new(self.render_area(area, reads, cancel)?);
         let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
         kept.push_front(Kept {
             mask: self.clone(),
-            w,
-            h,
+            area,
+            original,
             m: m.clone(),
         });
         let mut total = 0;
@@ -521,37 +1196,95 @@ impl Mask {
         Ok(m)
     }
 
+    /// The mask for a step on a whole `w` x `h` canvas, at either depth:
+    /// `before` is the picture as it arrives there. Masks read pictures at 8
+    /// bits, so a mask is the same at both depths.
+    pub fn for_step<S: Sample>(
+        &self,
+        w: usize,
+        h: usize,
+        before: &[S],
+        original: Option<&Original>,
+        cancel: Cancel<'_>,
+    ) -> Result<Arc<Vec<f32>>> {
+        let area = Area::whole(w, h);
+        // Rounded only for a mask that looks at it.
+        let bytes = self.reads_step().then(|| to_8(before));
+        let reads = Reads {
+            step: bytes.as_deref().map(|b| Pixels::new(area, b)),
+            original,
+        };
+        self.render_area_kept(area, reads, cancel)
+    }
+
     /// The mask for a `w` x `h` raster whose bytes (R, G, B per pixel) are
     /// `input`, the picture as it arrives at the step. One value per pixel,
     /// 0..1, in raster order.
     pub fn render(&self, w: usize, h: usize, input: &[u8], cancel: Cancel<'_>) -> Result<Vec<f32>> {
-        let mut m = vec![0f32; w * h];
+        let area = Area::whole(w, h);
+        self.render_area(area, self.reads_from(area, input), cancel)
+    }
+
+    /// `input` as the picture at the step, looked at only by a mask that
+    /// reads it.
+    fn reads_from<'a>(&self, area: Area, input: &'a [u8]) -> Reads<'a> {
+        Reads {
+            step: self.reads_step().then(|| Pixels::new(area, input)),
+            original: None,
+        }
+    }
+
+    /// The mask for a part of the canvas, with the values the whole mask
+    /// has there (to within the last bit of a feather's sums). What it
+    /// reads must reach past the part by [`Mask::margin`] and
+    /// [`Mask::original_margin`].
+    pub fn render_area(
+        &self,
+        area: Area,
+        reads: Reads<'_>,
+        cancel: Cancel<'_>,
+    ) -> Result<Vec<f32>> {
+        let mut m = vec![0f32; area.len()];
         // Lengths are shares of the longer side, in this raster's pixels.
-        let long = w.max(h) as f64;
+        let long = area.long();
         // Each component's coverage is drawn on its own (so its feather
         // blurs only its edges), then blended into the mask. One buffer,
         // reused.
-        let mut c = vec![0f32; w * h];
+        let mut c: Vec<f32> = Vec::new();
         // A component switched off counts as absent.
         for op in self.ops.iter().filter(|op| !op.off) {
             if cancel() {
                 return Err(Error::Cancelled);
             }
-            c.fill(0.0);
-            coverage(&op.shape, &mut c, w, h, long, input);
+            // Edge work looks at the pixels around each one, so a part is
+            // drawn with that much more on each side, cut off after.
+            let around = area.grown(op.reach(long));
+            c.clear();
+            c.resize(around.len(), 0.0);
+            coverage(&op.shape, &mut c, &around, reads, cancel)?;
+            // Grow, refine, feather, in that order (see `edge`).
+            if op.grow != 0.0 {
+                edge::grow(&mut c, around.w, around.h, op.grow * long);
+            }
+            if op.refine > 0.0 {
+                if cancel() {
+                    return Err(Error::Cancelled);
+                }
+                edge::refine(&mut c, &around, reads.original(&around)?, op.refine * long);
+            }
             // Three box blurs in a row approximate a Gaussian; a box of
             // radius k three times has a standard deviation of about k.
-            let k = (op.feather * long).round() as usize;
+            let k = op.blur(long);
             if k > 0 {
                 for _ in 0..3 {
                     if cancel() {
                         return Err(Error::Cancelled);
                     }
-                    blur_rows(&mut c, w, h, k);
-                    blur_columns(&mut c, w, h, k);
+                    blur_rows(&mut c, around.w, around.h, k);
+                    blur_columns(&mut c, around.w, around.h, k);
                 }
             }
-            blend(&mut m, &c, op.mode, op.opacity);
+            blend(&mut m, &area, &c, &around, op.mode, op.opacity);
         }
         if self.invert {
             for v in &mut m {
@@ -565,8 +1298,9 @@ impl Mask {
 /// A drawn mask kept by [`Mask::render_kept`].
 struct Kept {
     mask: Mask,
-    w: usize,
-    h: usize,
+    area: Area,
+    /// Which original it was drawn from; 0 for a mask that reads none.
+    original: u64,
     m: Arc<Vec<f32>>,
 }
 
@@ -577,14 +1311,24 @@ static KEPT: Mutex<VecDeque<Kept>> = Mutex::new(VecDeque::new());
 /// preview's size.
 const KEPT_BYTES: usize = 384 << 20;
 
-/// Draw one shape's coverage (0..1 per pixel) into `c`, which starts at 0.
-fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: &[u8]) {
+/// Draw one shape's coverage (0..1 per pixel) of `area` into `c`, which
+/// starts at 0. Positions are worked out on the whole canvas, so a part
+/// gets the values the whole has there.
+fn coverage(
+    shape: &Shape,
+    c: &mut [f32],
+    area: &Area,
+    reads: Reads<'_>,
+    cancel: Cancel<'_>,
+) -> Result<()> {
+    let (w, h) = area.full;
+    let long = area.long();
     match shape {
-        Shape::Brush { strokes } => brush(c, w, h, long, strokes),
+        Shape::Brush { strokes } => brush(c, area, long, strokes),
         Shape::Linear { from, to } => {
             let (a, d) = ends(from, to, w, h);
             let len2 = d.0 * d.0 + d.1 * d.1;
-            each_pixel(c, w, |px, py| {
+            each_pixel(c, area, |px, py| {
                 if len2 < 1e-9 {
                     return 1.0;
                 }
@@ -596,7 +1340,7 @@ fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: 
             let (a, d) = ends(from, to, w, h);
             let r = (d.0 * d.0 + d.1 * d.1).sqrt();
             let edge = edge_width(r, *hardness);
-            each_pixel(c, w, |px, py| {
+            each_pixel(c, area, |px, py| {
                 let (dx, dy) = (px - a.0, py - a.1);
                 soft_edge(r, (dx * dx + dy * dy).sqrt(), edge)
             });
@@ -605,15 +1349,56 @@ fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: 
             center,
             size,
             angle,
-        } => fill::fill(c, w, h, &[rect_corners(center, size, *angle, w, h, long)]),
-        Shape::Path { points } => fill::fill(c, w, h, &[path_outline(points, w, h)]),
-        Shape::Brightness { low, high, soft } => {
+        } => fill_part(c, area, rect_corners(center, size, *angle, w, h, long)),
+        Shape::Ellipse {
+            center,
+            size,
+            angle,
+        } => fill_part(c, area, ellipse_outline(center, size, *angle, w, h, long)),
+        Shape::Found(f) => {
+            if f.here {
+                c.copy_from_slice(&f.mask.render_area_kept(*area, reads, cancel)?);
+            }
+            let Some(piece) = &f.copies else {
+                return Ok(());
+            };
+            for copy in &piece.copies {
+                let place = Place::new(copy, &piece.center, area.full);
+                let from = place.source(area);
+                if from.is_empty() {
+                    continue;
+                }
+                let m = f.mask.render_area_kept(from, reads, cancel)?;
+                c.par_chunks_mut(area.w).enumerate().for_each(|(y, row)| {
+                    for (x, v) in row.iter_mut().enumerate() {
+                        let there = place.coverage(&m, &from, area.x + x, area.y + y);
+                        *v = combine(*v as f64, there, Mode::Add) as f32;
+                    }
+                });
+            }
+        }
+        // Drawn as it is, it would show nothing, or everything.
+        Shape::Mask { .. } | Shape::Piece { .. } => {
+            return Err(Error::Recipe(
+                "mask: a named mask or a piece must be looked up first (Lists::resolve)".into(),
+            ));
+        }
+        Shape::Color { pins, original } => {
+            color::coverage(c, area, reads.either(*original, area)?, pins)
+        }
+        Shape::Path { points, .. } => fill_part(c, area, path_outline(points, w, h)),
+        Shape::Brightness {
+            low,
+            high,
+            soft,
+            original,
+        } => {
             let (low, high, soft) = (*low, *high, *soft);
-            c.par_iter_mut().enumerate().for_each(|(i, v)| {
-                let p = &input[i * 3..i * 3 + 3];
+            let input = reads.either(*original, area)?;
+            each_color(c, area, input, |p| {
                 let l =
                     (0.2126 * p[0] as f64 + 0.7152 * p[1] as f64 + 0.0722 * p[2] as f64) / 255.0;
-                *v = if soft > 0.0 {
+                if soft > 0.0 {
                     let up = ((l - (low - soft)) / soft).clamp(0.0, 1.0);
                     let down = (((high + soft) - l) / soft).clamp(0.0, 1.0);
                     up.min(down)
@@ -621,10 +1406,30 @@ fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: 
                     1.0
                 } else {
                     0.0
-                } as f32;
+                }
             });
         }
     }
+    Ok(())
+}
+
+/// Fill an outline (canvas pixels) into the part `area`.
+fn fill_part(c: &mut [f32], area: &Area, mut outline: Vec<Pt>) {
+    for p in &mut outline {
+        *p = (p.0 - area.x as f64, p.1 - area.y as f64);
+    }
+    fill::fill(c, area.w, area.h, &[outline]);
+}
+
+/// Set every pixel of `area` to `f(R, G, B)` of the picture there.
+fn each_color(c: &mut [f32], area: &Area, p: Pixels<'_>, f: impl Fn(&[u8]) -> f64 + Sync) {
+    c.par_chunks_mut(area.w.max(1))
+        .enumerate()
+        .for_each(|(y, row)| {
+            for (v, rgb) in row.iter_mut().zip(p.row(area, y).chunks_exact(3)) {
+                *v = f(rgb) as f32;
+            }
+        });
 }
 
 /// A rectangle's corners in pixels, in order around it.
@@ -660,6 +1465,36 @@ fn rect_corners(
         corner(1.0, 1.0),
         corner(-1.0, 1.0),
     ]
+}
+
+/// An ellipse's outline in pixels: a polygon with enough sides that none
+/// strays more than a twentieth of a pixel from the curve.
+fn ellipse_outline(
+    center: &[f64; 2],
+    size: &[f64; 2],
+    angle: f64,
+    w: usize,
+    h: usize,
+    long: f64,
+) -> Vec<Pt> {
+    let (cx, cy) = (center[0] * w as f64, center[1] * h as f64);
+    let (ru, rv) = (size[0] * long * 0.5, size[1] * long * 0.5);
+    // A side spanning the angle t of a circle of radius r bows r t^2 / 8.
+    let sides = (std::f64::consts::TAU * (ru.max(rv) / (8.0 * 0.05)).sqrt()).ceil();
+    let n = (sides as usize).clamp(16, 8192);
+    let t = angle / 360.0;
+    let (cos, sin) = if angle == 0.0 {
+        (1.0, 0.0)
+    } else {
+        (dsp::cos_turns(t), dsp::sin_turns(t))
+    };
+    (0..n)
+        .map(|i| {
+            let a = i as f64 / n as f64;
+            let (u, v) = (ru * dsp::cos_turns(a), rv * dsp::sin_turns(a));
+            (cx + u * cos - v * sin, cy + u * sin + v * cos)
+        })
+        .collect()
 }
 
 /// A pen path's outline in pixels: straight sides between corners, and
@@ -706,18 +1541,26 @@ fn combine(m: f64, v: f64, mode: Mode) -> f64 {
 /// where the full combination would take it. For add and subtract that is
 /// the same as scaling the coverage; for intersect it lets an opacity below
 /// 1 limit only partly, instead of darkening everything.
-fn blend(m: &mut [f32], c: &[f32], mode: Mode, opacity: f64) {
-    m.par_iter_mut().zip(c).for_each(|(mv, &cv)| {
-        let (a, v) = (*mv as f64, cv as f64);
-        let full = combine(a, v, mode);
-        // At full opacity, exactly the combination (no rounding detour).
-        let out = if opacity == 1.0 {
-            full
-        } else {
-            a + (full - a) * opacity
-        };
-        *mv = out as f32;
-    });
+///
+/// `m` covers `area`; `c` covers `around`, which holds it.
+fn blend(m: &mut [f32], area: &Area, c: &[f32], around: &Area, mode: Mode, opacity: f64) {
+    let (dx, dy) = (area.x - around.x, area.y - around.y);
+    m.par_chunks_mut(area.w.max(1))
+        .enumerate()
+        .for_each(|(y, row)| {
+            let from = &c[(dy + y) * around.w + dx..][..area.w];
+            for (mv, &cv) in row.iter_mut().zip(from) {
+                let (a, v) = (*mv as f64, cv as f64);
+                let full = combine(a, v, mode);
+                // At full opacity, exactly the combination (no rounding detour).
+                let out = if opacity == 1.0 {
+                    full
+                } else {
+                    a + (full - a) * opacity
+                };
+                *mv = out as f32;
+            }
+        });
 }
 
 /// Width of the soft edge of a round shape of radius `r` (pixels). Even the
@@ -730,7 +1573,11 @@ fn edge_width(r: f64, hardness: f64) -> f64 {
 /// `r`: 1 inside, 0 outside, and a smoothstep across the `edge`, a fade
 /// that starts and ends flat, so no ring shows.
 fn soft_edge(r: f64, d: f64, edge: f64) -> f64 {
-    let s = ((r - d) / edge).clamp(0.0, 1.0);
+    smooth(((r - d) / edge).clamp(0.0, 1.0))
+}
+
+/// Smoothstep: 0 to 1, leaving and arriving flat.
+fn smooth(s: f64) -> f64 {
     s * s * (3.0 - 2.0 * s)
 }
 
@@ -741,10 +1588,11 @@ fn ends(from: &[f64; 2], to: &[f64; 2], w: usize, h: usize) -> ((f64, f64), (f64
     (a, (to[0] * w - a.0, to[1] * h - a.1))
 }
 
-/// Set every pixel to `f(x, y)` (pixel centres).
-fn each_pixel(c: &mut [f32], w: usize, f: impl Fn(f64, f64) -> f64 + Sync) {
+/// Set every pixel of `area` to `f(x, y)` (pixel centres on the canvas).
+fn each_pixel(c: &mut [f32], area: &Area, f: impl Fn(f64, f64) -> f64 + Sync) {
+    let w = area.w.max(1);
     c.par_iter_mut().enumerate().for_each(|(i, v)| {
-        let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+        let (x, y) = ((area.x + i % w) as f64 + 0.5, (area.y + i / w) as f64 + 0.5);
         *v = f(x, y) as f32;
     });
 }
@@ -764,33 +1612,62 @@ impl Rect {
     }
 }
 
-/// A stroke's points in pixels and its radius.
-fn stroke_geometry(s: &Stroke, w: usize, h: usize, long: f64) -> (Vec<(f64, f64)>, f64) {
-    let (wf, hf) = (w as f64, h as f64);
-    let pts = s
-        .points
-        .chunks_exact(2)
-        .map(|p| (p[0] * wf, p[1] * hf))
-        .collect();
-    (pts, (s.size * long * 0.5).max(0.5))
+/// A stroke's point in pixels, with its radius and how much paint it lays
+/// down there: the same all along, unless the pen's pressure changes them.
+#[derive(Clone, Copy)]
+struct Dab {
+    x: f64,
+    y: f64,
+    r: f64,
+    flow: f64,
 }
 
-/// The pixels a stroke can touch, clipped to the raster; none if it lies
-/// entirely outside.
-fn stroke_rect(pts: &[(f64, f64)], radius: f64, w: usize, h: usize) -> Option<Rect> {
+/// The lightest touch still draws a line this much of the brush wide.
+const THINNEST: f64 = 0.12;
+
+/// A stroke's points in pixels.
+fn stroke_dabs(s: &Stroke, w: usize, h: usize, long: f64) -> Vec<Dab> {
+    let (wf, hf) = (w as f64, h as f64);
+    let r = s.size * long * 0.5;
+    s.points
+        .chunks_exact(2)
+        .enumerate()
+        .map(|(i, p)| {
+            let (mut width, mut flow) = (1.0, s.flow);
+            if let Some(&force) = s.pressure.get(i) {
+                if s.press != Press::Flow {
+                    width = THINNEST + (1.0 - THINNEST) * force;
+                }
+                if s.press != Press::Size {
+                    flow *= force;
+                }
+            }
+            Dab {
+                x: p[0] * wf,
+                y: p[1] * hf,
+                r: (r * width).max(0.5),
+                flow,
+            }
+        })
+        .collect()
+}
+
+/// The pixels of `area` a stroke can touch; none if it lies entirely
+/// outside.
+fn stroke_rect(dabs: &[Dab], area: &Area) -> Option<Rect> {
     let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
-    for &(x, y) in pts {
-        x0 = x0.min(x - radius);
-        y0 = y0.min(y - radius);
-        x1 = x1.max(x + radius);
-        y1 = y1.max(y + radius);
+    for &Dab { x, y, r, .. } in dabs {
+        x0 = x0.min(x - r);
+        y0 = y0.min(y - r);
+        x1 = x1.max(x + r);
+        y1 = y1.max(y + r);
     }
-    let clip = |v: f64, n: usize| (v.floor().max(0.0) as usize).min(n);
+    let clip = |v: f64, lo: usize, n: usize| (v.floor().max(0.0) as usize).clamp(lo, lo + n);
     let r = Rect {
-        x0: clip(x0, w),
-        y0: clip(y0, h),
-        x1: clip(x1 + 1.0, w),
-        y1: clip(y1 + 1.0, h),
+        x0: clip(x0, area.x, area.w),
+        y0: clip(y0, area.y, area.h),
+        x1: clip(x1 + 1.0, area.x, area.w),
+        y1: clip(y1 + 1.0, area.y, area.h),
     };
     (r.x0 < r.x1 && r.y0 < r.y1).then_some(r)
 }
@@ -798,24 +1675,24 @@ fn stroke_rect(pts: &[(f64, f64)], radius: f64, w: usize, h: usize) -> Option<Re
 /// One stroke's coverage inside `rect`: the union of round-capped segments
 /// between its points, with a soft edge. Each pixel takes the maximum over
 /// segments, so joints are not painted twice.
-fn stroke_coverage(pts: &[(f64, f64)], radius: f64, hardness: f64, rect: Rect) -> Vec<f32> {
-    let edge = edge_width(radius, hardness);
+fn stroke_coverage(dabs: &[Dab], hardness: f64, rect: Rect) -> Vec<f32> {
     let bw = rect.width();
     let mut cov = vec![0f32; bw * (rect.y1 - rect.y0)];
-    let segments: Vec<((f64, f64), (f64, f64))> = if pts.len() == 1 {
-        vec![(pts[0], pts[0])]
+    let segments: Vec<(Dab, Dab)> = if dabs.len() == 1 {
+        vec![(dabs[0], dabs[0])]
     } else {
-        pts.windows(2).map(|s| (s[0], s[1])).collect()
+        dabs.windows(2).map(|s| (s[0], s[1])).collect()
     };
     let clip = |v: f64, lo: usize, hi: usize| (v.floor().max(0.0) as usize).clamp(lo, hi);
     // Each segment with the box of pixels it can reach.
     let boxes: Vec<_> = segments
         .into_iter()
         .map(|(a, b)| {
-            let sx0 = clip(a.0.min(b.0) - radius, rect.x0, rect.x1);
-            let sy0 = clip(a.1.min(b.1) - radius, rect.y0, rect.y1);
-            let sx1 = clip(a.0.max(b.0) + radius + 1.0, rect.x0, rect.x1);
-            let sy1 = clip(a.1.max(b.1) + radius + 1.0, rect.y0, rect.y1);
+            let radius = a.r.max(b.r);
+            let sx0 = clip(a.x.min(b.x) - radius, rect.x0, rect.x1);
+            let sy0 = clip(a.y.min(b.y) - radius, rect.y0, rect.y1);
+            let sx1 = clip(a.x.max(b.x) + radius + 1.0, rect.x0, rect.x1);
+            let sy1 = clip(a.y.max(b.y) + radius + 1.0, rect.y0, rect.y1);
             (a, b, sx0..sx1, sy0..sy1)
         })
         .collect();
@@ -829,19 +1706,23 @@ fn stroke_coverage(pts: &[(f64, f64)], radius: f64, hardness: f64, rect: Rect) -
             if !ys.contains(&y) {
                 continue;
             }
-            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let (dx, dy) = (b.x - a.x, b.y - a.y);
+            let (dr, df) = (b.r - a.r, b.flow - a.flow);
             let len2 = dx * dx + dy * dy;
             for x in xs.clone() {
                 let px = x as f64 + 0.5;
                 // Distance from the pixel centre to the segment.
                 let t = if len2 > 0.0 {
-                    (((px - a.0) * dx + (py - a.1) * dy) / len2).clamp(0.0, 1.0)
+                    (((px - a.x) * dx + (py - a.y) * dy) / len2).clamp(0.0, 1.0)
                 } else {
                     0.0
                 };
-                let (ex, ey) = (px - (a.0 + t * dx), py - (a.1 + t * dy));
+                let (ex, ey) = (px - (a.x + t * dx), py - (a.y + t * dy));
                 let d = (ex * ex + ey * ey).sqrt();
-                let v = soft_edge(radius, d, edge) as f32;
+                // Size and flow go evenly from one point to the next.
+                let r = a.r + t * dr;
+                let v = soft_edge(r, d, edge_width(r, hardness)) * (a.flow + t * df);
+                let v = v as f32;
                 let c = &mut row[x - rect.x0];
                 if v > *c {
                     *c = v;
@@ -854,19 +1735,20 @@ fn stroke_coverage(pts: &[(f64, f64)], radius: f64, hardness: f64, rect: Rect) -
 
 /// A brush's coverage: its strokes in order, each painted (or erased) on
 /// the brush's own layer, touching only the pixels it can reach.
-fn brush(c: &mut [f32], w: usize, h: usize, long: f64, strokes: &[Stroke]) {
+fn brush(c: &mut [f32], area: &Area, long: f64, strokes: &[Stroke]) {
+    let (w, h) = area.full;
     for s in strokes {
-        let (pts, radius) = stroke_geometry(s, w, h, long);
-        let Some(r) = stroke_rect(&pts, radius, w, h) else {
+        let dabs = stroke_dabs(s, w, h, long);
+        let Some(r) = stroke_rect(&dabs, area) else {
             continue;
         };
-        let one = stroke_coverage(&pts, radius, s.hardness, r);
+        let one = stroke_coverage(&dabs, s.hardness, r);
         let how = if s.erase { Mode::Subtract } else { Mode::Add };
-        c[r.y0 * w..r.y1 * w]
-            .par_chunks_mut(w)
+        c[(r.y0 - area.y) * area.w..(r.y1 - area.y) * area.w]
+            .par_chunks_mut(area.w)
             .zip(one.par_chunks(r.width()))
             .for_each(|(row, ones)| {
-                for (cv, &v) in row[r.x0..r.x1].iter_mut().zip(ones) {
+                for (cv, &v) in row[r.x0 - area.x..r.x1 - area.x].iter_mut().zip(ones) {
                     *cv = combine(*cv as f64, v as f64, how) as f32;
                 }
             });
@@ -1007,6 +1889,7 @@ mod tests {
             size,
             hardness: 1.0,
             points: vec![x, y],
+            ..Stroke::default()
         }
     }
 
@@ -1063,6 +1946,7 @@ mod tests {
                     size: 0.1, // 4 px wide
                     hardness: 1.0,
                     points: vec![0.1, 0.5, 0.9, 0.5],
+                    ..Stroke::default()
                 }],
             },
             Mode::Add,
@@ -1088,6 +1972,7 @@ mod tests {
                             size: 0.1,
                             hardness: 1.0,
                             points: vec![0.05, 0.5, 0.95, 0.5],
+                            ..Stroke::default()
                         },
                     ],
                 },
@@ -1218,8 +2103,15 @@ mod tests {
 
     #[test]
     fn a_path_fills_its_outline_and_curves_at_smooth_points() {
-        let path =
-            |points: Vec<Vec<f64>>| masked(vec![MaskOp::new(Shape::Path { points }, Mode::Add)]);
+        let path = |points: Vec<Vec<f64>>| {
+            masked(vec![MaskOp::new(
+                Shape::Path {
+                    points,
+                    looped: false,
+                },
+                Mode::Add,
+            )])
+        };
         // A right triangle with corners: half the square under it.
         let tri = path(vec![vec![0.0, 0.0], vec![1.0, 0.0], vec![0.0, 1.0]]);
         let m = render(&tri, 20, 20);
@@ -1278,7 +2170,7 @@ mod tests {
             "shape = \"path\"\npoints = [[0.1, 0.1], [0.9, 0.2, 0.95, 0.4], [0.3, 0.8]]",
         )
         .unwrap();
-        let Shape::Path { points } = &op.shape else {
+        let Shape::Path { points, .. } = &op.shape else {
             panic!("{op:?}")
         };
         assert_eq!(points[1], vec![0.9, 0.2, 0.95, 0.4]);
@@ -1303,6 +2195,7 @@ mod tests {
                 low: 0.5,
                 high: 1.0,
                 soft: 0.0,
+                original: false,
             },
             Mode::Add,
         )]);
@@ -1321,6 +2214,7 @@ mod tests {
                 low: 0.5,
                 high: 1.0,
                 soft: 0.0,
+                original: false,
             },
             Mode::Add,
         )]);
@@ -1452,12 +2346,14 @@ mod tests {
                                 size: 0.08,
                                 hardness: 0.3,
                                 points: vec![0.1, 0.2, 0.5, 0.6, 0.8, 0.3],
+                                ..Stroke::default()
                             },
                             Stroke {
                                 erase: true,
                                 size: 0.03,
                                 hardness: 0.6,
                                 points: vec![0.45, 0.5, 0.55, 0.65],
+                                ..Stroke::default()
                             },
                         ],
                     },
@@ -1489,6 +2385,338 @@ mod tests {
         assert!(mean < 0.02, "mean difference {mean}");
     }
 
+    /// Every `rect` of `mask` drawn alone has the whole mask's values.
+    fn parts_match(mask: &Mask, w: usize, h: usize, input: &[u8]) {
+        let original = Original::new(Area::whole(w, h), input.to_vec());
+        let whole = mask
+            .render_area(
+                Area::whole(w, h),
+                Reads {
+                    step: Some(Pixels::new(Area::whole(w, h), input)),
+                    original: Some(&original),
+                },
+                NEVER,
+            )
+            .unwrap();
+        for rect in [
+            (0, 0, w, h),
+            (0, 0, 40, 30),
+            (37, 21, 50, 41),
+            (w - 9, h - 5, 9, 5),
+        ] {
+            let area = Area::part((w, h), rect);
+            // Only as much of the picture as the mask asks for.
+            let near = area.grown(mask.margin((w, h)));
+            let bytes: Vec<u8> = (near.y..near.y + near.h)
+                .flat_map(|y| &input[(y * w + near.x) * 3..][..near.w * 3])
+                .copied()
+                .collect();
+            let part = mask
+                .render_area(
+                    area,
+                    Reads {
+                        step: Some(Pixels::new(near, &bytes)),
+                        original: Some(&original),
+                    },
+                    NEVER,
+                )
+                .unwrap();
+            for y in 0..area.h {
+                for x in 0..area.w {
+                    let (a, b) = (
+                        at(&whole, w, area.x + x, area.y + y),
+                        at(&part, area.w, x, y),
+                    );
+                    assert!((a - b).abs() < 1e-5, "{rect:?} at {x},{y}: {a} {b}");
+                }
+            }
+        }
+    }
+
+    /// A picture with a different color at every pixel.
+    fn texture(w: usize, h: usize) -> Vec<u8> {
+        (0..w * h)
+            .flat_map(|i| {
+                let (x, y) = (i % w, i / w);
+                [(x * 3) as u8, (y * 5) as u8, (x * y / 7) as u8]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_part_drawn_alone_matches_the_whole() {
+        let (w, h) = (160, 120);
+        let feathered = |op: MaskOp| MaskOp {
+            feather: 0.03,
+            ..op
+        };
+        let mask = Mask {
+            invert: true,
+            ..masked(vec![
+                feathered(MaskOp::new(
+                    Shape::Brush {
+                        strokes: vec![
+                            Stroke {
+                                erase: false,
+                                size: 0.2,
+                                hardness: 0.3,
+                                points: vec![0.1, 0.2, 0.5, 0.6, 0.8, 0.3],
+                                ..Stroke::default()
+                            },
+                            dab(true, 0.45, 0.5, 0.1),
+                        ],
+                    },
+                    Mode::Add,
+                )),
+                rect([0.4, 0.4], [0.3, 0.2], 20.0).ops.remove(0),
+                circle(Mode::Subtract, [0.5, 0.5], [0.6, 0.5]),
+                feathered(MaskOp::new(
+                    Shape::Brightness {
+                        low: 0.2,
+                        high: 0.7,
+                        soft: 0.1,
+                        original: false,
+                    },
+                    Mode::Intersect,
+                )),
+            ])
+        };
+        parts_match(&mask, w, h, &texture(w, h));
+    }
+
+    fn op(shape: Shape) -> MaskOp {
+        MaskOp::new(shape, Mode::Add)
+    }
+
+    /// A mask over a picture that is both the step's and the original.
+    fn over(mask: &Mask, w: usize, h: usize, rgb: &[u8]) -> Vec<f32> {
+        let area = Area::whole(w, h);
+        let original = Original::new(area, rgb.to_vec());
+        let reads = Reads {
+            step: Some(Pixels::new(area, rgb)),
+            original: Some(&original),
+        };
+        mask.render_area(area, reads, NEVER).unwrap()
+    }
+
+    #[test]
+    fn a_part_with_worked_edges_matches_the_whole() {
+        let (w, h) = (320, 240);
+        let photo = texture(w, h);
+        let ellipse = |center, angle| {
+            op(Shape::Ellipse {
+                center,
+                size: [0.5, 0.3],
+                angle,
+            })
+        };
+        let pin = ColorPin {
+            rgb: [120, 90, 60],
+            at: [0.2, 0.2],
+            hue: [bands([120, 90, 60]).0, 0.1],
+            light: [bands([120, 90, 60]).1, 0.2],
+        };
+        let mask = masked(vec![
+            MaskOp {
+                grow: 0.021,
+                refine: 0.02,
+                feather: 0.005,
+                ..ellipse([0.4, 0.5], 30.0)
+            },
+            MaskOp {
+                grow: -0.01,
+                mode: Mode::Subtract,
+                ..ellipse([0.6, 0.4], -10.0)
+            },
+            MaskOp {
+                refine: 0.008,
+                ..op(Shape::Color {
+                    pins: vec![pin],
+                    original: true,
+                })
+            },
+        ]);
+        parts_match(&mask, w, h, &photo);
+    }
+
+    #[test]
+    fn an_ellipse_covers_its_area_and_turns() {
+        let e = |size: [f64; 2], angle| {
+            masked(vec![op(Shape::Ellipse {
+                center: [0.5, 0.5],
+                size,
+                angle,
+            })])
+        };
+        let m = render(&e([0.8, 0.4], 0.0), 200, 200);
+        let want = std::f64::consts::PI * 80.0 * 40.0;
+        assert!((sum(&m) / want - 1.0).abs() < 0.002, "{}", sum(&m));
+        assert_eq!((at(&m, 200, 25, 100), at(&m, 200, 100, 25)), (1.0, 0.0));
+        let m = render(&e([0.8, 0.4], 90.0), 200, 200);
+        assert_eq!((at(&m, 200, 25, 100), at(&m, 200, 100, 25)), (0.0, 1.0));
+    }
+
+    #[test]
+    fn growing_moves_an_edge_and_keeps_its_softness() {
+        // A soft-edged circle of radius 40 px on 200, grown by 10 px.
+        let ring = |grow| {
+            render(
+                &masked(vec![MaskOp {
+                    grow,
+                    ..op(Shape::Radial {
+                        from: [0.5, 0.5],
+                        to: [0.7, 0.5],
+                        hardness: 0.6,
+                    })
+                }]),
+                200,
+                200,
+            )
+        };
+        let (plain, grown, shrunk) = (ring(0.0), ring(0.05), ring(-0.05));
+        for x in 125..145 {
+            let v = at(&plain, 200, x, 100);
+            // To within the disc's own rounding to whole pixels.
+            assert!((at(&grown, 200, x + 10, 100) - v).abs() < 0.02, "{x}");
+            assert!((at(&shrunk, 200, x - 10, 100) - v).abs() < 0.02, "{x}");
+        }
+        // The same distance along the diagonal: it stays round.
+        let half = |m: &[f32]| (100..200).take_while(|&i| at(m, 200, i, i) > 0.5).count() as f64;
+        assert!(((half(&grown) - half(&plain)) * 2f64.sqrt() - 10.0).abs() < 1.5);
+    }
+
+    #[test]
+    fn refining_moves_a_rough_edge_onto_the_photos() {
+        // A dark half and a light one, meeting at x = 100; the mask was
+        // painted 4 pixels too wide, and refine looks 10 around.
+        let (w, h) = (200, 80);
+        let photo: Vec<u8> = (0..w * h)
+            .flat_map(|i| {
+                if i % w < 100 {
+                    [60, 40, 30]
+                } else {
+                    [180, 190, 210]
+                }
+            })
+            .collect();
+        let rough = |refine| {
+            masked(vec![MaskOp {
+                refine,
+                ..op(Shape::Linear {
+                    from: [0.52, 0.0],
+                    to: [0.5201, 0.0],
+                })
+            }])
+        };
+        let before = over(&rough(0.0), w, h, &photo);
+        assert_eq!(at(&before, w, 102, 40), 1.0);
+        let m = over(&rough(0.05), w, h, &photo);
+        assert!(at(&m, w, 98, 40) > 0.95, "{}", at(&m, w, 98, 40));
+        assert!(at(&m, w, 101, 40) < 0.15, "{}", at(&m, w, 101, 40));
+        assert!(at(&m, w, 104, 40) < 0.01, "{}", at(&m, w, 104, 40));
+        // Far from the edge nothing changes.
+        assert_eq!((at(&m, w, 10, 40), at(&m, w, 190, 40)), (1.0, 0.0));
+    }
+
+    #[test]
+    fn a_color_part_finds_its_color_and_grays_only_grays() {
+        // Red, dark red, green, mid gray, near-white.
+        let photo = [
+            [200u8, 40, 30],
+            [120, 22, 16],
+            [40, 160, 60],
+            [128, 128, 128],
+            [240, 240, 240],
+        ]
+        .concat();
+        let find = |rgb: [u8; 3], light: f64| {
+            let (hue, l) = bands(rgb);
+            let pin = ColorPin {
+                rgb,
+                at: [0.0, 0.0],
+                hue: [hue, 0.05],
+                light: [l, light],
+            };
+            over(
+                &masked(vec![op(Shape::Color {
+                    pins: vec![pin],
+                    original: false,
+                })]),
+                5,
+                1,
+                &photo,
+            )
+        };
+        assert_eq!(find([200, 40, 30], 0.05), vec![1.0, 0.0, 0.0, 0.0, 0.0]);
+        assert_eq!(find([200, 40, 30], 0.3), vec![1.0, 1.0, 0.0, 0.0, 0.0]);
+        assert_eq!(find([128, 128, 128], 0.1), vec![0.0, 0.0, 0.0, 1.0, 0.0]);
+        assert_eq!(find([128, 128, 128], 0.5), vec![0.0, 0.0, 0.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn flow_builds_up_by_stroke_and_pressure_follows_the_pen() {
+        let line = |flow, pressure: Vec<f64>, press| Stroke {
+            size: 0.2,
+            hardness: 1.0,
+            points: vec![0.1, 0.5, 0.9, 0.5],
+            flow,
+            pressure,
+            press,
+            ..Stroke::default()
+        };
+        let draw = |strokes| render(&masked(vec![op(Shape::Brush { strokes })]), 100, 50);
+        let near = |a: f32, b: f32| assert!((a - b).abs() < 0.02, "{a} {b}");
+        let one = line(0.5, vec![], Press::Flow);
+        near(at(&draw(vec![one.clone()]), 100, 50, 25), 0.5);
+        near(at(&draw(vec![one.clone(), one]), 100, 50, 25), 0.75);
+        // Pressing harder along the way: stronger, then wider.
+        let m = draw(vec![line(1.0, vec![0.0, 1.0], Press::Flow)]);
+        near(at(&m, 100, 30, 25), 0.25);
+        near(at(&m, 100, 70, 25), 0.75);
+        near(at(&m, 100, 30, 33), at(&m, 100, 30, 25));
+        let m = draw(vec![line(1.0, vec![0.0, 1.0], Press::Size)]);
+        assert_eq!((at(&m, 100, 50, 25), at(&m, 100, 85, 33)), (1.0, 1.0));
+        assert_eq!(at(&m, 100, 20, 33), 0.0);
+    }
+
+    #[test]
+    fn a_kept_mask_follows_the_original_it_reads() {
+        let mask = masked(vec![op(Shape::Brightness {
+            low: 0.5,
+            high: 1.0,
+            soft: 0.0,
+            original: true,
+        })]);
+        let area = Area::whole(3, 1);
+        let mut seen = Vec::new();
+        for v in [30, 230, 30] {
+            let original = Original::new(area, grey(3, 1, v));
+            let reads = Reads {
+                step: None,
+                original: Some(&original),
+            };
+            seen.push(mask.render_area_kept(area, reads, NEVER).unwrap()[0]);
+        }
+        assert_eq!(seen, vec![0.0, 1.0, 0.0]);
+    }
+
+    #[test]
+    fn a_mask_without_the_pixels_it_reads_is_an_error() {
+        let mask = masked(vec![MaskOp::new(
+            Shape::Brightness {
+                low: 0.0,
+                high: 1.0,
+                soft: 0.0,
+                original: false,
+            },
+            Mode::Add,
+        )]);
+        assert!(
+            mask.render_area(Area::whole(4, 4), Reads::default(), NEVER)
+                .is_err()
+        );
+    }
+
     #[test]
     fn composite_blends_by_coverage_and_opacity() {
         let before = vec![0, 0, 0, 100, 100, 100];
@@ -1511,6 +2739,7 @@ mod tests {
                     size: 0.1,
                     hardness: 0.5,
                     points: vec![0.5],
+                    ..Stroke::default()
                 }],
             },
             Mode::Add,
@@ -1520,6 +2749,7 @@ mod tests {
                 low: 0.8,
                 high: 0.2,
                 soft: 0.0,
+                original: false,
             },
             Mode::Add,
         )));
@@ -1545,7 +2775,12 @@ mod tests {
         assert!(bad(rect([0.1, 0.2], f64::INFINITY)));
         assert!(bad(rect([0.1, 0.2], 400.0)));
         assert!(!bad(rect([0.1, 0.2], -45.0)));
-        let path = |points: Vec<Vec<f64>>| shape(Shape::Path { points });
+        let path = |points: Vec<Vec<f64>>| {
+            shape(Shape::Path {
+                points,
+                looped: false,
+            })
+        };
         assert!(bad(path(vec![vec![0.1, 0.1, 0.2]])));
         assert!(bad(path(vec![vec![0.1, f64::NAN]])));
         assert!(!bad(path(vec![vec![0.1, 0.1], vec![0.5, 0.5, 0.6, 0.5]])));

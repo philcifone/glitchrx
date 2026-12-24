@@ -198,13 +198,17 @@ second start's own folder.
 
 ### Part 2: masks
 
-- **New mask tools, shared with photoRx.** The plan is photoRx's ROADMAP,
-  "0.18.0", part 2 (what each tool does, where it lives, the order of
-  work), with a brief and an options round first. Here: pin the `rx-ui`
-  tag the mask screen moves to and delete the copies, then build the new
-  mask kinds and the duplicating step in `glitchrx-core`. **photoRx 0.18.0
-  needs that engine in a `glitchrx-core` tag.** A new setlist version, so
-  before 1.0.0 publishes the format.
+Shared with photoRx, which has the plan (its ROADMAP, "0.18.0", part 2) and
+the brief (`docs/briefs/masks-and-pieces.md`).
+
+- ✓ **The engine** (SPEC 8.7), on branch `mask-engine`: color, ellipse, loop,
+  grow, refine, flow and pen pressure, named masks, Collage, and a mask drawn
+  for part of the canvas.
+- ○ **A `glitchrx-core` tag:** photoRx 0.18.0 needs one with the engine.
+- ○ **The screen:** pin the `rx-ui` tag the mask tools moved to (0.3.0),
+  delete the copies here, and wire the shared ones to this store. The new
+  parts' controls go in `rx-ui` after photoRx has the engine. Then take
+  `collage` off the picker's `NOT_YET` list (`web/src/lib/palette.ts`).
 
 ### Part 3: editing, and photoRx's tools
 

@@ -18,7 +18,7 @@
 // locked while smushed (as the crop is), so it needs none of that. Pulls
 // are glitchRx's own.
 
-import type { Crop, Mask, MaskOp, PullMark, StepState } from './types';
+import type { Crop, Lists, Mask, MaskOp, PullMark, StepState } from './types';
 
 /** Clockwise (1) or counterclockwise (-1). */
 export type TurnDir = 1 | -1;
@@ -64,15 +64,47 @@ function turnOp(op: MaskOp, dir: TurnDir): MaskOp {
     case 'radial':
       return { ...op, from: pair(op.from, dir), to: pair(op.to, dir) };
     case 'rect':
+    case 'ellipse':
       // Turned about its centre by a quarter: its sides trade places.
       return { ...op, center: pair(op.center, dir), size: [op.size[1], op.size[0]] };
     case 'path':
       // Corners [x, y] and smooth points [x, y, hx, hy]: the handle is a
       // position too.
       return { ...op, points: op.points.map((p) => turnFlat(p, dir)) };
+    case 'color':
+      return op.color ? { ...op, color: op.color.map((c) => ({ ...c, at: pair(c.at, dir) })) } : op;
     case 'brightness':
+    // Turned where they are kept (turnLists).
+    case 'mask':
+    case 'piece':
       return op;
   }
+}
+
+/** The setlist's named masks and pieces after a quarter turn. */
+export function turnLists(l: Lists, dir: TurnDir): Lists {
+  return {
+    ...(l.masks ? { masks: l.masks.map((m) => (m.op ? { ...m, op: m.op.map((o) => turnOp(o, dir)) } : m)) } : {}),
+    ...(l.pieces
+      ? {
+          pieces: l.pieces.map((p) => ({
+            ...p,
+            center: pair(p.center, dir),
+            ...(p.copy
+              ? {
+                  copy: p.copy.map((c) => ({
+                    ...c,
+                    // A distance, not a place: only its direction turns.
+                    offset: (dir === 1 ? [0 - c.offset[1], c.offset[0]] : [c.offset[1], 0 - c.offset[0]]) as [number, number],
+                    // Left to right is now top to bottom, which is a flip and half a turn.
+                    ...(c.flip ? { angle: ((c.angle ?? 0) + 180) % 360 } : {}),
+                  })),
+                }
+              : {}),
+          })),
+        }
+      : {}),
+  };
 }
 
 /** A mask after a quarter turn. */

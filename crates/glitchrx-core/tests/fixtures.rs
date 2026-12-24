@@ -72,6 +72,7 @@ fn busy_mask() -> Mask {
                         low: 0.4,
                         high: 0.9,
                         soft: 0.1,
+                        original: false,
                     },
                     Mode::Add,
                 )
@@ -86,12 +87,14 @@ fn busy_mask() -> Mask {
                                 size: 0.08,
                                 hardness: 0.4,
                                 points: vec![0.1, 0.1, 0.4, 0.5, 0.9, 0.6],
+                                ..Stroke::default()
                             },
                             Stroke {
                                 erase: true,
                                 size: 0.03,
                                 hardness: 0.7,
                                 points: vec![0.35, 0.45, 0.45, 0.55],
+                                ..Stroke::default()
                             },
                         ],
                     },
@@ -149,6 +152,7 @@ fn shapes_mask() -> Mask {
                             vec![0.8, 0.9],
                             vec![0.5, 0.7, 0.4, 0.6],
                         ],
+                        looped: false,
                     },
                     Mode::Add,
                 )
@@ -582,7 +586,20 @@ fn golden_hashes() {
         "mask-shapes/bitcrush".to_string(),
         blake3::hash(&out.bytes).to_hex().to_string(),
     );
+    // Version 15: named masks, color, ellipse, grow, refine, flow and
+    // pressure, and a collage with a jam on its copies.
+    hashes.insert(
+        "collage/bitcrush".to_string(),
+        blake3::hash(&collage().render(&base).unwrap().bytes)
+            .to_hex()
+            .to_string(),
+    );
     insta::assert_yaml_snapshot!(hashes);
+}
+
+/// A setlist that uses everything version 15 added.
+fn collage() -> Recipe {
+    Recipe::from_toml(include_str!("collage.toml")).unwrap()
 }
 
 /// A mask is drawn in picture coordinates, so a preview-sized mask lands

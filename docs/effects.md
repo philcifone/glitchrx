@@ -24,7 +24,7 @@ Set once per setlist (`--encoding`, `--channels`), or per jam with `encoding=` a
 ## Every jam
 
 - `opacity` (0 to 1, default 1): blend the jam's result over the picture it received, as with a layer's opacity. Example: `--echo opacity=0.5`.
-- A mask: where the result shows, drawn in the app from brushes, gradients, circles, rectangles, pen paths and brightness ranges, and saved in the setlist with the jam.
+- A mask: where the result shows, drawn in the app from brushes, gradients, ellipses, rectangles, pen paths, and brightness and color ranges, and saved in the setlist with the jam.
 
 ## echo
 
@@ -1120,6 +1120,27 @@ Example:
 
 ```
 glitchrx --setlist pulled.toml photo.jpg
+```
+
+## collage
+
+Copy a piece of the photo and place it again, moved, scaled, turned or flipped.
+
+A jam made of an outline and its copies rather than settings. The outline is one of the setlist's named masks, so any mask tool can draw it, and a feather gives a soft-edged piece; the original stays where it is. The piece is a `[[piece]]` table in the setlist, which names its mask and lists its copies, and the jam names the piece with `piece = 1`; added on the command line, the jam has none and changes nothing. A mask on a later jam can follow the piece (`shape = "piece"`), its copies or its original. Placement (`region`, `hits`, `len`) does not apply. Opacity and a mask do: the mask limits where the copies land.
+
+Version: 1.
+
+A pixel effect: it works on whole RGB pixels, so the encoding and channels do not apply.
+
+Drawn by hand: no seed, and placement (`region`, `hits`, `len`) does not apply.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+
+Example:
+
+```
+glitchrx --setlist collage.toml photo.jpg
 ```
 
 ## levels

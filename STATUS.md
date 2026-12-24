@@ -30,14 +30,19 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Try and merge `small-fixes`** (port 7884): a softer Lightness in
-  `hsl` (`lighten`, soft or flat), jam numbers after Unsmush, the picture
-  staying put as it sharpens, and a deleted jam sliding away. The delete is
-  tested in Chromium only: look at it on the phone. photoRx pins the tag
-  after this for the HSL, and its `upgrade.ts` then needs this one's change
-  for unversioned steps.
+- [ ] **Merge `mask-engine`** (below), then tag a version: photoRx 0.18.0
+  waits on the tag, for the masks, the drawn part of a mask and the softer
+  HSL Lightness (its `upgrade.ts` then needs the change ours had for
+  unversioned steps).
+- [ ] **On the phone:** a deleted jam sliding away (merged with
+  `small-fixes`, tested in Chromium only).
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
-  a crop, a turn or an undo while its new render is on its way.
+  a crop, a turn or an undo while its new render is on its way. Not cured
+  by it: a small photo (one shown whole at full size) turned in the crop
+  screen, then Crop with the frame untouched, stays the old way up until the
+  next change. The crop screen's own request makes the server drop the
+  turn's render, and nothing asks again. Larger photos recover by
+  themselves.
 - [ ] **Try and merge the opened bottom bar** (SPEC 9.12 on the branch).
   Three branches, each on top of the last, so merging one brings those
   before it: `bar-opens` (each jam's time, full height), `bar-half` (half
@@ -83,9 +88,14 @@ Tick a box when it is done; the next session clears it.
 
 ## In progress
 
-- **Paused 2026-12-24, for work photoRx needs from glitchRx** (Phil brought
-  it: `small-fixes`, then `mask-engine`, 0.12.0 part 2's engine, not
-  started; its spec is photoRx's `docs/briefs/masks-and-pieces.md`). Nothing is half done: all of it is committed, and the gate passed on
+- **0.12.0, part 2's engine: built, on `mask-engine`** (SPEC 8.7; the gate
+  passed). It has no controls here yet: those come with `rx-ui`
+  (`docs/roadmap.md`, part 2). For the CHANGELOG, under "For code using
+  glitchrx-core": new public fields on `Step` (`piece`), `Recipe` (`masks`,
+  `pieces`), `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx
+  needed `piece: None` in four places, and its edit tests then passed.
+- **The bottom bar and its neighbors: paused 2026-12-24** for the work
+  photoRx needed. Nothing is half done: all of it is committed, and the gate passed on
   `bar-signal`. To pick up again:
   - The unmerged branches are the ones to try under "Waiting on Phil".
     `bar-signal` merges cleanly with each of `add-tab-room`, `crop-warp` and
@@ -97,12 +107,12 @@ Tick a box when it is done; the next session clears it.
     7881 `bar-opens`, 7880 `add-tab-room`, each with the dev server's token
     (`~/.local/share/glitchrx-dev/lan.token`); 5181 is the bottom bar's
     options page. The binaries are beside the token. The dev server on 7878
-    runs an earlier build. Stop the five once the branches are merged.
+    runs `mask-engine`; 7884 is `small-fixes`, merged, and can be
+    stopped. Stop the five once the branches are merged.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. Part 2, masks, shared with photoRx: a brief and an options round
-     first, for Phil to choose from, then the build.
+  1. Part 2's screen, once `rx-ui` 0.3.0 is tagged.
   2. Part 3: photoRx's geometry tools, drag to group, quicker previews.
   3. Release 0.12.0 when Phil says.
 - After it: 0.13.0 (several pictures, and new looks), and 1.0.0 (the three

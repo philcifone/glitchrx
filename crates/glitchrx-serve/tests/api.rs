@@ -99,7 +99,7 @@ async fn effects_and_config() {
     assert_eq!(s, StatusCode::OK);
     assert!(h.contains_key(header::CONTENT_SECURITY_POLICY));
     let effects = json_of(&b);
-    assert_eq!(effects.as_array().unwrap().len(), 45);
+    assert_eq!(effects.as_array().unwrap().len(), 46);
     assert_eq!(effects[0]["id"], "echo");
     // The filters (D-71) come in their own picker section.
     let high = effects
@@ -1809,6 +1809,30 @@ async fn new_folders_are_made_only_under_home_and_never_reused() {
     }
     assert!(!tmp.path().join("outside/x").exists());
     assert!(!tmp.path().join("x").exists());
+}
+
+/// Named masks and pieces (0.12.0) reach the page and come back whole.
+#[tokio::test]
+async fn named_masks_and_pieces_travel_through_json_and_toml() {
+    let app = app_without_presets();
+    let text = include_str!("../../glitchrx-core/tests/collage.toml");
+    let from_toml = |text: String| {
+        Request::post("/api/recipe/from-toml")
+            .body(Body::from(text))
+            .unwrap()
+    };
+    let (s, _, page) = send(&app, from_toml(text.to_string())).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&page));
+    let page = json_of(&page);
+    assert_eq!(page["masks"][0]["name"], "Figure");
+    assert_eq!(page["pieces"][0]["copy"].as_array().unwrap().len(), 2);
+    assert_eq!(page["steps"][0]["piece"], 1);
+    let (s, _, toml) = send(&app, post_json("/api/recipe/to-toml", page.clone())).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&toml));
+    let toml = String::from_utf8(toml).unwrap();
+    assert!(toml.contains("version = 15"), "{toml}");
+    let (_, _, back) = send(&app, from_toml(toml)).await;
+    assert_eq!(json_of(&back), page);
 }
 
 #[tokio::test]

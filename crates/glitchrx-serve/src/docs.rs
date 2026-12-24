@@ -35,10 +35,11 @@ use glitchrx_core::codec::{self, Image};
 use glitchrx_core::recipe::{Cancel, Crop};
 
 use glitchrx_core::group::{self, Span};
+use glitchrx_core::mask::{Area, Mask, Original};
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Depth, Picture, Raster16, fit_size};
 use glitchrx_core::raw::{self, Develop};
-use glitchrx_core::recipe::Prepared;
+use glitchrx_core::recipe::{Prepared, give_original, reads_original};
 use glitchrx_core::{Encoding, Raster, Recipe, Result, Step, Units};
 
 use crate::panics::Hold;
@@ -49,6 +50,17 @@ use crate::panics::Hold;
 /// depth, and a smush's picture (by fingerprint), which stands in for the
 /// canvas.
 type Framing = ((Option<u32>, Option<Crop>, u8), Depth, Option<String>);
+
+/// Which original photo: the framing, a one-way smush's picture (which
+/// stands in for the photo), and the size.
+type OriginalOf = (
+    (Option<u32>, Option<Crop>, u8),
+    Option<String>,
+    (usize, usize),
+);
+
+/// How many of them are kept: the preview's, the full size's, and one more.
+const ORIGINALS_KEPT: usize = 3;
 
 /// The longest side of a whole-canvas preview made larger for a crop of
 /// the result: a small frame on a large photo would otherwise ask for a
@@ -121,6 +133,9 @@ pub struct Doc {
     /// their canvases and renders (0.4.2 phase 3b), so switching back to a
     /// work size shows its render at once instead of starting over.
     earlier: Mutex<VecDeque<Earlier>>,
+    /// The original photo as masks read it, by framing and size, the latest
+    /// first ([`Doc::untouched`]).
+    originals: Mutex<VecDeque<(OriginalOf, Arc<Original>)>>,
     /// The name (without extension) this photo was last exported under,
     /// so Export suggests it again (D-93). Kept for the session only: lost
     /// when the photo is closed or the server restarts.
@@ -360,6 +375,7 @@ impl Doc {
             full: Mutex::new(FullCache::default()),
             canvas: Mutex::new((((None, None, 0), Depth::Eight, None), None)),
             earlier: Mutex::new(VecDeque::new()),
+            originals: Mutex::new(VecDeque::new()),
             export_name: Mutex::new(None),
             last_save: Mutex::new(None),
             image: Arc::new(image),
@@ -452,6 +468,7 @@ impl Doc {
     /// the earlier framings' too.
     fn drop_full(&self) {
         *self.lock_full() = FullCache::default();
+        self.originals.hold().clear();
         for e in self.lock_earlier().iter_mut() {
             e.done = None;
         }
@@ -556,6 +573,33 @@ impl Doc {
         Ok(())
     }
 
+    /// The original photo as the masks read it (`Recipe::untouched`), at
+    /// `size`: the canvas before any jam. The last few are kept, so an edit
+    /// to a jam does not make it anew, and the masks drawn from it stay good.
+    fn untouched(&self, recipe: &Recipe, size: (usize, usize)) -> Result<Arc<Original>> {
+        let one_way = recipe.smush.as_ref().filter(|s| !s.kept());
+        let key = (recipe.framing(), one_way.map(|s| s.picture.clone()), size);
+        let mut kept = self.originals.hold();
+        if let Some(i) = kept.iter().position(|(k, _)| *k == key) {
+            let found = kept.remove(i).expect("found");
+            let o = found.1.clone();
+            kept.push_front(found);
+            return Ok(o);
+        }
+        let small = if recipe.smush.is_some() && one_way.is_none() {
+            // Under a smush that keeps its jams, the photo's own canvas.
+            let canvas = recipe.canvas(&self.image.raster);
+            Picture::Eight(canvas.shrink_exact(size.0, size.1))
+        } else {
+            self.canvas(recipe).view().shrink_exact(size.0, size.1)
+        };
+        let rgb = small.to_8().into_owned().bytes;
+        let o = Original::new(Area::whole(size.0, size.1), rgb);
+        kept.push_front((key, o.clone()));
+        kept.truncate(ORIGINALS_KEPT);
+        Ok(o)
+    }
+
     /// The photo's upright size, which masks are measured against.
     fn photo_size(&self) -> (usize, usize) {
         (self.image.raster.width, self.image.raster.height)
@@ -590,10 +634,14 @@ impl Doc {
         cancel: Cancel<'_>,
     ) -> Result<Raster> {
         // Validate every step before touching the cache.
-        let prepared = recipe.prepare_for(self.photo_size())?;
+        let mut prepared = recipe.prepare_for(self.photo_size())?;
+        let mut spans = recipe.spans_for(self.photo_size());
         self.smushed(recipe)?;
         let canvas = self.canvas(recipe);
         let size = canvas.fit(max_w, max_h);
+        if reads_original(&prepared, &spans) {
+            give_original(&mut prepared, &mut spans, &self.untouched(recipe, size)?);
+        }
 
         let mut cache = self.lock();
         if !matches!(&cache.base, Some(b) if b.raster.size() == size) {
@@ -603,7 +651,6 @@ impl Doc {
             });
         }
         let base = cache.base.as_mut().expect("base was just set");
-        let spans = recipe.spans_for(self.photo_size());
         let keys = step_keys(recipe, &prepared, &spans);
 
         // Longest prefix of steps that is already cached.
@@ -725,10 +772,19 @@ impl Doc {
         // Drawn on the whole photo; moved onto the cropped canvas.
         let frame = recipe.mask_frame(self.photo_size());
         let drawn = mask.map(|m| m.as_drawn());
-        let coverage = match (&drawn, frame) {
-            (Some(m), Some(f)) => m.reframed(&f).render(w, h, &input.bytes, cancel)?,
-            (Some(m), None) => m.render(w, h, &input.bytes, cancel)?,
-            (None, _) => vec![1.0; w * h],
+        let coverage = match &drawn {
+            Some(m) => {
+                // With the named masks and pieces it uses (0.12.0).
+                let m = recipe.lists().resolve(m)?;
+                let m = frame.map_or_else(|| m.clone(), |f| m.reframed(&f));
+                let original = match m.reads_original() {
+                    true => Some(self.untouched(recipe, (w, h))?),
+                    false => None,
+                };
+                let kept = m.for_step(w, h, &input.bytes, original.as_deref(), cancel)?;
+                Arc::unwrap_or_clone(kept)
+            }
+            None => vec![1.0; w * h],
         };
         // With a crop of the result, only the framed part is shown.
         Ok(match recipe.result_rect(w, h) {
@@ -790,10 +846,14 @@ impl Doc {
         cancel: Cancel<'_>,
         progress: &dyn Fn(usize, usize),
     ) -> Result<Arc<Picture>> {
-        let prepared = recipe.prepare_for(self.photo_size())?;
+        let mut prepared = recipe.prepare_for(self.photo_size())?;
+        let mut spans = recipe.spans_for(self.photo_size());
         self.smushed(recipe)?;
         let canvas = self.canvas(recipe);
-        let spans = recipe.spans_for(self.photo_size());
+        if reads_original(&prepared, &spans) {
+            let original = self.untouched(recipe, canvas.size())?;
+            give_original(&mut prepared, &mut spans, &original);
+        }
         let keys = step_keys(recipe, &prepared, &spans);
         let (start, mut pic, edit) = {
             let mut full = self.lock_full();
@@ -936,9 +996,16 @@ fn step_keys(recipe: &Recipe, prepared: &[Prepared], spans: &[Span]) -> Vec<Step
             // ...but a group's blend changes the picture after its last
             // jam (0.10.0).
             if let Some(g) = group::ending(spans, i) {
-                let mask = serde_json::to_string(&g.mask).unwrap_or_default();
                 s.params
-                    .insert("\u{0}group".into(), format!("{} {mask}", g.opacity));
+                    .insert("\u{0}group".into(), format!("{} {:?}", g.opacity, g.mask));
+            }
+            // What a named mask or a piece holds: the jam only has its
+            // number (0.12.0).
+            if s.mask.as_ref().is_some_and(Mask::is_new) {
+                s.params.insert("\u{0}mask".into(), format!("{:?}", p.mask));
+            }
+            if let Some(c) = &p.collage {
+                s.params.insert("\u{0}piece".into(), format!("{c:?}"));
             }
             // A jam whose picture is missing gives other bytes than with
             // it: marked so, the cache never mixes the two.
@@ -1534,6 +1601,35 @@ mod tests {
         let (_, _, jam) = d.mask(&r, MaskOf::Step(1), 120, 120, NEVER).unwrap();
         assert!(jam.iter().all(|&v| v == 1.0));
         assert!(d.mask(&r, MaskOf::Group(2), 120, 120, NEVER).is_err());
+    }
+
+    /// Jams name masks and pieces by number, so a change to a list leaves
+    /// them equal: the caches must see it all the same, and draw what a
+    /// fresh run draws, at either size.
+    #[test]
+    fn a_change_to_a_named_mask_or_a_piece_renders_anew() {
+        let d = doc("baseline-420.jpg");
+        let text = include_str!("../../glitchrx-core/tests/collage.toml");
+        let first = Recipe::from_toml(text).unwrap();
+        let mut moved = first.clone();
+        moved.pieces[0].copies[0].offset = [0.35, 0.1];
+        let mut grown = first.clone();
+        grown.masks[0].ops[0].grow = 0.03;
+        let mut inverted = first.clone();
+        inverted.masks[1].invert = false;
+        let mut seen = Vec::new();
+        for r in [&first, &moved, &grown, &inverted, &first] {
+            let full = d.render_full(r, NEVER).unwrap();
+            assert!(*full == Picture::Eight(r.render(&d.image.raster).unwrap()));
+            let small = d.preview(r, 160, 160, NEVER).unwrap();
+            let fresh = doc("baseline-420.jpg");
+            assert!(small == fresh.preview(r, 160, 160, NEVER).unwrap());
+            // The mask view can show it too.
+            d.mask(r, MaskOf::Step(1), 160, 160, NEVER).unwrap();
+            seen.push(small.bytes);
+        }
+        assert_eq!(seen[0], seen[4]);
+        assert!(seen[1] != seen[0] && seen[2] != seen[0] && seen[3] != seen[0]);
     }
 
     /// Asking for the picture before a step (the mask view does) keeps the
