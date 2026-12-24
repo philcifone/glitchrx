@@ -208,6 +208,16 @@ impl MaskOp {
             off: false,
         }
     }
+
+    /// The feather's box radius in pixels, on a canvas `long` pixels long.
+    fn blur(&self, long: f64) -> usize {
+        (self.feather * long).round() as usize
+    }
+
+    /// How far (pixels) the component's edge work looks around each pixel.
+    fn reach(&self, long: f64) -> usize {
+        3 * self.blur(long)
+    }
 }
 
 /// A step's mask. Unknown keys are refused, so a recipe from before
@@ -265,6 +275,107 @@ impl Frame {
     fn at(&self, x: f64, y: f64) -> (f64, f64) {
         ((x - self.x) * self.sx, (y - self.y) * self.sy)
     }
+}
+
+/// A part of a canvas, in its pixels: what a mask is drawn for. A zoomed
+/// view needs only what is on screen, and the mask drawn for that part has
+/// the values the whole mask has there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Area {
+    /// The whole canvas, which shares of the picture are measured by.
+    pub full: (usize, usize),
+    pub x: usize,
+    pub y: usize,
+    pub w: usize,
+    pub h: usize,
+}
+
+impl Area {
+    /// All of a `w` x `h` canvas.
+    pub fn whole(w: usize, h: usize) -> Area {
+        Area {
+            full: (w, h),
+            x: 0,
+            y: 0,
+            w,
+            h,
+        }
+    }
+
+    /// The part `(x, y, w, h)` of a canvas `full` in size, cut to it.
+    pub fn part(full: (usize, usize), rect: (usize, usize, usize, usize)) -> Area {
+        let (x, y) = (rect.0.min(full.0), rect.1.min(full.1));
+        Area {
+            full,
+            x,
+            y,
+            w: rect.2.min(full.0 - x),
+            h: rect.3.min(full.1 - y),
+        }
+    }
+
+    /// Pixels in it.
+    pub fn len(&self) -> usize {
+        self.w * self.h
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    /// This part with `m` pixels more on every side, as far as the canvas
+    /// goes.
+    pub fn grown(&self, m: usize) -> Area {
+        let (x, y) = (self.x.saturating_sub(m), self.y.saturating_sub(m));
+        Area {
+            full: self.full,
+            x,
+            y,
+            w: (self.x + self.w).saturating_add(m).min(self.full.0) - x,
+            h: (self.y + self.h).saturating_add(m).min(self.full.1) - y,
+        }
+    }
+
+    /// True if all of `other` (of the same canvas) lies in this part.
+    pub fn holds(&self, other: &Area) -> bool {
+        self.full == other.full
+            && self.x <= other.x
+            && self.y <= other.y
+            && self.x + self.w >= other.x + other.w
+            && self.y + self.h >= other.y + other.h
+    }
+
+    /// The longer side of the whole canvas, which lengths are shares of.
+    fn long(&self) -> f64 {
+        self.full.0.max(self.full.1) as f64
+    }
+}
+
+/// A picture (R, G, B bytes) covering a part of the canvas.
+#[derive(Clone, Copy)]
+pub struct Pixels<'a> {
+    pub area: Area,
+    pub rgb: &'a [u8],
+}
+
+impl<'a> Pixels<'a> {
+    pub fn new(area: Area, rgb: &'a [u8]) -> Pixels<'a> {
+        assert_eq!(rgb.len(), area.len() * 3, "a picture of {area:?}");
+        Pixels { area, rgb }
+    }
+
+    /// One row of `want`, which must lie in this picture (see `reading`).
+    fn row(&self, want: &Area, y: usize) -> &'a [u8] {
+        let i = ((want.y + y - self.area.y) * self.area.w + want.x - self.area.x) * 3;
+        &self.rgb[i..i + want.w * 3]
+    }
+}
+
+/// `p` if it covers `want`, else an error naming `what` is missing: a mask
+/// drawn from the wrong pixels would be wrong without a word.
+fn reading<'a>(p: Option<Pixels<'a>>, want: &Area, what: &str) -> Result<Pixels<'a>> {
+    p.filter(|p| p.area.holds(want))
+        .ok_or_else(|| Error::Recipe(format!("mask: it needs {what} there, which was not given")))
 }
 
 /// Limits that keep a hostile or broken recipe from eating the machine.
@@ -469,12 +580,26 @@ impl Mask {
         }
     }
 
-    /// True if a component reads the picture (a brightness range), so the
-    /// mask can differ between two renders of the same size.
-    fn reads_picture(&self) -> bool {
+    /// True if a component reads the picture as it arrives at the step (a
+    /// brightness range), so the mask can differ between two renders of the
+    /// same size.
+    pub fn reads_step(&self) -> bool {
         self.ops
             .iter()
             .any(|op| !op.off && matches!(op.shape, Shape::Brightness { .. }))
+    }
+
+    /// How many pixels past a part the picture at the step must reach for
+    /// the mask to be drawn there ([`Mask::render_area`]), on a canvas
+    /// `full` in size: none unless a component reads it.
+    pub fn margin(&self, full: (usize, usize)) -> usize {
+        let long = full.0.max(full.1) as f64;
+        self.ops
+            .iter()
+            .filter(|op| !op.off && matches!(op.shape, Shape::Brightness { .. }))
+            .map(|op| op.reach(long))
+            .max()
+            .unwrap_or(0)
     }
 
     /// [`Mask::render`], kept for the next render that asks for the same
@@ -489,14 +614,24 @@ impl Mask {
         input: &[u8],
         cancel: Cancel<'_>,
     ) -> Result<Arc<Vec<f32>>> {
-        if self.reads_picture() {
-            return self.render(w, h, input, cancel).map(Arc::new);
+        let area = Area::whole(w, h);
+        // The picture is looked at only by a mask that reads it.
+        let step = self.reads_step().then(|| Pixels::new(area, input));
+        self.render_area_kept(area, step, cancel)
+    }
+
+    /// [`Mask::render_area`], kept as [`Mask::render_kept`] keeps.
+    pub fn render_area_kept(
+        &self,
+        area: Area,
+        step: Option<Pixels<'_>>,
+        cancel: Cancel<'_>,
+    ) -> Result<Arc<Vec<f32>>> {
+        if self.reads_step() {
+            return self.render_area(area, step, cancel).map(Arc::new);
         }
         let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some(i) = kept
-            .iter()
-            .position(|k| (k.w, k.h) == (w, h) && k.mask == *self)
-        {
+        if let Some(i) = kept.iter().position(|k| k.area == area && k.mask == *self) {
             // The most recently used first; the oldest go when space runs out.
             let k = kept.remove(i).expect("found");
             let m = k.m.clone();
@@ -505,12 +640,11 @@ impl Mask {
         }
         // Not held while drawing: another render may want another mask.
         drop(kept);
-        let m = Arc::new(self.render(w, h, input, cancel)?);
+        let m = Arc::new(self.render_area(area, step, cancel)?);
         let mut kept = KEPT.lock().unwrap_or_else(|e| e.into_inner());
         kept.push_front(Kept {
             mask: self.clone(),
-            w,
-            h,
+            area,
             m: m.clone(),
         });
         let mut total = 0;
@@ -525,33 +659,53 @@ impl Mask {
     /// `input`, the picture as it arrives at the step. One value per pixel,
     /// 0..1, in raster order.
     pub fn render(&self, w: usize, h: usize, input: &[u8], cancel: Cancel<'_>) -> Result<Vec<f32>> {
-        let mut m = vec![0f32; w * h];
+        let area = Area::whole(w, h);
+        let step = self.reads_step().then(|| Pixels::new(area, input));
+        self.render_area(area, step, cancel)
+    }
+
+    /// The mask for a part of the canvas, with the values the whole mask
+    /// has there (to within the last bit of a feather's sums). `step` is
+    /// the picture as it arrives at the step, needed only by a mask that
+    /// reads it ([`Mask::reads_step`]), and then [`Mask::margin`] pixels
+    /// past the part.
+    pub fn render_area(
+        &self,
+        area: Area,
+        step: Option<Pixels<'_>>,
+        cancel: Cancel<'_>,
+    ) -> Result<Vec<f32>> {
+        let mut m = vec![0f32; area.len()];
         // Lengths are shares of the longer side, in this raster's pixels.
-        let long = w.max(h) as f64;
+        let long = area.long();
         // Each component's coverage is drawn on its own (so its feather
         // blurs only its edges), then blended into the mask. One buffer,
         // reused.
-        let mut c = vec![0f32; w * h];
+        let mut c: Vec<f32> = Vec::new();
         // A component switched off counts as absent.
         for op in self.ops.iter().filter(|op| !op.off) {
             if cancel() {
                 return Err(Error::Cancelled);
             }
-            c.fill(0.0);
-            coverage(&op.shape, &mut c, w, h, long, input);
+            // Edge work looks at the pixels around each one, so a part is
+            // drawn with that much more on each side, cut off after.
+            let around = area.grown(op.reach(long));
+            c.clear();
+            c.resize(around.len(), 0.0);
+            coverage(&op.shape, &mut c, &around, step)?;
             // Three box blurs in a row approximate a Gaussian; a box of
             // radius k three times has a standard deviation of about k.
-            let k = (op.feather * long).round() as usize;
+            let k = op.blur(long);
             if k > 0 {
                 for _ in 0..3 {
                     if cancel() {
                         return Err(Error::Cancelled);
                     }
-                    blur_rows(&mut c, w, h, k);
-                    blur_columns(&mut c, w, h, k);
+                    blur_rows(&mut c, around.w, around.h, k);
+                    blur_columns(&mut c, around.w, around.h, k);
                 }
             }
-            blend(&mut m, &c, op.mode, op.opacity);
+            blend(&mut m, &area, &c, &around, op.mode, op.opacity);
         }
         if self.invert {
             for v in &mut m {
@@ -565,8 +719,7 @@ impl Mask {
 /// A drawn mask kept by [`Mask::render_kept`].
 struct Kept {
     mask: Mask,
-    w: usize,
-    h: usize,
+    area: Area,
     m: Arc<Vec<f32>>,
 }
 
@@ -577,14 +730,18 @@ static KEPT: Mutex<VecDeque<Kept>> = Mutex::new(VecDeque::new());
 /// preview's size.
 const KEPT_BYTES: usize = 384 << 20;
 
-/// Draw one shape's coverage (0..1 per pixel) into `c`, which starts at 0.
-fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: &[u8]) {
+/// Draw one shape's coverage (0..1 per pixel) of `area` into `c`, which
+/// starts at 0. Positions are worked out on the whole canvas, so a part
+/// gets the values the whole has there.
+fn coverage(shape: &Shape, c: &mut [f32], area: &Area, step: Option<Pixels<'_>>) -> Result<()> {
+    let (w, h) = area.full;
+    let long = area.long();
     match shape {
-        Shape::Brush { strokes } => brush(c, w, h, long, strokes),
+        Shape::Brush { strokes } => brush(c, area, long, strokes),
         Shape::Linear { from, to } => {
             let (a, d) = ends(from, to, w, h);
             let len2 = d.0 * d.0 + d.1 * d.1;
-            each_pixel(c, w, |px, py| {
+            each_pixel(c, area, |px, py| {
                 if len2 < 1e-9 {
                     return 1.0;
                 }
@@ -596,7 +753,7 @@ fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: 
             let (a, d) = ends(from, to, w, h);
             let r = (d.0 * d.0 + d.1 * d.1).sqrt();
             let edge = edge_width(r, *hardness);
-            each_pixel(c, w, |px, py| {
+            each_pixel(c, area, |px, py| {
                 let (dx, dy) = (px - a.0, py - a.1);
                 soft_edge(r, (dx * dx + dy * dy).sqrt(), edge)
             });
@@ -605,15 +762,15 @@ fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: 
             center,
             size,
             angle,
-        } => fill::fill(c, w, h, &[rect_corners(center, size, *angle, w, h, long)]),
-        Shape::Path { points } => fill::fill(c, w, h, &[path_outline(points, w, h)]),
+        } => fill_part(c, area, rect_corners(center, size, *angle, w, h, long)),
+        Shape::Path { points } => fill_part(c, area, path_outline(points, w, h)),
         Shape::Brightness { low, high, soft } => {
             let (low, high, soft) = (*low, *high, *soft);
-            c.par_iter_mut().enumerate().for_each(|(i, v)| {
-                let p = &input[i * 3..i * 3 + 3];
+            let input = reading(step, area, "the picture at the step")?;
+            each_color(c, area, input, |p| {
                 let l =
                     (0.2126 * p[0] as f64 + 0.7152 * p[1] as f64 + 0.0722 * p[2] as f64) / 255.0;
-                *v = if soft > 0.0 {
+                if soft > 0.0 {
                     let up = ((l - (low - soft)) / soft).clamp(0.0, 1.0);
                     let down = (((high + soft) - l) / soft).clamp(0.0, 1.0);
                     up.min(down)
@@ -621,10 +778,30 @@ fn coverage(shape: &Shape, c: &mut [f32], w: usize, h: usize, long: f64, input: 
                     1.0
                 } else {
                     0.0
-                } as f32;
+                }
             });
         }
     }
+    Ok(())
+}
+
+/// Fill an outline (canvas pixels) into the part `area`.
+fn fill_part(c: &mut [f32], area: &Area, mut outline: Vec<Pt>) {
+    for p in &mut outline {
+        *p = (p.0 - area.x as f64, p.1 - area.y as f64);
+    }
+    fill::fill(c, area.w, area.h, &[outline]);
+}
+
+/// Set every pixel of `area` to `f(R, G, B)` of the picture there.
+fn each_color(c: &mut [f32], area: &Area, p: Pixels<'_>, f: impl Fn(&[u8]) -> f64 + Sync) {
+    c.par_chunks_mut(area.w.max(1))
+        .enumerate()
+        .for_each(|(y, row)| {
+            for (v, rgb) in row.iter_mut().zip(p.row(area, y).chunks_exact(3)) {
+                *v = f(rgb) as f32;
+            }
+        });
 }
 
 /// A rectangle's corners in pixels, in order around it.
@@ -706,18 +883,26 @@ fn combine(m: f64, v: f64, mode: Mode) -> f64 {
 /// where the full combination would take it. For add and subtract that is
 /// the same as scaling the coverage; for intersect it lets an opacity below
 /// 1 limit only partly, instead of darkening everything.
-fn blend(m: &mut [f32], c: &[f32], mode: Mode, opacity: f64) {
-    m.par_iter_mut().zip(c).for_each(|(mv, &cv)| {
-        let (a, v) = (*mv as f64, cv as f64);
-        let full = combine(a, v, mode);
-        // At full opacity, exactly the combination (no rounding detour).
-        let out = if opacity == 1.0 {
-            full
-        } else {
-            a + (full - a) * opacity
-        };
-        *mv = out as f32;
-    });
+///
+/// `m` covers `area`; `c` covers `around`, which holds it.
+fn blend(m: &mut [f32], area: &Area, c: &[f32], around: &Area, mode: Mode, opacity: f64) {
+    let (dx, dy) = (area.x - around.x, area.y - around.y);
+    m.par_chunks_mut(area.w.max(1))
+        .enumerate()
+        .for_each(|(y, row)| {
+            let from = &c[(dy + y) * around.w + dx..][..area.w];
+            for (mv, &cv) in row.iter_mut().zip(from) {
+                let (a, v) = (*mv as f64, cv as f64);
+                let full = combine(a, v, mode);
+                // At full opacity, exactly the combination (no rounding detour).
+                let out = if opacity == 1.0 {
+                    full
+                } else {
+                    a + (full - a) * opacity
+                };
+                *mv = out as f32;
+            }
+        });
 }
 
 /// Width of the soft edge of a round shape of radius `r` (pixels). Even the
@@ -741,10 +926,11 @@ fn ends(from: &[f64; 2], to: &[f64; 2], w: usize, h: usize) -> ((f64, f64), (f64
     (a, (to[0] * w - a.0, to[1] * h - a.1))
 }
 
-/// Set every pixel to `f(x, y)` (pixel centres).
-fn each_pixel(c: &mut [f32], w: usize, f: impl Fn(f64, f64) -> f64 + Sync) {
+/// Set every pixel of `area` to `f(x, y)` (pixel centres on the canvas).
+fn each_pixel(c: &mut [f32], area: &Area, f: impl Fn(f64, f64) -> f64 + Sync) {
+    let w = area.w.max(1);
     c.par_iter_mut().enumerate().for_each(|(i, v)| {
-        let (x, y) = ((i % w) as f64 + 0.5, (i / w) as f64 + 0.5);
+        let (x, y) = ((area.x + i % w) as f64 + 0.5, (area.y + i / w) as f64 + 0.5);
         *v = f(x, y) as f32;
     });
 }
@@ -775,9 +961,9 @@ fn stroke_geometry(s: &Stroke, w: usize, h: usize, long: f64) -> (Vec<(f64, f64)
     (pts, (s.size * long * 0.5).max(0.5))
 }
 
-/// The pixels a stroke can touch, clipped to the raster; none if it lies
-/// entirely outside.
-fn stroke_rect(pts: &[(f64, f64)], radius: f64, w: usize, h: usize) -> Option<Rect> {
+/// The pixels of `area` a stroke can touch; none if it lies entirely
+/// outside.
+fn stroke_rect(pts: &[(f64, f64)], radius: f64, area: &Area) -> Option<Rect> {
     let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
     for &(x, y) in pts {
         x0 = x0.min(x - radius);
@@ -785,12 +971,12 @@ fn stroke_rect(pts: &[(f64, f64)], radius: f64, w: usize, h: usize) -> Option<Re
         x1 = x1.max(x + radius);
         y1 = y1.max(y + radius);
     }
-    let clip = |v: f64, n: usize| (v.floor().max(0.0) as usize).min(n);
+    let clip = |v: f64, lo: usize, n: usize| (v.floor().max(0.0) as usize).clamp(lo, lo + n);
     let r = Rect {
-        x0: clip(x0, w),
-        y0: clip(y0, h),
-        x1: clip(x1 + 1.0, w),
-        y1: clip(y1 + 1.0, h),
+        x0: clip(x0, area.x, area.w),
+        y0: clip(y0, area.y, area.h),
+        x1: clip(x1 + 1.0, area.x, area.w),
+        y1: clip(y1 + 1.0, area.y, area.h),
     };
     (r.x0 < r.x1 && r.y0 < r.y1).then_some(r)
 }
@@ -854,19 +1040,20 @@ fn stroke_coverage(pts: &[(f64, f64)], radius: f64, hardness: f64, rect: Rect) -
 
 /// A brush's coverage: its strokes in order, each painted (or erased) on
 /// the brush's own layer, touching only the pixels it can reach.
-fn brush(c: &mut [f32], w: usize, h: usize, long: f64, strokes: &[Stroke]) {
+fn brush(c: &mut [f32], area: &Area, long: f64, strokes: &[Stroke]) {
+    let (w, h) = area.full;
     for s in strokes {
         let (pts, radius) = stroke_geometry(s, w, h, long);
-        let Some(r) = stroke_rect(&pts, radius, w, h) else {
+        let Some(r) = stroke_rect(&pts, radius, area) else {
             continue;
         };
         let one = stroke_coverage(&pts, radius, s.hardness, r);
         let how = if s.erase { Mode::Subtract } else { Mode::Add };
-        c[r.y0 * w..r.y1 * w]
-            .par_chunks_mut(w)
+        c[(r.y0 - area.y) * area.w..(r.y1 - area.y) * area.w]
+            .par_chunks_mut(area.w)
             .zip(one.par_chunks(r.width()))
             .for_each(|(row, ones)| {
-                for (cv, &v) in row[r.x0..r.x1].iter_mut().zip(ones) {
+                for (cv, &v) in row[r.x0 - area.x..r.x1 - area.x].iter_mut().zip(ones) {
                     *cv = combine(*cv as f64, v as f64, how) as f32;
                 }
             });
@@ -1487,6 +1674,99 @@ mod tests {
         }
         let mean = err / (100.0 * 75.0);
         assert!(mean < 0.02, "mean difference {mean}");
+    }
+
+    /// Every `rect` of `mask` drawn alone has the whole mask's values.
+    fn parts_match(mask: &Mask, w: usize, h: usize, input: &[u8]) {
+        let whole = mask.render(w, h, input, NEVER).unwrap();
+        for rect in [
+            (0, 0, w, h),
+            (0, 0, 40, 30),
+            (37, 21, 50, 41),
+            (w - 9, h - 5, 9, 5),
+        ] {
+            let area = Area::part((w, h), rect);
+            // Only as much of the picture as the mask asks for.
+            let near = area.grown(mask.margin((w, h)));
+            let bytes: Vec<u8> = (near.y..near.y + near.h)
+                .flat_map(|y| &input[(y * w + near.x) * 3..][..near.w * 3])
+                .copied()
+                .collect();
+            let part = mask
+                .render_area(area, Some(Pixels::new(near, &bytes)), NEVER)
+                .unwrap();
+            for y in 0..area.h {
+                for x in 0..area.w {
+                    let (a, b) = (
+                        at(&whole, w, area.x + x, area.y + y),
+                        at(&part, area.w, x, y),
+                    );
+                    assert!((a - b).abs() < 1e-5, "{rect:?} at {x},{y}: {a} {b}");
+                }
+            }
+        }
+    }
+
+    /// A picture with a different color at every pixel.
+    fn texture(w: usize, h: usize) -> Vec<u8> {
+        (0..w * h)
+            .flat_map(|i| {
+                let (x, y) = (i % w, i / w);
+                [(x * 3) as u8, (y * 5) as u8, (x * y / 7) as u8]
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_part_drawn_alone_matches_the_whole() {
+        let (w, h) = (160, 120);
+        let feathered = |op: MaskOp| MaskOp {
+            feather: 0.03,
+            ..op
+        };
+        let mask = Mask {
+            invert: true,
+            ..masked(vec![
+                feathered(MaskOp::new(
+                    Shape::Brush {
+                        strokes: vec![
+                            Stroke {
+                                erase: false,
+                                size: 0.2,
+                                hardness: 0.3,
+                                points: vec![0.1, 0.2, 0.5, 0.6, 0.8, 0.3],
+                            },
+                            dab(true, 0.45, 0.5, 0.1),
+                        ],
+                    },
+                    Mode::Add,
+                )),
+                rect([0.4, 0.4], [0.3, 0.2], 20.0).ops.remove(0),
+                circle(Mode::Subtract, [0.5, 0.5], [0.6, 0.5]),
+                feathered(MaskOp::new(
+                    Shape::Brightness {
+                        low: 0.2,
+                        high: 0.7,
+                        soft: 0.1,
+                    },
+                    Mode::Intersect,
+                )),
+            ])
+        };
+        parts_match(&mask, w, h, &texture(w, h));
+    }
+
+    #[test]
+    fn a_mask_without_the_pixels_it_reads_is_an_error() {
+        let mask = masked(vec![MaskOp::new(
+            Shape::Brightness {
+                low: 0.0,
+                high: 1.0,
+                soft: 0.0,
+            },
+            Mode::Add,
+        )]);
+        assert!(mask.render_area(Area::whole(4, 4), None, NEVER).is_err());
     }
 
     #[test]
