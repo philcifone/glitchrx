@@ -87,7 +87,7 @@ impl Group {
 
 /// A group that blends, placed among the jams that run: jams
 /// `start..end` (indexes into the prepared steps), and its blend.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Span {
     pub start: usize,
     pub end: usize,

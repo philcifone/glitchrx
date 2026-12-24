@@ -750,6 +750,14 @@ pub struct Original {
     id: u64,
 }
 
+/// The same one, not merely one that looks the same: comparing tens of
+/// megapixels would cost more than what callers save by it.
+impl PartialEq for Original {
+    fn eq(&self, other: &Self) -> bool {
+        self.id == other.id
+    }
+}
+
 impl Original {
     pub fn new(area: Area, rgb: Vec<u8>) -> Arc<Original> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
