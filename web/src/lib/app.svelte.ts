@@ -1079,11 +1079,21 @@ export class App {
    */
   changed(commit = true, settle = EXACT_IDLE_MS): void {
     this.tidyGroups();
-    const numbered = numberSteps(this.recipe.steps);
-    if (numbered !== this.recipe.steps) this.recipe.steps = numbered;
+    this.numberSteps();
     this.revision++;
     this.render('fast', settle);
     if (commit) this.commit();
+  }
+
+  /** Number the jams (stepnames.ts), those kept in a smush first. */
+  private numberSteps(): void {
+    const { smush, steps } = this.recipe;
+    const kept = smush?.jams ?? [];
+    const all = [...kept, ...steps];
+    const numbered = numberSteps(all);
+    if (numbered === all) return;
+    if (smush && kept.length) smush.jams = numbered.slice(0, kept.length);
+    this.recipe.steps = numbered.slice(kept.length);
   }
 
   /** Record the current recipe in history (no-op if unchanged). */

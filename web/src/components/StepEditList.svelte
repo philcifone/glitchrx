@@ -33,6 +33,7 @@
   import { blocksOf, isPreset, numbered } from '../lib/groups';
   import { iconFor } from '../lib/icons';
   import { hold, tip } from 'rx-ui/hold';
+  import { slideAway } from '../lib/slideaway';
   import { JAM } from '../lib/words';
   import type { StepState } from '../lib/types';
 
@@ -100,8 +101,12 @@
   }
 
   function remove() {
-    app.removeSteps(live);
-    app.picked = [];
+    // The list's own `animate:flip` moves the rest.
+    const cards = live.flatMap((u) => list.querySelector<HTMLElement>(`[data-uid="${u}"]`) ?? []);
+    void slideAway(cards, list.closest<HTMLElement>('.stack'), () => {
+      app.removeSteps(live);
+      app.picked = [];
+    }, false);
   }
   function duplicate() {
     app.duplicateSteps(live);

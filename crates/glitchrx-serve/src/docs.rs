@@ -206,10 +206,12 @@ impl<'a> View<'a> {
         }
     }
 
-    fn resize(self, w: usize, h: usize) -> Picture {
+    /// Shrunk to be looked at (`Raster::shrink_exact`), so the quick
+    /// render lies exactly under the sharp one that replaces it.
+    fn shrink_exact(self, w: usize, h: usize) -> Picture {
         match self {
-            View::Eight(r) => Picture::Eight(r.resize(w, h)),
-            View::Sixteen(r) => Picture::Sixteen(r.resize(w, h)),
+            View::Eight(r) => Picture::Eight(r.shrink_exact(w, h)),
+            View::Sixteen(r) => Picture::Sixteen(r.shrink_exact(w, h)),
         }
     }
 }
@@ -572,7 +574,9 @@ impl Doc {
 
     /// The untouched image, fitted to `max_w` x `max_h`.
     pub fn original(&self, max_w: usize, max_h: usize) -> Raster {
-        self.image.raster.downscale(max_w, max_h)
+        let r = &self.image.raster;
+        let (w, h) = r.fit(max_w, max_h);
+        r.shrink_exact(w, h)
     }
 
     /// Bend a preview-sized copy with `recipe`, reusing cached work. Stops
@@ -594,7 +598,7 @@ impl Doc {
         let mut cache = self.lock();
         if !matches!(&cache.base, Some(b) if b.raster.size() == size) {
             cache.base = Some(Base {
-                raster: canvas.view().resize(size.0, size.1),
+                raster: canvas.view().shrink_exact(size.0, size.1),
                 steps: Vec::new(),
             });
         }
@@ -1147,7 +1151,7 @@ mod tests {
                 let got = d.preview(&r, 120, 120, NEVER).unwrap();
                 let canvas = d.canvas(&r);
                 let size = canvas.fit(120, 120);
-                let mut small = canvas.view().resize(size.0, size.1);
+                let mut small = canvas.view().shrink_exact(size.0, size.1);
                 let units = Doc::units(canvas.size(), size.0, size.1);
                 for p in r.prepare_for(d.photo_size()).unwrap() {
                     apply(&p, &mut small, &units, NEVER).unwrap();
@@ -1189,7 +1193,7 @@ mod tests {
         let fresh = |r: &Recipe| {
             let canvas = d.canvas(r);
             let size = canvas.fit(120, 120);
-            let mut small = canvas.view().resize(size.0, size.1);
+            let mut small = canvas.view().shrink_exact(size.0, size.1);
             let units = Doc::units(canvas.size(), size.0, size.1);
             match &mut small {
                 Picture::Eight(x) => glitchrx_core::recipe::run_all(

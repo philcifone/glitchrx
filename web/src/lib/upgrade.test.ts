@@ -17,11 +17,12 @@ const BALANCE = {
 
 const HSL = {
   id: 'hsl',
-  version: 3,
+  version: 4,
   params: [],
   upgrades: [
     { to: 2, fill: { saturation: '30' } },
     { to: 3, fill: {}, into_tabs: { by: 'range', default: 'all' } },
+    { to: 4, fill: { lighten: 'flat' } },
   ],
   tabs: {
     names: ['all', 'reds', 'yellows', 'greens', 'cyans', 'blues', 'magentas'],
@@ -44,13 +45,19 @@ describe('upgrade', () => {
 
   it('moves an unversioned jam kept from before the tabs, and keeps a current one as it is', () => {
     expect(upgrade({ params: { tones: 'highlights', red: '10' } }, BALANCE).params).toEqual({ highlights_red: '10' });
-    expect(upgrade({ params: { range: 'reds+blues', hue: '8' } }, HSL).params).toEqual({ reds_hue: '8', blues_hue: '8' });
+    expect(upgrade({ params: { range: 'reds+blues', hue: '8' } }, HSL).params).toEqual({ lighten: 'flat', reds_hue: '8', blues_hue: '8' });
     // Already in the current shape: the move changes nothing.
     expect(upgrade({ params: { shadows_red: '4', luminosity: 'keep' } }, BALANCE).params).toEqual({
       shadows_red: '4',
       luminosity: 'keep',
     });
-    expect(upgrade({ params: { hue: '3', reds_saturation: '9' } }, HSL).params).toEqual({ hue: '3', reds_saturation: '9' });
+    expect(upgrade({ params: { hue: '3', reds_saturation: '9' } }, HSL).params).toEqual({ lighten: 'flat', hue: '3', reds_saturation: '9' });
+  });
+
+  it('keeps the old Lightness on a jam from before the soft one, and leaves a new jam its own', () => {
+    expect(upgrade({ effect_version: 3, params: { lightness: '30' } }, HSL)).toEqual({ effect_version: 4, params: { lighten: 'flat', lightness: '30' } });
+    const now = { effect_version: 4, params: { lightness: '30' } };
+    expect(upgrade(now, HSL)).toBe(now);
   });
 
   it('leaves an unknown effect alone', () => {

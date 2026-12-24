@@ -2718,12 +2718,13 @@ mod tests {
             lists,
             [
                 "shadows_blue=40",
-                "blues_saturation=-60,reds_saturation=-60",
+                "blues_saturation=-60,lighten=flat,reds_saturation=-60",
                 "green_points=0:30/255:220",
                 "red_gamma=1.4"
             ]
         );
-        assert!(r.steps.iter().all(|s| s.effect_version == 3));
+        let current = |s: &Step| effects::lookup(&s.effect).unwrap().version;
+        assert!(r.steps.iter().all(|s| s.effect_version == current(s)));
         // Written out again, it is the current version and reads back alike.
         let again = Recipe::from_toml(&r.to_toml()).unwrap();
         assert!(r.to_toml().contains("version = 14"));

@@ -2,12 +2,25 @@
 // Step names: the effect's name, numbered when the stack holds more than
 // one of it (echo-0, echo-1, ...). A step keeps its number for life, so it
 // stays "echo-1" when moved; a new step takes the next number after the
-// highest in use, and numbers start again at 0 once none are left.
+// highest in use, and numbers start again at 0 once none are left. Steps kept
+// inside a smush count too (the callers give them first), or Unsmush would
+// bring back a second echo-0.
 
 import type { StepState } from './types';
 
-/** Give numbers to steps that have none. Returns the same array when nothing changed. */
+/**
+ * Give numbers to steps that have none, and to the later of two with the same
+ * one (edits saved before a smush's steps were counted). Returns the same
+ * array when nothing changed.
+ */
 export function numberSteps<T extends StepState>(steps: T[]): T[] {
+  const taken = new Set<string>();
+  steps = clean(steps, (s) => {
+    const key = `${s.effect}-${s.n}`;
+    if (s.n === undefined || !taken.has(key)) return taken.add(key), s;
+    const { n: _twin, ...rest } = s;
+    return rest as T;
+  });
   if (steps.every((s) => s.n !== undefined)) return steps;
   const next = new Map<string, number>();
   for (const s of steps) {
@@ -19,6 +32,12 @@ export function numberSteps<T extends StepState>(steps: T[]): T[] {
     next.set(s.effect, n + 1);
     return { ...s, n };
   });
+}
+
+/** As `map`, but the same array when no item changed. */
+function clean<T>(list: T[], f: (t: T) => T): T[] {
+  const out = list.map(f);
+  return out.some((t, i) => t !== list[i]) ? out : list;
 }
 
 /** The number shown after the effect's name: only when it is there more than once. */
