@@ -30,6 +30,12 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
+- [ ] **Try and merge `small-fixes`** (port 7884): a softer Lightness in
+  `hsl`, jam numbers after Unsmush, and the picture staying put as it
+  sharpens. To pick first: Lightness's strength and its setting's name
+  (`lighten` = `soft` or `flat` for now; before and after on port 5181,
+  `/2026-12-24-hsl-lightness/`), and whether glitchRx gets photoRx's
+  delete animation. photoRx pins the tag after this for the HSL.
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
   a crop, a turn or an undo while its new render is on its way.
 - [ ] **Try and merge the opened bottom bar** (SPEC 9.12 on the branch).
@@ -77,8 +83,9 @@ Tick a box when it is done; the next session clears it.
 
 ## In progress
 
-- **Paused 2026-12-24, for work photoRx needs from glitchRx** (Phil brings
-  it). Nothing is half done: all of it is committed, and the gate passed on
+- **Paused 2026-12-24, for work photoRx needs from glitchRx** (Phil brought
+  it: `small-fixes`, then `mask-engine`, 0.12.0 part 2's engine, not
+  started; its spec is photoRx's `docs/briefs/masks-and-pieces.md`). Nothing is half done: all of it is committed, and the gate passed on
   `bar-signal`. To pick up again:
   - The unmerged branches are the ones to try under "Waiting on Phil".
     `bar-signal` merges cleanly with each of `add-tab-room`, `crop-warp` and
