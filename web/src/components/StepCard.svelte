@@ -28,6 +28,7 @@
   import PullSection from './PullSection.svelte';
   import MaskToggle from './MaskToggle.svelte';
   import MoreInfo from './MoreInfo.svelte';
+  import { slideAway } from '../lib/slideaway';
   import { ticks } from '../lib/ticks';
 
   let { step, index }: { step: StepState; index: number } = $props();
@@ -93,12 +94,19 @@
   $effect(() => {
     seedText = step.seed;
   });
+
+  let card: HTMLElement;
+  /** Delete this jam, its card sliding away. */
+  function remove() {
+    const li = card.closest<HTMLElement>('li');
+    void slideAway(li ? [li] : [], card.closest<HTMLElement>('.stack'), () => app.removeStep(step.uid));
+  }
 </script>
 
 <!-- Text with `backticked` names set as code (the effects' write-ups). -->
 {#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
 
-<article class:off={!step.enabled}>
+<article bind:this={card} class:off={!step.enabled}>
   <!-- Held (not on the switch): Edit mode for the whole list. -->
   <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
     <span class="n">{index + 1}</span>
@@ -249,7 +257,7 @@
           <Copy size={18} strokeWidth={1.75} />
         </button>
         <span class="grow"></span>
-        <button class="icon danger" {@attach tip} onclick={() => app.removeStep(step.uid)} title="Remove this jam" aria-label="Remove jam">
+        <button class="icon danger" {@attach tip} onclick={remove} title="Remove this jam" aria-label="Remove jam">
           <Trash2 size={18} strokeWidth={1.75} />
         </button>
       </div>
