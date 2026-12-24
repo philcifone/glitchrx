@@ -4,14 +4,13 @@
   // around its jams' cards, with the Toolbox a jam has, which here says
   // how the group blends as one over the picture it gets.
   import GroupPanel from 'rx-ui/GroupPanel.svelte';
-  import Toolbox from 'rx-ui/Toolbox.svelte';
   import { app } from '../lib/app.svelte';
   import { numbered } from '../lib/groups';
   import type { JamGroup, StepState } from '../lib/types';
   import { JAM } from '../lib/words';
   import StepCard from './StepCard.svelte';
   import BlendSection from './BlendSection.svelte';
-  import MaskToggle from './MaskToggle.svelte';
+  import MaskToggle from 'rx-ui/MaskToggle.svelte';
 
   let { group, steps }: { group: JamGroup; steps: { step: StepState; i: number }[] } = $props();
 
@@ -39,16 +38,5 @@
   {#each steps as s (s.step.uid)}
     <li><StepCard step={s.step} index={s.i} /></li>
   {/each}
-  {#snippet toolbox()}
-    <Toolbox
-      open={!!app.toolboxOpen[group.id]}
-      ontoggle={() => app.toggleToolbox(group.id)}
-      set={app.groupOpacity(group) < 1 || !!group.mask}
-      held={app.masking === group.id}
-      tag="group"
-      holds="masks &amp; opacity"
-    >
-      <BlendSection {group} />
-    </Toolbox>
-  {/snippet}
+  {#snippet toolbox()}<BlendSection {group} />{/snippet}
 </GroupPanel>

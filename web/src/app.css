@@ -22,7 +22,6 @@
   --accent-fg: #fbf7ec;
   --accent-soft: rgb(121 116 14 / 0.16);
   --danger: #9d0006;
-  --rubylith: #cc241d; /* the mask overlay's red (the server draws it in this color) */
   --warn: #b57614;
   --stage: #c8c8c8; /* behind the photo: a neutral gray, as photoRx's, so its color reads true */
   --stage-fg: #1a1a1a; /* text on the stage */

@@ -18,7 +18,7 @@
 // locked while smushed (as the crop is), so it needs none of that. Pulls
 // are glitchRx's own.
 
-import type { Crop, Lists, Mask, MaskOp, PullMark, StepState } from './types';
+import type { Crop, Lists, Mask, MaskOp, NewMaskOp, PullMark, StepState } from './types';
 
 /** Clockwise (1) or counterclockwise (-1). */
 export type TurnDir = 1 | -1;
@@ -56,7 +56,8 @@ function turnFlat(points: number[], dir: TurnDir): number[] {
 const pair = (p: [number, number], dir: TurnDir) => turnPoint(p[0], p[1], dir);
 
 /** One mask component after a quarter turn. */
-function turnOp(op: MaskOp, dir: TurnDir): MaskOp {
+function turnOp<T extends MaskOp | NewMaskOp>(op: T, dir: TurnDir): T;
+function turnOp(op: MaskOp | NewMaskOp, dir: TurnDir): MaskOp | NewMaskOp {
   switch (op.shape) {
     case 'brush':
       return { ...op, stroke: op.stroke.map((s) => ({ ...s, points: turnFlat(s.points, dir) })) };

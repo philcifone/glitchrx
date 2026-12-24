@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { joinLists, listsOf } from './lists';
 import { turnLists } from './turn';
-import type { Lists, StepDto } from './types';
+import type { Lists, Mask, StepDto } from './types';
 
 const coat: Lists = {
   masks: [{ name: 'Sky' }, { name: 'Coat', op: [{ shape: 'mask', mode: 'subtract', mask: 1 }] }],
@@ -23,7 +23,8 @@ describe('lists', () => {
       seed: '1',
       params: {},
       piece: 1,
-      mask: { op: [{ shape: 'piece', mode: 'add', piece: 1, which: 'original' }] },
+      // One of the newer parts, which rx-ui's own types do not have yet.
+      mask: { op: [{ shape: 'piece', mode: 'add', piece: 1, which: 'original' }] } as unknown as Mask,
     };
     expect(moved(step)).toMatchObject({ piece: 2, mask: { op: [{ piece: 2, which: 'original' }] } });
   });

@@ -18,7 +18,7 @@ import {
   strokeCount,
 } from './pull';
 import type { PullMark, PullPin, PullStroke } from './types';
-import { SLIDER_STEPS } from './slider';
+import { SLIDER_STEPS } from 'rx-ui/slider';
 
 describe('pull tool', () => {
   it('falls back to defaults for missing or broken settings', () => {

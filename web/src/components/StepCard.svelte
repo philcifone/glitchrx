@@ -26,7 +26,7 @@
   import Toolbox from 'rx-ui/Toolbox.svelte';
   import ShakeRow from 'rx-ui/ShakeRow.svelte';
   import PullSection from './PullSection.svelte';
-  import MaskToggle from './MaskToggle.svelte';
+  import MaskToggle from 'rx-ui/MaskToggle.svelte';
   import MoreInfo from './MoreInfo.svelte';
   import { slideAway } from '../lib/slideaway';
   import { ticks } from '../lib/ticks';
@@ -160,7 +160,7 @@
         {/if}
         <!-- How and where the jam applies, folded away (Phil, 2026-12-06):
              encoding and channels, placement, then blend. -->
-        <Toolbox open={!!app.toolboxOpen[step.uid]} ontoggle={() => app.toggleToolbox(step.uid)} set={toolboxSet} held={app.masking === step.uid} holds="encoding, channels, layout, bands, seed, masks &amp; opacity">
+        <Toolbox open={!!app.toolboxOpen[step.uid]} ontoggle={() => app.toggleToolbox(step.uid)} set={toolboxSet} holds="encoding, channels, layout, bands, seed, masks &amp; opacity">
         {#if samples}
         <div class="sample">
           <label>

@@ -22,9 +22,9 @@
   import { fadeIn } from '../lib/fade';
   import { app } from '../lib/app.svelte';
   import { hold } from 'rx-ui/hold';
-  import { percentScale, pxScale, rowsScale, SLIDER_STEPS, sliderScale } from '../lib/slider';
+  import { percentScale, pxScale, rowsScale, SLIDER_STEPS, sliderScale } from 'rx-ui/slider';
   import type { ParamInfo } from '../lib/types';
-  import DualRange from './DualRange.svelte';
+  import DualRange from 'rx-ui/DualRange.svelte';
   import VocoderRoles from './VocoderRoles.svelte';
   import RangeInput from './RangeInput.svelte';
   import CurveField from './CurveField.svelte';

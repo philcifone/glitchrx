@@ -5,7 +5,7 @@
   //   - dragging near it snaps onto it (lightly: within SNAP positions)
   //   - a double tap (or double click) puts it back on the default
   // The parent maps positions to values; this only deals in positions.
-  import { SLIDER_STEPS } from '../lib/slider';
+  import { SLIDER_STEPS } from 'rx-ui/slider';
 
   let {
     pos,

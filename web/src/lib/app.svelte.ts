@@ -19,21 +19,23 @@ import { Background, Cache, around, gap, grid, levelOf, pixels, type Grid } from
 import { ResultCache } from './results';
 import {
   DEFAULT_TOOL,
-  MASK_TINT,
   afterRemoval,
   cleanTool,
   emptyMask,
+  fromPlain,
   insertOp,
   migrateMask,
   newComponent,
   pasteOps,
-  withMode,
+  plainOps,
+  withKind,
   photoFrame,
   toPhoto,
   type PhotoFrame,
   type ToolState,
-} from './mask';
-import type { AddShape } from './mask';
+} from 'rx-ui/mask';
+import type { Light } from 'rx-ui/maskdraw';
+import { readAlpha } from './alpha';
 import { usesSamples } from './palette';
 import { brushKey, brushStrokes, cleanPullTool, isPin, moves, nextBrush, type PullSel, type PullTool } from './pull';
 import { usesSeed } from './seed';
@@ -45,7 +47,7 @@ import { cropRect, fitSize } from './canvas';
 import { CHANNELS_KEY, ENCODING_KEY, LAYOUT_KEY } from './groups';
 import { layoutName, parseLayout } from './layout';
 import { onlyKept, savesJams, withoutKeptJams } from './smush';
-import { toggleSmooth } from './shapes';
+import { toggleSmooth } from 'rx-ui/shapes';
 import { FIT, clampView, geometry, isZoomed, toggle, visible, type Geometry, type Point, type Rect, type Size, type View } from './view';
 import type {
   Crop,
@@ -60,7 +62,7 @@ import type {
   JamGroup,
   LastSave,
   Mask,
-  MaskMode,
+  MaskKind,
   MaskOp,
   MaskShape,
   Stroke,
@@ -517,16 +519,19 @@ export class App {
   );
   /** Brush and gradient settings for painting masks. */
   tool = $state<ToolState>(loadTool());
-  /** Blob URL of the mask overlay for the step being painted. */
-  maskUrl = $state<string | null>(null);
   /**
-   * Revisions: `revision` counts recipe changes; the others say which
-   * revision the shown preview and mask overlay were rendered from. The
+   * The picture's brightness as it reaches the masked jam, for its
+   * brightness parts. The page draws every other part, and joins them all,
+   * by itself (rx-ui's maskdraw, the engine's own math).
+   */
+  maskLight = $state.raw<Light | null>(null);
+  /**
+   * Revisions: `revision` counts recipe changes; `imageRevision` says which
+   * one the shown preview was rendered from. With the mask hidden, the
    * painter keeps a fresh stroke on screen until a render includes it.
    */
   revision = $state(0);
   imageRevision = $state(0);
-  maskRevision = $state(0);
 
   private history = new History(JSON.stringify(emptyRecipe()));
   private queue = new LatestOnly(() => this.idle());
@@ -534,8 +539,8 @@ export class App {
   private results = new ResultCache();
   /** Crops have their own lane, so a pan never waits behind a render. */
   private cropQueue = new LatestOnly(() => this.idle());
-  private maskQueue = new LatestOnly();
-  private maskKey = '';
+  private lightQueue = new LatestOnly();
+  private lightKey = '';
   private box = $state<Box>({ w: 0, h: 0, dpr: 1 });
   /** The stage's size when the picture on screen was asked for. */
   private renderedBox: Box = { w: 0, h: 0, dpr: 1 };
@@ -935,8 +940,8 @@ export class App {
       }
       this.setImage(null);
       this.setOriginal(null, '');
-      this.setMaskUrl(null);
-      this.maskKey = '';
+      this.maskLight = null;
+      this.lightKey = '';
       this.heavy = null;
       this.error = null;
       this.render('full');
@@ -1412,7 +1417,7 @@ export class App {
    * Add a component to a step's mask (creating the mask if needed), make
    * it the active one and start editing.
    */
-  addComponent(uid: string, shape: AddShape): void {
+  addComponent(uid: string, shape: MaskShape): void {
     const s = this.maskHolder(uid);
     if (!s) return;
     s.mask ??= emptyMask();
@@ -1530,7 +1535,7 @@ export class App {
 
   /** Copy the selected components (or, when not editing, the whole mask). */
   copyMaskOps(uid: string): void {
-    const ops = this.maskHolder(uid)?.mask?.op ?? [];
+    const ops = plainOps(this.maskHolder(uid)?.mask);
     const pick = this.masking === uid ? this.targets(uid) : ops.map((_, i) => i);
     this.maskClipboard = $state.snapshot(pick.map((i) => ops[i])) as MaskOp[];
   }
@@ -1549,8 +1554,8 @@ export class App {
     if (!s || !this.maskClipboard.length) return;
     s.mask ??= emptyMask();
     // A plain copy: structuredClone cannot copy the reactive proxies.
-    const { ops, indices } = pasteOps(s.mask.op ?? [], $state.snapshot(this.maskClipboard) as MaskOp[]);
-    s.mask.op = ops;
+    const { ops, indices } = pasteOps(plainOps(s.mask), $state.snapshot(this.maskClipboard) as MaskOp[]);
+    Object.assign(s.mask, fromPlain(ops));
     this.changed();
     this.startMasking(uid, indices[0]);
     this.selected = indices;
@@ -1586,14 +1591,6 @@ export class App {
     this.changed();
   }
 
-  /** Change mask-wide settings (invert, feather). */
-  updateMask(uid: string, patch: Partial<Mask>, commit = true): void {
-    const s = this.maskHolder(uid);
-    if (!s?.mask) return;
-    Object.assign(s.mask, patch);
-    this.changed(commit);
-  }
-
   /** Add a stroke to a brush component. */
   addStroke(uid: string, index: number, stroke: Stroke): void {
     const op = this.maskHolder(uid)?.mask?.op?.[index];
@@ -1610,11 +1607,12 @@ export class App {
     this.changed(commit);
   }
 
-  setMaskOpMode(uid: string, index: number, mode: MaskMode): void {
+  /** Whether one component paints in, paints out or limits the others. */
+  setMaskOpKind(uid: string, index: number, kind: MaskKind): void {
     const m = this.maskHolder(uid)?.mask;
     if (!m?.op?.[index]) return;
-    const { ops, order } = withMode(m.op, index, mode);
-    m.op = ops;
+    const { order, ...next } = withKind(m, index, kind);
+    Object.assign(m, next);
     if (this.masking === uid) {
       if (this.activeOp !== null) this.activeOp = order.indexOf(this.activeOp);
       this.selected = this.selected.map((i) => order.indexOf(i)).sort((a, b) => a - b);
@@ -1630,7 +1628,8 @@ export class App {
     const s = this.maskHolder(uid);
     const m = s?.mask;
     if (!s || !m?.op) return;
-    m.op = m.op.filter((_, i) => !indices.includes(i));
+    // The next one in line may now say where the mask starts from.
+    Object.assign(m, fromPlain(plainOps(m).filter((_, i) => !indices.includes(i)), m.invert));
     if (m.op.length === 0) {
       if (this.masking === uid) this.stopMasking();
       delete s.mask;
@@ -1656,7 +1655,7 @@ export class App {
 
   /**
    * The mask being edited: its holder, a jam (with its number in the
-   * stack, from 1) or a group, and how the top bar names it.
+   * stack, from 1) or a group, how the top bar names it, and its name alone.
    */
   get maskTarget(): {
     n: number;
@@ -1664,16 +1663,17 @@ export class App {
     step?: StepState;
     group?: JamGroup;
     title: string;
+    name: string;
     off: boolean;
   } | null {
     const i = this.recipe.steps.findIndex((s) => s.uid === this.masking);
     if (i >= 0) {
       const step = this.recipe.steps[i];
-      return { n: i + 1, mask: step.mask, step, title: `Jam ${i + 1}: ${this.stepName(step)}`, off: !step.enabled };
+      return { n: i + 1, mask: step.mask, step, title: `Jam ${i + 1}: ${this.stepName(step)}`, name: this.stepName(step), off: !step.enabled };
     }
     const group = this.masking ? this.jamGroup(this.masking) : undefined;
     if (!group || !this.recipe.steps.some((s) => s.group === group.id)) return null;
-    return { n: 0, mask: group.mask, group, title: `Group: ${group.name}`, off: !!group.off };
+    return { n: 0, mask: group.mask, group, title: `Group: ${group.name}`, name: group.name, off: !!group.off };
   }
 
   /**
@@ -1687,8 +1687,7 @@ export class App {
     this.activeOp = index ?? (n ? n - 1 : null);
     this.selected = this.activeOp === null ? [] : [this.activeOp];
     this.resetPen();
-    this.maskKey = '';
-    this.refreshMask();
+    this.refreshLight();
   }
 
   stopMasking(): void {
@@ -1697,67 +1696,58 @@ export class App {
     this.selected = [];
     this.penPlacing = false;
     this.penPoint = null;
-    this.maskKey = '';
-    this.setMaskUrl(null);
+    this.maskLight = null;
+    this.lightKey = '';
   }
 
   setTool(patch: Partial<ToolState>): void {
     Object.assign(this.tool, patch);
     storageSet(TOOL_KEY, JSON.stringify($state.snapshot(this.tool)));
-    if (patch.show !== undefined) {
-      this.maskKey = '';
-      if (patch.show) this.refreshMask();
-      else this.setMaskUrl(null);
-    }
-  }
-
-  /** The revision the painter should compare its fresh strokes with. */
-  get paintedRevision(): number {
-    return this.tool.show && this.maskUrl ? this.maskRevision : this.imageRevision;
   }
 
   /**
-   * Fetch the overlay for the step being painted. The mask comes from the
-   * server, so what is shown is exactly what renders; the request shares
-   * the preview's cache for the picture arriving at the step.
+   * Fetch the brightness a brightness part reads, when it has one and what
+   * runs before the jam changed. The server's mask view gives it: a range
+   * of full brightness alone, fully soft, covers each pixel by how bright
+   * it is.
    */
-  private refreshMask(): void {
+  private refreshLight(): void {
     const doc = this.doc;
     const uid = this.masking;
-    if (!doc || !uid || !this.tool.show) return;
+    const ops = this.maskTarget?.mask?.op ?? [];
+    if (!doc || !uid || !ops.some((op) => op.shape === 'brightness')) return;
     const recipe = this.dto();
-    // The step's position among the steps sent (the ones that run), or
-    // a group's number among the groups sent.
-    const index = this.recipe.steps.filter((s) => this.runs(s)).findIndex((s) => s.uid === uid);
-    const group = index < 0 ? this.wireGroupNumber(uid) : undefined;
-    if (index < 0 && !group) {
-      this.setMaskUrl(null);
+    // The jam's position among the jams sent (the ones that run), or a
+    // group's number among the groups sent, which reads what its first
+    // jam does.
+    const running = this.recipe.steps.filter((s) => this.runs(s));
+    const step = running.findIndex((s) => s.uid === uid);
+    const group = step < 0 ? this.wireGroupNumber(uid) : undefined;
+    if (step < 0 && !group) {
+      this.maskLight = null;
+      this.lightKey = '';
       return;
     }
+    const first = group ? running.findIndex((s) => s.group === uid) : step;
+    const light: Mask = { op: [{ shape: 'brightness', mode: 'add', low: 1, high: 1, soft: 1 }] };
+    if (group) recipe.groups = recipe.groups?.map((g, i) => (i === group - 1 ? { ...g, mask: light } : g));
+    else recipe.steps = recipe.steps.map((s, i) => (i === step ? { ...s, mask: light } : s));
     const { w, h } = this.target('fast');
-    const key = JSON.stringify([doc.id, index, group, w, h, recipe]);
-    if (key === this.maskKey) return;
-    this.maskKey = key;
-    const rev = this.revision;
-    this.maskQueue.request(async () => {
+    // Only what comes before counts, so painting asks for nothing.
+    const key = JSON.stringify([doc.id, step, group, w, h, { ...recipe, steps: recipe.steps.slice(0, first) }]);
+    if (key === this.lightKey) return;
+    this.lightKey = key;
+    this.lightQueue.request(async () => {
       try {
-        const blob = await api.maskView(doc.id, recipe, Math.max(0, index), w, h, MASK_TINT, group);
-        if (this.doc?.id !== doc.id || this.masking !== uid) return;
-        const url = URL.createObjectURL(blob);
-        await preload(url);
-        this.setMaskUrl(url);
-        this.maskRevision = rev;
+        const blob = await api.maskView(doc.id, recipe, Math.max(0, step), w, h, [255, 255, 255], group);
+        const read = await readAlpha(blob);
+        if (this.doc?.id === doc.id && this.masking === uid && this.lightKey === key) this.maskLight = read;
       } catch (e) {
-        // A mask too heavy to show live is not worth an error banner.
+        // A picture too heavy to read live is not worth an error banner.
         if (!(e instanceof ApiError && e.status === 503)) this.fail(e);
-        this.maskKey = '';
+        if (this.lightKey === key) this.lightKey = '';
       }
     });
-  }
-
-  private setMaskUrl(url: string | null): void {
-    if (this.maskUrl) URL.revokeObjectURL(this.maskUrl);
-    this.maskUrl = url;
   }
 
   // -------------------------------------------------------------------------
@@ -3120,7 +3110,7 @@ export class App {
     // to exact happens after every change.
     this.busy = true;
     this.queue.request(() => this.runPreview(doc.id, recipe, w, h, quality, rev, whole));
-    if (this.masking) this.refreshMask();
+    if (this.masking) this.refreshLight();
     if (!exact && this.zoomed) {
       // The whole picture stays approximate behind the patch.
       this.idleTimer = setTimeout(() => this.requestCrop(), EXACT_IDLE_MS);
@@ -3187,7 +3177,7 @@ export class App {
     this.remembered = true;
     this.heavy = null;
     this.error = null;
-    if (this.masking) this.refreshMask();
+    if (this.masking) this.refreshLight();
     if (this.comparing) void this.loadOriginal();
     return true;
   }

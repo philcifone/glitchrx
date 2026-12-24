@@ -15,7 +15,7 @@
 // way to pick points; the pins keep plain positions, so changing the grid
 // later moves nothing.
 
-import { SLIDER_STEPS, type SliderScale } from './slider';
+import { SLIDER_STEPS, type SliderScale } from 'rx-ui/slider';
 import type { PullMark, PullPin, PullStroke } from './types';
 
 /** Draw strokes freehand, or pick up grid points as pins. */

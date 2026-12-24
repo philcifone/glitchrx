@@ -15,9 +15,9 @@
   import Plus from '@lucide/svelte/icons/plus';
   import Trash from '@lucide/svelte/icons/trash-2';
   import { app } from '../lib/app.svelte';
-  import { percent } from '../lib/mask';
+  import { percent } from 'rx-ui/mask';
   import { GRID_MAX, GRID_MIN, pullSizeScale, strokeCount, STRENGTH_MIN, type GridShow, type PullMode } from '../lib/pull';
-  import { SLIDER_STEPS } from '../lib/slider';
+  import { SLIDER_STEPS } from 'rx-ui/slider';
   import type { StepState } from '../lib/types';
 
   let { step }: { step: StepState } = $props();

@@ -18,6 +18,7 @@
   import SavedNotice from './components/SavedNotice.svelte';
   import SettingsDialog from './components/SettingsDialog.svelte';
   import Handle from 'rx-ui/Handle.svelte';
+  import MaskScreen from 'rx-ui/MaskScreen.svelte';
   import type { Place } from 'rx-ui/pane';
   import { stepSize } from './lib/pull';
   import { clampWidth, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, saveWidth, savedWidth } from './lib/panelwidth';
@@ -55,6 +56,15 @@
   let sheetEl = $state<HTMLElement>();
   /** The stage's share while a finger drags the panel. */
   let dragShare = $state<number | null>(null);
+
+  // Below this the panel is a sheet, as in the styles.
+  const narrow = matchMedia('(max-width: 760px)');
+  let phone = $state(narrow.matches);
+  $effect(() => {
+    const on = () => (phone = narrow.matches);
+    narrow.addEventListener('change', on);
+    return () => narrow.removeEventListener('change', on);
+  });
 
   const place = $derived<Place>(full ? 'down' : sheetExpanded ? 'expanded' : 'normal');
 
@@ -264,12 +274,17 @@
         ondrag={(share) => (dragShare = share)}
         picture={stageEl}
         pane={sheetEl}
-        labels={{ down: 'Show the jam panel', expanded: 'Shrink the jam panel', normal: 'Expand the jam panel' }}
+        labels={{ down: app.maskTarget ? 'Show the mask' : 'Show the jam panel', expanded: 'Shrink the jam panel', normal: 'Expand the jam panel' }}
       />
     </div>
     <!-- Fades while the panel is down to its grabber. -->
     <div class="sheet-body">
-      <StepStack />
+      <!-- A mask is worked on in the jams' place. They are kept meanwhile,
+           so the list comes back scrolled as it was. -->
+      {#if app.maskTarget}<MaskScreen host={app} sheet={phone} />{/if}
+      <div class="jams" class:away={!!app.maskTarget}>
+        <StepStack />
+      </div>
     </div>
   </aside>
   <div class="bar status">
@@ -457,6 +472,17 @@
     display: flex;
     flex-direction: column;
     transition: opacity 0.25s var(--ease);
+  }
+
+  .jams {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .jams.away {
+    display: none;
   }
 
   .app.full .sheet-body {
