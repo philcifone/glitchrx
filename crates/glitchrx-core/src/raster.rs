@@ -455,6 +455,79 @@ impl<S: Sample> Raster<S> {
         Raster::from_samples(ow, oh, out)
     }
 
+    /// Shrink to exactly `ow` x `oh`, **for showing on screen only**: as
+    /// [`Raster::resize`], but a source pixel lying across two output
+    /// pixels is shared between them by how much of it each covers.
+    ///
+    /// `resize` cuts at whole pixels, which puts each output pixel up to
+    /// one source pixel off its place, differently at each size: a picture
+    /// not much larger than the screen moved by up to two thirds of a
+    /// screen pixel when its sharp render replaced the quick one. Here
+    /// every size agrees on where things are. Exports, work sizes and
+    /// anything else fixed to the byte stay with `resize`.
+    ///
+    /// At 16 bits it keeps `resize`'s promise too: every value rounds to
+    /// what shrinking the 8-bit picture gives.
+    pub fn shrink_exact(&self, ow: usize, oh: usize) -> Raster<S> {
+        let (w, h) = (self.width, self.height);
+        let (ow, oh) = (ow.clamp(1, w.max(1)), oh.clamp(1, h.max(1)));
+        if (ow, oh) == (w, h) {
+            return self.clone();
+        }
+        // For each output pixel, the first source one it covers, and the
+        // share of the output pixel each covered one fills (adding to 1).
+        let spans = |from: usize, to: usize| -> Vec<(usize, Vec<f32>)> {
+            let step = from as f64 / to as f64;
+            (0..to)
+                .map(|i| {
+                    let (a, b) = (i as f64 * step, (i + 1) as f64 * step);
+                    let first = a as usize;
+                    let last = (b.ceil() as usize).min(from);
+                    let share = |k: usize| (b.min((k + 1) as f64) - a.max(k as f64)) / step;
+                    (first, (first..last).map(|k| share(k) as f32).collect())
+                })
+                .collect()
+        };
+        let (xs, ys) = (spans(w, ow), spans(h, oh));
+        let mut out = vec![S::default(); ow * oh * 3];
+        // A summed source row per thread, used again for each output row.
+        out.par_chunks_exact_mut(ow * 3).zip(&ys).for_each_init(
+            || vec![0f32; w * 3],
+            |line, (row, (y0, wy))| {
+                // The rows it covers, added up, then along the sum.
+                line.fill(0.0);
+                for (k, wt) in wy.iter().enumerate() {
+                    let from = &self.bytes[(y0 + k) * w * 3..][..w * 3];
+                    for (l, &v) in line.iter_mut().zip(from) {
+                        *l += wt * v.to_u32() as f32;
+                    }
+                }
+                for (px, (x0, wx)) in row.chunks_exact_mut(3).zip(&xs) {
+                    let mut sum = [0f32; 3];
+                    for (p, wt) in line[x0 * 3..].chunks_exact(3).zip(wx) {
+                        for c in 0..3 {
+                            sum[c] += wt * p[c];
+                        }
+                    }
+                    for c in 0..3 {
+                        px[c] = S::from_u32(((sum[c] + 0.5) as u32).min(S::MAX));
+                    }
+                }
+            },
+        );
+        if S::BITS > 8 {
+            // Where the finer average would round to the next 8-bit level,
+            // the 8-bit picture's level instead (D-97, see `resize`).
+            let eight = S::narrow(self).shrink_exact(ow, oh);
+            for (v, &level) in out.iter_mut().zip(&eight.bytes) {
+                if v.to_8() != level {
+                    *v = S::from_8(level);
+                }
+            }
+        }
+        Raster::from_samples(ow, oh, out)
+    }
+
     /// Enlarge to exactly `ow` x `oh` (each no smaller than the raster) by
     /// repeating pixels (nearest neighbour): hard edges, no new colors.
     /// Integer arithmetic only, so it is the same everywhere.
@@ -587,6 +660,43 @@ mod tests {
         let small = r.resize(2, 1);
         assert_eq!(r.to_16().resize(2, 1).to_8(), small);
         assert_eq!(Raster::new16(1, 1, vec![1, 2, 3]).bytes, vec![1u16, 2, 3]);
+    }
+
+    /// A ramp whose value is its position: shrunk to any size, each pixel
+    /// must hold the position of its own middle, so a quick render and a
+    /// sharp one lie exactly over each other. `resize` is up to a source
+    /// pixel off, which is why the screen does not use it.
+    #[test]
+    fn the_exact_shrink_keeps_everything_in_place() {
+        let w = 250usize;
+        let r = Raster::new(w, 1, (0..w).flat_map(|x| [x as u8; 3]).collect());
+        // How far the worst pixel is from its place, in source pixels
+        // (half of one is only the rounding of the ramp's values).
+        let off = |s: &Raster| {
+            let step = w as f64 / s.width as f64;
+            (0..s.width)
+                .map(|i| (s.bytes[i * 3] as f64 - ((i as f64 + 0.5) * step - 0.5)).abs())
+                .fold(0.0, f64::max)
+        };
+        for to in [249, 200, 163, 90, 41] {
+            let (exact, cut) = (off(&r.shrink_exact(to, 1)), off(&r.resize(to, 1)));
+            assert!(exact <= 0.51, "{to}: {exact}");
+            assert!(cut >= exact, "{to}: {cut} against {exact}");
+        }
+        assert!(off(&r.resize(163, 1)) > 0.6);
+    }
+
+    /// Where the sizes divide evenly nothing is shared, and both shrinks
+    /// give the same picture; and 16 bits round to what 8 bits give.
+    #[test]
+    fn the_exact_shrink_agrees_with_resize_and_across_depths() {
+        let bytes = (0..60 * 40 * 3).map(|i| (i * 37 + i / 91) as u8).collect();
+        let r = Raster::new(60, 40, bytes);
+        assert_eq!(r.shrink_exact(60, 40), r);
+        assert_eq!(r.shrink_exact(20, 10), r.resize(20, 10));
+        for (w, h) in [(47, 31), (59, 39), (13, 9), (1, 1)] {
+            assert_eq!(r.to_16().shrink_exact(w, h).to_8(), r.shrink_exact(w, h));
+        }
     }
 
     #[test]

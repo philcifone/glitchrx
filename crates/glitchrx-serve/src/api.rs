@@ -1010,8 +1010,9 @@ impl Crop {
 
 /// The part of a full-resolution canvas a preview shows: `frame` (a crop
 /// of the result, or all of it), or `crop` within it (a zoomed view),
-/// shrunk to fit `max_w` x `max_h` and rounded to 8 bits. At 16 bits the
-/// shrink rounds to exactly what the 8-bit one gives (`Raster::resize`).
+/// rounded to 8 bits and shrunk to fit `max_w` x `max_h`. For the screen
+/// only, so by `Raster::shrink_exact`: whatever the size, each thing in the
+/// picture stays where it was.
 fn show<S: Sample>(
     full: &Raster<S>,
     frame: (usize, usize, usize, usize),
@@ -1020,21 +1021,19 @@ fn show<S: Sample>(
     max_h: usize,
 ) -> Raster {
     let (fx, fy, fw, fh) = frame;
-    let out = match crop {
-        Some((x, y, w, h)) => full.crop(fx + x, fy + y, w, h).downscale(max_w, max_h),
-        None => {
-            let framed;
-            let full = if (fw, fh) == (full.width, full.height) {
-                full
-            } else {
-                framed = full.crop(fx, fy, fw, fh);
-                &framed
-            };
-            let (w, h) = full.fit(max_w, max_h);
-            full.resize(w, h)
-        }
+    let (x, y, w, h) = match crop {
+        Some((x, y, w, h)) => (fx + x, fy + y, w, h),
+        None => (fx, fy, fw, fh),
     };
-    S::narrow(&out).into_owned()
+    let cut;
+    let full = if (w, h) == (full.width, full.height) {
+        full
+    } else {
+        cut = full.crop(x, y, w, h);
+        &cut
+    };
+    let (w, h) = full.fit(max_w, max_h);
+    S::narrow(full).shrink_exact(w, h)
 }
 
 /// How long a live preview may run before it gives up (SPEC 9.2). Export
