@@ -31,11 +31,11 @@ Updated 2026-12-24.
 Tick a box when it is done; the next session clears it.
 
 - [ ] **Try and merge `small-fixes`** (port 7884): a softer Lightness in
-  `hsl`, jam numbers after Unsmush, and the picture staying put as it
-  sharpens. To pick first: Lightness's strength and its setting's name
-  (`lighten` = `soft` or `flat` for now; before and after on port 5181,
-  `/2026-12-24-hsl-lightness/`), and whether glitchRx gets photoRx's
-  delete animation. photoRx pins the tag after this for the HSL.
+  `hsl` (`lighten`, soft or flat), jam numbers after Unsmush, the picture
+  staying put as it sharpens, and a deleted jam sliding away. The delete is
+  tested in Chromium only: look at it on the phone. photoRx pins the tag
+  after this for the HSL, and its `upgrade.ts` then needs this one's change
+  for unversioned steps.
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
   a crop, a turn or an undo while its new render is on its way.
 - [ ] **Try and merge the opened bottom bar** (SPEC 9.12 on the branch).
