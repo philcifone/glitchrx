@@ -1770,6 +1770,7 @@ mod tests {
                         low: 0.3,
                         high: 1.0,
                         soft: 0.1,
+                        original: false,
                     },
                     Mode::Add,
                 )],
@@ -2094,12 +2095,14 @@ mod tests {
                             size: 0.05,
                             hardness: 0.25,
                             points: vec![0.1, 0.2, 0.3, 0.4],
+                            ..Stroke::default()
                         },
                         Stroke {
                             erase: true,
                             size: 0.02,
                             hardness: 0.5,
                             points: vec![0.2, 0.3],
+                            ..Stroke::default()
                         },
                     ],
                 },
@@ -2405,6 +2408,7 @@ mod tests {
                             size: 0.03125,
                             hardness: 1.0,
                             points: vec![0.5625, 0.75, 0.9375, 0.875],
+                            ..Stroke::default()
                         }],
                     },
                     Mode::Add,

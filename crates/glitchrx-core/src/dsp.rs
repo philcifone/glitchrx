@@ -113,6 +113,56 @@ pub fn cos_turns(t: f64) -> f64 {
     sin_turns(t + 0.25)
 }
 
+/// The angle of the point (`x`, `y`) in turns, 0 up to 1, counted from the
+/// x axis toward the y axis; 0 for the origin. Folded until the ratio is at
+/// most tan(1/16 turn), where the series for the arctangent is below f64
+/// precision after 20 terms.
+pub fn atan2_turns(y: f64, x: f64) -> f64 {
+    let (ax, ay) = (x.abs(), y.abs());
+    let (low, high) = if ax > ay { (ay, ax) } else { (ax, ay) };
+    if high == 0.0 {
+        return 0.0;
+    }
+    let z = low / high;
+    // atan z = 1/8 turn + atan((z - 1) / (z + 1)).
+    let (z, base) = if z > 0.414213562373095 {
+        ((z - 1.0) / (z + 1.0), 0.125)
+    } else {
+        (z, 0.0)
+    };
+    let z2 = z * z;
+    let mut sum = 0.0;
+    for k in (0..20).rev() {
+        sum = 1.0 / (2 * k + 1) as f64 - z2 * sum;
+    }
+    let mut t = base + z * sum / std::f64::consts::TAU;
+    if ay > ax {
+        t = 0.25 - t;
+    }
+    if x < 0.0 {
+        t = 0.5 - t;
+    }
+    if y < 0.0 {
+        t = 1.0 - t;
+    }
+    // A hair below the axis rounds up to a full turn.
+    if t >= 1.0 { 0.0 } else { t }
+}
+
+/// The cube root, for `x >= 0`: a first guess from a third of the float's
+/// exponent, within a few percent, then Newton's method, which squares the
+/// error each time.
+pub fn cbrt(x: f64) -> f64 {
+    if x <= 0.0 {
+        return 0.0;
+    }
+    let mut y = f64::from_bits(x.to_bits() / 3 + 0x2A9F_7893_0000_0000);
+    for _ in 0..4 {
+        y = (2.0 * y + x / (y * y)) / 3.0;
+    }
+    y
+}
+
 /// How often (in samples) an [`Lfo`] yields a new value. Effects recompute
 /// their swept coefficients only then, which is what makes them fast: the
 /// exponentials and sines cost far more than the filtering. Audacity does
@@ -410,6 +460,24 @@ mod tests {
     /// The table gives the very bits the oscillator computed before it had
     /// one (the phase from the count, every sample), for every wave, over
     /// several periods, including one too long to keep.
+    #[test]
+    fn angles_and_cube_roots_match_the_platforms() {
+        for i in 0..1000 {
+            let t = i as f64 / 1000.0;
+            let r = 0.001 + (i % 7) as f64;
+            let (y, x) = (sin_turns(t) * r, cos_turns(t) * r);
+            let d = (atan2_turns(y, x) - t).abs();
+            assert!(d.min(1.0 - d) < 1e-14, "{t}: {d}");
+        }
+        assert_eq!(atan2_turns(0.0, 0.0), 0.0);
+        assert_eq!(atan2_turns(0.0, -1.0), 0.5);
+        for i in 1..2000 {
+            let x = i as f64 * i as f64 * 1e-6;
+            assert!((cbrt(x) / x.cbrt() - 1.0).abs() < 1e-14, "{x}");
+        }
+        assert_eq!(cbrt(0.0), 0.0);
+    }
+
     #[test]
     fn the_oscillator_table_changes_no_bits() {
         for wave in Wave::NAMES.map(Wave::from_name) {
