@@ -201,10 +201,12 @@ second start's own folder.
 Shared with photoRx, which has the plan (its ROADMAP, "0.18.0", part 2) and
 the brief (`docs/briefs/masks-and-pieces.md`).
 
-- ✓ **The engine** (SPEC 8.7), on branch `mask-engine`: color, ellipse, loop,
+- ✓ **The engine** (SPEC 8.7): color, ellipse, loop,
   grow, refine, flow and pen pressure, named masks, Collage, and a mask drawn
   for part of the canvas.
-- ○ **A `glitchrx-core` tag:** photoRx 0.18.0 needs one with the engine.
+- ✓ **A tag for photoRx to pin:** `core-v0.12.0-alpha.1`. Tags named
+  `core-v...` are for that alone; they make no release. If the engine
+  changes before 0.12.0, the next is `alpha.2`; photoRx releases on `v0.12.0`.
 - ○ **The screen:** pin the `rx-ui` tag the mask tools moved to (0.3.0),
   delete the copies here, and wire the shared ones to this store. The new
   parts' controls go in `rx-ui` after photoRx has the engine. Then take

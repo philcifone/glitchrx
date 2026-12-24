@@ -30,10 +30,9 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Merge `mask-engine`** (below), then tag a version: photoRx 0.18.0
-  waits on the tag, for the masks, the drawn part of a mask and the softer
-  HSL Lightness (its `upgrade.ts` then needs the change ours had for
-  unversioned steps).
+- [ ] **Push `main` and the tag `core-v0.12.0-alpha.1`**, for photoRx to pin:
+  the mask engine and the softer HSL Lightness. Not a release: only tags
+  starting with `v` make one.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
@@ -88,8 +87,7 @@ Tick a box when it is done; the next session clears it.
 
 ## In progress
 
-- **0.12.0, part 2's engine: built, on `mask-engine`** (SPEC 8.7; the gate
-  passed). It has no controls here yet: those come with `rx-ui`
+- **0.12.0, part 2's engine: built and merged** (SPEC 8.7). It has no controls here yet: those come with `rx-ui`
   (`docs/roadmap.md`, part 2). For the CHANGELOG, under "For code using
   glitchrx-core": new public fields on `Step` (`piece`), `Recipe` (`masks`,
   `pieces`), `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx
@@ -107,7 +105,7 @@ Tick a box when it is done; the next session clears it.
     7881 `bar-opens`, 7880 `add-tab-room`, each with the dev server's token
     (`~/.local/share/glitchrx-dev/lan.token`); 5181 is the bottom bar's
     options page. The binaries are beside the token. The dev server on 7878
-    runs `mask-engine`; 7884 is `small-fixes`, merged, and can be
+    runs `main`; 7884 is `small-fixes`, merged, and can be
     stopped. Stop the five once the branches are merged.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
