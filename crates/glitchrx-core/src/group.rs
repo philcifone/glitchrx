@@ -26,9 +26,11 @@
 use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, Result};
-use crate::mask::{self, Mask};
+use std::sync::Arc;
+
+use crate::mask::{self, Mask, Original};
 use crate::params::Units;
-use crate::raster::{Sample, to_8};
+use crate::raster::Sample;
 use crate::recipe::Cancel;
 
 /// One group: its name, and how it blends (`[[group]]`).
@@ -85,13 +87,16 @@ impl Group {
 
 /// A group that blends, placed among the jams that run: jams
 /// `start..end` (indexes into the prepared steps), and its blend.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Span {
     pub start: usize,
     pub end: usize,
     pub opacity: f64,
     /// Already moved onto the canvas, as a jam's mask is.
     pub mask: Option<Mask>,
+    /// The original photo, if the mask reads it (see
+    /// [`crate::recipe::give_original`]).
+    pub original: Option<Arc<Original>>,
 }
 
 impl Span {
@@ -107,7 +112,13 @@ impl Span {
         cancel: Cancel<'_>,
     ) -> Result<()> {
         let coverage = match &self.mask {
-            Some(m) => Some(m.render_kept(units.width, units.height, &to_8(before), cancel)?),
+            Some(m) => Some(m.for_step(
+                units.width,
+                units.height,
+                before,
+                self.original.as_deref(),
+                cancel,
+            )?),
             None => None,
         };
         mask::composite_at(

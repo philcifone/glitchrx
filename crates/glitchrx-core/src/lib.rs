@@ -11,6 +11,7 @@
 pub mod avif;
 pub mod bmp;
 pub mod codec;
+pub mod collage;
 pub mod dsp;
 pub mod effects;
 pub mod error;

@@ -549,6 +549,7 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &pluck::INFO,
     &pixelsort::INFO,
     &crate::pull::INFO,
+    &crate::collage::INFO,
     &levels::INFO,
     &curves::INFO,
     &hsl::INFO,
@@ -613,7 +614,7 @@ pub fn markdown_reference() -> String {
          - `opacity` (0 to 1, default 1): blend the jam's result over the picture it \
          received, as with a layer's opacity. Example: `--echo opacity=0.5`.\n\
          - A mask: where the result shows, drawn in the app from brushes, gradients, \
-         circles, rectangles, pen paths and brightness ranges, and saved in the setlist \
+         ellipses, rectangles, pen paths, and brightness and color ranges, and saved in the setlist \
          with the jam.\n\n",
     );
     for e in REGISTRY {
@@ -703,6 +704,7 @@ pub(crate) mod testutil {
             params: crate::params::parse_list(info.id, list).unwrap(),
             mask: None,
             pull: Vec::new(),
+            piece: None,
             group: None,
         };
         s.upgrade();

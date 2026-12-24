@@ -38,6 +38,12 @@
 //! brush's eraser only takes back that brush's own paint. To cut into
 //! everything else, add a brush that subtracts.
 //!
+//! A setlist may also keep a list of **named masks** ([`Listed`]), which any
+//! step uses through a component (`shape = "mask"`), and pieces of the
+//! photo to copy ([`crate::collage`]), which one finds with `shape =
+//! "piece"`. Both are named by number, and put in their places before
+//! drawing ([`Lists::resolve`]).
+//!
 //! Positions are fractions of the image (x of the width, y of the height)
 //! and lengths fractions of its longer side, so the same mask lands on the
 //! same place in a phone preview and in the full-size export. All the math
@@ -47,10 +53,11 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use crate::collage::{Collage, Piece, Place};
 use crate::dsp;
 use crate::error::{Error, Result};
 use crate::fill::{self, Pt};
-use crate::raster::Sample;
+use crate::raster::{Sample, to_8};
 use crate::recipe::Cancel;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -250,6 +257,205 @@ pub enum Shape {
         #[serde(default, skip_serializing_if = "is_false")]
         original: bool,
     },
+    /// One of the setlist's named masks, a `[[mask]]` counted from 1.
+    Mask {
+        mask: usize,
+    },
+    /// A piece of the photo ([`crate::collage`]), a `[[piece]]` counted
+    /// from 1, wherever it is now.
+    Piece {
+        piece: usize,
+        #[serde(default)]
+        which: Which,
+    },
+    /// Either of those two, looked up: what is drawn in its place. Never in
+    /// a file.
+    #[serde(skip)]
+    Found(Box<Found>),
+}
+
+/// Which of a piece's places a mask means.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Which {
+    /// Where its copies lie.
+    #[default]
+    Copy,
+    /// Where it was copied from.
+    Original,
+    Both,
+}
+
+/// A named mask or a piece, looked up (see [`Lists::resolve`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Found {
+    mask: Mask,
+    /// Shown where the mask itself is.
+    here: bool,
+    /// And where these copies of it are.
+    copies: Option<Piece>,
+}
+
+/// A mask of the setlist's own list (`[[mask]]`), which any step can use.
+/// Its brightness and color ranges always read the original photo, so it is
+/// the same on every step.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Listed {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub invert: bool,
+    #[serde(rename = "op", default, skip_serializing_if = "Vec::is_empty")]
+    pub ops: Vec<MaskOp>,
+}
+
+/// The setlist's named masks and pieces, for looking them up.
+#[derive(Clone, Copy)]
+pub struct Lists<'a> {
+    pub masks: &'a [Listed],
+    pub pieces: &'a [Piece],
+}
+
+/// What looking up may still add, so that masks within masks cannot grow
+/// without end: components and points.
+struct Room {
+    ops: usize,
+    points: usize,
+}
+
+impl Lists<'_> {
+    /// `mask`, checked, with the named masks and pieces it uses put in
+    /// their places, ready to draw. Refuses a number that is not there,
+    /// and masks that use each other in a circle.
+    pub fn resolve(&self, mask: &Mask) -> Result<Mask> {
+        self.put_in(mask, &mut Vec::new(), &mut Room::new())
+    }
+
+    /// A piece as a Collage step runs it.
+    pub(crate) fn collage(&self, piece: usize) -> Result<Collage> {
+        let p = self.piece(piece)?;
+        Ok(Collage {
+            outline: self.named(p.mask, &mut Vec::new(), &mut Room::new())?,
+            piece: p.clone(),
+        })
+    }
+
+    /// Check every named mask and piece, used or not.
+    pub fn check(&self) -> Result<()> {
+        for i in 1..=self.masks.len() {
+            self.named(i, &mut Vec::new(), &mut Room::new())
+                .map_err(|e| Error::Recipe(format!("[[mask]] {i}: {e}")))?;
+        }
+        for i in 1..=self.pieces.len() {
+            self.piece(i)?.check()?;
+            self.collage(i)?;
+        }
+        Ok(())
+    }
+
+    fn piece(&self, n: usize) -> Result<&Piece> {
+        n.checked_sub(1)
+            .and_then(|i| self.pieces.get(i))
+            .ok_or_else(|| {
+                Error::Recipe(format!(
+                    "there is no piece {n} (the setlist has {})",
+                    self.pieces.len()
+                ))
+            })
+    }
+
+    /// Named mask `n`, with what it uses in its place. `inside` holds the
+    /// masks being looked up on the way here.
+    fn named(&self, n: usize, inside: &mut Vec<usize>, room: &mut Room) -> Result<Mask> {
+        let listed = n
+            .checked_sub(1)
+            .and_then(|i| self.masks.get(i))
+            .ok_or_else(|| {
+                Error::Recipe(format!(
+                    "there is no mask {n} (the setlist has {})",
+                    self.masks.len()
+                ))
+            })?;
+        if inside.contains(&n) {
+            return Err(Error::Recipe(format!(
+                "mask {n} ({}) uses itself",
+                listed.name
+            )));
+        }
+        inside.push(n);
+        let mut mask = self.put_in(
+            &Mask {
+                invert: listed.invert,
+                off: false,
+                ops: listed.ops.clone(),
+            },
+            inside,
+            room,
+        )?;
+        inside.pop();
+        for op in &mut mask.ops {
+            if let Shape::Brightness { original, .. } | Shape::Color { original, .. } =
+                &mut op.shape
+            {
+                *original = true;
+            }
+        }
+        Ok(mask)
+    }
+
+    fn put_in(&self, mask: &Mask, inside: &mut Vec<usize>, room: &mut Room) -> Result<Mask> {
+        mask.validate()?;
+        room.take(mask)?;
+        let mut out = mask.clone();
+        for op in &mut out.ops {
+            let found = match &op.shape {
+                Shape::Mask { mask } => Found {
+                    mask: self.named(*mask, inside, room)?,
+                    here: true,
+                    copies: None,
+                },
+                Shape::Piece { piece, which } => {
+                    let p = self.piece(*piece)?;
+                    Found {
+                        mask: self.named(p.mask, inside, room)?,
+                        here: *which != Which::Copy,
+                        copies: (*which != Which::Original).then(|| p.clone()),
+                    }
+                }
+                _ => continue,
+            };
+            op.shape = Shape::Found(Box::new(found));
+        }
+        Ok(out)
+    }
+}
+
+impl Room {
+    fn new() -> Room {
+        Room {
+            ops: MAX_OPS,
+            points: MAX_POINTS,
+        }
+    }
+
+    fn take(&mut self, mask: &Mask) -> Result<()> {
+        let points = mask.ops.iter().map(|op| match &op.shape {
+            Shape::Brush { strokes } => strokes.iter().map(|s| s.points.len() / 2).sum(),
+            Shape::Path { points, .. } => points.len(),
+            _ => 0,
+        });
+        let left = (
+            self.ops.checked_sub(mask.ops.len()),
+            self.points.checked_sub(points.sum()),
+        );
+        let (Some(ops), Some(points)) = left else {
+            return Err(Error::Recipe(
+                "mask: with the masks it uses, it is too large".into(),
+            ));
+        };
+        *self = Room { ops, points };
+        Ok(())
+    }
 }
 
 /// One component of a mask: a shape and how it joins the rest. In a recipe
@@ -333,25 +539,21 @@ impl MaskOp {
 
     /// True if the shape reads the picture at the step.
     fn reads_step(&self) -> bool {
-        matches!(
-            self.shape,
-            Shape::Brightness {
-                original: false,
-                ..
-            } | Shape::Color {
-                original: false,
-                ..
-            }
-        )
+        match &self.shape {
+            Shape::Brightness { original, .. } | Shape::Color { original, .. } => !original,
+            Shape::Found(f) => f.mask.reads_step(),
+            _ => false,
+        }
     }
 
     /// True if the shape or its edge reads the original photo.
     fn reads_original(&self) -> bool {
         self.refine > 0.0
-            || matches!(
-                self.shape,
-                Shape::Brightness { original: true, .. } | Shape::Color { original: true, .. }
-            )
+            || match &self.shape {
+                Shape::Brightness { original, .. } | Shape::Color { original, .. } => *original,
+                Shape::Found(f) => f.mask.reads_original(),
+                _ => false,
+            }
     }
 
     /// True if it uses anything setlist version 15 added.
@@ -364,7 +566,11 @@ impl MaskOp {
                     .any(|s| s.flow != 1.0 || !s.pressure.is_empty()),
                 Shape::Path { looped, .. } => *looped,
                 Shape::Brightness { original, .. } => *original,
-                Shape::Ellipse { .. } | Shape::Color { .. } => true,
+                Shape::Ellipse { .. }
+                | Shape::Color { .. }
+                | Shape::Mask { .. }
+                | Shape::Piece { .. }
+                | Shape::Found(_) => true,
                 Shape::Linear { .. } | Shape::Radial { .. } | Shape::Rect { .. } => false,
             }
     }
@@ -422,7 +628,7 @@ impl Frame {
         }
     }
 
-    fn at(&self, x: f64, y: f64) -> (f64, f64) {
+    pub(crate) fn at(&self, x: f64, y: f64) -> (f64, f64) {
         ((x - self.x) * self.sx, (y - self.y) * self.sy)
     }
 }
@@ -483,6 +689,18 @@ impl Area {
             y,
             w: (self.x + self.w).saturating_add(m).min(self.full.0) - x,
             h: (self.y + self.h).saturating_add(m).min(self.full.1) - y,
+        }
+    }
+
+    /// The smallest part that holds both this one and `other`.
+    pub(crate) fn with(&self, other: &Area) -> Area {
+        let (x, y) = (self.x.min(other.x), self.y.min(other.y));
+        Area {
+            full: self.full,
+            x,
+            y,
+            w: (self.x + self.w).max(other.x + other.w) - x,
+            h: (self.y + self.h).max(other.y + other.h) - y,
         }
     }
 
@@ -726,6 +944,8 @@ impl Mask {
                         }
                     }
                 }
+                // Looked up, so checked, by `Lists`.
+                Shape::Mask { .. } | Shape::Piece { .. } | Shape::Found(_) => {}
                 Shape::Brightness {
                     low, high, soft, ..
                 } => {
@@ -833,7 +1053,15 @@ impl Mask {
                             })
                             .collect(),
                     },
-                    Shape::Brightness { .. } | Shape::Color { .. } => op.shape.clone(),
+                    Shape::Found(found) => Shape::Found(Box::new(Found {
+                        mask: found.mask.reframed(f),
+                        here: found.here,
+                        copies: found.copies.as_ref().map(|p| p.reframed(f)),
+                    })),
+                    Shape::Brightness { .. }
+                    | Shape::Color { .. }
+                    | Shape::Mask { .. }
+                    | Shape::Piece { .. } => op.shape.clone(),
                 };
                 MaskOp {
                     shape,
@@ -875,7 +1103,15 @@ impl Mask {
         self.ops
             .iter()
             .filter(|op| !op.off && reads(op))
-            .map(|op| op.reach(long))
+            .map(|op| {
+                op.reach(long)
+                    + match &op.shape {
+                        // A copy may come from anywhere on the canvas.
+                        Shape::Found(f) if f.copies.is_some() => full.0.max(full.1),
+                        Shape::Found(f) => f.mask.margin(full).max(f.mask.original_margin(full)),
+                        _ => 0,
+                    }
+            })
             .max()
             .unwrap_or(0)
     }
@@ -952,6 +1188,27 @@ impl Mask {
         Ok(m)
     }
 
+    /// The mask for a step on a whole `w` x `h` canvas, at either depth:
+    /// `before` is the picture as it arrives there. Masks read pictures at 8
+    /// bits, so a mask is the same at both depths.
+    pub fn for_step<S: Sample>(
+        &self,
+        w: usize,
+        h: usize,
+        before: &[S],
+        original: Option<&Original>,
+        cancel: Cancel<'_>,
+    ) -> Result<Arc<Vec<f32>>> {
+        let area = Area::whole(w, h);
+        // Rounded only for a mask that looks at it.
+        let bytes = self.reads_step().then(|| to_8(before));
+        let reads = Reads {
+            step: bytes.as_deref().map(|b| Pixels::new(area, b)),
+            original,
+        };
+        self.render_area_kept(area, reads, cancel)
+    }
+
     /// The mask for a `w` x `h` raster whose bytes (R, G, B per pixel) are
     /// `input`, the picture as it arrives at the step. One value per pixel,
     /// 0..1, in raster order.
@@ -996,7 +1253,7 @@ impl Mask {
             let around = area.grown(op.reach(long));
             c.clear();
             c.resize(around.len(), 0.0);
-            coverage(&op.shape, &mut c, &around, reads)?;
+            coverage(&op.shape, &mut c, &around, reads, cancel)?;
             // Grow, refine, feather, in that order (see `edge`).
             if op.grow != 0.0 {
                 edge::grow(&mut c, around.w, around.h, op.grow * long);
@@ -1049,7 +1306,13 @@ const KEPT_BYTES: usize = 384 << 20;
 /// Draw one shape's coverage (0..1 per pixel) of `area` into `c`, which
 /// starts at 0. Positions are worked out on the whole canvas, so a part
 /// gets the values the whole has there.
-fn coverage(shape: &Shape, c: &mut [f32], area: &Area, reads: Reads<'_>) -> Result<()> {
+fn coverage(
+    shape: &Shape,
+    c: &mut [f32],
+    area: &Area,
+    reads: Reads<'_>,
+    cancel: Cancel<'_>,
+) -> Result<()> {
     let (w, h) = area.full;
     let long = area.long();
     match shape {
@@ -1084,6 +1347,34 @@ fn coverage(shape: &Shape, c: &mut [f32], area: &Area, reads: Reads<'_>) -> Resu
             size,
             angle,
         } => fill_part(c, area, ellipse_outline(center, size, *angle, w, h, long)),
+        Shape::Found(f) => {
+            if f.here {
+                c.copy_from_slice(&f.mask.render_area_kept(*area, reads, cancel)?);
+            }
+            let Some(piece) = &f.copies else {
+                return Ok(());
+            };
+            for copy in &piece.copies {
+                let place = Place::new(copy, &piece.center, area.full);
+                let from = place.source(area);
+                if from.is_empty() {
+                    continue;
+                }
+                let m = f.mask.render_area_kept(from, reads, cancel)?;
+                c.par_chunks_mut(area.w).enumerate().for_each(|(y, row)| {
+                    for (x, v) in row.iter_mut().enumerate() {
+                        let there = place.coverage(&m, &from, area.x + x, area.y + y);
+                        *v = combine(*v as f64, there, Mode::Add) as f32;
+                    }
+                });
+            }
+        }
+        // Drawn as it is, it would show nothing, or everything.
+        Shape::Mask { .. } | Shape::Piece { .. } => {
+            return Err(Error::Recipe(
+                "mask: a named mask or a piece must be looked up first (Lists::resolve)".into(),
+            ));
+        }
         Shape::Color { pins, original } => {
             color::coverage(c, area, reads.either(*original, area)?, pins)
         }

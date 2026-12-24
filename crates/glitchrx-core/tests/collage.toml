@@ -1,0 +1,86 @@
+# Everything setlist version 15 added, for the golden hashes.
+format = "glitchrx-setlist"
+version = 15
+
+[[mask]]
+name = "Figure"
+
+[[mask.op]]
+shape = "path"
+loop = true
+points = [[0.15, 0.2], [0.4, 0.15, 0.5, 0.3], [0.35, 0.8], [0.12, 0.6]]
+grow = 0.01
+refine = 0.03
+feather = 0.004
+
+[[mask]]
+name = "Warm"
+invert = true
+
+[[mask.op]]
+shape = "color"
+grow = -0.004
+
+[[mask.op.color]]
+rgb = [180, 90, 60]
+at = [0.3, 0.4]
+hue = [0.12, 0.15]
+light = [0.55, 0.3]
+
+[[mask.op]]
+shape = "mask"
+mode = "intersect"
+mask = 1
+
+[[piece]]
+mask = 1
+center = [0.27, 0.45]
+
+[[piece.copy]]
+offset = [0.4, 0.05]
+scale = 1.3
+angle = 17.0
+
+[[piece.copy]]
+offset = [0.3, -0.2]
+scale = 0.45
+flip = true
+
+[[jam]]
+effect = "collage"
+effect_version = 1
+seed = 1
+opacity = 0.9
+piece = 1
+
+[[jam]]
+effect = "bitcrush"
+effect_version = 1
+seed = 2
+
+[[jam.mask.op]]
+shape = "piece"
+piece = 1
+which = "both"
+
+[[jam.mask.op]]
+shape = "mask"
+mode = "subtract"
+mask = 2
+
+[[jam.mask.op]]
+shape = "ellipse"
+center = [0.7, 0.8]
+size = [0.3, 0.12]
+angle = 25.0
+
+[[jam.mask.op]]
+shape = "brush"
+
+[[jam.mask.op.stroke]]
+size = 0.12
+hardness = 0.4
+flow = 0.6
+points = [0.1, 0.9, 0.5, 0.7, 0.9, 0.95]
+pressure = [0.2, 1.0, 0.5]
+press = "both"

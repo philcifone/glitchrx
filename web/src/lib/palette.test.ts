@@ -64,6 +64,10 @@ describe('groupEffects', () => {
     expect(groups[0].effects.map((e) => e.id)).toEqual(['echo', 'wobble']);
   });
 
+  it('keeps collage out of the picker until it has its controls', () => {
+    expect(groupEffects([fx('collage'), fx('echo')]).flatMap((g) => g.effects.map((e) => e.id))).toEqual(['echo']);
+  });
+
   it('knows pixel effects ignore the sample settings', () => {
     expect(usesSamples(fx('pixelsort'))).toBe(false);
     expect(usesSamples(fx('echo'))).toBe(true);

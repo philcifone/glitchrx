@@ -299,7 +299,7 @@ invert = true           # paint out instead of in
 off = true              # optional: switched off, kept but not used (version 9)
 
 [[jam.mask.op]]
-shape = "brush"         # brush, linear, radial, rect, path or brightness
+shape = "brush"         # brush, linear, radial, rect, path or brightness; version 15's are in 8.7
 mode = "add"            # add, subtract or intersect
 opacity = 0.8           # optional: how strongly this part counts
 feather = 0.01          # optional: blur of its edges, share of the longer side
@@ -449,6 +449,45 @@ A smush presses the jams at the top of the setlist into one picture, so only the
 The picture is not in the setlist: a project holds it (`smushed.png`, 8.1), and a server holds the latest few in memory. A setlist file cannot hold it, so saving a setlist (or a preset, or the setlist beside an export) writes the kept jams back on top, unsmushed; a one-way smush leaves only the jams below. Rendering is deterministic, so the kept jams make the same picture again: the app rebuilds it when the server no longer has it.
 
 **In the GUI.** The card view has a **smush line**: a thin green line with a handle above the first jam (under the smushed card). On touch the line moves after a short hold (a swipe that starts on it scrolls the list); a mouse drags it at once, with the main button. Dragging it down presses the jams it passes (a jam, or a group whole, counts once the line is below its middle; once the line has sat at the top or bottom edge a moment, the pane scrolls, slowly at first), the line staying under the finger, and letting go smushes them; dragging it up past the smushed card unsmushes, when the jams were kept. A tap on the handle opens a menu: Smush through each jam (the last is Smush all), and Unsmush. Edit mode's bar has **Smush** with a menu: Smush through the lowest selected jam (and the rest of its group), Smush all, and Unsmush when the jams are kept. Either way the smush happens at once, with no sheet (undo takes it back), and the open page keeps the smushed jams, so Unsmush works until it is closed. **Keep the jams in the project** (on by default) decides only what a saved project carries: on, the jams and what only they use; off, the picture alone, without the pictures and sounds only those jams used. It is a switch in the save dialog's Project tab ("Keep the smushed jams"), with the pictures and sounds only those jams use and their size. A smush on top of a one-way one (a project reopened without its jams) cannot keep its jams. The server renders the jams at full size, as an export does. The smushed jams become a card at the top of the list: how many, kept, jams not saved or one-way, the size of its picture, Unsmush, and the kept jams' names. While smushed, the crop and work size are fixed. Undo covers smush and unsmush. Folded cards stay folded through a smush and unsmush, and fold all folds the smushed jams too. A new photo keeps the jams but not a smush: kept jams come back, a one-way smush goes. Before/after shows the photo, not the smushed picture.
+
+### 8.7 Mask parts, named masks and collage (0.12.0)
+
+Built in the engine for photoRx and glitchRx both. glitchRx has no controls for them yet: a setlist that uses them opens, renders, turns with the photo and saves whole, and the picker leaves Collage out. A setlist that uses any of them is version 15; one that uses none is written as before.
+
+**Edges.** Each mask part takes `grow` (its edges moved out, or in below 0, up to 0.05 of the longer side, keeping their softness) and `refine` (up to 0.06: how far around to look for the photo's own edges, for a rough outline to settle onto them; an edge painted within about half of that finds the photo's). The order is shape, grow, refine, feather. Refine is a guided filter with the original photo's color as the guide.
+
+**New parts.**
+
+- `ellipse`: `center`, `size` and `angle`, as a rectangle's. `radial` still reads and renders as it did.
+- `color`: up to six `[[jam.mask.op.color]]`, each with its `rgb`, the place it was picked (`at`), and its spans of `hue` (turns) and `light` (OKLab), each a middle and half a width. A pixel counts by the color it fits best. A gray has no hue: a picked gray finds grays, by their light.
+- `path` with `loop = true`: drawn as a loop by hand. The mask is the same.
+- A brush stroke's `flow` (0 to 1): strokes build up one over another, never within one. Its `pressure`, one value for each point, and what it changes, `press`: `flow` (the default), `size` or `both`.
+
+**What a mask reads.** Refine always reads the original photo: the canvas before any jam, or a one-way smush's picture. `brightness` and `color` read the picture as it arrives at the jam, as brightness always has, or with `original = true` the original photo.
+
+**Named masks.** `[[mask]]` tables (`name`, `invert`, and `op` parts as any mask's) that any jam or group can use through a part, `shape = "mask"`, `mask = N`, counted from 1. Their ranges always read the original photo, so a named mask is the same on every jam. One may use another, but not in a circle.
+
+**Collage.** A `collage` jam copies a piece of the picture as it arrives there and places it again; the original stays. The jam names a `[[piece]]` (`piece = N`), which names its outline (a named mask) and lists its copies:
+
+```toml
+[[piece]]
+mask = 1
+center = [0.37, 0.4]    # what the copies turn, grow and flip about
+
+[[piece.copy]]
+offset = [-0.3, 0.02]   # shares of the photo's width and height
+scale = 1.2             # optional, 0.05 to 20
+angle = 15.0            # optional, degrees clockwise
+flip = true             # optional, left to right
+
+[[jam]]
+effect = "collage"
+piece = 1
+```
+
+A copy only moved, flipped or turned by quarters lands on whole pixels and keeps them; any other is resampled. Copies are taken from the picture, not from each other, and later ones lie on top. The jam's own mask and opacity limit where they show. With a crop before the jams, only what is inside the crop can be copied.
+
+A later jam finds the piece with `shape = "piece"`, `piece = N` and `which`: `copy` (the default), `original` or `both`. The piece is a table of its own, so removing or switching off the Collage jam changes no mask.
 
 ## 9. GUI
 

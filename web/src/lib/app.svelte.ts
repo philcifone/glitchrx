@@ -7,7 +7,8 @@
 
 import { inApp } from './desktop';
 import { upgrade } from './upgrade';
-import { nextTurns, turnGroups, turnRect, turnSteps, turnedSize, type TurnDir } from './turn';
+import { joinLists, listsOf } from './lists';
+import { nextTurns, turnGroups, turnLists, turnRect, turnSteps, turnedSize, type TurnDir } from './turn';
 import * as api from './api';
 import { ApiError, TakenError, TooHeavyError } from './api';
 import { History } from './history';
@@ -32,6 +33,7 @@ import {
   type PhotoFrame,
   type ToolState,
 } from './mask';
+import type { AddShape } from './mask';
 import { usesSamples } from './palette';
 import { brushKey, brushStrokes, cleanPullTool, isPin, moves, nextBrush, type PullSel, type PullTool } from './pull';
 import { usesSeed } from './seed';
@@ -210,6 +212,7 @@ function normalize(r: Partial<RecipeState>, effect: (id: string) => EffectInfo |
     ...(cleanDevelop(r.develop) ? { develop: cleanDevelop(r.develop) } : {}),
     ...(cleanPictures(r.pictures) ? { pictures: cleanPictures(r.pictures) } : {}),
     ...(cleanPictures(r.sounds) ? { sounds: cleanPictures(r.sounds) } : {}),
+    ...listsOf(r),
     steps: tidied.steps.slice(kept.length),
     groups: tidied.groups,
     ...(smush ? { smush: { ...smush, jams: tidied.steps.slice(0, kept.length) } } : {}),
@@ -1007,6 +1010,7 @@ export class App {
       ...(r.develop && isRawFormat(this.doc?.format) ? { develop: { ...r.develop } } : {}),
       ...(r.pictures && Object.keys(r.pictures).length ? { pictures: { ...r.pictures } } : {}),
       ...(r.sounds && Object.keys(r.sounds).length ? { sounds: { ...r.sounds } } : {}),
+      ...listsOf(r),
       ...this.wireGroups(r, names),
     };
   }
@@ -1030,7 +1034,7 @@ export class App {
     // A smush's kept jams first, numbering groups with the jams below.
     const wire = (list: StepState[]): WireStep[] => {
       const steps: WireStep[] = [];
-      for (const { effect, effect_version, seed, name, params, mask, pull, enabled, group } of list) {
+      for (const { effect, effect_version, seed, name, params, mask, pull, piece, enabled, group } of list) {
         const g = group ? mine.get(group) : undefined;
         if (!enabled || g?.off) continue;
         let n: number | undefined;
@@ -1054,6 +1058,7 @@ export class App {
           params,
           ...(mask ? { mask } : {}),
           ...(pull?.length ? { pull } : {}),
+          ...(piece ? { piece } : {}),
           ...(n ? { group: n } : {}),
         });
       }
@@ -1407,7 +1412,7 @@ export class App {
    * Add a component to a step's mask (creating the mask if needed), make
    * it the active one and start editing.
    */
-  addComponent(uid: string, shape: MaskShape): void {
+  addComponent(uid: string, shape: AddShape): void {
     const s = this.maskHolder(uid);
     if (!s) return;
     s.mask ??= emptyMask();
@@ -2021,6 +2026,7 @@ export class App {
         develop: dto.develop,
         pictures: dto.pictures,
         sounds: dto.sounds,
+        ...listsOf(dto),
         steps: dto.steps.map(toState),
         groups: group ? [group] : own,
         // A project's smush (a setlist file has none; a preset never).
@@ -2040,9 +2046,12 @@ export class App {
     // The added steps keep the sample format they were saved with, even if
     // this recipe's differs. (Pixel effects have none to keep.)
     const group = preset ? this.newGroup(preset, dto) : undefined;
+    // Its named masks and pieces come along, numbered after ours.
+    const { lists, moved } = joinLists($state.snapshot(this.recipe) as RecipeState, dto);
+    Object.assign(this.recipe, lists);
     for (const { group: _own, ...s } of dto.steps) {
       this.recipe.steps.push({
-        ...groups.stackForm(s, dto, this.recipe, this.samples),
+        ...groups.stackForm(moved(s), dto, this.recipe, this.samples),
         uid: newUid(),
         enabled: true,
         ...(group ? { group: group.id } : {}),
@@ -2665,6 +2674,7 @@ export class App {
     if (turns) this.recipe.frame = { turns };
     else delete this.recipe.frame;
     if (this.recipe.crop) this.recipe.crop = turnRect(this.recipe.crop, dir);
+    Object.assign(this.recipe, turnLists(listsOf($state.snapshot(this.recipe) as RecipeState), dir));
     this.recipe.steps = turnSteps($state.snapshot(this.recipe.steps) as StepState[], dir);
     // Groups are optional in the state: none means none to turn.
     if (this.recipe.groups?.length) {

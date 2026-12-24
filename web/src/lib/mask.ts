@@ -59,7 +59,14 @@ export const SHAPE_LABEL: Record<MaskShape, string> = {
   rect: 'Rectangle',
   path: 'Pen',
   brightness: 'Brightness',
+  ellipse: 'Ellipse',
+  color: 'Color',
+  mask: 'Mask',
+  piece: 'Piece',
 };
+
+/** The parts that can be added here; the rest have no controls yet (0.12.0). */
+export type AddShape = Exclude<MaskShape, 'ellipse' | 'color' | 'mask' | 'piece'>;
 
 /** A short description for the component list. */
 export function opDetail(op: MaskOp): string {
@@ -89,7 +96,7 @@ export function opDetail(op: MaskOp): string {
  * (radius a fifth of the longer side), a linear fades from a
  * quarter of the way down to three quarters.
  */
-export function newComponent(shape: MaskShape, aspect: number, others: number): MaskOp {
+export function newComponent(shape: AddShape, aspect: number, others: number): MaskOp {
   switch (shape) {
     case 'brush':
       return { shape, mode: 'add', stroke: [] };

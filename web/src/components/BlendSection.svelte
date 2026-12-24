@@ -19,6 +19,9 @@
   import CircleDot from '@lucide/svelte/icons/circle-dot';
   import SunMedium from '@lucide/svelte/icons/sun-medium';
   import RectangleHorizontal from '@lucide/svelte/icons/rectangle-horizontal';
+  import Pipette from '@lucide/svelte/icons/pipette';
+  import Sticker from '@lucide/svelte/icons/sticker';
+  import VenetianMask from '@lucide/svelte/icons/venetian-mask';
   import PenTool from '@lucide/svelte/icons/pen-tool';
   import Spline from '@lucide/svelte/icons/spline';
   import Check from '@lucide/svelte/icons/check';
@@ -35,7 +38,7 @@
   import { revealIn } from '../lib/scroll';
   import { app } from '../lib/app.svelte';
   import { SLIDER_STEPS } from '../lib/slider';
-  import { SHAPE_LABEL, brushScale, featherScale, opDetail, opFeather, opOpacity, percent } from '../lib/mask';
+  import { type AddShape, SHAPE_LABEL, brushScale, featherScale, opDetail, opFeather, opOpacity, percent } from '../lib/mask';
   import type { JamGroup, MaskMode, MaskOp, MaskShape, StepState } from '../lib/types';
   import DualRange from './DualRange.svelte';
 
@@ -61,8 +64,12 @@
     rect: RectangleHorizontal,
     path: PenTool,
     brightness: SunMedium,
+    ellipse: CircleDot,
+    color: Pipette,
+    mask: VenetianMask,
+    piece: Sticker,
   };
-  const SHAPES: MaskShape[] = ['brush', 'linear', 'radial', 'rect', 'path', 'brightness'];
+  const SHAPES: AddShape[] = ['brush', 'linear', 'radial', 'rect', 'path', 'brightness'];
   const MODES: { id: MaskMode; label: string }[] = [
     { id: 'add', label: 'Add' },
     { id: 'subtract', label: 'Subtract' },
@@ -78,7 +85,7 @@
 
   /** The + menu under the list. */
   let adding = $state(false);
-  function add(shape: MaskShape) {
+  function add(shape: AddShape) {
     adding = false;
     app.addComponent(uid, shape);
   }

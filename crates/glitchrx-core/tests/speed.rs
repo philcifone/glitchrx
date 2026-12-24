@@ -691,3 +691,63 @@ fn the_benchmark_setlists_read() {
             .expect("builds");
     }
 }
+
+/// What the mask engine costs at 26 MP, whole and for the part a zoomed
+/// view shows (2000 x 1300 pixels):
+///
+/// ```text
+/// cargo test --release -p glitchrx-core --test speed masks -- --ignored --nocapture
+/// ```
+#[test]
+#[ignore = "a measurement, not a check"]
+fn masks_at_full_size() {
+    use glitchrx_core::mask::{Area, Mask, Original, Pixels, Reads};
+    let (w, h) = (6240, 4160);
+    let photo: Vec<u8> = (0..w * h)
+        .flat_map(|i| {
+            let (x, y) = (i % w, i / w);
+            [(x / 16) as u8, (y / 9) as u8, ((x * y) >> 14) as u8]
+        })
+        .collect();
+    let whole = Area::whole(w, h);
+    let original = Original::new(whole, photo.clone());
+    let part = Area::part((w, h), (2100, 1400, 2000, 1300));
+    let ellipse = "shape = \"ellipse\"\ncenter = [0.5, 0.5]\nsize = [0.5, 0.4]\nangle = 20.0\n";
+    let stroke: Vec<String> = (0..400)
+        .map(|i| {
+            let t = i as f64 / 400.0;
+            format!("{:.4}, {:.4}", 0.1 + 0.8 * t, 0.5 + 0.3 * (t * 25.0).sin())
+        })
+        .collect();
+    let brush = format!(
+        "shape = \"brush\"\n[[op.stroke]]\nsize = 0.06\npoints = [{}]\n",
+        stroke.join(", ")
+    );
+    let color = "shape = \"color\"\noriginal = true\n[[op.color]]\nrgb = [120, 90, 60]\n\
+                 at = [0.5, 0.5]\nhue = [0.15, 0.1]\nlight = [0.5, 0.3]\n";
+    let cases = [
+        ("ellipse", ellipse.to_string()),
+        ("feather 1%", format!("{ellipse}feather = 0.01\n")),
+        ("grow 1%", format!("{ellipse}grow = 0.01\n")),
+        ("grow 5%", format!("{ellipse}grow = 0.05\n")),
+        ("refine 2%", format!("{ellipse}refine = 0.02\n")),
+        ("refine 6%", format!("{ellipse}refine = 0.06\n")),
+        ("brush", brush),
+        ("color", color.to_string()),
+    ];
+    println!("| Mask | Whole, ms | Part, ms |\n| --- | --- | --- |");
+    for (name, text) in cases {
+        let mask: Mask = toml::from_str(&format!("[[op]]\n{text}")).unwrap();
+        let time = |area| {
+            let reads = Reads {
+                step: Some(Pixels::new(whole, &photo)),
+                original: Some(&original),
+            };
+            let t = std::time::Instant::now();
+            mask.render_area(area, reads, glitchrx_core::recipe::NEVER)
+                .unwrap();
+            t.elapsed().as_secs_f64() * 1000.0
+        };
+        println!("| {name} | {:.0} | {:.0} |", time(whole), time(part));
+    }
+}
