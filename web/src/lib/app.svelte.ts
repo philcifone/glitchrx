@@ -518,7 +518,26 @@ export class App {
     }
   }
 
-  /** Step cards folded shut, by step uid (view state: not in history). */
+  /**
+   * The step cards that are open, by step uid (view state: not in history).
+   * One at a time, to keep the list short: opening one folds the others, and
+   * steps that arrive together (a setlist, a project) come folded. Only the
+   * title bar's key opens them all.
+   */
+  opened = $state<Record<string, boolean>>({});
+
+  toggleOpen(uid: string): void {
+    if (this.opened[uid]) delete this.opened[uid];
+    else this.openOnly(uid);
+  }
+
+  private openOnly(uid: string): void {
+    // A card being worked on (its mask, its pieces) is done as it folds.
+    if (this.recipe.steps.some((s) => s.uid !== uid && this.opened[s.uid] && this.worksOn(s.uid))) this.endWork();
+    this.opened = { [uid]: true };
+  }
+
+  /** Groups' panels folded shut, by group id: these fold on their own. */
   collapsed = $state<Record<string, boolean>>({});
 
   toggleCollapsed(uid: string): void {
@@ -539,14 +558,15 @@ export class App {
   /** Every step's card is folded shut. */
   get allCollapsed(): boolean {
     const steps = this.recipe.steps;
-    return steps.length > 0 && steps.every((s) => this.collapsed[s.uid]);
+    return steps.length > 0 && steps.every((s) => !this.opened[s.uid]);
   }
 
   /** Fold every card shut, or open them all. */
   setAllCollapsed(shut: boolean): void {
     // The smushed jams too, so they come back from Unsmush as the rest are.
     const all = [...(this.recipe.smush?.jams ?? []), ...this.recipe.steps];
-    this.collapsed = shut ? Object.fromEntries(all.map((s) => [s.uid, true])) : {};
+    this.opened = shut ? {} : Object.fromEntries(all.map((s) => [s.uid, true]));
+    this.collapsed = {};
   }
   /**
    * The mask component being edited (its index in the mask), or null.
@@ -1311,6 +1331,7 @@ export class App {
   addStep(effect: string): void {
     const uid = newUid();
     this.recipe.steps.push({ uid, effect, seed: randomSeed(), params: {}, enabled: true });
+    this.openOnly(uid);
     this.changed();
     // A pull does nothing until drawn: straight into pull mode.
     if (this.effect(effect)?.strokes && this.doc) this.startPulling(uid);
@@ -1660,7 +1681,7 @@ export class App {
 
   /** Working on a step on the stage needs its card open, and it and its group on. */
   private switchOn(uid: string): void {
-    delete this.collapsed[uid];
+    if (!this.opened[uid]) this.openOnly(uid);
     const s = this.step(uid);
     if (!s || this.runs(s)) return;
     s.enabled = true;
@@ -2652,22 +2673,18 @@ export class App {
 
   // -------------------------------------------------------------------------
   // Edit mode for the step stack (SPEC 9.5): one line per step, to select
-  // several, re-roll, duplicate, remove and drag into order. Holding a step
-  // turns it on and off.
+  // several, re-roll, duplicate, remove and drag into order.
 
   editingSteps = $state(false);
-  /** The step held to start Edit mode: it starts out selected. */
-  editFirst: string | null = null;
   /**
    * The steps selected in Edit mode, by uid. Kept here so the pane's
    * header can count them (0.10.0); see StepEditList for the rest.
    */
   picked = $state<string[]>([]);
 
-  startEditingSteps(uid?: string): void {
+  startEditingSteps(): void {
     if (!this.recipe.steps.length) return;
     this.endWork();
-    this.editFirst = uid ?? null;
     this.picked = [];
     this.editingSteps = true;
   }
@@ -2909,6 +2926,17 @@ export class App {
   }
 
   /** Keep the steps but drop the label (either kind of group). Undoable. */
+  /**
+   * The jams in this order, with `was` for the groups (those of the drag's
+   * start: one emptied on the way comes back with its mask when the drag does).
+   * Without `commit` it is only shown, and no undo step.
+   */
+  arrange(steps: StepState[], was: AnyGroup[], commit: boolean): void {
+    this.recipe.steps = steps;
+    this.recipe.groups = [...was];
+    this.changed(commit);
+  }
+
   ungroup(id: string): void {
     // The group's mask goes with it.
     if (this.masking === id) this.endMasking();
@@ -3121,9 +3149,9 @@ export class App {
   unsmush(): void {
     const s = this.recipe.smush;
     if (!s?.jams.length) return;
-    // Back folded as they went in (their uids keep their fold); and folded
-    // whatever they were, when every card in the list is folded now.
-    if (this.allCollapsed) for (const j of s.jams) this.collapsed[j.uid] = true;
+    // Back folded, as only one card is open at a time; as they went in (their
+    // uids keep it) when every card in the list is open.
+    if (!this.recipe.steps.every((j) => this.opened[j.uid])) for (const j of s.jams) delete this.opened[j.uid];
     this.recipe.steps = [...s.jams, ...this.recipe.steps];
     delete this.recipe.smush;
     this.changed();
@@ -3419,6 +3447,10 @@ export class App {
    * The picture to frame. For the photo: the whole photo, unbent, since
    * the steps run on the crop and cannot be shown outside it. For the
    * result: every step over the whole photo, uncropped.
+   *
+   * The server renders only the newest request for a photo, so one still on
+   * its way from the page (a change just before Crop, a turn) can overtake
+   * this one, which then comes back empty: it is asked again until it comes.
    */
   private async loadCropPicture(): Promise<void> {
     const doc = this.doc;
@@ -3426,26 +3458,39 @@ export class App {
     if (!doc || !c) return;
     const which = c.result ? 'bent' : 'photo';
     if (c[which]) return;
+    const load = ++this.cropLoad;
+    // Closed, or a newer picture asked for (a turn, Photo or Result).
+    const stale = () => this.cropping !== c || load !== this.cropLoad;
     const { crop: _c, crop_result: _r, work_size: _w, ...rest } = this.dto();
     const recipe = c.result ? { ...rest, ...(_w ? { work_size: _w } : {}) } : rest;
     const { w, h } = this.target('full');
     try {
-      const res = c.result
-        ? await api.preview(doc.id, recipe, w, h, this.needsExact)
-        : await api.preview(doc.id, recipe, w, h, false, undefined, true);
-      if (!res) return;
+      const ask = () =>
+        which === 'bent'
+          ? api.preview(doc.id, recipe, w, h, this.needsExact)
+          : api.preview(doc.id, recipe, w, h, false, undefined, true);
+      let res = await ask();
+      while (!res) {
+        await new Promise((r) => setTimeout(r, 50));
+        if (stale()) return;
+        res = await ask();
+      }
       const url = URL.createObjectURL(res.blob);
       await preload(url);
-      if (this.cropping === c && !c[which]) {
+      if (!stale()) {
         c[which] = url;
         this.dropSpin();
       } else URL.revokeObjectURL(url);
     } catch (e) {
+      if (stale()) return;
       // Too heavy to show the result live: the frame can still be set.
       if (!(e instanceof TooHeavyError)) this.cancelCrop();
       this.fail(e);
     }
   }
+
+  /** Counts the crop screen's pictures asked for: only the last is used. */
+  private cropLoad = 0;
 
   setCropRect(r: Crop): void {
     if (this.cropping) this.cropping.rect = r;
@@ -3462,6 +3507,22 @@ export class App {
    */
   turn(dir: TurnDir): void {
     if (!this.doc || this.recipe.smush) return;
+    this.quarter(dir);
+    this.changed();
+    if (this.cropping) void this.loadCropPicture();
+  }
+
+  /** The photo upright again, by the shorter way round (Crop's Reset). One undo step. */
+  unturn(): void {
+    const n = this.turns;
+    if (!this.doc || this.recipe.smush || !n) return;
+    if (n === 3) this.quarter(1);
+    else for (let i = 0; i < n; i++) this.quarter(-1);
+    this.changed();
+    if (this.cropping) void this.loadCropPicture();
+  }
+
+  private quarter(dir: TurnDir): void {
     const turns = nextTurns(this.turns, dir);
     if (turns) this.recipe.frame = { turns };
     else delete this.recipe.frame;
@@ -3485,8 +3546,6 @@ export class App {
       if (shown) this.cropSpin = { url: shown, deg: dir * 90 };
       else if (this.cropSpin) this.cropSpin.deg += dir * 90; // turned again before it came
     }
-    this.changed();
-    if (c) void this.loadCropPicture();
   }
 
   /** The last picture under the crop frame, drawn turned while the turned one comes. */

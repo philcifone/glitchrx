@@ -13,12 +13,12 @@
   import { iconFor } from '../lib/icons';
   import { JAM } from '../lib/words';
   import { app } from '../lib/app.svelte';
-  import { revealIn } from 'rx-ui/scroll';
+  import { toTop } from 'rx-ui/scroll';
   import EdgeTab from './EdgeTab.svelte';
   import { edgeTab } from '../lib/edgetab.svelte';
   import StepCard from './StepCard.svelte';
   import StepEditList from './StepEditList.svelte';
-  import SmushLine from './SmushLine.svelte';
+  import SmushLine from 'rx-ui/SmushLine.svelte';
   import PicturesCard from './PicturesCard.svelte';
   import MaskList from 'rx-ui/MaskList.svelte';
   import SoundsCard from './SoundsCard.svelte';
@@ -38,11 +38,11 @@
   /** The cards above the jams. */
   let top = $state<HTMLDivElement>();
 
-  /** Add a step and bring its card into view. */
+  /** Add a step and bring its card to the top. */
   export async function add(effect: string) {
     app.addStep(effect);
     await tick();
-    revealIn(list?.lastElementChild);
+    toTop(list?.lastElementChild);
   }
 
   // The stack as blocks: loose steps, and preset groups holding theirs.
@@ -108,7 +108,7 @@
   {:else}
 
   <!-- The smush line (0.10.0): drag it down past jams to smush them. -->
-  <SmushLine {list} />
+  <SmushLine host={app} words={JAM} {list} {blocks} />
   <ol class="steps" bind:this={list}>
     {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
       {#if b.kind === 'step'}

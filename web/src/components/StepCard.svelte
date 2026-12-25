@@ -13,7 +13,9 @@
   import { layoutLabel } from '../lib/layout';
   import LayoutPicker from './LayoutPicker.svelte';
   import { iconFor } from '../lib/icons';
-  import { hold, tip } from 'rx-ui/hold';
+  import { tip } from 'rx-ui/hold';
+  import { liftInto } from 'rx-ui/dragrows';
+  import { keepStill, toTop } from 'rx-ui/scroll';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
   import type { Channels, StepState } from '../lib/types';
@@ -85,7 +87,7 @@
   );
   // Open when first added. Collapsing is per card and not part of history;
   // the app keeps it, so it survives the cards being rebuilt (Edit mode).
-  const open = $derived(!app.collapsed[step.uid]);
+  const open = $derived(!!app.opened[step.uid]);
 
   // Seed field edits are applied on change; typing is not live.
   let seedText = $state('');
@@ -117,6 +119,12 @@
   };
 
   let card: HTMLElement;
+  /** Fold this card, or open it: the others fold, and it goes to the top. */
+  function fold() {
+    keepStill(card, () => app.toggleOpen(step.uid));
+    if (open) toTop(card);
+  }
+
   /** Delete this jam, its card sliding away. */
   function remove() {
     const li = card.closest<HTMLElement>('li');
@@ -128,10 +136,11 @@
 {#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
 
 <article bind:this={card} class:off={!step.enabled}>
-  <!-- Held (not on the switch): Edit mode for the whole list. -->
-  <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
+  <!-- Held (not on the switch): Edit mode for the whole list, with this jam
+       lifted there. -->
+  <header {@attach liftInto({ kind: 'step', id: step.uid }, () => app.startEditingSteps(), '.toggle, .mask-toggle')}>
     <span class="n">{index + 1}</span>
-    <button class="name" onclick={() => app.toggleCollapsed(step.uid)} aria-expanded={open} title={info?.summary}>
+    <button class="name" onclick={fold} aria-expanded={open} title={info?.summary}>
       <span class="glyph"><Icon size={18} strokeWidth={1.75} /></span>
       <!-- The number in Outfit: Young Serif's old-style 1 reads as "i". -->
       {#if step.name}

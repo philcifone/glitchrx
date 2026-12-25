@@ -223,14 +223,6 @@ So the two apps match when they come out together.
 - ✓ **ScanRx's frames** (`.snrx`) open as their finished picture (SPEC 8.1.1).
 - ✓ **The bottom bar opens** (SPEC 9.12): each jam's time, the signal, the
   memory and the log.
-- ○ **Drag to group, in Edit mode** (Phil, 2026-12-12). As in iOS Reminders: hold a row anywhere and it lifts
-  under the finger (Done then leaves Edit mode, not a hold). Between rows
-  it reorders, as the grip does now; held a moment (about 0.4 s) over the
-  middle of a jam, that jam lights green ("Group with Echo") and letting
-  go groups the two; over a group, "Add to Wash"; dragged past a group's
-  edge, the jam leaves it. Groups stay one level, preset groups as they
-  are; the bar's Group buttons stay. Reuses the smush line's hold, the
-  line kept under the finger, and the waiting edge scroll.
 - ○ **Straighten and perspective follow the crop's choice** (Phil): with the
   crop on the source they tilt the photo before the jams, with the crop on
   the result they tilt the finished picture. To settle in the plan: on the

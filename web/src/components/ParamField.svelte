@@ -84,13 +84,6 @@
   /** Its name held: the picture (and the control) show the default. */
   const peeking = $derived(app.peek?.uid === uid && app.peek.name === spec.name);
 
-  // Without the (i), rx-ui's row has no line for its name's title either: it
-  // is put there from here, until SliderRow takes a title for the name.
-  $effect(() => {
-    const name = helps ? null : document.querySelector<HTMLElement>(`label[for="${CSS.escape(id)}"]`);
-    if (name) name.title = `${shownHelp}\nHold to see the default`;
-  });
-
   /** What it does shows under its name, after a tap on the (i). */
   let helpOpen = $state(false);
 
@@ -230,6 +223,7 @@
       onchange: commitField,
     }}
     help={helps ? shownHelp : undefined}
+    title={helps ? undefined : shownHelp}
     onpeek={() => app.peekDefault(uid, spec.name)}
     onpeekend={() => app.endPeek()}
     {peeking}
