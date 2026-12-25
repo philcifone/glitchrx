@@ -4,7 +4,7 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-24.
+Updated 2026-12-25.
 
 ## Released
 
@@ -30,13 +30,12 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Try on port 7887** (branches `small-items`, `rx-ui-0.6.1` and
-  `drag-group`, each on the one before; none merged): drag to group in Edit
-  mode (a card held in the card view comes up already on the finger), one card open
-  at a time, the crop key lit after a turn and Reset undoing it, the cards folding while the smush line is dragged, the smushed jams in
-  the Jams card, no (i) on the four photo tools, the bottom bar's first height
-  on a phone, and a small photo turned on the crop screen. Dragging by touch is
-  tested in Chromium only, so the iPhone is the real test.
+- [ ] **Say yes to the plan for straighten and perspective,** or change it
+  (`docs/roadmap.md`, 0.12.0 part 3): it adds a key to the saved setlist.
+- [ ] **On the phone, port 7887 (`main`):** what was merged on 2026-12-25 and
+  not yet said to be good: a card held in the card view and dragged on, a
+  card opened going to the top, the mask switches as keys, the cards folding
+  under the smush line, and Crop with Reset after a turn.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **On the phone, port 7886 (`main`):** Collage, the one-line settings,
@@ -79,8 +78,8 @@ Tick a box when it is done; the next session clears it.
   0.6.0), with one-line settings fitted to each card and the keys at each
   card's foot.
 - **0.12.0, part 3: closer to photoRx:** Lighting, the histogram, `.snrx`
-  and the opened bottom bar are merged; drag to group is built; the straightening
-  and perspective tools are next (`docs/roadmap.md`).
+  and the opened bottom bar are merged; drag to group and one card open at a time (`rx-ui` 0.7.0) are merged; the
+  straightening and perspective tools are next (`docs/roadmap.md`).
 - **For the CHANGELOG,** under "For code using glitchrx-core": new public
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
   `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them
@@ -90,11 +89,8 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. Phil merges, tags and pushes `rx-ui` 0.7.0 (ready on its local branch
-     `drag-group`, in the worktree `~/coding/rx-ui-drag-group`). Then pin the
-     tag here in place of the `file:` link, and merge the three branches.
-  2. Straighten and perspective.
-  3. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
+  1. Straighten and perspective, once Phil has said yes to the plan.
+  2. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
      of any kind before that.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).
