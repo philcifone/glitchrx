@@ -105,6 +105,7 @@
     title="Size ([ and ] keys)"
     pos={t}
     value={percent(size)}
+    chars={5}
     oninput={(p) => app.adjustPull({ size: pullSizeScale.fromSlider(p) }, false)}
     onchange={() => app.adjustPull({ size }, true)}
   />
@@ -116,6 +117,7 @@
       pos={Math.round((strength - STRENGTH_MIN) * 100)}
       max={Math.round((1 - STRENGTH_MIN) * 100)}
       value="{Math.round(strength * 100)}%"
+      chars={4}
       oninput={(p) => app.adjustPull({ strength: Math.round(STRENGTH_MIN * 100 + p) / 100 }, false)}
       onchange={() => app.adjustPull({ strength }, true)}
     />
@@ -138,6 +140,7 @@
       pos={tool.grid - GRID_MIN}
       max={GRID_MAX - GRID_MIN}
       value={String(tool.grid)}
+      chars={String(GRID_MAX).length}
       oninput={(p) => app.setPullTool({ grid: p + GRID_MIN })}
     />
     <div class="row">
@@ -222,7 +225,7 @@
 
   .lbl {
     flex: none;
-    width: 6.4em; /* as rx-ui's SliderRow */
+    width: var(--name-w, 6.4em); /* as rx-ui's SliderRow */
     font-size: 0.85rem;
     color: var(--fg-dim);
   }

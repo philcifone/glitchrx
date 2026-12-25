@@ -2,9 +2,9 @@
 <script lang="ts">
   // The smush line (0.10.0): a smush is a point in the list, so it is
   // drawn as one, a thin green line with a handle above the first jam
-  // (under the smushed card, when there is one). Dragging it down presses
+  // (under the title bar, which says what is smushed). Dragging it down presses
   // the jams it passes, and letting go smushes them; dragging it up past
-  // the smushed card unsmushes, when the jams were kept. A tap on the
+  // the title bar unsmushes, when the jams were kept. A tap on the
   // handle opens a menu instead (Smush through a jam, Smush all,
   // Unsmush): a long drag down a phone's list is awkward.
   //
@@ -53,7 +53,7 @@
   /** How long a finger holds the handle before the line moves. */
   const HOLD_MS = 250;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Blocks the line has passed (down), or -1: past the smushed card (up). */
+  /** Blocks the line has passed (down), or -1: past the title bar (up). */
   let passed = $state(0);
   let menu = $state(false);
   let raf = 0;
@@ -78,10 +78,10 @@
 
   /**
    * As high as the line goes, from its home: nowhere, for there is nothing
-   * above it to smush; or to the top of the smushed card, to unsmush.
+   * above it to smush; or to the top of the title bar, to unsmush.
    */
   function ceiling(): number {
-    const card = kept ? home!.previousElementSibling : null;
+    const card = kept ? home!.parentElement?.querySelector('.list-bar') : null;
     return card ? Math.min(0, card.getBoundingClientRect().top - homeMid()) : 0;
   }
 
