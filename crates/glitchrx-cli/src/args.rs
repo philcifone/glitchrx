@@ -119,6 +119,8 @@ impl From<FormatArg> for Format {
                       glitchrx serve [--host ADDR] [--port N] [--root DIR] [--token[=SECRET]]",
     disable_help_subcommand = true
 )]
+// What `--crop-result` needs: any of these, or several.
+#[command(group = clap::ArgGroup::new("framed").multiple(true))]
 pub struct Cli {
     /// Input file(s). With exactly two and no --batch, the second is the output.
     #[arg(value_name = "FILE")]
@@ -187,14 +189,32 @@ pub struct Cli {
     /// --crop-result, of the finished picture): X,Y,W,H as
     /// shares of its width and height (0.1,0,0.8,1 trims a tenth off each
     /// side). Saved in the setlist.
-    #[arg(long, value_name = "X,Y,W,H", value_parser = parse_crop)]
+    #[arg(long, value_name = "X,Y,W,H", value_parser = parse_crop, group = "framed")]
     pub crop: Option<glitchrx_core::recipe::Crop>,
 
-    /// With --crop: frame the finished picture instead. The jams run on the
-    /// whole photo and the crop is cut from the result, so the glitch is
-    /// the one the whole photo gets. Saved in the setlist.
-    #[arg(long, requires = "crop")]
+    /// With --crop, --straighten or --perspective: work on the finished
+    /// picture instead. The jams run on the whole photo as it is, and the
+    /// result is tilted and the crop cut from it, so the glitch is the one
+    /// the whole photo gets. Saved in the setlist.
+    #[arg(long, requires = "framed")]
     pub crop_result: bool,
+
+    /// Turn the photo by degrees, clockwise (-45 to 45), to level a
+    /// horizon, before the crop. It is enlarged just enough to leave no
+    /// empty corners. Saved in the setlist.
+    #[arg(
+        long,
+        value_name = "DEGREES",
+        allow_negative_numbers = true,
+        group = "framed"
+    )]
+    pub straighten: Option<f64>,
+
+    /// Tilt the photo as if the camera had pointed differently: VERTICAL,
+    /// HORIZONTAL, each -100 to 100 (30,0 stands up walls that lean in when
+    /// shot from below). Saved in the setlist.
+    #[arg(long, value_name = "V,H", value_parser = parse_tilts, allow_hyphen_values = true, group = "framed")]
+    pub perspective: Option<(f64, f64)>,
 
     /// How jams read the pixels as audio samples [default: u8]. A jam can
     /// override it with encoding=... in its parameters.
@@ -317,6 +337,13 @@ pub fn list_text() -> String {
          Columns: parameter, default, meaning.\n",
     );
     s
+}
+
+/// `V,H`, the two tilts; the recipe checks their range.
+fn parse_tilts(s: &str) -> Result<(f64, f64), String> {
+    s.split_once(',')
+        .and_then(|(v, h)| Some((v.trim().parse().ok()?, h.trim().parse().ok()?)))
+        .ok_or_else(|| format!("`{s}` should be two numbers V,H, e.g. 30,0"))
 }
 
 /// `X,Y,W,H`, four shares of the photo; the recipe checks they fit.

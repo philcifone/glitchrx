@@ -76,7 +76,7 @@
 //! `[develop]` table; version 13 pictures, sounds, layouts, groups and a
 //! smush; version 14 a turned photo and tabs of their own settings; version
 //! 15 named masks (`[[mask]]`), pieces to copy (`[[piece]]`) and new mask
-//! parts (0.12.0). A version 6 recipe loads
+//! parts (0.12.0); version 16 the frame's angle and tilts. A version 6 recipe loads
 //! with its pins after its strokes, the picture it made.
 //! Older recipes load unchanged (they have none of it) and are written
 //! back as the oldest version that holds them, 7 or newer (`needed_version`). A build that only knows an older version
@@ -159,7 +159,7 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 15;
+pub const VERSION: u32 = 16;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
@@ -1055,21 +1055,125 @@ pub struct Recipe {
 /// camera's orientation tag says, in quarter turns clockwise. It applies
 /// first, as the photo is read: the crop, the work size, every jam and
 /// every mask then work on the photo the right way up, as it is shown, and
-/// their positions are shares of the turned photo. The table is photoRx's
-/// (its turn and tilts, D-59, which photoRx takes out before this crate
-/// reads a setlist); glitchRx knows its `turns` only, and refuses a table
-/// with tilts rather than ignore them.
+/// their positions are shares of the turned photo.
+///
+/// The tilts (straighten and perspective, see `tilt`) turn the photo by
+/// degrees, and lean it as if the camera had pointed differently. They keep
+/// its size. Left as they are they work on the finished picture, before a
+/// crop of the result is cut from it, so the jams never notice; with
+/// `on = "photo"` they work on the photo as soon as it is upright, and the
+/// crop, the work size, the jams and the masks see the photo tilted.
+///
+/// The table is photoRx's, which means the finished picture always and
+/// takes the table out before this crate reads a setlist. A key this
+/// version does not know is refused rather than ignored.
 ///
 /// ```toml
 /// [frame]
-/// turns = 1    # 0 to 3; a level frame is not written
+/// turns = 1          # 0 to 3
+/// angle = 3.5        # degrees, clockwise, -45 to 45
+/// vertical = -20     # -100 to 100; above 0 the top widens
+/// horizontal = 10    # -100 to 100; above 0 the right side widens
+/// on = "photo"       # tilt the photo before the jams, not the result
 /// ```
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+///
+/// Zeros are left out, and a level frame is not written.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Frame {
     /// Quarter turns, clockwise, 0 to 3.
     #[serde(default, skip_serializing_if = "is_zero_turns")]
     pub turns: u8,
+    /// Straighten: degrees, clockwise, -45 to 45.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub angle: f64,
+    /// Perspective, up and down, -100 to 100.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub vertical: f64,
+    /// Perspective, side to side, -100 to 100.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub horizontal: f64,
+    /// What the angle and the tilts work on.
+    #[serde(default, skip_serializing_if = "TiltOn::is_result")]
+    pub on: TiltOn,
+}
+
+impl Frame {
+    /// Nothing turned or tilted: as if there were no frame.
+    pub fn is_level(&self) -> bool {
+        self.turns == 0 && self.tilt().is_none()
+    }
+
+    /// The angle and the tilts, if any is set.
+    pub fn tilt(&self) -> Option<Tilt> {
+        let t = Tilt {
+            angle: self.angle,
+            vertical: self.vertical,
+            horizontal: self.horizontal,
+        };
+        (t != Tilt::default()).then_some(t)
+    }
+}
+
+/// What a tilt works on (see [`Frame`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TiltOn {
+    /// The finished picture, after the jams.
+    #[default]
+    Result,
+    /// The photo, before them.
+    Photo,
+}
+
+impl TiltOn {
+    fn is_result(&self) -> bool {
+        *self == TiltOn::Result
+    }
+}
+
+/// Straighten and perspective, as [`Frame`] has them: degrees, and tilts of
+/// -100 to 100. What they do to a picture is in `tilt`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Tilt {
+    pub angle: f64,
+    pub vertical: f64,
+    pub horizontal: f64,
+}
+
+/// [`Tilt::part`], in a build that has it: `validate` refuses a recipe with
+/// tilts in one that does not.
+fn tilt_part<S: Sample>(t: &Tilt, r: &Raster<S>, part: (usize, usize, usize, usize)) -> Raster<S> {
+    #[cfg(feature = "photo")]
+    return t.part(r, part);
+    #[cfg(not(feature = "photo"))]
+    {
+        let _ = t;
+        r.crop(part.0, part.1, part.2, part.3)
+    }
+}
+
+impl Tilt {
+    fn check(&self) -> std::result::Result<(), String> {
+        for (name, v, most) in [
+            ("angle", self.angle, 45.0),
+            ("vertical", self.vertical, 100.0),
+            ("horizontal", self.horizontal, 100.0),
+        ] {
+            if !v.is_finite() || v.abs() > most {
+                return Err(format!("{name} must be -{most} to {most}, not {v}"));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Everything that decides the canvas ([`Recipe::framing`]): the work size,
+/// the photo's crop, its quarter turns and its tilt.
+pub type Framing = (Option<u32>, Option<Crop>, u8, Option<Tilt>);
+
+fn is_zero(v: &f64) -> bool {
+    *v == 0.0
 }
 
 fn is_zero_turns(t: &u8) -> bool {
@@ -1205,7 +1309,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=15) => {}
+            Some(2..=16) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -1252,8 +1356,12 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, and version 15's named masks, pieces and new mask parts raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, version 15's named masks, pieces and new mask parts, and version 16's tilts raise it.
     pub fn needed_version(&self) -> u32 {
+        // Straighten and perspective (0.12.0).
+        if self.frame.is_some_and(|f| f.tilt().is_some()) {
+            return 16;
+        }
         // Anything of 0.12.0's masks, in a smush's kept jams too.
         let kept = self.smush.iter().flat_map(|s| &s.jams);
         let new_masks = kept
@@ -1351,6 +1459,16 @@ impl Recipe {
                 "[frame] turns must be 0 to 3, not {}",
                 f.turns
             )));
+        }
+        if let Some(t) = self.frame.and_then(|f| f.tilt()) {
+            t.check()
+                .map_err(|e| Error::Recipe(format!("[frame] {e}")))?;
+            // Never a setlist half run: a build without the warp says so.
+            if cfg!(not(feature = "photo")) {
+                return Err(Error::Recipe(
+                    "[frame]: this build cannot straighten or tilt".into(),
+                ));
+            }
         }
         #[cfg(feature = "raw")]
         if let Some(d) = &self.develop {
@@ -1507,10 +1625,29 @@ impl Recipe {
     }
 
     /// Everything that decides the canvas, for telling when it changes. A
-    /// crop of the result is not part of it: moving that frame re-runs
+    /// crop or a tilt of the result is not part of it: moving those re-runs
     /// nothing.
-    pub fn framing(&self) -> (Option<u32>, Option<Crop>, u8) {
-        (self.work_size, self.photo_crop(), self.turns())
+    pub fn framing(&self) -> Framing {
+        (
+            self.work_size,
+            self.photo_crop(),
+            self.turns(),
+            self.photo_tilt(),
+        )
+    }
+
+    /// The tilt the photo gets before the crop and the jams.
+    pub fn photo_tilt(&self) -> Option<Tilt> {
+        self.frame
+            .filter(|f| f.on == TiltOn::Photo)
+            .and_then(|f| f.tilt())
+    }
+
+    /// The tilt the finished picture gets, before a crop of it is cut.
+    pub fn result_tilt(&self) -> Option<Tilt> {
+        self.frame
+            .filter(|f| f.on == TiltOn::Result)
+            .and_then(|f| f.tilt())
     }
 
     /// The photo's quarter turns, clockwise, 0 to 3 (see [`Frame`]).
@@ -1586,6 +1723,15 @@ impl Recipe {
             turned = original.turned(self.turns());
             &turned
         };
+        // Then tilted, which keeps its size.
+        let tilted;
+        let photo = match self.photo_tilt() {
+            Some(t) => {
+                tilted = tilt_part(&t, photo, (0, 0, photo.width, photo.height));
+                &tilted
+            }
+            None => photo,
+        };
         if (cw, ch) == (photo.width, photo.height) {
             photo.resize(w, h)
         } else {
@@ -1604,7 +1750,8 @@ impl Recipe {
 
     /// What the bent canvas becomes in the file: itself, or with
     /// `scale_back`, enlarged to the crop's size (the size before the
-    /// work size); then, when the crop frames the result, that crop of it.
+    /// work size); then a tilt of the result; then, when the crop frames
+    /// the result, that crop of it.
     /// `original` is the photo's size.
     pub fn finish<S: Sample>(&self, bent: Raster<S>, original: (usize, usize)) -> Raster<S> {
         let full = self.cropped_size(original.0, original.1);
@@ -1613,9 +1760,25 @@ impl Recipe {
         } else {
             bent
         };
-        match self.result_rect(done.width, done.height) {
-            Some((x, y, w, h)) if (w, h) != (done.width, done.height) => done.crop(x, y, w, h),
-            _ => done,
+        let whole = (0, 0, done.width, done.height);
+        let part = self.result_rect(done.width, done.height).unwrap_or(whole);
+        match self.result_tilt() {
+            None if part == whole => done,
+            _ => self.shown_part(&done, part),
+        }
+    }
+
+    /// The part `(x, y, w, h)` of a picture the jams made (at any size), a
+    /// tilt of the result applied: the same pixels as tilting all of it and
+    /// cutting the part from that.
+    pub fn shown_part<S: Sample>(
+        &self,
+        done: &Raster<S>,
+        part: (usize, usize, usize, usize),
+    ) -> Raster<S> {
+        match self.result_tilt() {
+            Some(t) => tilt_part(&t, done, part),
+            None => done.crop(part.0, part.1, part.2, part.3),
         }
     }
 
@@ -2538,7 +2701,7 @@ mod tests {
         assert_eq!((before.width, before.height), (w, h));
         assert_ne!(before, framed);
         // The canvas and the masks ignore it; only the end changes.
-        assert_eq!(r.framing(), (None, None, 0));
+        assert_eq!(r.framing(), (None, None, 0, None));
         assert!(r.mask_frame((240, 160)).is_none());
 
         // Work size, enlarged back, then framed.
@@ -2685,7 +2848,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 16")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 17")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.
@@ -2792,7 +2955,10 @@ mod tests {
         };
         for turns in 1..4u8 {
             let turned = Recipe {
-                frame: Some(Frame { turns }),
+                frame: Some(Frame {
+                    turns,
+                    ..Frame::default()
+                }),
                 ..level.clone()
             };
             let want = level.render(&original.turned(turns)).unwrap();
@@ -2805,10 +2971,114 @@ mod tests {
         }
     }
 
+    /// Straighten and perspective, set on the photo or the result.
+    #[cfg(feature = "photo")]
+    fn tilted(on: TiltOn) -> Frame {
+        Frame {
+            angle: 4.5,
+            vertical: 20.0,
+            horizontal: -10.0,
+            on,
+            ..Frame::default()
+        }
+    }
+
+    #[cfg(feature = "photo")]
+    #[test]
+    fn a_tilt_is_of_the_photo_first_or_of_the_result_last() {
+        let original = Raster::new(
+            60,
+            40,
+            (0..60 * 40 * 3).map(|i| ((i * 7) % 253) as u8).collect(),
+        );
+        let t = tilted(TiltOn::Photo).tilt().unwrap();
+        let crop = Crop {
+            x: 0.1,
+            y: 0.2,
+            w: 0.6,
+            h: 0.7,
+        };
+        for turns in [0u8, 1] {
+            let level = Recipe {
+                crop: Some(crop),
+                steps: vec![Step::new("reverb", "", 1).unwrap()],
+                ..Recipe::default()
+            };
+            let upright = original.turned(turns);
+            // The photo's: as if it had been taken tilted, crop and all.
+            let photo = Recipe {
+                frame: Some(Frame {
+                    turns,
+                    ..tilted(TiltOn::Photo)
+                }),
+                ..level.clone()
+            };
+            assert_eq!(
+                photo.render(&original).unwrap(),
+                level.render(&t.apply(&upright)).unwrap()
+            );
+            // The result's: the level picture tilted, then cut.
+            let result = Recipe {
+                frame: Some(Frame {
+                    turns,
+                    ..tilted(TiltOn::Result)
+                }),
+                crop_result: true,
+                ..level.clone()
+            };
+            let whole = Recipe {
+                crop: None,
+                ..level.clone()
+            };
+            let done = t.apply(&whole.render(&upright).unwrap());
+            let (x, y, w, h) = crop.rect(done.width, done.height);
+            let got = result.render(&original).unwrap();
+            assert_eq!(got, done.crop(x, y, w, h));
+            assert_eq!(result.output_size(60, 40), (got.width, got.height));
+        }
+    }
+
+    #[cfg(feature = "photo")]
+    #[test]
+    fn a_tilt_is_kept_in_the_file_and_checked() {
+        let text = |on| {
+            Recipe {
+                frame: Some(tilted(on)),
+                ..Recipe::default()
+            }
+            .to_toml()
+        };
+        let photo = text(TiltOn::Photo);
+        assert!(photo.contains("version = 16"), "{photo}");
+        assert!(photo.contains("on = \"photo\""), "{photo}");
+        let back = Recipe::from_toml(&photo).unwrap();
+        assert_eq!(back.frame, Some(tilted(TiltOn::Photo)));
+        assert!(back.photo_tilt().is_some() && back.result_tilt().is_none());
+        // The result is what the table means when it does not say, as in
+        // photoRx, and only the photo's changes the canvas.
+        let result = text(TiltOn::Result);
+        assert!(!result.contains("\non ="), "{result}");
+        let back = Recipe::from_toml(&result).unwrap();
+        assert!(back.result_tilt().is_some());
+        assert_eq!(back.framing(), Recipe::default().framing());
+        for bad in [
+            "angle = 46",
+            "vertical = -101",
+            "horizontal = nan",
+            "on = \"x\"",
+        ] {
+            let file = format!("format = \"glitchrx-setlist\"\nversion = 16\n\n[frame]\n{bad}\n");
+            assert!(Recipe::from_toml(&file).is_err(), "{bad}");
+        }
+    }
+
     #[test]
     fn the_frame_is_kept_in_the_file_and_checked() {
         let r = Recipe {
-            frame: Some(Frame { turns: 3 }),
+            frame: Some(Frame {
+                turns: 3,
+                ..Frame::default()
+            }),
             ..Recipe::default()
         };
         let text = r.to_toml();
@@ -2817,8 +3087,8 @@ mod tests {
             "{text}"
         );
         assert_eq!(Recipe::from_toml(&text).unwrap().turns(), 3);
-        // A level frame is not written; a frame with tilts (photoRx's) or
-        // past three turns is refused, not half read.
+        // A level frame is not written; one past three turns, or with a key
+        // from the future, is refused, not half read.
         assert!(!Recipe::default().to_toml().contains("[frame]"));
         let with = |table: &str| {
             Recipe::from_toml(&format!(
@@ -2826,7 +3096,7 @@ mod tests {
             ))
         };
         assert!(with("turns = 1").is_ok());
-        assert!(with("turns = 1\nangle = 3.5").is_err());
+        assert!(with("turns = 1\nskew = 3.5").is_err());
         assert!(with("turns = 4").is_err());
     }
 

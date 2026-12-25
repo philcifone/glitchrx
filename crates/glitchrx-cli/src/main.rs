@@ -21,6 +21,7 @@ use glitchrx_core::io::{
 };
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raw;
+use glitchrx_core::recipe::TiltOn;
 use glitchrx_core::scan;
 use glitchrx_core::{Error, Recipe, Step, picture};
 
@@ -317,7 +318,7 @@ fn adjust(cli: &Cli, mut recipe: Recipe) -> Result<(Recipe, Option<u64>), Fail> 
 }
 
 /// `--encoding`, `--channels`, `--layout`, `--work-size`, `--scale-back`, `--crop`,
-/// `--crop-result`, `--depth`.
+/// `--crop-result`, `--straighten`, `--perspective`, `--depth`.
 fn overrides(cli: &Cli, recipe: &mut Recipe) -> Result<(), Fail> {
     if let Some(d) = cli.depth {
         recipe.depth = d;
@@ -340,6 +341,20 @@ fn overrides(cli: &Cli, recipe: &mut Recipe) -> Result<(), Fail> {
     if let Some(c) = cli.crop {
         recipe.crop = Some(c);
         recipe.crop_result = cli.crop_result;
+    }
+    if cli.straighten.is_some() || cli.perspective.is_some() {
+        let mut f = recipe.frame.unwrap_or_default();
+        if let Some(angle) = cli.straighten {
+            f.angle = angle;
+        }
+        if let Some((v, h)) = cli.perspective {
+            (f.vertical, f.horizontal) = (v, h);
+        }
+        f.on = match cli.crop_result {
+            true => TiltOn::Result,
+            false => TiltOn::Photo,
+        };
+        recipe.frame = Some(f).filter(|f| !f.is_level());
     }
     recipe.validate()?;
     Ok(())
@@ -642,6 +657,20 @@ fn print_project(bytes: &[u8]) -> Result<(), Fail> {
             "; turned {} degrees",
             90 * p.recipe.turns() as u32
         ));
+    }
+    if let Some(t) = p.recipe.frame.and_then(|f| f.tilt()) {
+        recipe.push_str(match p.recipe.result_tilt() {
+            Some(_) => "; result tilted",
+            None => "; tilted",
+        });
+        let set = [
+            ("angle", t.angle),
+            ("vertical", t.vertical),
+            ("horizontal", t.horizontal),
+        ];
+        for (name, v) in set.iter().filter(|(_, v)| *v != 0.0) {
+            recipe.push_str(&format!(" {name} {v}"));
+        }
     }
     if let Some(w) = p.recipe.work_size {
         recipe.push_str(&format!("; work size {w}"));
