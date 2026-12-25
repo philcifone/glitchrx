@@ -13,7 +13,7 @@
   import { iconFor } from '../lib/icons';
   import { JAM } from '../lib/words';
   import { app } from '../lib/app.svelte';
-  import { revealIn } from 'rx-ui/scroll';
+  import { toTop } from 'rx-ui/scroll';
   import EdgeTab from './EdgeTab.svelte';
   import { edgeTab } from '../lib/edgetab.svelte';
   import StepCard from './StepCard.svelte';
@@ -38,11 +38,11 @@
   /** The cards above the jams. */
   let top = $state<HTMLDivElement>();
 
-  /** Add a step and bring its card into view. */
+  /** Add a step and bring its card to the top. */
   export async function add(effect: string) {
     app.addStep(effect);
     await tick();
-    revealIn(list?.lastElementChild);
+    toTop(list?.lastElementChild);
   }
 
   // The stack as blocks: loose steps, and preset groups holding theirs.

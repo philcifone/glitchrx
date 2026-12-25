@@ -90,9 +90,9 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. Tag `rx-ui` with drag to group (its local branch `drag-group`, in the
-     worktree `~/coding/rx-ui-drag-group`; agree the number with photoRx's
-     session), pin the tag here in place of the `file:` link, then merge.
+  1. Phil merges, tags and pushes `rx-ui` 0.7.0 (ready on its local branch
+     `drag-group`, in the worktree `~/coding/rx-ui-drag-group`). Then pin the
+     tag here in place of the `file:` link, and merge the three branches.
   2. Straighten and perspective.
   3. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
      of any kind before that.

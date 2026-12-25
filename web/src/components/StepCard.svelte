@@ -15,7 +15,7 @@
   import { iconFor } from '../lib/icons';
   import { tip } from 'rx-ui/hold';
   import { liftInto } from 'rx-ui/dragrows';
-  import { keepStill } from 'rx-ui/scroll';
+  import { keepStill, toTop } from 'rx-ui/scroll';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
   import type { Channels, StepState } from '../lib/types';
@@ -119,6 +119,12 @@
   };
 
   let card: HTMLElement;
+  /** Fold this card, or open it: the others fold, and it goes to the top. */
+  function fold() {
+    keepStill(card, () => app.toggleOpen(step.uid));
+    if (open) toTop(card);
+  }
+
   /** Delete this jam, its card sliding away. */
   function remove() {
     const li = card.closest<HTMLElement>('li');
@@ -134,7 +140,7 @@
        lifted there. -->
   <header {@attach liftInto({ kind: 'step', id: step.uid }, () => app.startEditingSteps(), '.toggle, .mask-toggle')}>
     <span class="n">{index + 1}</span>
-    <button class="name" onclick={() => keepStill(card, () => app.toggleOpen(step.uid))} aria-expanded={open} title={info?.summary}>
+    <button class="name" onclick={fold} aria-expanded={open} title={info?.summary}>
       <span class="glyph"><Icon size={18} strokeWidth={1.75} /></span>
       <!-- The number in Outfit: Young Serif's old-style 1 reads as "i". -->
       {#if step.name}
