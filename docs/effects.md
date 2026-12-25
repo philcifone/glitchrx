@@ -1126,7 +1126,7 @@ glitchrx --setlist pulled.toml photo.jpg
 
 Copy a piece of the photo and place it again, moved, scaled, turned or flipped.
 
-A jam made of an outline and its copies rather than settings. The outline is one of the setlist's named masks, so any mask tool can draw it, and a feather gives a soft-edged piece; the original stays where it is. The piece is a `[[piece]]` table in the setlist, which names its mask and lists its copies, and the jam names the piece with `piece = 1`; added on the command line, the jam has none and changes nothing. A mask on a later jam can follow the piece (`shape = "piece"`), its copies or its original. Placement (`region`, `hits`, `len`) does not apply. Opacity and a mask do: the mask limits where the copies land.
+A jam made of outlines and their copies rather than settings. An outline is one of the setlist's named masks, so any mask tool can draw it, and a feather gives a soft-edged piece; the original stays where it is. The piece is a `[[piece]]` table in the setlist, which names its mask and lists its copies, and the jam names its pieces with `pieces = [1, 2]`; `order` says which copy lies on which. Added on the command line, the jam has none and changes nothing. A mask on a later jam can follow the piece (`shape = "piece"`), its copies or its original. Placement (`region`, `hits`, `len`) does not apply. Opacity and a mask do: the mask limits where the copies land.
 
 Version: 1.
 

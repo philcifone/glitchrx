@@ -1816,6 +1816,7 @@ async fn new_folders_are_made_only_under_home_and_never_reused() {
 async fn named_masks_and_pieces_travel_through_json_and_toml() {
     let app = app_without_presets();
     let text = include_str!("../../glitchrx-core/tests/collage.toml");
+    let text = text.replace("pieces = [1]", "pieces = [1]\norder = [[1, 2], [1, 1]]");
     let from_toml = |text: String| {
         Request::post("/api/recipe/from-toml")
             .body(Body::from(text))
@@ -1826,7 +1827,8 @@ async fn named_masks_and_pieces_travel_through_json_and_toml() {
     let page = json_of(&page);
     assert_eq!(page["masks"][0]["name"], "Figure");
     assert_eq!(page["pieces"][0]["copy"].as_array().unwrap().len(), 2);
-    assert_eq!(page["steps"][0]["piece"], 1);
+    assert_eq!(page["steps"][0]["pieces"], json!([1]));
+    assert_eq!(page["steps"][0]["order"], json!([[1, 2], [1, 1]]));
     let (s, _, toml) = send(&app, post_json("/api/recipe/to-toml", page.clone())).await;
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&toml));
     let toml = String::from_utf8(toml).unwrap();

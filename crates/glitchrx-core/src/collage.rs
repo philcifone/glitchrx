@@ -1,7 +1,7 @@
 //! Collage (0.12.0, setlist version 15): copies of a piece of the photo,
 //! placed again. The original stays where it is.
 //!
-//! A **piece** is an outline, one of the setlist's named masks
+//! A step holds any number of pieces. A **piece** is an outline, one of the setlist's named masks
 //! ([`crate::mask::Listed`]), and where its copies go. Pieces are a table of
 //! their own, and steps name them by number, as they name groups: so a
 //! step can move, or go, without anything that uses its piece changing.
@@ -24,8 +24,14 @@
 //!
 //! [[jam]]
 //! effect = "collage"
-//! piece = 1
+//! pieces = [1]             # [[piece]] tables, counted from 1
+//! order = [[1, 1]]         # optional: [piece, copy], the bottom one first
 //! ```
+//!
+//! The copies of all a step's pieces lie in one pile. `order` says how:
+//! without it they are drawn piece by piece, and a copy it does not name
+//! goes on top. It is the step's, and the copies are the piece's, so masks
+//! that follow a copy still find it when the step is gone.
 //!
 //! The step reads one place and writes another: each copy takes the picture
 //! as it arrives at the step, seen through the outline, which a feather
@@ -59,12 +65,12 @@ pub static INFO: EffectInfo = EffectInfo {
     upgrades: &[],
     audacity: "none (placed by hand)",
     summary: "Copy a piece of the photo and place it again, moved, scaled, turned or flipped.",
-    details: "A jam made of an outline and its copies rather than settings. The outline is one \
+    details: "A jam made of outlines and their copies rather than settings. An outline is one \
               of the setlist's named masks, so any mask tool can draw it, and a feather gives a \
               soft-edged piece; the original stays where it is. The piece is a `[[piece]]` \
               table in the setlist, which names its mask and lists its copies, and the jam \
-              names the piece with `piece = 1`; added on the command line, the jam has none and \
-              changes nothing. A mask on a later jam can follow the piece (`shape = \"piece\"`), \
+              names its pieces with `pieces = [1, 2]`; `order` says which copy lies on which. \
+              Added on the command line, the jam has none and changes nothing. A mask on a later jam can follow the piece (`shape = \"piece\"`), \
               its copies or its original. Placement (`region`, `hits`, `len`) does not apply. \
               Opacity and a mask do: the mask limits where the copies land.",
     params: &[],
@@ -352,36 +358,96 @@ fn cubic<S: Sample>(s: &[S], from: &Area, (x, y): (f64, f64)) -> [f64; 3] {
     out.map(|v| v.clamp(0.0, most))
 }
 
-/// A Collage step ready to run: the outline, resolved and moved onto the
-/// canvas as the step's own mask is, and the copies.
+/// A Collage step ready to run: its pieces, and the pile their copies lie
+/// in.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Collage {
+    parts: Vec<Part>,
+    /// Every copy, the bottom one first: which part's, and which of its
+    /// copies, both counted from 0.
+    pile: Vec<(usize, usize)>,
+}
+
+/// One piece of a Collage step: the outline, resolved and moved onto the
+/// canvas as the step's own mask is, and the copies.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Part {
+    /// The piece's number in the setlist.
+    pub(crate) number: usize,
     pub(crate) outline: Mask,
     pub(crate) piece: Piece,
 }
 
 impl Collage {
-    pub(crate) fn reframe(&mut self, f: &Frame) {
-        self.outline = self.outline.reframed(f);
-        self.piece = self.piece.reframed(f);
+    /// A step's pieces and its `order` (`[piece, copy]`, numbered as the
+    /// setlist numbers them). Refuses a piece named twice, and an entry
+    /// that names a piece the step does not hold, a copy that is not there,
+    /// or a copy already named.
+    pub(crate) fn new(parts: Vec<Part>, order: &[[usize; 2]]) -> Result<Collage> {
+        let bad = |msg: String| Err(Error::Recipe(msg));
+        for (i, p) in parts.iter().enumerate() {
+            if parts[..i].iter().any(|q| q.number == p.number) {
+                return bad(format!("pieces: piece {} is there twice", p.number));
+            }
+        }
+        let mut placed: Vec<Vec<bool>> = parts
+            .iter()
+            .map(|p| vec![false; p.piece.copies.len()])
+            .collect();
+        let mut pile = Vec::new();
+        for &[piece, copy] in order {
+            let Some(i) = parts.iter().position(|p| p.number == piece) else {
+                return bad(format!("order: the jam does not hold piece {piece}"));
+            };
+            let Some(c) = copy.checked_sub(1).filter(|&c| c < placed[i].len()) else {
+                return bad(format!(
+                    "order: piece {piece} has no copy {copy} (it has {})",
+                    placed[i].len()
+                ));
+            };
+            if std::mem::replace(&mut placed[i][c], true) {
+                return bad(format!("order: piece {piece}'s copy {copy} is there twice"));
+            }
+            pile.push((i, c));
+        }
+        // What the order leaves out goes on top, piece by piece.
+        for (i, copies) in placed.iter().enumerate() {
+            pile.extend((0..copies.len()).filter(|&c| !copies[c]).map(|c| (i, c)));
+        }
+        Ok(Collage { parts, pile })
     }
 
-    /// True if the outline reads the original photo.
+    pub(crate) fn reframe(&mut self, f: &Frame) {
+        for p in &mut self.parts {
+            p.outline = p.outline.reframed(f);
+            p.piece = p.piece.reframed(f);
+        }
+    }
+
+    /// True if an outline reads the original photo.
     pub fn reads_original(&self) -> bool {
-        self.outline.reads_original()
+        self.parts.iter().any(|p| p.outline.reads_original())
+    }
+
+    /// The copies, the bottom one first, each with the piece it is of.
+    fn copies(&self) -> impl Iterator<Item = (&Part, &Copy)> {
+        self.pile.iter().map(|&(part, copy)| {
+            let p = &self.parts[part];
+            (p, &p.piece.copies[copy])
+        })
     }
 
     /// The part of the picture at the step that drawing `area` needs: it,
     /// and wherever the copies in it come from.
     pub fn source(&self, area: &Area) -> Area {
-        self.piece.copies.iter().fold(*area, |all, c| {
-            let s = Place::new(c, &self.piece.center, area.full).source(area);
+        self.copies().fold(*area, |all, (p, c)| {
+            let s = Place::new(c, &p.piece.center, area.full).source(area);
             if s.is_empty() { all } else { all.with(&s) }
         })
     }
 
-    /// Draw the copies onto `out`, the part `area` of the picture, in order,
-    /// so a later one lies on top. `before` is the picture as it arrived at
+    /// Draw the copies onto `out`, the part `area` of the picture, from the
+    /// bottom of the pile up. `before` is the picture as it arrived at
     /// the step, over the part `from` ([`Collage::source`]): every copy is
     /// taken from it, never from another copy.
     pub fn draw<S: Sample>(
@@ -395,11 +461,11 @@ impl Collage {
     ) -> Result<()> {
         assert_eq!(out.len(), area.len() * 3);
         assert_eq!(before.len(), from.len() * 3);
-        for copy in &self.piece.copies {
+        for (part, copy) in self.copies() {
             if cancel() {
                 return Err(Error::Cancelled);
             }
-            let place = Place::new(copy, &self.piece.center, area.full);
+            let place = Place::new(copy, &part.piece.center, area.full);
             let source = place.source(area);
             if source.is_empty() {
                 continue;
@@ -409,7 +475,7 @@ impl Collage {
                     "collage: the picture where the piece comes from was not given".into(),
                 ));
             }
-            let cover = self.cover(&source, original, cancel)?;
+            let cover = part.cover(&source, original, cancel)?;
             out.par_chunks_mut(area.w * 3)
                 .enumerate()
                 .for_each(|(y, row)| {
@@ -436,30 +502,24 @@ impl Collage {
         Ok(())
     }
 
-    fn cover(
-        &self,
-        area: &Area,
-        original: Option<&Original>,
-        cancel: Cancel<'_>,
-    ) -> Result<Arc<Vec<f32>>> {
-        let reads = Reads {
-            step: None,
-            original,
-        };
-        self.outline.render_area_kept(*area, reads, cancel)
-    }
-
-    /// The piece cut out of `before` (the whole canvas, `w` x `h`), for the
-    /// app to drag about: the part of the canvas it lies in, and that part
-    /// as R, G, B, A bytes. None while the outline covers nothing.
+    /// One of the step's pieces, by its number in the setlist, cut out of
+    /// `before` (the whole canvas, `w` x `h`), for the app to drag about:
+    /// the part of the canvas it lies in, and that part as R, G, B, A
+    /// bytes. None while its outline covers nothing.
     pub fn cutout<S: Sample>(
         &self,
+        piece: usize,
         before: &[S],
         (w, h): (usize, usize),
         original: Option<&Original>,
         cancel: Cancel<'_>,
     ) -> Result<Option<(Area, Vec<u8>)>> {
-        let cover = self.cover(&Area::whole(w, h), original, cancel)?;
+        let part = self
+            .parts
+            .iter()
+            .find(|p| p.number == piece)
+            .ok_or_else(|| Error::Recipe(format!("the jam does not hold piece {piece}")))?;
+        let cover = part.cover(&Area::whole(w, h), original, cancel)?;
         let alpha = |v: f32| (v as f64 * 255.0 + 0.5).floor() as u8;
         let (mut x0, mut y0, mut x1, mut y1) = (w, h, 0, 0);
         for (y, row) in cover.chunks_exact(w.max(1)).enumerate() {
@@ -481,6 +541,22 @@ impl Collage {
             }
         }
         Ok(Some((area, rgba)))
+    }
+}
+
+impl Part {
+    /// How much of the piece covers each pixel of `area`.
+    fn cover(
+        &self,
+        area: &Area,
+        original: Option<&Original>,
+        cancel: Cancel<'_>,
+    ) -> Result<Arc<Vec<f32>>> {
+        let reads = Reads {
+            step: None,
+            original,
+        };
+        self.outline.render_area_kept(*area, reads, cancel)
     }
 }
 
@@ -508,14 +584,15 @@ mod tests {
         }
     }
 
-    /// A 20 x 10 box at (10, 10) of a 100 x 60 canvas, and its copies.
-    fn boxed(copies: Vec<Copy>) -> Collage {
-        Collage {
+    /// A box as piece `number`, and its copies.
+    fn part(number: usize, center: [f64; 2], size: [f64; 2], copies: Vec<Copy>) -> Part {
+        Part {
+            number,
             outline: Mask {
                 ops: vec![MaskOp::new(
                     Shape::Rect {
-                        center: [0.2, 0.25],
-                        size: [0.2, 0.1],
+                        center,
+                        size,
                         angle: 0.0,
                     },
                     Mode::Add,
@@ -523,11 +600,16 @@ mod tests {
                 ..Mask::default()
             },
             piece: Piece {
-                mask: 1,
-                center: [0.2, 0.25],
+                mask: number,
+                center,
                 copies,
             },
         }
+    }
+
+    /// A 20 x 10 box at (10, 10) of a 100 x 60 canvas, and its copies.
+    fn boxed(copies: Vec<Copy>) -> Collage {
+        Collage::new(vec![part(1, [0.2, 0.25], [0.2, 0.1], copies)], &[]).unwrap()
     }
 
     const FULL: (usize, usize) = (100, 60);
@@ -644,16 +726,86 @@ mod tests {
     fn the_cutout_is_the_piece_alone() {
         let before = texture(FULL.0, FULL.1);
         let (area, rgba) = boxed(vec![])
-            .cutout(&before, FULL, None, NEVER)
+            .cutout(1, &before, FULL, None, NEVER)
             .unwrap()
             .unwrap();
         assert_eq!((area.x, area.y, area.w, area.h), (10, 10, 20, 10));
         assert_eq!(rgba[..3], *px(&before, 10, 10));
         assert!(rgba.chunks(4).all(|p| p[3] == 255));
-        let empty = Collage {
-            outline: Mask::default(),
-            ..boxed(vec![])
+        let mut nothing = part(4, [0.5, 0.5], [0.1, 0.1], vec![]);
+        nothing.outline = Mask::default();
+        let two = Collage::new(vec![nothing, boxed(vec![]).parts.remove(0)], &[]).unwrap();
+        let cut = |n| two.cutout(n, &before, FULL, None, NEVER);
+        assert!(cut(4).unwrap().is_none());
+        assert_eq!(cut(1).unwrap().unwrap(), (area, rgba));
+        assert!(cut(2).is_err());
+    }
+
+    /// Pieces 3 and 7, two copies each, all four landing on (60, 40).
+    fn pile(order: &[[usize; 2]]) -> Result<Collage> {
+        let on = |c: [f64; 2]| copy([0.6 - c[0], 2.0 / 3.0 - c[1]]);
+        let (a, b) = ([0.2, 0.25], [0.8, 0.25]);
+        let flipped = |c| Copy {
+            flip: true,
+            ..on(c)
         };
-        assert!(empty.cutout(&before, FULL, None, NEVER).unwrap().is_none());
+        let parts = vec![
+            part(3, a, [0.2, 0.1], vec![on(a), flipped(a)]),
+            part(7, b, [0.2, 0.1], vec![on(b), flipped(b)]),
+        ];
+        Collage::new(parts, order)
+    }
+
+    #[test]
+    fn the_copies_of_every_piece_lie_in_one_pile() {
+        let before = texture(FULL.0, FULL.1);
+        // The box's top left corner at its new place, from each copy.
+        let corner = |piece, copy| match (piece, copy) {
+            (3, 1) => px(&before, 10, 10),
+            (3, 2) => px(&before, 29, 10),
+            (7, 1) => px(&before, 70, 10),
+            _ => px(&before, 89, 10),
+        };
+        for (order, top) in [
+            (vec![], (7, 2)),
+            (vec![[7, 1], [3, 2], [7, 2], [3, 1]], (3, 1)),
+            (vec![[7, 2], [7, 1], [3, 1], [3, 2]], (3, 2)),
+            // What is left out goes on top.
+            (vec![[7, 2], [3, 2], [3, 1]], (7, 1)),
+            (vec![[7, 1], [7, 2]], (3, 2)),
+        ] {
+            let out = draw(&pile(&order).unwrap(), &before);
+            assert_eq!(px(&out, 50, 35), corner(top.0, top.1), "{order:?}");
+        }
+    }
+
+    #[test]
+    fn a_broken_order_is_refused() {
+        for (order, why) in [
+            (vec![[1, 1]], "does not hold piece 1"),
+            (vec![[3, 3]], "no copy 3"),
+            (vec![[3, 0]], "no copy 0"),
+            (vec![[7, 1], [7, 1]], "twice"),
+        ] {
+            let err = pile(&order).unwrap_err().to_string();
+            assert!(err.contains(why), "{err}");
+        }
+        let twice = vec![pile(&[]).unwrap().parts.remove(0); 2];
+        assert!(Collage::new(twice, &[]).is_err());
+    }
+
+    /// A fresh cut lies in place: nothing shows, however soft its edge, but
+    /// what it covers of the copies under it.
+    #[test]
+    fn a_copy_in_place_looks_like_the_original() {
+        let before = texture(FULL.0, FULL.1);
+        let mut soft = part(1, [0.23, 0.31], [0.2, 0.17], vec![copy([0.0, 0.0])]);
+        soft.outline.ops[0].feather = 0.03;
+        assert!(draw(&Collage::new(vec![soft.clone()], &[]).unwrap(), &before) == before);
+        soft.outline.ops[0].feather = 0.0;
+        let under = part(2, [0.7, 0.7], [0.4, 0.4], vec![copy([-0.45, -0.4])]);
+        let out = draw(&Collage::new(vec![under, soft], &[]).unwrap(), &before);
+        assert_eq!(px(&out, 23, 18), px(&before, 23, 18));
+        assert_ne!(px(&out, 8, 18), px(&before, 8, 18));
     }
 }

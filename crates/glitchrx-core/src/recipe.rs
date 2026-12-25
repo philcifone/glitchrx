@@ -255,11 +255,16 @@ pub struct Step {
     /// A `pull` step's strokes and pins, in the order made (`[[step.pull]]`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub pull: Vec<crate::pull::Mark>,
-    /// A `collage` step's piece (0.12.0, version 15): its `[[piece]]`,
-    /// counted from 1; none while nothing is outlined yet. See
+    /// A `collage` step's pieces (0.12.0, version 15): their `[[piece]]`
+    /// tables, counted from 1; none while nothing is outlined yet. See
     /// [`crate::collage`].
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub piece: Option<usize>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pieces: Vec<usize>,
+    /// How the pieces' copies lie on each other: `[piece, copy]`, both
+    /// counted from 1, the bottom one first. Without it, piece by piece;
+    /// a copy it does not name goes on top.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub order: Vec<[usize; 2]>,
     /// The group the jam is in (0.10.0, version 13): its `[[group]]`,
     /// counted from 1. See [`crate::group`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -309,7 +314,8 @@ impl Step {
             effect_version: info.version,
             seed,
             name: None,
-            piece: None,
+            pieces: Vec::new(),
+            order: Vec::new(),
             params: parse_list(effect, params)?,
             mask: None,
             pull: Vec::new(),
@@ -422,8 +428,9 @@ impl Step {
         given.remove(LAYOUT_KEY);
         given.remove(OPACITY_KEY);
         let is_pull = info.id == crate::pull::INFO.id;
-        if self.piece.is_some() && info.id != crate::collage::ID {
-            return Err(self.param_error(Error::Recipe("only a collage jam has a piece".into())));
+        let has_pieces = !self.pieces.is_empty() || !self.order.is_empty();
+        if has_pieces && info.id != crate::collage::ID {
+            return Err(self.param_error(Error::Recipe("only a collage jam has pieces".into())));
         }
         if is_pull {
             // Placement is not among its parameters, so `hits=` and the
@@ -484,7 +491,7 @@ pub struct Prepared {
     pub mask: Option<Mask>,
     /// A pull step's strokes, ready to run on the whole raster.
     pub pull: Option<crate::pull::Pull>,
-    /// A collage step's piece, looked up by [`Recipe::prepare_all`]; none
+    /// A collage step's pieces, looked up by [`Recipe::prepare_all`]; none
     /// for one with nothing outlined yet, which changes nothing.
     pub collage: Option<crate::collage::Collage>,
     /// The original photo, for a mask or a piece that reads it: given by
@@ -1090,7 +1097,7 @@ impl Recipe {
         let kept = self.smush.iter().flat_map(|s| &s.jams);
         let new_masks = kept
             .chain(&self.steps)
-            .any(|s| s.piece.is_some() || s.mask.as_ref().is_some_and(Mask::is_new))
+            .any(|s| !s.pieces.is_empty() || s.mask.as_ref().is_some_and(Mask::is_new))
             || self
                 .groups
                 .iter()
@@ -1521,8 +1528,9 @@ impl Recipe {
                 if let Some(m) = &mut p.mask {
                     *m = self.lists().resolve(m).map_err(|e| s.param_error(e))?;
                 }
-                if let Some(n) = s.piece {
-                    p.collage = Some(self.lists().collage(n).map_err(|e| s.param_error(e))?);
+                if !s.pieces.is_empty() || !s.order.is_empty() {
+                    let c = self.lists().collage(&s.pieces, &s.order);
+                    p.collage = Some(c.map_err(|e| s.param_error(e))?);
                 }
                 p.pictures = self.loaded.clone();
                 p.sounds = self.loaded_sounds.clone();
@@ -2950,7 +2958,7 @@ offset = [0.5, 0.0]
 effect = "collage"
 effect_version = 1
 seed = 1
-piece = 1
+pieces = [1]
 
 [[jam]]
 effect = "invert"
@@ -3028,6 +3036,42 @@ piece = 1
         assert_eq!(wide.to_8(), r.render(&photo).unwrap());
     }
 
+    /// Two pieces, their copies on one spot: the order in the file decides,
+    /// and is written back. A step with no pieces changes nothing.
+    #[test]
+    fn a_step_holds_many_pieces_in_order() {
+        let photo = ramp(100, 60);
+        let mut r = collage();
+        r.steps.truncate(1);
+        let mut second = r.masks[0].clone();
+        let crate::mask::Shape::Rect { center, .. } = &mut second.ops[0].shape else {
+            panic!("a box");
+        };
+        *center = [0.45, 0.2];
+        r.masks.push(second);
+        let mut piece = r.pieces[0].clone();
+        piece.mask = 2;
+        piece.center = [0.45, 0.2];
+        piece.copies[0].offset = [0.3, 0.3];
+        r.pieces.push(piece);
+        r.steps[0].pieces = vec![1, 2];
+        for (order, from) in [
+            (vec![], (45, 12)),
+            (vec![[2, 1], [1, 1]], (25, 30)),
+            (vec![[2, 1]], (25, 30)),
+        ] {
+            r.steps[0].order = order;
+            let back = Recipe::from_toml(&r.to_toml()).unwrap();
+            assert_eq!(back, r);
+            let out = back.render(&photo).unwrap();
+            assert_eq!(pixel(&out, 75, 30), pixel(&photo, from.0, from.1));
+        }
+        r.steps[0].pieces.clear();
+        r.steps[0].order.clear();
+        let back = Recipe::from_toml(&r.to_toml()).unwrap();
+        assert_eq!(back.render(&photo).unwrap(), photo);
+    }
+
     #[test]
     fn a_crop_shows_the_same_collage() {
         let photo = ramp(100, 60);
@@ -3088,7 +3132,21 @@ piece = 1
             let err = Recipe::from_toml(&good.replacen(from, to, 1)).unwrap_err();
             assert!(err.to_string().contains(why), "{err}");
         };
-        refused("piece = 1\n\n[[jam]]", "piece = 2\n\n[[jam]]", "no piece 2");
+        refused("pieces = [1]", "pieces = [2]", "no piece 2");
+        refused("pieces = [1]", "pieces = [1, 1]", "twice");
+        refused("pieces = [1]", "piece = 1", "piece");
+        for (order, why) in [
+            ("[[2, 1]]", "does not hold piece 2"),
+            ("[[1, 2]]", "no copy 2"),
+            ("[[1, 1], [1, 1]]", "twice"),
+        ] {
+            refused(
+                "pieces = [1]",
+                &format!("pieces = [1]\norder = {order}"),
+                why,
+            );
+        }
+        refused("pieces = [1]", "order = [[1, 1]]", "does not hold piece 1");
         refused(
             "shape = \"piece\"\npiece = 1",
             "shape = \"mask\"\nmask = 0",
