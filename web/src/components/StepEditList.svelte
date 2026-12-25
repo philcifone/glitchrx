@@ -110,7 +110,7 @@
   const kept = $derived(!!app.recipe.smush?.jams.length);
 
   // ---------------------------------------------------------------------
-  // Dragging (rx-ui's dragrows): hold a row, or its grip at once.
+  // Dragging (rx-ui's dragrows): hold a row, by its grip or anywhere.
 
   let list: HTMLOListElement;
   let drag = $state.raw<Dragging | null>(null);
@@ -449,7 +449,7 @@
     font-size: 0.75rem;
   }
 
-  /* The grip takes the touch for itself, so dragging it never scrolls. */
+  /* A finger scrolls from here too, unless it holds first (dragrows). */
   .grip {
     flex: none;
     display: inline-flex;
@@ -458,7 +458,6 @@
     width: 44px;
     min-height: 44px;
     color: var(--fg-dim);
-    touch-action: none;
     cursor: grab;
   }
 
