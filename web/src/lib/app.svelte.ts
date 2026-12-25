@@ -3508,6 +3508,17 @@ export class App {
 
   cancelCrop(): void {
     this.endCrop();
+    this.catchUp();
+  }
+
+  /**
+   * Render again if the picture on screen is behind. The crop screen's own
+   * request makes the server drop a turn's render (the newest wins), and a
+   * photo shown whole has no exact render to follow it: without this it
+   * stayed the old way up until the next change.
+   */
+  private catchUp(): void {
+    if (this.imageRevision < this.revision) this.render('full');
   }
 
   /** Apply the frame (the whole photo removes the crop). One undo step. */
@@ -3530,7 +3541,7 @@ export class App {
       if (result) this.recipe.crop_result = true;
       else delete this.recipe.crop_result;
       this.changed();
-    }
+    } else this.catchUp(); // the turn alone
     // A render is on its way, for the crop or for a turn made on its screen
     // (none is, when the picture was seen before).
     const canvas = this.canvasSize;

@@ -29,7 +29,7 @@
   import MaskScreen from 'rx-ui/MaskScreen.svelte';
   import { removeCopy } from 'rx-ui/collage';
   import type { Place } from 'rx-ui/pane';
-  import { CLOSE_BELOW, limits, savedShare, saveShare, shareOf } from './lib/barheight';
+  import { CLOSE_BELOW, FIRST_ABOVE, limits, savedShare, saveShare, shareOf } from './lib/barheight';
   import { stepSize } from './lib/pull';
   import { clampWidth, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, saveWidth, savedWidth } from './lib/panelwidth';
 
@@ -128,9 +128,10 @@
   // Its height is the user's: the line is dragged up or down, or the arrow
   // keys move it from the grip. Kept on this device, as a share of the
   // room, for a phone and a desktop apart.
-  let shares = $state({ phone: savedShare(true), desktop: savedShare(false) });
+  // Until then a phone's leaves the add tab's plus in reach (null).
+  let shares = $state<{ phone: number | null; desktop: number | null }>({ phone: savedShare(true), desktop: savedShare(false) });
   const share = $derived(phone ? shares.phone : shares.desktop);
-  let sizing = $state<{ y: number; h: number; moved: boolean; want: number } | null>(null);
+  let sizing = $state<{ y: number; h: number; moved: boolean; want: number; was: number | null } | null>(null);
 
   $effect(() => {
     edgeTab.covered = barOpen ? Math.max(0, drawerH - statusH) : 0;
@@ -148,9 +149,13 @@
     shares[phone ? 'phone' : 'desktop'] = shareOf(h, barRoom(), phone);
   }
 
+  function keepBar() {
+    if (share !== null) saveShare(share, phone);
+  }
+
   function sizeDown(e: PointerEvent) {
     if (e.button !== 0 || !e.isPrimary || (e.target as HTMLElement).closest('.dismiss')) return;
-    sizing = { y: e.clientY, h: drawerH, moved: false, want: drawerH };
+    sizing = { y: e.clientY, h: drawerH, moved: false, want: drawerH, was: share };
   }
 
   // Heard on the whole window: a quick mouse is off the thin line at once,
@@ -177,9 +182,9 @@
     setTimeout(() => window.removeEventListener('click', stop, { capture: true }));
     if (s.want < statusH + CLOSE_BELOW && e.type === 'pointerup') {
       // Dragged all the way down: closed, to open next time as it was.
-      setBar(s.h);
+      shares[phone ? 'phone' : 'desktop'] = s.was;
       toggleBar();
-    } else saveShare(share, phone);
+    } else keepBar();
   }
 
   function sizeKey(e: KeyboardEvent) {
@@ -189,7 +194,7 @@
     else return;
     e.preventDefault();
     e.stopPropagation();
-    saveShare(share, phone);
+    keepBar();
   }
 
   function toggleBar() {
@@ -473,7 +478,7 @@
   {#if barOpen}
     <!-- The bottom bar, opened: a drawer whose front is the bar's own line. -->
     <section class="drawer" id="last-render" aria-label="The last render" bind:this={drawerEl} transition:drawer bind:offsetHeight={drawerH}
-      style:height={`${100 * share}%`} style:min-height={`${limits(0, phone).min}px`}>
+      style:height={share === null ? `${statusH + FIRST_ABOVE}px` : `${100 * share}%`} style:min-height={`${limits(0, phone).min}px`}>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="front"
@@ -488,7 +493,7 @@
           role="separator"
           aria-orientation="horizontal"
           aria-label="Height of the last render's panel"
-          aria-valuenow={Math.round(100 * share)}
+          aria-valuenow={Math.round(100 * (share ?? drawerH / (barRoom() || drawerH || 1)))}
           aria-valuemin={0}
           aria-valuemax={100}
           tabindex="0"

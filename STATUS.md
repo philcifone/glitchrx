@@ -32,11 +32,9 @@ Tick a box when it is done; the next session clears it.
 
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
-- [ ] **On the phone, port 7886 (`main`):** the mask tools and Collage, the
-  one-line settings, the
-  histogram, Lighting, a real `.snrx`, the opened bottom bar with its wave,
-  the jams' on/off keys, and a crop, which no longer stretches the photo.
-  Tested in Chromium only.
+- [ ] **On the phone, port 7886 (`main`):** Collage, the one-line settings,
+  the histogram, Lighting, a real `.snrx` from ScanRx, the jams' on/off keys,
+  and a crop, which no longer stretches the photo. Tested in Chromium only.
 - [ ] **Say whether the smush line is fixed.** The one way found to get it
   onto the first jam card was a right click on its handle, which left it
   loose. If you saw it some other way, say what you were doing.
@@ -76,8 +74,6 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 3: closer to photoRx:** Lighting, the histogram, `.snrx`
   and the opened bottom bar are merged; drag to group and the straightening
   and perspective tools are next (`docs/roadmap.md`).
-- **For Phil to pick:** which settings lose their (i) line. Recommended:
-  Lighting, Levels, Color balance, and Hue and saturation.
 - **When `rx-ui` 0.6.1 is tagged** (photoRx's session says so): pass each
   `SliderRow` its `chars` (`valueChars`, from `rx-ui/rowfit`), then delete
   `lib/rowfit.ts`, `fitNames` and the `.slider-row` rules in `app.css`, and
@@ -89,9 +85,8 @@ Tick a box when it is done; the next session clears it.
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
   `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them
   set empty in four places, and its edit tests then passed.
-- **Two open questions on the bottom bar:** should it open shorter on a phone
-  the first time, so the add tab's plus shows (recommended); and does the
-  signal go above the jam times, or stay below them.
+- **Open question on the bottom bar:** does the signal go above the jam times,
+  or stay below them.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
@@ -103,10 +98,6 @@ Tick a box when it is done; the next session clears it.
 
 ## Loose ends
 
-- **A small photo turned on the crop screen** (one shown whole at full size),
-  then Crop with the frame untouched, stays the old way up until the next
-  change: the crop screen's own request makes the server drop the turn's
-  render, and nothing asks again. Larger photos recover by themselves.
 - `rawler` can ask for gigabytes on a damaged raw (photoRx's fuzzing found
   it). glitchRx reads raws through the same code, `rx-raw`: move its pin to
   photoRx v0.18.0 once that is tagged.

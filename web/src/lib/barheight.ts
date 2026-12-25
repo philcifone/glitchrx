@@ -2,9 +2,14 @@
 // jams' panel and the bar's own row), remembered on this device. A phone and
 // a desktop have very different room, so each has its own.
 
+import { TAB_FOOT, TAB_HEIGHT } from './edgetab';
 import { storageGet, storageSet } from './storage';
 
 const DEFAULT = 0.5;
+/** A phone's height above the closed bar until the user drags it: just under
+ *  the add tab's plus, which stands in the middle of the tab (22 px high). In
+ *  pixels, as the tab's place is the same on every phone. */
+export const FIRST_ABOVE = TAB_FOOT + TAB_HEIGHT / 2 - 11 - 5;
 /** Dragged to within this many pixels of the closed bar, it closes. */
 export const CLOSE_BELOW = 40;
 
@@ -25,9 +30,12 @@ export function shareOf(h: number, room: number, phone: boolean): number {
 
 const key = (phone: boolean) => `glitchrx.barHeight.${phone ? 'phone' : 'desktop'}`;
 
-export function savedShare(phone: boolean): number {
+/** The share the user left it at; null on a phone where they have not yet,
+ *  which opens to `FIRST_ABOVE`. */
+export function savedShare(phone: boolean): number | null {
   const n = Number(storageGet(key(phone)));
-  return n > 0 && n <= 1 ? n : DEFAULT;
+  if (n > 0 && n <= 1) return n;
+  return phone ? null : DEFAULT;
 }
 
 export const saveShare = (share: number, phone: boolean): void => storageSet(key(phone), share.toFixed(4));
