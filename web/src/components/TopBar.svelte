@@ -435,8 +435,11 @@
     .tools {
       gap: var(--tool-gap);
     }
+    /* A width, not a flex-basis: Safari leaves a basis out when it sizes
+       the row, which then runs under the green tab. */
     .tools > button {
-      flex: 0 0 var(--tool-w);
+      flex: none;
+      width: var(--tool-w);
       min-width: 0;
       padding-inline: 0;
       justify-content: center;
