@@ -225,7 +225,7 @@ So the two apps match when they come out together.
   memory and the log.
 - ✓ **Drag to group** in Edit mode, and one card open at a time (SPEC 9.5).
 - ✓ **Straighten and perspective** (SPEC 9.7.1), and the arrow keys on every
-  slider: built on the branch `tilts`, with `rx-ui`'s `crop-screen`.
+  slider.
 
 ## 0.13.0: photoRx's tools, several pictures, and new looks
 
