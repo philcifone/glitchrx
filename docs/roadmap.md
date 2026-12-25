@@ -221,6 +221,8 @@ So the two apps match when they come out together.
 - ✓ **The Lighting jam** (SPEC 6.6), on photoRx's own math.
 - ✓ **The histogram** under the photo (SPEC 9.6), as photoRx's.
 - ✓ **ScanRx's frames** (`.snrx`) open as their finished picture (SPEC 8.1.1).
+- ✓ **The bottom bar opens** (SPEC 9.12): each jam's time, the signal, the
+  memory and the log.
 - ○ **Drag to group, in Edit mode** (Phil, 2026-12-12). As in iOS Reminders: hold a row anywhere and it lifts
   under the finger (Done then leaves Edit mode, not a hold). Between rows
   it reorders, as the grip does now; held a moment (about 0.4 s) over the
@@ -229,6 +231,10 @@ So the two apps match when they come out together.
   edge, the jam leaves it. Groups stay one level, preset groups as they
   are; the bar's Group buttons stay. Reuses the smush line's hold, the
   line kept under the finger, and the waiting edge scroll.
+- ○ **Straighten and perspective follow the crop's choice** (Phil): with the
+  crop on the source they tilt the photo before the jams, with the crop on
+  the result they tilt the finished picture. To settle in the plan: on the
+  source, masks drawn before the tilt must move with the photo.
 - ○ **The geometry modes and ruler dials** (`GeometryTool`,
   `Ruler`, and `CropTool`'s optional hooks), once glitchRx runs `rx-develop`'s warp, from a photoRx tag;
   with them the `[frame]` tilts (D-59: 0.11.0 reads `turns` and refuses
@@ -248,6 +254,10 @@ setlists. Briefs and mock-ups first where an item says so.
 - **Rendering zoom patches by region** (photoRx `edit/part.rs`): a
   zoomed patch renders only the part on screen instead of the whole
   picture. Speed only, no change on screen; larger work than a fix.
+  Measured zoomed in on 24 MP, 8 and 16 bits: it could save under 0.1 s on
+  most photo jams and up to 0.4 s on Hue and saturation at 16 bits with a
+  mask, and only below the last glitch. Glitches (0.2 to 0.9 s each) read
+  the whole picture and would gain nothing.
 
 #### Editing
 

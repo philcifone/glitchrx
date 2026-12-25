@@ -44,13 +44,10 @@ Tick a box when it is done; the next session clears it.
   next change. The crop screen's own request makes the server drop the
   turn's render, and nothing asks again. Larger photos recover by
   themselves.
-- [ ] **Try and merge the opened bottom bar** (SPEC 9.12 on the branch).
-  Three branches, each on top of the last, so merging one brings those
-  before it: `bar-opens` (each jam's time, full height), `bar-half` (half
-  height, the jams usable above it; Phil likes it), `bar-signal` (the bytes
-  as sound, memory and the log, dragging the bar taller or shorter, and the
-  add tab staying put as the bar slides over it). On the phone too: tested
-  in Chromium only.
+- [ ] **Try `parity`** (port 7886): the histogram, Lighting, a real `.snrx`,
+  and the opened bottom bar (SPEC 9.12: each jam's time, the bytes as sound,
+  memory and the log; tap the bar, or I). It holds all of `bar-opens`,
+  `bar-half` and `bar-signal`. The bar is tested in Chromium only.
 - [ ] **Try and merge `add-tab-room`:** the cards above the jams keep their
   width while the add tab is out; only the jams make room.
 - [ ] **Try and merge `step-key`:** a jam's on/off switch as a hardware key.
@@ -100,21 +97,12 @@ Tick a box when it is done; the next session clears it.
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
   `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them
   set empty in four places, and its edit tests then passed.
-- **The bottom bar and its neighbors: paused 2026-12-24** for the work
-  photoRx needed. Nothing is half done: all of it is committed, and the gate passed on
-  `bar-signal`. To pick up again:
-  - The unmerged branches are the ones to try under "Waiting on Phil".
-    `bar-signal` merges cleanly with each of `add-tab-room`, `crop-warp` and
-    `step-key`, tried one at a time, not all together.
-  - Two open questions on the bottom bar: should it open shorter on a phone
-    the first time, so the add tab's plus shows (recommended); and does the
-    signal go above the jam times, or stay below them.
-  - Builds to try, while they run: port 7883 `bar-signal`, 7882 `bar-half`,
-    7881 `bar-opens`, 7880 `add-tab-room`, each with the dev server's token
-    (`~/.local/share/glitchrx-dev/lan.token`); 5181 is the bottom bar's
-    options page. The binaries are beside the token. The dev server on 7878
-    runs `main`; 7884 is `small-fixes`, merged, and can be
-    stopped. Stop the five once the branches are merged.
+- **Still on branches of their own:** `add-tab-room`, `crop-warp` and
+  `step-key` ("Waiting on Phil"). Each conflicts a little with `parity`, so
+  they are merged by hand after it. Two open questions on the bottom bar:
+  should it open shorter on a phone the first time, so the add tab's plus
+  shows (recommended); and does the signal go above the jam times, or stay
+  below them.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
