@@ -17,7 +17,7 @@
   import { app } from '../lib/app.svelte';
   import { percent } from 'rx-ui/mask';
   import { GRID_MAX, GRID_MIN, pullSizeScale, strokeCount, STRENGTH_MIN, type GridShow, type PullMode } from '../lib/pull';
-  import { SLIDER_STEPS } from 'rx-ui/slider';
+  import SliderRow from 'rx-ui/SliderRow.svelte';
   import type { StepState } from '../lib/types';
 
   let { step }: { step: StepState } = $props();
@@ -99,39 +99,26 @@
       <Plus size={16} strokeWidth={1.75} /> New
     </button>
   </div>
-  <div class="row">
-    <span class="lbl">Size</span>
-    <input
-      type="range"
-      min="0"
-      max={SLIDER_STEPS}
-      step="1"
-      value={t}
-      style:--pct="{(t / SLIDER_STEPS) * 100}%"
-      oninput={(e) => app.adjustPull({ size: pullSizeScale.fromSlider(Number(e.currentTarget.value)) }, false)}
-      onchange={(e) => app.adjustPull({ size: pullSizeScale.fromSlider(Number(e.currentTarget.value)) }, true)}
-      aria-label={brush ? 'Size of the selected brush' : pin ? 'Size of the selected pin' : 'Size of the next one'}
-      title="Size ([ and ] keys)"
-    />
-    <span class="val">{percent(size)}</span>
-  </div>
+  <SliderRow
+    name="Size"
+    label={brush ? 'Size of the selected brush' : pin ? 'Size of the selected pin' : 'Size of the next one'}
+    title="Size ([ and ] keys)"
+    pos={t}
+    value={percent(size)}
+    oninput={(p) => app.adjustPull({ size: pullSizeScale.fromSlider(p) }, false)}
+    onchange={() => app.adjustPull({ size }, true)}
+  />
   {#if drawing}
-    <div class="row">
-      <span class="lbl">Strength</span>
-      <input
-        type="range"
-        min={Math.round(STRENGTH_MIN * 100)}
-        max="100"
-        step="1"
-        value={Math.round(strength * 100)}
-        style:--pct="{((strength - STRENGTH_MIN) / (1 - STRENGTH_MIN)) * 100}%"
-        oninput={(e) => app.adjustPull({ strength: Number(e.currentTarget.value) / 100 }, false)}
-        onchange={(e) => app.adjustPull({ strength: Number(e.currentTarget.value) / 100 }, true)}
-        aria-label={brush ? 'Strength of the selected brush' : 'Strength of the next brush'}
-        title="How far the pixels under the middle of the brush follow it"
-      />
-      <span class="val">{Math.round(strength * 100)}%</span>
-    </div>
+    <SliderRow
+      name="Strength"
+      label={brush ? 'Strength of the selected brush' : 'Strength of the next brush'}
+      title="How far the pixels under the middle of the brush follow it"
+      pos={Math.round((strength - STRENGTH_MIN) * 100)}
+      max={Math.round((1 - STRENGTH_MIN) * 100)}
+      value="{Math.round(strength * 100)}%"
+      oninput={(p) => app.adjustPull({ strength: Math.round(STRENGTH_MIN * 100 + p) / 100 }, false)}
+      onchange={() => app.adjustPull({ strength }, true)}
+    />
     <label class="row">
       <span class="lbl">Markers</span>
       <span class="grow"></span>
@@ -144,21 +131,15 @@
       />
     </label>
   {:else}
-    <div class="row">
-      <span class="lbl">Grid</span>
-      <input
-        type="range"
-        min={GRID_MIN}
-        max={GRID_MAX}
-        step="1"
-        value={tool.grid}
-        style:--pct="{((tool.grid - GRID_MIN) / (GRID_MAX - GRID_MIN)) * 100}%"
-        oninput={(e) => app.setPullTool({ grid: Number(e.currentTarget.value) })}
-        aria-label="Grid cells across the photo"
-        title="How many grid cells across the photo's longer side"
-      />
-      <span class="val">{tool.grid}</span>
-    </div>
+    <SliderRow
+      name="Grid"
+      label="Grid cells across the photo"
+      title="How many grid cells across the photo's longer side"
+      pos={tool.grid - GRID_MIN}
+      max={GRID_MAX - GRID_MIN}
+      value={String(tool.grid)}
+      oninput={(p) => app.setPullTool({ grid: p + GRID_MIN })}
+    />
     <div class="row">
       <span class="lbl">Show</span>
       <div class="segmented" role="radiogroup" aria-label="Show the grid as">
@@ -239,24 +220,10 @@
     min-width: 0;
   }
 
-  .row input[type='range'] {
-    flex: 1;
-    min-width: 0;
-  }
-
   .lbl {
     flex: none;
-    width: 5.2em;
-    font-size: 0.9rem;
-    font-weight: 500;
-  }
-
-  .val {
-    flex: none;
-    min-width: 4.5ch;
-    text-align: right;
+    width: 6.4em; /* as rx-ui's SliderRow */
     font-size: 0.85rem;
-    font-variant-numeric: tabular-nums;
     color: var(--fg-dim);
   }
 

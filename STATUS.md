@@ -77,10 +77,8 @@ Tick a box when it is done; the next session clears it.
   and the opened bottom bar are merged; drag to group and the straightening
   and perspective tools are next (`docs/roadmap.md`).
 - **The rest of the mask tools and one-line sliders** (`rx-ui` 0.6.0), on the
-  branch `rx-ui-0.6`. Done: the store and the server's `before` route. Left:
-  the Masks card over the jams, every setting as `SliderRow` with its line
-  behind an (i), deleting `RangeInput.svelte`, browser tests, SPEC, and a list
-  for Phil of the lines that could go.
+  branch `rx-ui-0.6`, port 7885: finished, to be tried by Phil and merged
+  when he says. Then: which settings lose their (i) line, for him to pick.
 - **For the CHANGELOG,** under "For code using glitchrx-core": new public
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
   `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them

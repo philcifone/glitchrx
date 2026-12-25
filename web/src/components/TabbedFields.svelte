@@ -182,7 +182,8 @@
   .tabbed {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    --row-gap: 10px;
+    gap: var(--row-gap);
   }
 
   /* Four tabs share a phone's width: tighter than the usual segments. */

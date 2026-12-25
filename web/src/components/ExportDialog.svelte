@@ -1,5 +1,6 @@
 <!-- RX-UI: the export sheet, also in photoRx, drifted. -->
 <script lang="ts">
+  import SliderRow from 'rx-ui/SliderRow.svelte';
   // Export: download (or save on the server) at full resolution, and
   // save or load the recipe. The format and its settings are remembered
   // on this device. Save As writes into a folder on the server, one it may open (D-101),
@@ -197,20 +198,7 @@
 </script>
 
 {#snippet slider(label: string, value: number, min: number, max: number, onset: (v: number) => void, hint = '')}
-  <label class="slider">
-    <span class="top"><span>{label}</span><span class="val">{value}</span></span>
-    <input
-      type="range"
-      {min}
-      {max}
-      step="1"
-      {value}
-      style:--pct="{((value - min) / (max - min)) * 100}%"
-      oninput={(e) => onset(Number(e.currentTarget.value))}
-      aria-label={label}
-    />
-    {#if hint}<span class="dim tiny">{hint}</span>{/if}
-  </label>
+  <SliderRow name={label} pos={value - min} max={max - min} value={String(value)} help={hint} oninput={(p) => onset(p + min)} />
 {/snippet}
 
 <dialog bind:this={dialog} aria-labelledby="export-title">
@@ -333,10 +321,8 @@
           <p class="warn small">WebP holds at most {WEBP_MAX_SIDE} pixels a side; this export is {out?.w}x{out?.h}.</p>
         {/if}
       {:else if prefs.format === 'avif'}
-        <div class="two">
-          {@render slider('Quality', prefs.avifQuality, 1, 100, (v) => set({ avifQuality: v }))}
-          {@render slider('Speed', prefs.avifSpeed, 1, 10, (v) => set({ avifSpeed: v }), '1 smallest, 10 fastest')}
-        </div>
+        {@render slider('Quality', prefs.avifQuality, 1, 100, (v) => set({ avifQuality: v }))}
+        {@render slider('Speed', prefs.avifSpeed, 1, 10, (v) => set({ avifSpeed: v }), '1 smallest, 10 fastest')}
         {#if doc && !doc.avif_keeps_profile}
           <p class="warn small">
             AVIF cannot carry this photo's color profile{doc.profile ? ` (${doc.profile})` : ''}, so colors may shift. TIFF, PNG, JPEG and WebP keep it.
@@ -576,34 +562,6 @@
   /* The switch's note, under it rather than a full gap away. */
   .note {
     margin: -6px 14px 0;
-  }
-
-  .slider {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .slider .top {
-    display: flex;
-    justify-content: space-between;
-    font-size: 0.9rem;
-  }
-
-  .val {
-    color: var(--fg-dim);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .tiny {
-    font-size: 0.75rem;
-  }
-
-  .two {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px;
   }
 
   .row {

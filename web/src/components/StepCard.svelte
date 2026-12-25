@@ -438,7 +438,8 @@
   .group {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    --row-gap: 12px;
+    gap: var(--row-gap);
   }
 
   /* Encoding, channels and pixel layout: a row that wraps on a phone. */

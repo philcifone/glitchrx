@@ -13,6 +13,7 @@
   import { blocksOf, isPreset } from '../lib/groups';
   import JamGroupPanel from './JamGroupPanel.svelte';
   import { tick } from 'svelte';
+  import { JAM } from '../lib/words';
   import { app } from '../lib/app.svelte';
   import { revealIn } from 'rx-ui/scroll';
   import EdgeTab from './EdgeTab.svelte';
@@ -22,6 +23,7 @@
   import SmushedCard from './SmushedCard.svelte';
   import SmushLine from './SmushLine.svelte';
   import PicturesCard from './PicturesCard.svelte';
+  import MaskList from 'rx-ui/MaskList.svelte';
   import SoundsCard from './SoundsCard.svelte';
   import SourceCard from './SourceCard.svelte';
 
@@ -73,6 +75,8 @@
         <PicturesCard />
         <SoundsCard />
       {/if}
+      <!-- The setlist's named masks (rx-ui): here once there is one. -->
+      <MaskList host={app} usable={!!app.doc && !app.cropping} words={JAM} />
     </div>
   {/if}
 

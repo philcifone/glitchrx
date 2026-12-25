@@ -641,3 +641,13 @@ dialog::backdrop {
     transition: none !important;
   }
 }
+
+/* RX-UI: one-line settings (SliderRow) with room for glitchRx's longest
+   names (Sensitivity) and their (i). */
+.app .slider-row.slider-row {
+  grid-template-columns: 7.6em minmax(0, 1fr) 4.6em;
+}
+
+.app .slider-row.slider-row.wide {
+  grid-template-columns: 7.6em minmax(0, 1fr);
+}
