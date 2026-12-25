@@ -1039,7 +1039,7 @@ export class App {
     // A smush's kept jams first, numbering groups with the jams below.
     const wire = (list: StepState[]): WireStep[] => {
       const steps: WireStep[] = [];
-      for (const { effect, effect_version, seed, name, params, mask, pull, piece, enabled, group } of list) {
+      for (const { effect, effect_version, seed, name, params, mask, pull, pieces, order, enabled, group } of list) {
         const g = group ? mine.get(group) : undefined;
         if (!enabled || g?.off) continue;
         let n: number | undefined;
@@ -1063,7 +1063,8 @@ export class App {
           params,
           ...(mask ? { mask } : {}),
           ...(pull?.length ? { pull } : {}),
-          ...(piece ? { piece } : {}),
+          ...(pieces?.length ? { pieces } : {}),
+          ...(order?.length ? { order } : {}),
           ...(n ? { group: n } : {}),
         });
       }
