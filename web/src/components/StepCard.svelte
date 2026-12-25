@@ -31,6 +31,8 @@
   import MoreInfo from './MoreInfo.svelte';
   import { slideAway } from '../lib/slideaway';
   import { ticks } from '../lib/ticks';
+  import { valueChars } from '../lib/rowfit';
+  import { clock } from '../lib/sounds';
 
   let { step, index }: { step: StepState; index: number } = $props();
 
@@ -67,6 +69,16 @@
   const banded = $derived(app.banded(step));
   // Hits and length only mean something with bands on (D-56).
   const shownPlacement = $derived(placement.filter((p) => banded || (p.name !== 'hits' && p.name !== 'len')));
+  /** The value column, in characters: the longest this card's sliders can
+   *  show, 100% (opacity) at least. A sound's start reads as a clock. */
+  const valueWidth = $derived.by(() => {
+    const sound = app.soundParam(step);
+    const seconds = sound ? app.soundInfo[step.params[sound] ?? '']?.seconds : undefined;
+    const chars = [...own.filter((p) => fields.includes(p) || tabbed?.has(p.name)), ...shownPlacement].map((p) =>
+      sound && p.name === 'start' ? clock(seconds ?? 0).length : valueChars(p, step.params[p.name]),
+    );
+    return Math.max(4, ...chars);
+  });
   const Icon = $derived(iconFor(step.effect));
   const encodings = $derived(app.config?.encodings ?? []);
   // Empty string = follow the recipe.
@@ -104,7 +116,7 @@
 <!-- Text with `backticked` names set as code (the effects' write-ups). -->
 {#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
 
-<article bind:this={card} class:off={!step.enabled}>
+<article bind:this={card} class:off={!step.enabled} style:--value-w="calc({valueWidth}ch + 0.5em)">
   <!-- Held (not on the switch): Edit mode for the whole list. -->
   <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
     <span class="n">{index + 1}</span>

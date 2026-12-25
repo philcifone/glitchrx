@@ -13,6 +13,7 @@
   import { blocksOf, isPreset } from '../lib/groups';
   import JamGroupPanel from './JamGroupPanel.svelte';
   import { tick } from 'svelte';
+  import { fitNames } from '../lib/rowfit';
   import { JAM } from '../lib/words';
   import { app } from '../lib/app.svelte';
   import { revealIn } from 'rx-ui/scroll';
@@ -128,7 +129,7 @@
   {#if app.recipe.smush}<SmushedCard />{/if}
   <!-- The smush line (0.10.0): drag it down past jams to smush them. -->
   <SmushLine {list} />
-  <ol class="steps" bind:this={list}>
+  <ol class="steps" bind:this={list} {@attach fitNames}>
     {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
       {#if b.kind === 'step'}
         <li><StepCard step={b.step} index={b.i} /></li>

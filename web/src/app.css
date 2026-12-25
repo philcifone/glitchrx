@@ -642,12 +642,31 @@ dialog::backdrop {
   }
 }
 
-/* RX-UI: one-line settings (SliderRow) with room for glitchRx's longest
-   names (Sensitivity) and their (i). */
+/* RX-UI: one-line settings (SliderRow) as wide as each card needs: its longest
+   name, and the longest value its sliders can reach (lib/rowfit.ts). Outside a
+   card (the mask screen, Export), rx-ui's own widths. */
 .app .slider-row.slider-row {
-  grid-template-columns: 7.6em minmax(0, 1fr) 4.6em;
+  grid-template-columns: var(--name-w, 6.4em) minmax(0, 1fr) var(--value-w, 4.6em);
+  gap: 12px;
 }
 
 .app .slider-row.slider-row.wide {
-  grid-template-columns: 7.6em minmax(0, 1fr);
+  grid-template-columns: var(--name-w, 6.4em) minmax(0, 1fr);
+}
+
+/* A region's value, both its ends, is longer than any other's: it takes its
+   own room rather than the whole card's. */
+.app .slider-row.slider-row:has(.dual) {
+  grid-template-columns: var(--name-w, 6.4em) minmax(0, 1fr) 4.6em;
+}
+
+/* A group's own row, its opacity. */
+.app .steps {
+  --value-w: calc(4ch + 0.5em);
+}
+
+/* In a card a name keeps to one line, at its own width, to be measured. */
+.app .steps .slider-row > .name {
+  width: max-content;
+  white-space: nowrap;
 }
