@@ -203,9 +203,10 @@ the brief (`docs/briefs/masks-and-pieces.md`).
 - ✓ **The engine** (SPEC 8.7): color, ellipse, loop,
   grow, refine, flow and pen pressure, named masks, Collage, and a mask drawn
   for part of the canvas.
-- ✓ **A tag for photoRx to pin:** `core-v0.12.0-alpha.1`. Tags named
+- ✓ **A tag for photoRx to pin:** `core-v0.12.0-alpha.2`. Tags named
   `core-v...` are for that alone; they make no release. If the engine
-  changes before 0.12.0, the next is `alpha.2`; photoRx releases on `v0.12.0`.
+  changes before 0.12.0, the next is `alpha.3`; photoRx releases on `v0.12.0`,
+  and the two apps go out together.
 - ✓ **The screen** (SPEC 9.3): the mask tools on `rx-ui` 0.4.0, in place of
   the copies here.
 - ○ **The new parts' controls,** and Collage's, once they are in `rx-ui`

@@ -30,14 +30,11 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Try and merge `bar-polish`:** no "Mask" in the top bar, the bar's
-  shadow under the photo, light on the add tab's upper edge. On port 7885,
-  with the merged mask tools. On the phone: paint, pinch, the parts' strip, a
-  hold on a part to select several, the name tab's menu, and Settings,
-  Magnifier. Tested in Chromium only.
-- [ ] **Merge and tag `collage-pieces`,** for photoRx: a Collage jam holds
-  many pieces. photoRx cannot merge its Collage without the tag
-  (`core-v0.12.0-alpha.2` suggested).
+- [ ] **On the phone,** port 7885 (`main`): the mask tools (paint, pinch, the
+  parts' strip, a hold on a part to select several), and the name tab's menu
+  with Open and Setlists. Tested in Chromium only.
+- [ ] **Push** `main` and the tag `core-v0.12.0-alpha.2`, for photoRx (not a
+  release).
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
@@ -94,9 +91,9 @@ Tick a box when it is done; the next session clears it.
 
 - **0.12.0, part 2's engine: built and merged** (SPEC 8.7). It has no controls here yet: those come with `rx-ui`
   (`docs/roadmap.md`, part 2). For the CHANGELOG, under "For code using
-  glitchrx-core": new public fields on `Step` (`piece`), `Recipe` (`masks`,
+  glitchrx-core": new public fields on `Step` (`pieces`, `order`), `Recipe` (`masks`,
   `pieces`), `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx
-  needed `piece: None` in four places, and its edit tests then passed.
+  needed them set empty in four places, and its edit tests then passed.
 - **The bottom bar and its neighbors: paused 2026-12-24** for the work
   photoRx needed. Nothing is half done: all of it is committed, and the gate passed on
   `bar-signal`. To pick up again:
@@ -118,7 +115,8 @@ Tick a box when it is done; the next session clears it.
   1. Part 2's last piece: `rx-ui` 0.5.0 once it is pushed, with the color
      channels as lights (`channel-lights`, waiting for it) and the controls
      for Collage, Refine and the new mask parts.
-  2. Release 0.12.0 when Phil says.
+  2. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
+     of any kind before that.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).
 
