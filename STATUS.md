@@ -30,6 +30,12 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
+- [ ] **Try on port 7887** (branches `small-items`, then `rx-ui-0.6.1` on top
+  of it; neither merged): no (i) on the four photo tools, the bottom bar's
+  first height on a phone (clear the site's data to see it, if you have ever
+  dragged the bar), a small photo turned on the crop screen, the smushed jams
+  in the Jams card, and the cards folding while you drag the smush line.
+- [ ] **Say yes to the plan for drag to group,** or change it.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **On the phone, port 7886 (`main`):** Collage, the one-line settings,
