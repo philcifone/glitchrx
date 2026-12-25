@@ -3,25 +3,23 @@
   // Edit mode for the step stack (SPEC 9.5, Phase 5a), as in iOS Mail or
   // Reminders: every step on one line, a circle to select it on the left,
   // a grip to drag it on the right. Selected steps can be duplicated or
-  // removed together. A preset group keeps its panel and has a grip of its
-  // own, so it drags as a block; its steps drag only inside it.
+  // removed together. A group keeps its panel and has a grip of its own, so
+  // it drags as a block; a preset group's steps drag only inside it.
   //
   // The step held to start Edit mode comes in selected: its row draws a
   // green ring inside its edge and sinks a little to make room for it, as
   // every selected row does (Phil, 2026-11-25). Rows keep their size.
   //
-  // Holding a row (anywhere but its grip) leaves Edit mode, as holding a
-  // card started it. The bar at the bottom: select all, Group (Ungroup
-  // with one group of the user's selected), then Done, duplicate and
-  // remove as icons; holding one shows its name. The count of selected
-  // jams is in the pane's header (0.10.0), where the dice used to leave
+  // Holding a row lifts it; Done or the lit Edit key leaves Edit mode. The
+  // bar at the bottom: select all, Group (Ungroup with one group of the
+  // user's selected), then Done, duplicate and remove as icons; holding one
+  // shows its name. The count of selected jams is in the pane's header (0.10.0), where the dice used to leave
   // room for it.
   //
-  // Dragging reuses the arrow buttons' moves (app.moveStep / moveGroup),
-  // so it obeys the same rules about groups. The row swaps with its
-  // neighbour once the finger passes the neighbour's middle; measuring
-  // against the neighbour (not the row) keeps a tall group from making the
-  // row bounce back and forth. animate:flip slides the rows into place.
+  // Dragging is rx-ui's (dragrows): a row goes between others, onto a jam to
+  // group the two, into a group and out of it. The list and the picture follow
+  // as it goes; letting go is one undo step. animate:flip slides the other rows
+  // into place, and the row dragged is the gap where it would land.
   import { flip } from 'svelte/animate';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Circle from '@lucide/svelte/icons/circle';
@@ -31,10 +29,11 @@
   import { app, MAX_JAM_NAME } from '../lib/app.svelte';
   import { blocksOf, isPreset, numbered } from '../lib/groups';
   import { iconFor } from '../lib/icons';
-  import { hold, tip } from 'rx-ui/hold';
+  import { tip } from 'rx-ui/hold';
+  import { dragRows, type Dragging } from 'rx-ui/dragrows';
   import { slideAway } from '../lib/slideaway';
   import { JAM } from '../lib/words';
-  import type { StepState } from '../lib/types';
+  import type { AnyGroup, StepState } from '../lib/types';
 
   const blocks = $derived(blocksOf(app.recipe.steps, app.recipe.groups));
   // The selection is the app's (the header counts it); selections whose
@@ -125,78 +124,36 @@
   const kept = $derived(!!app.recipe.smush?.jams.length);
 
   // ---------------------------------------------------------------------
-  // Dragging
+  // Dragging (rx-ui's dragrows): hold a row, or its grip at once.
 
   let list: HTMLOListElement;
-  let drag = $state<{ kind: 'step' | 'group'; id: string; y: number; moved: boolean } | null>(null);
-  let raf = 0;
+  let drag = $state.raw<Dragging | null>(null);
+  /** The groups as the drag began. */
+  let was: AnyGroup[] = [];
 
-  // The finger is followed on window, not on the grip: when a row swaps,
-  // its element moves in the DOM, and a moved element loses its pointer
-  // capture, so the grip would never hear the finger lift and the drag
-  // would carry on by itself.
-  let pointer = -1;
+  const rows = dragRows<StepState>({
+    steps: () => app.recipe.steps,
+    locked: (id) => !app.jamGroup(id),
+    onlift: () => (was = [...(app.recipe.groups ?? [])]),
+    onstate: (s) => (drag = s),
+    show: (steps) => app.arrange(steps, was, false),
+    drop: (steps, join) => {
+      // One undo step, the new group's with it.
+      app.arrange(steps, was, !join);
+      if (join) app.groupSteps(join);
+    },
+    label: (over) => {
+      if (over.kind === 'group') return `Add to ${app.jamGroup(over.id)?.name}`;
+      const s = app.step(over.id);
+      return s ? `Group with ${name(s)}` : '';
+    },
+    bars: () => ({ above: list.closest('.stack')?.querySelector('.head'), below: list.nextElementSibling }),
+  });
 
-  function grab(e: PointerEvent, kind: 'step' | 'group', id: string) {
-    e.preventDefault();
-    release();
-    pointer = e.pointerId;
-    drag = { kind, id, y: e.clientY, moved: false };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', release);
-    window.addEventListener('pointercancel', release);
-    raf = requestAnimationFrame(tick);
-  }
-
-  function move(e: PointerEvent) {
-    if (drag && e.pointerId === pointer) drag.y = e.clientY;
-  }
-
-  function release(e?: PointerEvent) {
-    if (e && e.pointerId !== pointer) return;
-    window.removeEventListener('pointermove', move);
-    window.removeEventListener('pointerup', release);
-    window.removeEventListener('pointercancel', release);
-    cancelAnimationFrame(raf);
-    if (drag?.moved) app.commit();
-    drag = null;
-  }
-
-  /** The element that moves: a row, or a group's panel. */
-  const dragged = () => (drag ? list.querySelector<HTMLElement>(`[data-drag="${drag.kind}:${drag.id}"]`) : null);
-
-  // Each frame: scroll near the edges, then swap past a neighbour whose
-  // middle the finger has crossed.
-  function tick() {
-    if (!drag) return;
-    const box = list.closest<HTMLElement>('.stack');
-    if (box) {
-      const r = box.getBoundingClientRect();
-      const edge = 56;
-      if (drag.y < r.top + edge) box.scrollTop -= Math.ceil((r.top + edge - drag.y) / 6);
-      else if (drag.y > r.bottom - edge) box.scrollTop += Math.ceil((drag.y - (r.bottom - edge)) / 6);
-    }
-    const el = dragged();
-    if (el) {
-      // Layout positions (offsetTop), not on-screen ones: flip's transforms
-      // move rows on screen while they slide.
-      const y = drag.y - list.getBoundingClientRect().top;
-      const mid = (n: Element | null) => (n instanceof HTMLElement ? n.offsetTop + n.offsetHeight / 2 : null);
-      const above = mid(el.previousElementSibling);
-      const below = mid(el.nextElementSibling);
-      const by = above !== null && y < above ? -1 : below !== null && y > below ? 1 : 0;
-      if (by) {
-        const ok = drag.kind === 'step' ? app.moveStep(drag.id, by, false) : app.moveGroup(drag.id, by, false);
-        if (ok) drag.moved = true;
-      }
-    }
-    raf = requestAnimationFrame(tick);
-  }
+  const lifted = (kind: 'step' | 'group', id: string) => drag?.kind === kind && drag.id === id;
+  const over = (kind: 'step' | 'group', id: string) => drag?.over?.kind === kind && drag.over.id === id;
 
   const name = (s: StepState) => app.stepName(s);
-
-  // Leaving Edit mode mid-drag: stop listening and keep what moved.
-  $effect(() => () => release());
 </script>
 
 {#snippet row(step: StepState)}
@@ -205,9 +162,7 @@
     class="row"
     class:off={!step.enabled}
     class:sel={isSel(step.uid)}
-    class:lifted={drag?.kind === 'step' && drag.id === step.uid}
     data-uid={step.uid}
-    {@attach hold(() => app.stopEditingSteps(), { ignore: '.grip, .rename, .rename-field' })}
   >
     <button class="pick" onclick={() => toggle(step.uid)} role="checkbox" aria-checked={isSel(step.uid)} aria-label="Select {name(step)}">
       {#if isSel(step.uid)}<CircleCheck size={22} strokeWidth={1.75} />{:else}<Circle size={22} strokeWidth={1.5} />{/if}
@@ -257,20 +212,20 @@
       role="button"
       tabindex="-1"
       aria-label="Drag {name(step)}"
-      onpointerdown={(e) => grab(e, 'step', step.uid)}
     >
       <GripVertical size={20} strokeWidth={1.75} />
     </span>
   </div>
 {/snippet}
 
-<ol class="edit" bind:this={list} class:dragging={!!drag}>
+<ol class="edit" bind:this={list} class:dragging={!!drag} {@attach rows}>
   {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
     <li
-      animate:flip={{ duration: 160 }}
+      animate:flip={{ duration: lifted(b.kind, b.kind === 'step' ? b.step.uid : b.group.id) ? 0 : 160 }}
       data-drag={b.kind === 'step' ? `step:${b.step.uid}` : `group:${b.group.id}`}
       class={b.kind === 'group' ? 'group' : 'loose'}
-      class:lifted={b.kind === 'group' && drag?.kind === 'group' && drag.id === b.group.id}
+      class:drag-gap={lifted(b.kind, b.kind === 'step' ? b.step.uid : b.group.id)}
+      class:drag-over={over(b.kind, b.kind === 'step' ? b.step.uid : b.group.id)}
     >
       {#if b.kind === 'step'}
         {@render row(b.step)}
@@ -317,14 +272,13 @@
             role="button"
             tabindex="-1"
             aria-label="Drag {label}"
-            onpointerdown={(e) => grab(e, 'group', g.id)}
           >
             <GripVertical size={20} strokeWidth={1.75} />
           </span>
         </div>
         <ol class="inner">
           {#each b.steps as s (s.step.uid)}
-            <li animate:flip={{ duration: 160 }} data-drag="step:{s.step.uid}">{@render row(s.step)}</li>
+            <li animate:flip={{ duration: lifted('step', s.step.uid) ? 0 : 160 }} data-drag="step:{s.step.uid}" class:drag-gap={lifted('step', s.step.uid)}>{@render row(s.step)}</li>
           {/each}
         </ol>
       {/if}
@@ -406,21 +360,6 @@
 
   .row.off .what {
     opacity: 0.5;
-  }
-
-  .row.lifted,
-  .group.lifted {
-    box-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
-    transform: scale(1.02);
-    position: relative;
-    z-index: 1;
-  }
-
-  /* Picked up while selected: keep the ring. */
-  .row.sel.lifted {
-    box-shadow:
-      inset 0 0 0 2.5px var(--accent),
-      0 6px 18px rgb(0 0 0 / 0.18);
   }
 
   .pick {
@@ -590,7 +529,7 @@
     flex: 1;
   }
 
-  /* Held rows leave Edit mode: no text selection or system menu. */
+  /* Held rows lift: no text selection or system menu. */
   .row {
     -webkit-user-select: none;
     user-select: none;

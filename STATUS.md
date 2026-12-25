@@ -30,12 +30,12 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Try on port 7887** (branches `small-items`, then `rx-ui-0.6.1` on top
-  of it; neither merged): no (i) on the four photo tools, the bottom bar's
-  first height on a phone (clear the site's data to see it, if you have ever
-  dragged the bar), a small photo turned on the crop screen, the smushed jams
-  in the Jams card, and the cards folding while you drag the smush line.
-- [ ] **Say yes to the plan for drag to group,** or change it.
+- [ ] **Try on port 7887** (branches `small-items`, `rx-ui-0.6.1` and
+  `drag-group`, each on the one before; none merged): drag to group in Edit
+  mode, the cards folding while the smush line is dragged, the smushed jams in
+  the Jams card, no (i) on the four photo tools, the bottom bar's first height
+  on a phone, and a small photo turned on the crop screen. Dragging by touch is
+  tested in Chromium only, so the iPhone is the real test.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **On the phone, port 7886 (`main`):** Collage, the one-line settings,
@@ -78,7 +78,7 @@ Tick a box when it is done; the next session clears it.
   0.6.0), with one-line settings fitted to each card and the keys at each
   card's foot.
 - **0.12.0, part 3: closer to photoRx:** Lighting, the histogram, `.snrx`
-  and the opened bottom bar are merged; drag to group and the straightening
+  and the opened bottom bar are merged; drag to group is built; the straightening
   and perspective tools are next (`docs/roadmap.md`).
 - **For the CHANGELOG,** under "For code using glitchrx-core": new public
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
@@ -89,8 +89,11 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. Drag to group, then straighten and perspective.
-  2. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
+  1. Tag `rx-ui` with drag to group (its local branch `drag-group`, in the
+     worktree `~/coding/rx-ui-drag-group`; agree the number with photoRx's
+     session), pin the tag here in place of the `file:` link, then merge.
+  2. Straighten and perspective.
+  3. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
      of any kind before that.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).

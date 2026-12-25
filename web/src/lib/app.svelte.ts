@@ -2909,6 +2909,17 @@ export class App {
   }
 
   /** Keep the steps but drop the label (either kind of group). Undoable. */
+  /**
+   * The jams in this order, with `was` for the groups (those of the drag's
+   * start: one emptied on the way comes back with its mask when the drag does).
+   * Without `commit` it is only shown, and no undo step.
+   */
+  arrange(steps: StepState[], was: AnyGroup[], commit: boolean): void {
+    this.recipe.steps = steps;
+    this.recipe.groups = [...was];
+    this.changed(commit);
+  }
+
   ungroup(id: string): void {
     // The group's mask goes with it.
     if (this.masking === id) this.endMasking();
