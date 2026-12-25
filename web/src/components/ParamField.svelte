@@ -34,6 +34,7 @@
   import SetField from './SetField.svelte';
   import { DRAWINGS, drawn } from '../lib/waves';
   import { mixed } from '../lib/tabs';
+  import { showsHelp } from '../lib/plain';
   import { clock, SOUND_ACCEPT } from '../lib/sounds';
   import Waveform from './Waveform.svelte';
 
@@ -73,11 +74,21 @@
   const text = $derived(names.length > 1 ? (mix ? spec.default : (app.step(uid)?.params[names[0]] ?? spec.default)) : (value ?? spec.default));
   const overridden = $derived(names.length > 1 ? names.some((n) => app.step(uid)?.params[n] !== undefined) : value !== undefined);
   const shownHelp = $derived(mix ? mix.each : (help ?? spec.help));
+  /** Common photo tools go without the (i) (plain.ts), except while it gives
+   *  the values several tabs differ in. */
+  const helps = $derived(!!mix || showsHelp(app.step(uid)?.effect));
   /** `pitch_from` reads "Pitch from". */
   const shownName = $derived((label ?? spec.name).replaceAll('_', ' '));
   const id = $derived(`${uid}-${spec.name}`);
   /** Its name held: the picture (and the control) show the default. */
   const peeking = $derived(app.peek?.uid === uid && app.peek.name === spec.name);
+
+  // Without the (i), rx-ui's row has no line for its name's title either: it
+  // is put there from here, until SliderRow takes a title for the name.
+  $effect(() => {
+    const name = helps ? null : document.querySelector<HTMLElement>(`label[for="${CSS.escape(id)}"]`);
+    if (name) name.title = `${shownHelp}\nHold to see the default`;
+  });
 
   /** What it does shows under its name, after a tap on the (i). */
   let helpOpen = $state(false);
@@ -216,7 +227,7 @@
       placeholder: mix ? 'mixed' : undefined,
       onchange: commitField,
     }}
-    help={shownHelp}
+    help={helps ? shownHelp : undefined}
     onpeek={() => app.peekDefault(uid, spec.name)}
     onpeekend={() => app.endPeek()}
     {peeking}
@@ -277,7 +288,7 @@
       class:moved={overridden || peeking}
       {@attach hold(() => app.peekDefault(uid, spec.name), { onend: () => app.endPeek() })}
     >{shownName}</label>
-    <InfoKey bind:open={helpOpen} name={shownName} title={shownHelp} />
+    {#if helps}<InfoKey bind:open={helpOpen} name={shownName} title={shownHelp} />{/if}
     <span class="space"></span>
     <!-- It stays when at the default (dimmed), so the row never changes height. -->
       <button
@@ -290,7 +301,7 @@
         <RotateCcw size={14} strokeWidth={2} />
       </button>
   </div>
-  {#if helpOpen}<p class="help">{shownHelp}</p>{/if}
+  {#if helps && helpOpen}<p class="help">{shownHelp}</p>{/if}
   {/if}
 
   {#if spec.kind === 'choice' && segmented}
