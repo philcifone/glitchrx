@@ -93,6 +93,9 @@ Tick a box when it is done; the next session clears it.
   (`rx-ui` 0.5.0). Tested in Chromium only; to try on the phone: port 7886.
   Left in this part: the ellipse, color, named mask and piece parts'
   controls, which `rx-ui` needs first.
+- **0.12.0, part 3: closer to photoRx,** on the branch `parity`: Lighting,
+  the histogram and `.snrx` are done; drag to group and the straightening
+  and perspective tools are next (`docs/roadmap.md`).
 - **For the CHANGELOG,** under "For code using glitchrx-core": new public
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
   `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them

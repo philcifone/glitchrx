@@ -214,6 +214,28 @@ the brief (`docs/briefs/masks-and-pieces.md`).
 - ○ **The other new parts' controls** (ellipse, color, a named mask, a
   piece), once they are in `rx-ui`.
 
+### Part 3: closer to photoRx
+
+So the two apps match when they come out together.
+
+- ✓ **The Lighting jam** (SPEC 6.6), on photoRx's own math.
+- ✓ **The histogram** under the photo (SPEC 9.6), as photoRx's.
+- ✓ **ScanRx's frames** (`.snrx`) open as their finished picture (SPEC 8.1.1).
+- ○ **Drag to group, in Edit mode** (Phil, 2026-12-12). As in iOS Reminders: hold a row anywhere and it lifts
+  under the finger (Done then leaves Edit mode, not a hold). Between rows
+  it reorders, as the grip does now; held a moment (about 0.4 s) over the
+  middle of a jam, that jam lights green ("Group with Echo") and letting
+  go groups the two; over a group, "Add to Wash"; dragged past a group's
+  edge, the jam leaves it. Groups stay one level, preset groups as they
+  are; the bar's Group buttons stay. Reuses the smush line's hold, the
+  line kept under the finger, and the waiting edge scroll.
+- ○ **The geometry modes and ruler dials** (`GeometryTool`,
+  `Ruler`, and `CropTool`'s optional hooks), once glitchRx runs `rx-develop`'s warp, from a photoRx tag;
+  with them the `[frame]` tilts (D-59: 0.11.0 reads `turns` and refuses
+  tilts). A new setlist field and new glitchrx-core API: better landed
+  before 1.0.0 publishes the `.glrx` format, so the spec includes the
+  tilts from the start.
+
 ## 0.13.0: photoRx's tools, several pictures, and new looks
 
 ### Editing, and photoRx's tools
@@ -223,33 +245,12 @@ setlists. Briefs and mock-ups first where an item says so.
 
 #### From photoRx
 
-- **The geometry modes and ruler dials** (`GeometryTool`,
-  `Ruler`, and `CropTool`'s optional hooks), once glitchRx runs `rx-develop`'s warp, from a photoRx tag;
-  with them the `[frame]` tilts (D-59: 0.11.0 reads `turns` and refuses
-  tilts). A new setlist field and new glitchrx-core API: better landed
-  before 1.0.0 publishes the `.glrx` format, so the spec includes the
-  tilts from the start.
-- **Opening projects from the library as photoRx does.**
-  photoRx's note does not say what differs; compare the two before
-  sizing it.
-- **The Lighting step** (highlights, shadows, white and black
-  point, from `rx-develop`'s `tone.rs`; Phil, 2026-12-07: "I'd like to
-  skip it for now ... I'll probably add eventually"). Depend on
-  `rx-develop` as on `rx-raw` rather than copy `tone.rs`.
 - **Rendering zoom patches by region** (photoRx `edit/part.rs`): a
   zoomed patch renders only the part on screen instead of the whole
   picture. Speed only, no change on screen; larger work than a fix.
 
 #### Editing
 
-- **Drag to group, in Edit mode** (Phil, 2026-12-12). As in iOS Reminders: hold a row anywhere and it lifts
-  under the finger (Done then leaves Edit mode, not a hold). Between rows
-  it reorders, as the grip does now; held a moment (about 0.4 s) over the
-  middle of a jam, that jam lights green ("Group with Echo") and letting
-  go groups the two; over a group, "Add to Wash"; dragged past a group's
-  edge, the jam leaves it. Groups stay one level, preset groups as they
-  are; the bar's Group buttons stay. Reuses the smush line's hold, the
-  line kept under the finger, and the waiting edge scroll.
 - **Full size with the work size's look** (Phil, 2026-12-12: the 1K
   render looked better than the full one, "is there a way to resample a
   smaller effect during export so that it's the full res but it retains
