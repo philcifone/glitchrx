@@ -817,8 +817,11 @@ impl Prepared {
                 let frame = self.frame();
                 let from = w.start + w.len() / 2 / frame * frame;
                 let to = (from + HEARD_LOOK / frame * frame).min(w.end);
-                (from..to, bytes[from..to].to_vec())
+                let (at, step) = self.trace_at(&w, units);
+                let was = self.traced(bytes, at, w.end, step);
+                (from..to, bytes[from..to].to_vec(), at, step, was)
             });
+            let end = w.end;
             let other = picture.map(|p| &p[w.clone()]);
             let mut win = Window {
                 bytes: &mut bytes[w],
@@ -833,11 +836,47 @@ impl Prepared {
                 Some(p) => self.effect.run_with(&mut win, p, rng)?,
                 None => self.effect.run(&mut win, rng)?,
             }
-            if let Some((at, before)) = tap {
-                *heard = Some(self.heard(before, &bytes[at.clone()], at.start, len, (h, count)));
+            if let Some((at, before, from, step, was)) = tap {
+                let now = self.traced(bytes, from, end, step);
+                let trace = Trace {
+                    at: from,
+                    step,
+                    before: was,
+                    after: now,
+                };
+                *heard =
+                    Some(self.heard(before, &bytes[at.clone()], at.start, len, (h, count), trace));
             }
         }
         Ok(())
+    }
+
+    /// Where a [`Trace`] of window `w` starts, and how many frames apart its
+    /// samples are: the middle half of the row in the window's middle, so a
+    /// small preview and the full picture show the same part of the photo.
+    fn trace_at(&self, w: &std::ops::Range<usize>, units: &Units) -> (usize, usize) {
+        let frame = self.frame();
+        let row = (units.width * 3).max(1);
+        let middle = (w.start + w.len() / 2) / row * row + row / 4;
+        // Near the window's end, step back to keep the full length.
+        let last = w.end.saturating_sub(row / 2).max(w.start);
+        let from = w.start + (middle.clamp(w.start, last) - w.start) / frame * frame;
+        // One more than a multiple of three, so a mono stream's samples still
+        // take turns between red, green and blue, as neighbors do.
+        let apart = row / 2 / frame / TRACE_FRAMES;
+        (from, apart / 3 * 3 + 1)
+    }
+
+    /// Every `step`th frame of the stream from `from`, up to `end`.
+    fn traced(&self, bytes: &[u8], from: usize, end: usize, step: usize) -> Vec<u8> {
+        let frame = self.frame();
+        bytes[from..end]
+            .chunks_exact(frame)
+            .step_by(step)
+            .take(TRACE_FRAMES)
+            .flatten()
+            .copied()
+            .collect()
     }
 
     /// The part of the stretch listened to that is worth keeping: from its
@@ -849,6 +888,7 @@ impl Prepared {
         at: usize,
         stream: usize,
         window: (usize, usize),
+        trace: Trace,
     ) -> Heard {
         let frame = self.frame();
         let first = before.iter().zip(after).position(|(a, b)| a != b);
@@ -869,6 +909,7 @@ impl Prepared {
             changed,
             before: before[skip..end].to_vec(),
             after: after[skip..end].to_vec(),
+            trace,
         }
     }
 }
@@ -877,6 +918,20 @@ impl Prepared {
 /// them are kept. Few enough to cost nothing beside a jam.
 const HEARD_LOOK: usize = 4096;
 const HEARD_KEEP: usize = 192;
+/// How many frames a [`Trace`] has.
+const TRACE_FRAMES: usize = 192;
+
+/// The stream's shape across half a row of the picture, before and after a
+/// jam: whole frames, `step` apart. Every one of them in a small preview; at
+/// full size a run of neighbors would be a sliver of the photo, and flat.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trace {
+    /// Where in the stream it starts, in bytes.
+    pub at: usize,
+    pub step: usize,
+    pub before: Vec<u8>,
+    pub after: Vec<u8>,
+}
 
 /// A short stretch of the stream one jam ran on: what its effect read, and
 /// what it wrote there, before any opacity or mask ([`Prepared::apply_heard`]).
@@ -898,6 +953,7 @@ pub struct Heard {
     pub changed: bool,
     pub before: Vec<u8>,
     pub after: Vec<u8>,
+    pub trace: Trace,
 }
 
 fn default_channels() -> usize {
@@ -3320,6 +3376,25 @@ piece = 1
 mod heard_tests {
     use super::*;
 
+    /// A preview and the full picture trace the same part of the photo.
+    #[test]
+    fn a_trace_lies_on_the_same_place_at_any_size() {
+        let p = Step::new("echo", "", 7).unwrap();
+        let p = p.prepare(Encoding::U8, 1).unwrap();
+        for (w, h) in [(136, 91), (1290, 860), (6240, 4160)] {
+            let units = Units::full(w, h);
+            let (at, step) = p.trace_at(&(0..w * h * 3), &units);
+            let x = (at % (w * 3)) as f64 / (w * 3) as f64;
+            let y = (at / (w * 3)) as f64 / h as f64;
+            let long = (TRACE_FRAMES * step) as f64 / (w * 3) as f64;
+            assert!(
+                (x - 0.25).abs() < 0.01 && (y - 0.5).abs() < 0.01,
+                "{w}: {x} {y}"
+            );
+            assert!((0.4..0.55).contains(&long), "{w}: {long}");
+        }
+    }
+
     /// Listening changes nothing, and what is heard is what was there: the
     /// input's own bytes before the jam, the output's after.
     #[test]
@@ -3351,6 +3426,15 @@ mod heard_tests {
                 assert!(x.before.len() <= HEARD_KEEP && !x.before.is_empty());
                 assert_eq!(x.after, listened[at.clone()]);
                 // Windows may overlap (shift's hits): one alone reads the input.
+                let t = &x.trace;
+                assert_eq!(t.step % 3, 1);
+                assert_eq!(t.before.len(), t.after.len());
+                assert!(!t.before.is_empty());
+                let kept = t.after.chunks_exact(p.frame()).enumerate();
+                for (i, f) in kept {
+                    let from = t.at + i * t.step * p.frame();
+                    assert_eq!(f, &listened[from..from + p.frame()]);
+                }
                 if x.window.1 == 1 {
                     assert_eq!(x.before, input[at]);
                 }
