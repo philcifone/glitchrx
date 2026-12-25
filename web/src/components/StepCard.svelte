@@ -113,6 +113,21 @@
     app.shake(step.uid);
   }
 
+  /** A key in the foot lights as it is pressed and goes out quickly. Lit while
+   *  held by the CSS; from the click on by an animation, as Up and Down move
+   *  the card in the page, which would cut a CSS transition short. */
+  function glow(e: MouseEvent) {
+    const key = (e.target as Element).closest('button');
+    if (!key || key.classList.contains('shake')) return; // it flashes instead
+    const lit = { color: getComputedStyle(key).getPropertyValue('--lamp'), filter: 'drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px currentColor)' };
+    key.querySelector('svg')?.animate([lit, { ...lit, offset: 0.3 }, {}], { duration: 350, easing: 'ease-out' });
+  }
+
+  const glowing = (foot: HTMLElement) => {
+    foot.addEventListener('click', glow);
+    return () => foot.removeEventListener('click', glow);
+  };
+
   let card: HTMLElement;
   /** Delete this jam, its card sliding away. */
   function remove() {
@@ -274,7 +289,7 @@
 
       <!-- What to do with the step itself, apart from its settings: keys
            with icons only; hold one for its name. -->
-      <div class="foot" role="group" aria-label="Jam">
+      <div class="foot" role="group" aria-label="Jam" {@attach glowing}>
         <button class="raised" {@attach tip} onclick={() => app.moveStep(step.uid, -1)} disabled={!app.canMoveStep(step.uid, -1)} title="Move up" aria-label="Move up">
           <ChevronUp size={20} strokeWidth={1.75} />
         </button>
@@ -287,12 +302,12 @@
         <!-- Its icon is a lamp: three flashes when pressed. Down here, not on
              the header, where scrolling bumps it, and away from Remove. -->
         {#if info && own.length && shakes(info) && !drawn}
-          <button class={['raised', { flash: shaken }]} {@attach tip} onclick={shake} title="Shake: random settings for this jam (placement stays)" aria-label="Shake settings">
+          <button class={['raised shake', { flash: shaken }]} {@attach tip} onclick={shake} title="Shake: random settings for this jam (placement stays)" aria-label="Shake settings">
             {#key shaken}<Shuffle size={18} strokeWidth={1.75} />{/key}
           </button>
         {/if}
         <span class="grow"></span>
-        <button class="raised" {@attach tip} onclick={remove} title="Remove this jam" aria-label="Remove jam">
+        <button class="raised danger" {@attach tip} onclick={remove} title="Remove this jam" aria-label="Remove jam">
           <Trash2 size={18} strokeWidth={1.75} />
         </button>
       </div>
@@ -528,9 +543,27 @@
     padding: 0;
   }
 
-  /* One faint green for all of them at rest. Only Shake's lights up. */
+  /* One faint green for all of them at rest, lit while pressed. */
+  .foot .raised {
+    --lamp: var(--accent);
+  }
+
   .foot .raised > :global(svg) {
     color: color-mix(in srgb, var(--accent) 62%, transparent);
+  }
+
+  .foot .raised:active:not(:disabled) > :global(svg) {
+    color: var(--lamp);
+    filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px currentColor);
+  }
+
+  /* Remove stays red, as it is everywhere. */
+  .foot .danger {
+    --lamp: var(--danger);
+  }
+
+  .foot .danger > :global(svg) {
+    color: var(--lamp);
   }
 
   .foot .flash > :global(svg) {
