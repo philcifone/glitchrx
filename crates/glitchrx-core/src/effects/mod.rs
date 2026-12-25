@@ -704,7 +704,8 @@ pub(crate) mod testutil {
             params: crate::params::parse_list(info.id, list).unwrap(),
             mask: None,
             pull: Vec::new(),
-            piece: None,
+            pieces: Vec::new(),
+            order: Vec::new(),
             group: None,
         };
         s.upgrade();

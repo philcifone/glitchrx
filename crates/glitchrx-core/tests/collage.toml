@@ -51,7 +51,7 @@ effect = "collage"
 effect_version = 1
 seed = 1
 opacity = 0.9
-piece = 1
+pieces = [1]
 
 [[jam]]
 effect = "bitcrush"

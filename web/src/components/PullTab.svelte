@@ -7,6 +7,8 @@
 <script lang="ts">
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronRight from '@lucide/svelte/icons/chevron-right';
+  import FolderOpen from '@lucide/svelte/icons/folder-open';
+  import ListRestart from '@lucide/svelte/icons/list-restart';
   import Moon from '@lucide/svelte/icons/moon';
   import Settings from '@lucide/svelte/icons/settings';
   import Sun from '@lucide/svelte/icons/sun';
@@ -17,12 +19,17 @@
   import { currentTheme, setTheme } from '../lib/theme';
 
   let {
+    onopen = null,
+    onpresets = null,
     onsettings,
     version = '',
     depth,
     safe,
     width = $bindable(0),
   }: {
+    /** Open and Setlists; without them (while a mask is drawn) no lines. */
+    onopen?: (() => void) | null;
+    onpresets?: (() => void) | null;
     onsettings: () => void;
     /** The running server's, at the foot of the menu. */
     version?: string;
@@ -87,6 +94,12 @@
     settle(was.from > 0.5 ? pulled.current > 0.75 : pulled.current > 0.25);
   }
 
+  /** A line's work, with the drawer going back up. */
+  function pick(then: () => void) {
+    settle(false);
+    then();
+  }
+
   function keys(e: KeyboardEvent) {
     if (!open || e.key !== 'Escape') return;
     e.stopPropagation(); // not also what is under it
@@ -97,19 +110,23 @@
 <svelte:window onkeydowncapture={keys} />
 
 {#if open}<button class="behind" tabindex="-1" aria-label="Close the menu" onclick={() => settle(false)}></button>{/if}
-<div class="pull" style:translate="0 {pulled.current * drawer}px" style:--safe="{safe}px">
+<div class="pull" class:out={pulled.current > 0} style:translate="0 {pulled.current * drawer}px" style:--safe="{safe}px">
   <nav class="drawer" bind:clientHeight={drawer} inert={!open} aria-label="Menu" class:shut={pulled.current <= 0} style:min-width="{Math.max(220, width + 14)}px">
+    {#if onopen}
+      <button class="line" onclick={() => pick(onopen)}>
+        <FolderOpen size={19} strokeWidth={1.75} /><span>Open</span><ChevronRight size={16} strokeWidth={1.75} />
+      </button>
+    {/if}
+    {#if onpresets}
+      <button class="line" onclick={() => pick(onpresets)}>
+        <ListRestart size={19} strokeWidth={1.75} /><span>Setlists</span><ChevronRight size={16} strokeWidth={1.75} />
+      </button>
+    {/if}
     <button class="line" onclick={chooseTheme}>
       {#if dark}<Sun size={19} strokeWidth={1.75} />{:else}<Moon size={19} strokeWidth={1.75} />{/if}
       <span>{dark ? 'Light theme' : 'Dark theme'}</span>
     </button>
-    <button
-      class="line"
-      onclick={() => {
-        settle(false);
-        onsettings();
-      }}
-    >
+    <button class="line" onclick={() => pick(onsettings)}>
       <Settings size={19} strokeWidth={1.75} /><span>Settings</span><ChevronRight size={16} strokeWidth={1.75} />
     </button>
     {#if version}<p class="version">glitchRx {version}</p>{/if}

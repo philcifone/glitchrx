@@ -53,7 +53,7 @@
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use crate::collage::{Collage, Piece, Place};
+use crate::collage::{Collage, Part, Piece, Place};
 use crate::dsp;
 use crate::error::{Error, Result};
 use crate::fill::{self, Pt};
@@ -331,13 +331,17 @@ impl Lists<'_> {
         self.put_in(mask, &mut Vec::new(), &mut Room::new())
     }
 
-    /// A piece as a Collage step runs it.
-    pub(crate) fn collage(&self, piece: usize) -> Result<Collage> {
-        let p = self.piece(piece)?;
-        Ok(Collage {
-            outline: self.named(p.mask, &mut Vec::new(), &mut Room::new())?,
-            piece: p.clone(),
-        })
+    /// A Collage step's pieces and their order, as it runs them.
+    pub(crate) fn collage(&self, pieces: &[usize], order: &[[usize; 2]]) -> Result<Collage> {
+        let part = |&number: &usize| {
+            let p = self.piece(number)?;
+            Ok(Part {
+                number,
+                outline: self.named(p.mask, &mut Vec::new(), &mut Room::new())?,
+                piece: p.clone(),
+            })
+        };
+        Collage::new(pieces.iter().map(part).collect::<Result<_>>()?, order)
     }
 
     /// Check every named mask and piece, used or not.
@@ -348,7 +352,7 @@ impl Lists<'_> {
         }
         for i in 1..=self.pieces.len() {
             self.piece(i)?.check()?;
-            self.collage(i)?;
+            self.collage(&[i], &[])?;
         }
         Ok(())
     }

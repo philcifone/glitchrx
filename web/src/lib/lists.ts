@@ -41,7 +41,8 @@ export function joinLists(into: Lists, from: Lists): { lists: Lists; moved: <T e
     moved: (s) => ({
       ...s,
       ...(s.mask ? { mask: mask(s.mask) } : {}),
-      ...(s.piece ? { piece: s.piece + pieces } : {}),
+      ...(s.pieces ? { pieces: s.pieces.map((p) => p + pieces) } : {}),
+      ...(s.order ? { order: s.order.map(([p, c]): [number, number] => [p + pieces, c]) } : {}),
     }),
   };
 }

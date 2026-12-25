@@ -467,7 +467,7 @@ Built in the engine for photoRx and glitchRx both. glitchRx has no controls for 
 
 **Named masks.** `[[mask]]` tables (`name`, `invert`, and `op` parts as any mask's) that any jam or group can use through a part, `shape = "mask"`, `mask = N`, counted from 1. Their ranges always read the original photo, so a named mask is the same on every jam. One may use another, but not in a circle.
 
-**Collage.** A `collage` jam copies a piece of the picture as it arrives there and places it again; the original stays. The jam names a `[[piece]]` (`piece = N`), which names its outline (a named mask) and lists its copies:
+**Collage.** A `collage` jam copies a piece of the picture as it arrives there and places it again; the original stays. The jam names its pieces, any number of them; each is a `[[piece]]` table, which names its outline (a named mask) and lists its copies:
 
 ```toml
 [[piece]]
@@ -482,10 +482,11 @@ flip = true             # optional, left to right
 
 [[jam]]
 effect = "collage"
-piece = 1
+pieces = [1]            # none: the jam changes nothing
+order = [[1, 1]]        # optional: [piece, copy], the bottom one first
 ```
 
-A copy only moved, flipped or turned by quarters lands on whole pixels and keeps them; any other is resampled. Copies are taken from the picture, not from each other, and later ones lie on top. The jam's own mask and opacity limit where they show. With a crop before the jams, only what is inside the crop can be copied.
+A copy only moved, flipped or turned by quarters lands on whole pixels and keeps them; any other is resampled. Copies are taken from the picture, not from each other. Those of all the jam's pieces lie in one pile, as `order` says; without it, piece by piece, and a copy it does not name goes on top. An order that names a piece the jam does not hold, a copy that is not there, or one twice, is refused. The jam's own mask and opacity limit where they show. With a crop before the jams, only what is inside the crop can be copied.
 
 A later jam finds the piece with `shape = "piece"`, `piece = N` and `which`: `copy` (the default), `original` or `both`. The piece is a table of its own, so removing or switching off the Collage jam changes no mask.
 
@@ -566,7 +567,7 @@ JPEGs are decoded at 1/2, 1/4 or 1/8 scale inside libjpeg-turbo, to 240 px. Thum
 
 The Toolbox, Edit mode's bar, the group panel, the Shake row and the Done key are `rx-ui`'s components, shared with photoRx, which take the word "jam" from `web/src/lib/words.ts`. The look is the family's, from `rx-ui`'s `depth.css` (pinned to a tag); `web/src/depth-glitchrx.css` holds what only glitchRx needs. Every scrolling area in a window is a well: a darker floor, with the bars above and below it casting a shade over what scrolls. The jam panel is all one color, the well's floor, from its handle down (`.one-pane`), and what scrolls fades out under its handle and headers. Keys stand up from the surface they are on and go down when pressed, moved by transforms alone; fields, tracks and small screens (waveforms, the vocoder's two roles) are sunk; cards and lists are plates. A photo or a picture casts a shadow and is never shaded, and stands on a neutral gray, the same in every window size. An X is never outlined. The smush line stays a thin flat line; its handle is a key, green while held.
 
-- **The name tab on a phone** (`PullTab.svelte`, as photoRx's) pulls down a short menu: light or dark theme, Settings, and the version. Its arrow takes the tap or the pull; a tap outside or Escape closes it. Settings is in the bar only on wider screens.
+- **The name tab on a phone** (`PullTab.svelte`, as photoRx's) pulls down a short menu: Open, Setlists, light or dark theme, Settings, and the version. While a mask or a pull is drawn, Open and Setlists wait. Its arrow takes the tap or the pull; a tap outside or Escape closes it. Open, Setlists and Settings are in the bar only on wider screens.
 - **A window that changes something** has an X at the left, its title, and a green key at the right (Save, Choose). X and Escape leave everything as it was.
 - **A window with nothing to save** (Export, Setlists, Open) has only an X, at the right. The "already exists" window keeps its three buttons.
 - **Settings** changes on Save: the library, export and Downloads folders, and what opening another photo does. If saving fails the window stays open and says why. These act at once: the theme, Keep running, Open to other devices, the token, and the folders other devices may browse.

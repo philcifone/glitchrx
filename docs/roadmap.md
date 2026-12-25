@@ -35,16 +35,15 @@ Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
 
-## 0.12.0: solid ground, masks, and photoRx's tools
+## 0.12.0: solid ground, and masks
 
 Fewer, bigger releases (Phil, 2026-12-22): several finished pieces of
 work, each its own branch, merged when it is done; the version goes out
 when Phil says. A bug that bites in the meantime can still get a small fix
-release of its own. Three parts, in this order:
+release of its own. Two parts, in this order:
 
 1. [Engineering](#part-1-engineering)
 2. [Masks](#part-2-masks)
-3. [Editing, and photoRx's tools](#part-3-editing-and-photorxs-tools)
 
 ### Part 1: engineering
 
@@ -204,16 +203,19 @@ the brief (`docs/briefs/masks-and-pieces.md`).
 - ✓ **The engine** (SPEC 8.7): color, ellipse, loop,
   grow, refine, flow and pen pressure, named masks, Collage, and a mask drawn
   for part of the canvas.
-- ✓ **A tag for photoRx to pin:** `core-v0.12.0-alpha.1`. Tags named
+- ✓ **A tag for photoRx to pin:** `core-v0.12.0-alpha.2`. Tags named
   `core-v...` are for that alone; they make no release. If the engine
-  changes before 0.12.0, the next is `alpha.2`; photoRx releases on `v0.12.0`.
+  changes before 0.12.0, the next is `alpha.3`; photoRx releases on `v0.12.0`,
+  and the two apps go out together.
 - ✓ **The screen** (SPEC 9.3): the mask tools on `rx-ui` 0.4.0, in place of
   the copies here.
 - ○ **The new parts' controls,** and Collage's, once they are in `rx-ui`
   (photoRx builds them there next). Then take `collage` off the picker's
   `NOT_YET` list (`web/src/lib/palette.ts`).
 
-### Part 3: editing, and photoRx's tools
+## 0.13.0: photoRx's tools, several pictures, and new looks
+
+### Editing, and photoRx's tools
 
 The tools photoRx has and glitchRx lacks, and a smoother time editing long
 setlists. Briefs and mock-ups first where an item says so.
@@ -253,7 +255,7 @@ setlists. Briefs and mock-ups first where an item says so.
   the same look?"). Settings in rows or % scale with the canvas; those
   that work sample by sample (reverb's room and damping, filter cutoffs
   and smoothing, grain) reach about 10 times further across the picture
-  at 1K than on a 10,000 px scan. Two parts; B is in 0.13.0:
+  at 1K than on a 10,000 px scan. Two parts; B is under New looks:
   - **A. Enlarged at export, smoothly**: export can
     already enlarge the work-size render to the photo's size, with hard
     pixel edges; add a smooth filter (Lanczos) as the other choice.
@@ -302,8 +304,6 @@ setlists. Briefs and mock-ups first where an item says so.
   `docs/hosting.md` and the speed report from measurements instead of
   estimates.
 
-## 0.13.0: several pictures, and new looks
-
 ### Several pictures
 
 - **Several photos in one window,** as photoRx is to have; built on
@@ -323,7 +323,7 @@ setlists. Briefs and mock-ups first where an item says so.
 
 ### New looks
 
-- **Full size, keeping the look** (part B of 0.12.0's smooth enlarging;
+- **Full size, keeping the look** (part B of the smooth enlarging above;
   brief and options round first): render at full size with every sample-based setting scaled
   by the ratio to the work size, as audio sounds alike at 44.1 and
   96 kHz. Full detail and nearly the look (grain comes out finer;

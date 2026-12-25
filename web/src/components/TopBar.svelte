@@ -4,8 +4,8 @@
   // tab hanging from the top-left corner, its mirror image at the top right
   // as the green Export button, and between them a frosted bar in the
   // cards' color. The tools sit in the middle, Settings just left of
-  // Export. On phones the name tab pulls down a menu with Settings and the
-  // theme (PullTab.svelte), and Settings leaves the bar.
+  // Export. On phones Open, Setlists and Settings are in the menu the name
+  // tab pulls down (PullTab.svelte), and the bar keeps Undo and Redo.
   //
   // While a mask or pull is being drawn it becomes an edit bar, as in iOS:
   // what is being drawn, compare, undo and redo in the middle, and the
@@ -69,7 +69,7 @@
 <header style:--name-w={phone.current ? `${pullW}px` : null} style:--flare="{curve.s.toFixed(2)}px" style:--tab-h="{DEPTH}px">
   <!-- The name, in its dark tab at the left. -->
   {#if phone.current}
-    <PullTab {onsettings} version={app.config?.version} depth={DEPTH} safe={Math.max(0, tabH - DEPTH)} bind:width={pullW} />
+    <PullTab onopen={drawing ? null : onopen} onpresets={!drawing && app.config?.presets ? onpresets : null} {onsettings} version={app.config?.version} depth={DEPTH} safe={Math.max(0, tabH - DEPTH)} bind:width={pullW} />
   {:else}
     <div class="tab name" bind:clientWidth={nameW}>
       <HangingTab id="tab-name" w={nameW} h={tabH} visible={DEPTH}><h1>glitchRx</h1></HangingTab>
@@ -79,8 +79,8 @@
   {#if drawing}
     {@const pull = !app.maskTarget}
     <div class="middle editing">
-      <div class="mode" role="status">
-        <span class="kind">{pull ? 'Pull' : 'Mask'}</span>
+      <div class="mode" class:pull role="status">
+        {#if pull}<span class="kind">Pull</span>{/if}
         <span class="what">
           {#if app.maskTarget}{app.maskTarget.title}{app.maskTarget.off ? ' (off)' : ''}
           {:else if app.pullTarget}Jam {app.pullTarget.n}: {app.stepName(app.pullTarget.step)}{app.pullTarget.step.enabled ? '' : ' (off)'}{/if}
@@ -127,14 +127,17 @@
   {:else}
     <div class="middle">
       <div class="tools">
-        <button class="icon-btn flat open" onclick={onopen} title="Open a photo" aria-label="Open">
-          <FolderOpen size={18} strokeWidth={1.75} />
-          <span class="label">Open</span>
-        </button>
-        {#if app.config?.presets}
-          <button class="icon-btn flat" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
-            <ListRestart size={18} strokeWidth={1.75} />
+        <!-- On phones these are in the name tab's menu, as Settings is. -->
+        {#if !phone.current}
+          <button class="icon-btn flat open" onclick={onopen} title="Open a photo" aria-label="Open">
+            <FolderOpen size={18} strokeWidth={1.75} />
+            <span class="label">Open</span>
           </button>
+          {#if app.config?.presets}
+            <button class="icon-btn flat" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
+              <ListRestart size={18} strokeWidth={1.75} />
+            </button>
+          {/if}
         {/if}
         <button class="icon-btn flat" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
           <Undo2 size={18} strokeWidth={1.75} />
@@ -203,10 +206,22 @@
     z-index: -1;
     border-bottom: 1px solid var(--line);
     background: color-mix(in srgb, var(--card) 78%, transparent);
-    box-shadow: var(--cast);
     /* Only the standard property: the build adds Safari's -webkit- copy
        (cssTarget in vite.config.ts). */
     backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  /* Nothing falls on the photo: App draws the bar's shadow on the stage,
+     under it, and a tab's ends at its own foot (its side, 4px, is part of
+     it). The menu pulled down does cast one. On a wide screen the green tab
+     is over the jams' panel, and keeps its. */
+  header :global(:is(.name.tab, .pull:not(.out) .tab) .side) {
+    clip-path: inset(-40px -40px -4px);
+  }
+  @media (max-width: 760px) {
+    .end :global(.side) {
+      clip-path: inset(-40px -40px -4px);
+    }
   }
 
   /* Without backdrop filters, the cards' color, solid. */
@@ -393,7 +408,9 @@
     .label {
       display: none;
     }
-    .mode .what {
+    /* The mask screen names what is masked. */
+    .mode .what,
+    .mode:not(.pull) {
       display: none;
     }
     /* The tools spread evenly from curve to curve, like an iOS toolbar (Phil,
@@ -416,8 +433,7 @@
       padding-inline: 0;
       justify-content: center;
     }
-    /* While drawing, "Mask" (or "Pull") is the first of the evenly spaced
-       items, so it keeps clear of the name tab's curve. */
+    /* While pulling, "Pull" is the first of the evenly spaced items, so it keeps clear of the name tab's curve. */
     .editing {
       justify-content: space-evenly;
       padding-inline: calc((var(--tool-w) - 18px) / 2);
