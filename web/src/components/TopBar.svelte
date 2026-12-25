@@ -79,8 +79,8 @@
   {#if drawing}
     {@const pull = !app.maskTarget}
     <div class="middle editing">
-      <div class="mode" role="status">
-        <span class="kind">{pull ? 'Pull' : 'Mask'}</span>
+      <div class="mode" class:pull role="status">
+        {#if pull}<span class="kind">Pull</span>{/if}
         <span class="what">
           {#if app.maskTarget}{app.maskTarget.title}{app.maskTarget.off ? ' (off)' : ''}
           {:else if app.pullTarget}Jam {app.pullTarget.n}: {app.stepName(app.pullTarget.step)}{app.pullTarget.step.enabled ? '' : ' (off)'}{/if}
@@ -203,10 +203,22 @@
     z-index: -1;
     border-bottom: 1px solid var(--line);
     background: color-mix(in srgb, var(--card) 78%, transparent);
-    box-shadow: var(--cast);
     /* Only the standard property: the build adds Safari's -webkit- copy
        (cssTarget in vite.config.ts). */
     backdrop-filter: saturate(180%) blur(20px);
+  }
+
+  /* Nothing falls on the photo: App draws the bar's shadow on the stage,
+     under it, and a tab's ends at its own foot (its side, 4px, is part of
+     it). The menu pulled down does cast one. On a wide screen the green tab
+     is over the jams' panel, and keeps its. */
+  header :global(:is(.name.tab, .pull:not(.out) .tab) .side) {
+    clip-path: inset(-40px -40px -4px);
+  }
+  @media (max-width: 760px) {
+    .end :global(.side) {
+      clip-path: inset(-40px -40px -4px);
+    }
   }
 
   /* Without backdrop filters, the cards' color, solid. */
@@ -393,7 +405,9 @@
     .label {
       display: none;
     }
-    .mode .what {
+    /* The mask screen names what is masked. */
+    .mode .what,
+    .mode:not(.pull) {
       display: none;
     }
     /* The tools spread evenly from curve to curve, like an iOS toolbar (Phil,
@@ -416,8 +430,7 @@
       padding-inline: 0;
       justify-content: center;
     }
-    /* While drawing, "Mask" (or "Pull") is the first of the evenly spaced
-       items, so it keeps clear of the name tab's curve. */
+    /* While pulling, "Pull" is the first of the evenly spaced items, so it keeps clear of the name tab's curve. */
     .editing {
       justify-content: space-evenly;
       padding-inline: calc((var(--tool-w) - 18px) / 2);

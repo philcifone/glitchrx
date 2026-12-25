@@ -267,6 +267,8 @@
   const width = new Spring<number>(TAB.width, { stiffness: 0.3, damping: 0.7 });
   const press = (on: boolean) => width.set(on ? TAB.pressed : TAB.width, { instant: prefersReducedMotion.current });
   const outline = $derived(tabPath(width.current));
+  /** Its curved edge alone, without the side on the screen's edge. */
+  const curved = $derived(outline.replace(/ Z$/, ''));
 
   // A drag on the chevron pulls the tab out; one on the tab pushes it back.
   // It follows the finger; let go, it settles where settlesOut says.
@@ -448,8 +450,14 @@
     >
       <svg class="shape" width={width.current} height={TAB_HEIGHT} viewBox="0 0 {width.current} {TAB_HEIGHT}" aria-hidden="true">
         <!-- Lit from above, as the top bar's green tab (rx-ui's depth.css,
-             whose stops these are): its side, its face, the dome. -->
+             whose stops these are): its side, its face, the dome, and the light
+             along the upper curve, gone soon after the straight side starts. -->
         <defs>
+          <clipPath id="add-tab-clip"><path d={outline} /></clipPath>
+          <linearGradient id="add-tab-lit" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2={TAB.flare * 1.7}>
+            <stop offset="0" class="lit-top" />
+            <stop offset="1" class="no-light" />
+          </linearGradient>
           <linearGradient id="add-tab-dome" x1="0" x2="0" y1="0" y2="1">
             <stop offset="0" class="up-top" />
             <stop offset="0.5" class="no-light" />
@@ -460,6 +468,7 @@
         <path class="under" d={outline} />
         <path d={outline} />
         <path class="dome" d={outline} />
+        <g clip-path="url(#add-tab-clip)"><path class="lit" stroke="url(#add-tab-lit)" d={curved} /></g>
       </svg>
       <span class="glyph" style:right="{width.current / 2}px"><Plus size={22} strokeWidth={2.4} /></span>
     </button>
@@ -533,6 +542,7 @@
     --light: var(--green-light);
     --shade: var(--green-shade);
     --curve: var(--scan-curve);
+    --lit: var(--scan-lit);
     width: var(--tab-w);
     height: var(--tab-h);
     min-height: 0;
@@ -555,7 +565,7 @@
     outline: none;
   }
 
-  .tab:focus-visible path:not(.under, .dome) {
+  .tab:focus-visible path:not(.under, .dome, .lit) {
     stroke: var(--fg);
     stroke-width: 2px;
   }
@@ -590,6 +600,12 @@
 
   .shape .dome {
     fill: url(#add-tab-dome);
+  }
+
+  /* Half of it shows, inside the edge. */
+  .shape .lit {
+    fill: none;
+    stroke-width: 2px;
   }
 
   /* The plus, centered on the tab however far it is pressed in; it turns

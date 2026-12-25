@@ -407,6 +407,28 @@
     overflow: hidden;
   }
 
+  /* The top bar's shadow falls on the stage, under the photo: photos are
+     never shaded. (The bar draws none of its own.) It leaves with the bar. */
+  .stage::before,
+  .sheet::before {
+    content: '';
+    position: absolute;
+    inset: auto 0 100%;
+    height: 44px;
+    box-shadow: var(--cast);
+    pointer-events: none;
+    transition: opacity 0.25s var(--ease);
+  }
+
+  /* The panel's is over what it holds. */
+  .sheet::before {
+    z-index: 3;
+  }
+
+  .app.full :is(.stage, .sheet)::before {
+    opacity: 0;
+  }
+
   .sheet {
     position: relative;
     grid-area: sheet;
@@ -524,6 +546,11 @@
        never be panned into view (Phil, 2026-11-25). */
     .stage {
       --under-sheet: var(--radius-lg);
+    }
+
+    /* A phone's panel is not at the bar. */
+    .sheet::before {
+      content: none;
     }
 
     /* A bottom sheet: rounded top corners over the stage, with a grabber. */

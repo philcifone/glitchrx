@@ -97,7 +97,7 @@
 <svelte:window onkeydowncapture={keys} />
 
 {#if open}<button class="behind" tabindex="-1" aria-label="Close the menu" onclick={() => settle(false)}></button>{/if}
-<div class="pull" style:translate="0 {pulled.current * drawer}px" style:--safe="{safe}px">
+<div class="pull" class:out={pulled.current > 0} style:translate="0 {pulled.current * drawer}px" style:--safe="{safe}px">
   <nav class="drawer" bind:clientHeight={drawer} inert={!open} aria-label="Menu" class:shut={pulled.current <= 0} style:min-width="{Math.max(220, width + 14)}px">
     <button class="line" onclick={chooseTheme}>
       {#if dark}<Sun size={19} strokeWidth={1.75} />{:else}<Moon size={19} strokeWidth={1.75} />{/if}
