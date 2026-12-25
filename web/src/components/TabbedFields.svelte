@@ -4,7 +4,8 @@
   // 2026-12-19, 1A 2A 3A 4B): Color balance's tones, Hue and saturation's
   // colors, and the channels of Curves and Levels. Each tab holds its own
   // values; switching tabs only changes which ones the controls show. A
-  // dot marks a changed tab, as on Hue EQ's tabs in photoRx.
+  // dot marks a changed tab, as on Hue EQ's tabs in photoRx; a color
+  // channel's tab is a light in its color instead, lit when changed.
   //
   // Hue and saturation's colors are a row of dots: All (a rainbow) first,
   // then the six colors. Several colors can be selected and are edited
@@ -14,6 +15,7 @@
   // Which tab is open is the card's own, not part of the recipe or its
   // history: a card opens on its first tab.
   import Check from '@lucide/svelte/icons/check';
+  import ChannelLed from 'rx-ui/ChannelLed.svelte';
   import { app } from '../lib/app.svelte';
   import { tabChanged, tabHelp, tabLabel, tabParam } from '../lib/tabs';
   import type { EffectInfo, StepState } from '../lib/types';
@@ -28,6 +30,9 @@
   let chosen = $state<string[]>([]);
   const open = $derived(chosen.length ? chosen : [tabs.names[0]]);
   const changed = (t: string) => tabChanged(info, tabs, t, step.params);
+
+  /** A tab that is a color channel (Curves, Levels), for its light. */
+  const channel = (t: string) => (t === 'rgb' || t === 'red' || t === 'green' || t === 'blue' ? t : null);
 
   /** Muted Gruvbox, one per color range (as the color dots had them). */
   const SWATCH: Record<string, string> = {
@@ -103,9 +108,21 @@
   {:else}
     <div class="segmented" role="tablist" aria-label={info.id === 'balance' ? 'Tones' : 'Channel'}>
       {#each tabs.names as t (t)}
-        <button role="tab" aria-selected={one === t} class:on={one === t} onclick={() => pick(t)}>
-          {tabLabel(t)}
-          {#if changed(t)}<span class="mark" aria-label="changed"></span>{/if}
+        {@const lamp = channel(t)}
+        <button
+          role="tab"
+          aria-selected={one === t}
+          aria-label="{tabLabel(t)}{changed(t) ? ', changed' : ''}"
+          title={lamp ? tabLabel(t) : undefined}
+          class:on={one === t}
+          onclick={() => pick(t)}
+        >
+          {#if lamp}
+            <ChannelLed channel={lamp} lit={changed(t)} />
+          {:else}
+            {tabLabel(t)}
+            {#if changed(t)}<span class="mark" aria-hidden="true"></span>{/if}
+          {/if}
         </button>
       {/each}
     </div>
