@@ -30,9 +30,6 @@ Updated 2026-12-25.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **On port 7887 (`main`), phone and desktop:** the rest of the new crop
-  screen: Straighten, drawn lines, Photo with a mask that moves with it, and
-  the arrow keys on any slider. (Perspective and the smush line are good.)
 - [ ] **On the phone, port 7887 (`main`):** what was merged on 2026-12-25 and
   not yet said to be good: a card held in the card view and dragged on, a
   card opened going to the top, the mask switches as keys, the cards folding
