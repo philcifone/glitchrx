@@ -107,9 +107,11 @@
     queueMicrotask(() => fitRatio(ratio));
   }
 
+  /** The whole photo, the way up it came. */
   function reset() {
     choice = 'free';
-    store({ x: 0, y: 0, w: W, h: H });
+    app.unturn();
+    app.setCropRect({ x: 0, y: 0, w: 1, h: 1 });
   }
 
   const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -312,7 +314,7 @@
     </div>
     <div class="row">
       <button class="icon-btn flat" onclick={() => app.cancelCrop()} title="Cancel" aria-label="Cancel"><XMark /></button>
-      <button class="plain" onclick={reset}>Reset</button>
+      <button class="plain" onclick={reset} title="The whole photo, not turned">Reset</button>
       <span class="size dim">{px.w}x{px.h}</span>
       <button class="button primary" onclick={() => app.applyCrop()}>Crop</button>
     </div>

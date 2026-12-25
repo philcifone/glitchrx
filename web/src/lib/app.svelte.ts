@@ -3486,6 +3486,22 @@ export class App {
    */
   turn(dir: TurnDir): void {
     if (!this.doc || this.recipe.smush) return;
+    this.quarter(dir);
+    this.changed();
+    if (this.cropping) void this.loadCropPicture();
+  }
+
+  /** The photo upright again, by the shorter way round (Crop's Reset). One undo step. */
+  unturn(): void {
+    const n = this.turns;
+    if (!this.doc || this.recipe.smush || !n) return;
+    if (n === 3) this.quarter(1);
+    else for (let i = 0; i < n; i++) this.quarter(-1);
+    this.changed();
+    if (this.cropping) void this.loadCropPicture();
+  }
+
+  private quarter(dir: TurnDir): void {
     const turns = nextTurns(this.turns, dir);
     if (turns) this.recipe.frame = { turns };
     else delete this.recipe.frame;
@@ -3509,8 +3525,6 @@ export class App {
       if (shown) this.cropSpin = { url: shown, deg: dir * 90 };
       else if (this.cropSpin) this.cropSpin.deg += dir * 90; // turned again before it came
     }
-    this.changed();
-    if (c) void this.loadCropPicture();
   }
 
   /** The last picture under the crop frame, drawn turned while the turned one comes. */

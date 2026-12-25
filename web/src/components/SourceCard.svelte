@@ -108,10 +108,10 @@
     <div class="tabs">
       {#if app.doc}
         <!-- A hardware key (~/.claude/patterns/keys.md): the icon alone,
-             which is lit while the photo is cropped. -->
+             which is lit while the photo is cropped or turned. -->
         <button
           class="part raised glow opens"
-          class:lit={!!app.recipe.crop}
+          class:lit={!!app.recipe.crop || app.turns > 0}
           onclick={() => app.startCrop()}
           disabled={busy || smushed}
           aria-label="Crop"
