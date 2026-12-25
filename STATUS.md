@@ -30,18 +30,11 @@ Updated 2026-12-25.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **On the phone, port 7887 (`main`):** what was merged on 2026-12-25 and
-  not yet said to be good: a card held in the card view and dragged on, a
-  card opened going to the top, the mask switches as keys, the cards folding
-  under the smush line, and Crop with Reset after a turn.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **On the phone, port 7886 (`main`):** Collage, the one-line settings,
   the histogram, Lighting, a real `.snrx` from ScanRx, the jams' on/off keys,
   and a crop, which no longer stretches the photo. Tested in Chromium only.
-- [ ] **Say whether the smush line is fixed.** The one way found to get it
-  onto the first jam card was a right click on its handle, which left it
-  loose. If you saw it some other way, say what you were doing.
 - [ ] **On the phone, from the home-screen app:** the crop screen reaches
   the foot of the screen, with the frame's top handles clear of the status
   bar and Crop clear of the home bar.
