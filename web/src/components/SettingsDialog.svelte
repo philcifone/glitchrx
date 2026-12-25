@@ -3,8 +3,8 @@
   // Save As starts (both folders on the server, shared by every device
   // using it), and what opening another photo does with the steps (this
   // device only). These change on Save; X and Escape leave them as they
-  // were. What is not a setting acts at once: the theme, the server's
-  // switches, the token, and the folders other devices may browse.
+  // were. What is not a setting acts at once: the theme, the magnifier, the
+  // server's switches, the token, and the folders other devices may browse.
   import Folder from '@lucide/svelte/icons/folder';
   import XMark from './XMark.svelte';
   import * as api from '../lib/api';
@@ -407,6 +407,23 @@
       {/each}
     </div>
     <p class="dim small note">What happens to the jams already in the stack. Applies to this device.</p>
+
+    <!-- This device's, so it acts at once, as the theme does. -->
+    <h3 class="section-label">Masks</h3>
+    <section class="group">
+      <label class="row">
+        <span class="text">
+          <span>Magnifier</span>
+          <span class="dim small">Shows what your finger covers, for small brushes</span>
+        </span>
+        <input
+          type="checkbox"
+          class="switch"
+          checked={app.tool.magnify}
+          onchange={(e) => app.setTool({ magnify: e.currentTarget.checked })}
+        />
+      </label>
+    </section>
   </div>
 </dialog>
 

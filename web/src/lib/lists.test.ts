@@ -23,6 +23,7 @@ describe('lists', () => {
       seed: '1',
       params: {},
       piece: 1,
+      // One of the newer parts, which rx-ui's own types do not have yet.
       mask: { op: [{ shape: 'piece', mode: 'add', piece: 1, which: 'original' }] },
     };
     expect(moved(step)).toMatchObject({ piece: 2, mask: { op: [{ piece: 2, which: 'original' }] } });

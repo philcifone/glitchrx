@@ -4,7 +4,6 @@
   // Data choices) and the steps in order. Effects are added from the add
   // tab on the panel's right edge (EdgeTab, D-86), on a phone and a desktop
   // alike (Phil, 2026-12-19: the desktop's effect rail, D-87, is cut).
-  import DoneKey from 'rx-ui/DoneKey.svelte';
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
   import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
@@ -15,7 +14,7 @@
   import JamGroupPanel from './JamGroupPanel.svelte';
   import { tick } from 'svelte';
   import { app } from '../lib/app.svelte';
-  import { revealIn } from '../lib/scroll';
+  import { revealIn } from 'rx-ui/scroll';
   import EdgeTab from './EdgeTab.svelte';
   import { edgeTab } from '../lib/edgetab.svelte';
   import StepCard from './StepCard.svelte';
@@ -72,21 +71,26 @@
 
   {/if}
 
+  <!-- The list's title bar: a card as wide as the Source card, its keys in
+       line with that card's. In Edit mode the row stays pinned as the list
+       scrolls, and its Edit key lights and ends the mode. -->
   <div class="head" class:lip={editing}>
-    <h2 class="section-label">Jams</h2>
-    <!-- How many are selected in Edit mode (0.10.0: up here, which left
-         the bar room for Group). -->
-    {#if editing && app.pickedLive.length}<span class="count">· {app.pickedLive.length} selected</span>{/if}
-    {#if editing}
-      <!-- The same green key as at the foot (rx-ui). -->
-      <DoneKey title="Done: back to the cards (or hold a jam)" onclick={() => app.stopEditingSteps()} />
-    {:else if app.recipe.steps.length}
+    <div class="bar-card">
+      <!-- With how many are selected in Edit mode (0.10.0: up here, which
+           left the bar room for Group). -->
+      <h2 class="serif">
+        Jams{#if editing && app.pickedLive.length}<span class="count">&nbsp;· {app.pickedLive.length} selected</span>{/if}
+      </h2>
       <!-- Fold every card shut or open them all, and Edit mode, which
-           holding a step also starts (Phil, 2026-11-25). -->
+           holding a step also starts (Phil, 2026-11-25). Keys whose icon is
+           the light (rx-ui's .glow): lit while every card is folded, and in
+           Edit mode, which the same key ends. -->
       <button
-        class="icon"
+        class="key raised glow"
+        class:lit={app.allCollapsed}
         {@attach tip}
         onclick={() => app.setAllCollapsed(!app.allCollapsed)}
+        disabled={editing || !app.recipe.steps.length}
         title={app.allCollapsed ? 'Expand all jams' : 'Collapse all jams'}
         aria-label={app.allCollapsed ? 'Expand all jams' : 'Collapse all jams'}
       >
@@ -94,15 +98,18 @@
         {#if app.allCollapsed}<ChevronsUpDown size={20} strokeWidth={1.75} />{:else}<ChevronsDownUp size={20} strokeWidth={1.75} />{/if}
       </button>
       <button
-        class="icon"
+        class="key raised glow"
+        class:lit={editing}
         {@attach tip}
-        onclick={() => app.startEditingSteps()}
-        title="Edit the list: select, reorder, duplicate, remove (or hold a jam)"
+        onclick={() => (editing ? app.stopEditingSteps() : app.startEditingSteps())}
+        disabled={!app.recipe.steps.length}
+        aria-pressed={editing}
+        title={editing ? 'Done: back to the cards (or hold a jam)' : 'Edit the list: select, reorder, duplicate, remove (or hold a jam)'}
         aria-label="Edit the list of jams"
       >
         <Pencil size={19} strokeWidth={1.75} />
       </button>
-    {/if}
+    </div>
   </div>
 
   {#if editing}
@@ -243,43 +250,62 @@
     }
   }
 
-  /* As tall with the buttons as with Done, so nothing jumps between modes. */
   .head {
+    flex: none; /* or a long list squashes it */
+  }
+
+  .bar-card {
     display: flex;
     align-items: center;
-    gap: 2px;
-    padding: 4px 0 0 4px;
-    min-height: 38px;
+    gap: 8px;
+    padding: 10px 10px 10px 14px;
+    --under: var(--card);
+    background: var(--card);
+    box-shadow: var(--raised-low);
+    border-radius: var(--radius-lg);
   }
 
+  /* A title, in the font of the jams' names and as big. */
   .head h2 {
     flex: 1;
-  }
-
-  /* The count sits right after "Jams", in the accent: h2 gives up its
-     stretch while it shows. */
-  .head h2:has(+ .count) {
-    flex: none;
+    min-width: 0;
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .head .count {
-    flex: 1;
-    margin-left: 6px;
-    font-size: 0.8rem;
+    font-family: var(--font);
+    font-size: 0.85rem;
     color: var(--accent);
   }
 
-  /* In focus mode the Jams bar stays at the top of the panel while the
-     list scrolls under it; the selection bar does the same at the foot. */
+  /* The size of the Source card's zoom key. */
+  .head .key {
+    flex: none;
+    width: 40px;
+    min-height: 36px;
+    padding: 0;
+  }
+
+  .head .key:disabled {
+    opacity: 0.45;
+  }
+
+  /* In focus mode the title bar stays at the top of the panel while the
+     list scrolls under it; the selection bar does the same at the foot. Its
+     plate reaches past the card to the panel's edges. */
   .stack.editing .head {
-    flex: none; /* or a long list squashes it to min-height, and Done sticks out */
     position: sticky;
     top: -12px; /* the panel's top padding: flush with its edge */
     z-index: 2;
-    margin: -12px calc(-1 * var(--pad)) 0;
-    padding: 12px var(--pad) 6px calc(var(--pad) + 4px);
-    --under: var(--bg);
-    background: var(--bg);
+    margin: -12px calc(-1 * var(--pad)) -6px;
+    padding: 6px var(--pad);
+    --under: var(--pane, var(--bg));
+    background: var(--under);
   }
 
   .steps {

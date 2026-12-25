@@ -31,9 +31,9 @@
   import Trash2 from '@lucide/svelte/icons/trash-2';
   import { ago, recipeTitle } from '../lib/age';
   import { app } from '../lib/app.svelte';
-  import { photoRect } from '../lib/mask';
+  import { photoRect } from 'rx-ui/mask';
   import { pan, pinch, placement, spread, wheelZoom, type Point, type Spread, type View } from '../lib/view';
-  import MaskPainter from './MaskPainter.svelte';
+  import MaskPainter from 'rx-ui/MaskPainter.svelte';
   import PullPainter from './PullPainter.svelte';
   import WorkingLine from './WorkingLine.svelte';
   import { work } from '../lib/work.svelte';
@@ -118,10 +118,13 @@
 
   const HOLD_MS = 250; // press this long for the original
   const SLOP = 8; // pixels a tap may wander
+  const PAINT_SLOP = 3; // and a finger about to paint: a short stroke is a stroke
+  const PAINT_HOLD_MS = 450; // longer, so a slow start still paints
   const DOUBLE_TAP_MS = 300;
 
   type Gesture =
     | { kind: 'press'; start: Point; timer: number } // a tap, a hold, or the start of a pan
+    | { kind: 'wait'; start: Point; timer: number; e: PointerEvent } // mask hidden: a hold, or paint
     | { kind: 'pan'; last: Point }
     | { kind: 'hold' } // showing the original
     | { kind: 'paint' } // the mask painter has it
@@ -145,7 +148,7 @@
 
   /** Whatever one finger was doing stops: a stroke is dropped, the original hides. */
   function stopOne() {
-    if (gesture?.kind === 'press') clearTimeout(gesture.timer);
+    if (gesture?.kind === 'press' || gesture?.kind === 'wait') clearTimeout(gesture.timer);
     if (gesture?.kind === 'hold') app.compare(false);
     if (gesture?.kind === 'paint') painter?.cancel();
   }
@@ -177,6 +180,15 @@
       e.preventDefault(); // no autoscroll
       gesture = { kind: 'pan', last: p };
       panning = true;
+    } else if (app.maskTarget && painter && !app.tool.show) {
+      // The mask is hidden to look at the picture, so a finger held still
+      // shows the original, as anywhere else. Moving or lifting paints.
+      const timer = window.setTimeout(() => {
+        if (gesture?.kind !== 'wait') return;
+        gesture = { kind: 'hold' };
+        app.compare(true);
+      }, PAINT_HOLD_MS);
+      gesture = { kind: 'wait', start: p, timer, e };
     } else if (drawing) {
       gesture = painter ? { kind: 'paint' } : { kind: 'spent' };
       painter?.down(e);
@@ -210,6 +222,13 @@
           app.setView(pinch(app.view, gesture.last, now, g));
           gesture = { kind: 'pinch', last: now };
         }
+        break;
+      case 'wait':
+        if (Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) <= PAINT_SLOP) break;
+        clearTimeout(gesture.timer);
+        painter?.down(gesture.e);
+        gesture = { kind: 'paint' };
+        painter?.move(e);
         break;
       case 'paint':
         painter?.move(e);
@@ -253,6 +272,12 @@
     if (was?.kind === 'paint') {
       if (cancelled) painter?.cancel();
       else painter?.up(e);
+    } else if (was?.kind === 'wait') {
+      clearTimeout(was.timer);
+      if (!cancelled) {
+        painter?.down(was.e);
+        painter?.up(e);
+      }
     } else if (was?.kind === 'hold') {
       app.compare(false);
     } else if (was?.kind === 'press') {
@@ -384,12 +409,23 @@
         <div class="shade" style:top="{r.e}%" style:bottom="0"></div>
       </div>
     {/if}
-    {#if app.masking && !app.comparing && app.maskTarget && g}
+    {#if app.maskTarget && g}
       <!-- What is being painted, Done and compare are in the top bar:
            nothing floats over the photo while painting. -->
       <!-- The painter measures against the whole photo, which reaches past
-           a crop: masks are shares of the photo (D-52). -->
-      <MaskPainter bind:this={maskPainter} bind:cursor={paintCursor} rect={maskRect} canvas={rect} stage={g.box} />
+           a crop: masks are shares of the photo (D-52). A feather stops
+           at the edge of what the jams run on: the crop, or with a crop of
+           the result, the whole photo. Kept, out of sight, while comparing. -->
+      <MaskPainter
+        bind:this={maskPainter}
+        bind:cursor={paintCursor}
+        host={app}
+        rect={maskRect}
+        canvas={app.cropsResult ? maskRect : rect}
+        visible={rect}
+        stage={g.box}
+        hidden={app.comparing}
+      />
     {:else if app.pullTarget && !app.comparing && g}
       <!-- Strokes are shares of the whole photo too (D-64). -->
       <PullPainter bind:this={pullPainter} bind:cursor={paintCursor} rect={maskRect} />

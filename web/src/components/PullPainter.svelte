@@ -23,7 +23,7 @@
   // The brush is sized against the screen, as the mask brush is: zoomed in,
   // the same setting pulls a smaller area of the photo.
   import { app } from '../lib/app.svelte';
-  import { addPoint, roundCoord } from '../lib/mask';
+  import { addPoint, roundCoord } from 'rx-ui/mask';
   import { brushKey, gridAxes, isPin, pinAt, snap, strokeAt, strokeEnd } from '../lib/pull';
   import type { PullMark, PullPin, PullStroke } from '../lib/types';
 

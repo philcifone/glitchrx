@@ -30,9 +30,12 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Push `main` and the tag `core-v0.12.0-alpha.1`**, for photoRx to pin:
-  the mask engine and the softer HSL Lightness. Not a release: only tags
-  starting with `v` make one.
+- [ ] **Try and merge `mask-screen`:** the mask tools on `rx-ui` 0.4.0, masks
+  and opacity out of the Toolbox, the pull-down name tab, the jam panel in one
+  color with Jams as a title bar, keys whose icon lights, and a smush line
+  that stops where it starts. On port 7885. On the phone: paint, pinch, the parts' strip,
+  a hold on a part to select several, the name tab's menu, and Settings,
+  Magnifier. Tested in Chromium only.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
@@ -110,7 +113,8 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. Part 2's screen, once `rx-ui` 0.3.0 is tagged.
+  1. Part 2's screen: on `mask-screen`, waiting to be tried. Then the new
+     parts' and Collage's controls, once `rx-ui` has them.
   2. Part 3: photoRx's geometry tools, drag to group, quicker previews.
   3. Release 0.12.0 when Phil says.
 - After it: 0.13.0 (several pictures, and new looks), and 1.0.0 (the three
@@ -118,6 +122,9 @@ Tick a box when it is done; the next session clears it.
 
 ## Loose ends
 
+- **Mask parts `rx-ui` does not draw yet** (ellipse, color, named mask,
+  piece) are listed but missing from the mask on screen, though they render,
+  until their controls are made.
 - `rawler` can ask for gigabytes on a damaged raw (photoRx's fuzzing found
   it). glitchRx reads raws through the same code, `rx-raw`: move its pin to
   photoRx v0.18.0 once that is tagged.

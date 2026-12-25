@@ -76,6 +76,15 @@
     return b.top + b.height / 2;
   }
 
+  /**
+   * As high as the line goes, from its home: nowhere, for there is nothing
+   * above it to smush; or to the top of the smushed card, to unsmush.
+   */
+  function ceiling(): number {
+    const card = kept ? home!.previousElementSibling : null;
+    return card ? Math.min(0, card.getBoundingClientRect().top - homeMid()) : 0;
+  }
+
   function grab(e: PointerEvent) {
     if (!app.doc || app.smushing || !home) return;
     // The main button only: a right click's menu takes the release, which
@@ -191,13 +200,17 @@
   // Each frame: scroll at the edges, then draw the line where the finger
   // holds it and see what it has passed. The line is placed from the
   // finger and its home as they are on screen now, never from a running
-  // sum, so no scroll (ours or the browser's) can leave it behind.
+  // sum, so no scroll (ours or the browser's) can leave it behind. A finger
+  // above the line's ceiling leaves it (and the list) still there, and has
+  // it again on its way back down.
   function tick() {
     if (!drag?.live || !home) return;
-    const line = drag.y - drag.grip;
+    const held = drag.y - drag.grip;
     const p = pane();
-    if (p && drag.moved) edgeScroll(p, line);
-    offset = line - homeMid();
+    if (held < homeMid() + ceiling()) edgeSince = 0;
+    else if (p && drag.moved) edgeScroll(p, held);
+    offset = Math.max(ceiling(), held - homeMid());
+    const line = homeMid() + offset;
     if (offset < -40 && kept) passed = -1;
     else {
       let n = 0;

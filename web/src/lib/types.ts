@@ -142,72 +142,9 @@ export interface ServerConfig {
  */
 export type Channels = 1 | 2 | 3;
 
-/** How a mask operation combines with the mask so far. */
-export type MaskMode = 'add' | 'subtract' | 'intersect';
-
-/** One stroke of a brush component. */
-export interface Stroke {
-  /** Take back this brush's own paint instead of adding to it. */
-  erase?: boolean;
-  /** Diameter as a share of the picture's longer side. */
-  size: number;
-  hardness: number;
-  /** Flat x, y list, as fractions of the picture. */
-  points: number[];
-}
-
-/**
- * One mask component (see crates/glitchrx-core/src/mask.rs). Positions are
- * fractions of the picture (x of the width, y of the height); sizes are
- * fractions of its longer side.
- */
-export type MaskOp = MaskCommon &
-  (
-    | { shape: 'brush'; stroke: Stroke[] }
-    | { shape: 'linear'; from: [number, number]; to: [number, number] }
-    /** A circle: centre `from`, edge through `to`. Hard-edged unless `hardness` < 1. */
-    | { shape: 'radial'; from: [number, number]; to: [number, number]; hardness?: number }
-    /** A rectangle: centre (fractions), size (shares of the longer side), clockwise turn in degrees. */
-    | { shape: 'rect'; center: [number, number]; size: [number, number]; angle?: number }
-    /** A closed pen outline: [x, y] corners and [x, y, hx, hy] smooth points (see lib/shapes.ts). */
-    | { shape: 'path'; points: number[][]; loop?: boolean }
-    /** `original`: read from the original photo, not the picture at the jam. */
-    | { shape: 'brightness'; low: number; high: number; soft: number; original?: boolean }
-    // 0.12.0's, which have no controls here yet: kept, drawn and turned.
-    /** An ellipse, placed as a rectangle is. */
-    | { shape: 'ellipse'; center: [number, number]; size: [number, number]; angle?: number }
-    /** The pixels near a few colors picked from the photo. */
-    | { shape: 'color'; color?: ColorPin[]; original?: boolean }
-    /** One of the setlist's named masks, counted from 1. */
-    | { shape: 'mask'; mask: number }
-    /** A piece of the photo, counted from 1: its copies, its original, or both. */
-    | { shape: 'piece'; piece: number; which?: 'copy' | 'original' | 'both' }
-  );
-
-/** What every mask component has besides its shape. */
-export interface MaskCommon {
-  mode: MaskMode;
-  /** How strongly it counts, 0..1 (default 1). */
-  opacity?: number;
-  /** Blur of its edges, as a share of the longer side (default 0). */
-  feather?: number;
-  /** Its edges moved out, or in below 0 (default 0; 0.12.0). */
-  grow?: number;
-  /** How far around to look for the photo's own edges (default 0; 0.12.0). */
-  refine?: number;
-  /** Switched off: kept, but the mask is drawn without it (D-75). */
-  off?: boolean;
-}
-
-export type MaskShape = MaskOp['shape'];
-
-/** A color picked from the photo, with its spans of hue and light ([middle, half]). */
-export interface ColorPin {
-  rgb: [number, number, number];
-  at: [number, number];
-  hue: [number, number];
-  light: [number, number];
-}
+// Masks are rx-ui's: the tools that make them are shared.
+import type { Mask, MaskOp } from 'rx-ui/mask';
+export type { Mask, MaskKind, MaskMode, MaskOp, MaskShape, NewShape, Stroke } from 'rx-ui/mask';
 
 /** A mask with a name, which any jam can use (`[[mask]]`, 0.12.0). */
 export interface ListedMask {
@@ -228,14 +165,6 @@ export interface Piece {
 export interface Lists {
   masks?: ListedMask[];
   pieces?: Piece[];
-}
-
-/** Where a step's result shows. The server omits empty and default fields. */
-export interface Mask {
-  invert?: boolean;
-  /** Switched off: kept, but the step shows everywhere (D-73). */
-  off?: boolean;
-  op?: MaskOp[];
 }
 
 /** A step as sent to the server. Seeds are strings: they are full u64s. */

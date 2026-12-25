@@ -8,7 +8,7 @@
 // shake changes the sound, not where it plays. The values land in the
 // recipe like hand-set ones, so a lucky shake can be saved and replayed.
 
-import { SLIDER_STEPS, rowsScale, sliderScale } from './slider';
+import { SLIDER_STEPS, rowsScale, sliderScale } from 'rx-ui/slider';
 import type { EffectInfo } from './types';
 
 /** Slider span a shake draws from: the middle 80%. */
