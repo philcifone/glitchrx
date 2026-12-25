@@ -263,6 +263,7 @@ glitchrx --levels black=20,white=230 --hsl saturation=-40 photo.jpg   # photo ad
 glitchrx --curves blue_points=0:20/128:150/255:235 photo.jpg
 glitchrx --shift --crop 0.1,0,0.8,1 photo.jpg   # crop first: X,Y,W,H as shares of the photo
 glitchrx --shift --crop 0.1,0,0.8,1 --crop-result photo.jpg   # glitch the whole photo, then crop
+glitchrx --shift --straighten -2.5 --perspective 20,0 photo.jpg   # level it and stand it up first
 glitchrx --pixelsort --work-size 1024 photo.jpg # run on a 1024 px copy: coarser, faster
 glitchrx --shift --work-size 1024 --scale-back photo.jpg   # ...enlarged back, hard pixel edges
 glitchrx --levels --depth 8 scan.tif              # a 16-bit TIFF or PNG stays 16-bit unless told otherwise

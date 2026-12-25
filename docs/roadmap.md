@@ -224,54 +224,8 @@ So the two apps match when they come out together.
 - ✓ **The bottom bar opens** (SPEC 9.12): each jam's time, the signal, the
   memory and the log.
 - ✓ **Drag to group** in Edit mode, and one card open at a time (SPEC 9.5).
-- ○ **Straighten and perspective,** below: planned, not built.
-
-#### Straighten and perspective
-
-The crop screen gets photoRx's modes, **Crop | Straighten | Perspective**,
-with its ruler dials and guided lines (`GeometryTool`, `Ruler`, and its
-`CropTool`), moved to `rx-ui`. The warp is `rx-develop`'s, the same in the
-tag pinned now (v0.14.0) and in photoRx's latest.
-
-**They follow Photo | Result, as the crop does.**
-
-- *Result:* the finished picture is tilted, then cropped, as in photoRx.
-  Jams and masks never notice.
-- *Photo:* the photo is tilted first, right after its quarter turns, and the
-  crop, jams and masks work on the straightened photo.
-
-**Masks already drawn, with Photo.** Proposed: they are moved as the tilt is
-applied, as a quarter turn moves them now, so what is saved always lies on
-the photo as it is shown. A straighten moves every shape exactly. Under
-perspective, brush strokes, paths and gradients follow their points exactly;
-a rectangle becomes a path with four corners, and an ellipse and a feather
-keep the nearest size. The other way, tilting the finished mask in the
-engine, is exact for all, but every mask tool would then have to draw on a
-tilted photo.
-
-**What is saved.** photoRx's `[frame]` as it is (`angle`, `vertical`,
-`horizontal`), plus one new key, since a tilt can come without a crop:
-
-```toml
-[frame]
-turns = 1
-angle = 3.5            # degrees, clockwise
-vertical = -20         # -100 to 100
-horizontal = 0
-on = "photo"           # left out: the result, as photoRx means it
-```
-
-A new setlist version, written only when a tilt is set. photoRx's tables
-read correctly as they are.
-
-**To solve on the way.** The warp takes its sine from the platform, whose last
-digit can differ between machines, and glitchRx promises the same bytes
-everywhere: `rx-develop` needs a sine of its own first (photoRx's change).
-photoRx builds `glitchrx-core` without `rx-develop`, so there a tilt stays
-refused. While smushed, a tilt of the photo is locked, as the crop is.
-
-**In slices:** the setlist field, the engine and the CLI; the three pieces to
-`rx-ui`; the crop screen; the masks that move.
+- ✓ **Straighten and perspective** (SPEC 9.7.1), and the arrow keys on every
+  slider: built on the branch `tilts`, with `rx-ui`'s `crop-screen`.
 
 ## 0.13.0: photoRx's tools, several pictures, and new looks
 
