@@ -207,12 +207,11 @@ the brief (`docs/briefs/masks-and-pieces.md`).
 - ✓ **A tag for photoRx to pin:** `core-v0.12.0-alpha.1`. Tags named
   `core-v...` are for that alone; they make no release. If the engine
   changes before 0.12.0, the next is `alpha.2`; photoRx releases on `v0.12.0`.
-- ✓ **The screen** (SPEC 9.3): the mask tools on `rx-ui` 0.3.0, in place of
+- ✓ **The screen** (SPEC 9.3): the mask tools on `rx-ui` 0.4.0, in place of
   the copies here.
 - ○ **The new parts' controls,** and Collage's, once they are in `rx-ui`
   (photoRx builds them there next). Then take `collage` off the picker's
-  `NOT_YET` list (`web/src/lib/palette.ts`), and move `NewMaskOp`
-  (`web/src/lib/types.ts`) to `rx-ui`'s types.
+  `NOT_YET` list (`web/src/lib/palette.ts`).
 
 ### Part 3: editing, and photoRx's tools
 

@@ -30,11 +30,13 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Try and merge `mask-screen`:** the mask tools on `rx-ui` 0.3.0. On
-  port 7885. On the phone: paint, pinch, the parts' strip, a hold on a part
-  to select several, and Settings, Magnifier. Tested in Chromium only.
-- [ ] **Decide, on `mask-screen`:** while masking there are two Dones and two
-  titles, the top bar's and the mask screen's.
+- [ ] **Try and merge `mask-screen`:** the mask tools on `rx-ui` 0.4.0, masks
+  and opacity out of the Toolbox, the pull-down name tab, and the jam panel
+  in one color. On port 7885. On the phone: paint, pinch, the parts' strip,
+  a hold on a part to select several, the name tab's menu, and Settings,
+  Magnifier. Tested in Chromium only.
+- [ ] **Decide, from photoRx:** the keys whose icon lights (fold all, Edit,
+  crop, zoom), and a smush line that stops where it starts.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
@@ -121,11 +123,9 @@ Tick a box when it is done; the next session clears it.
 
 ## Loose ends
 
-- **For `rx-ui`'s next version** (the mask tools): `MaskSection` without a
-  Toolbox of its own, for a jam's card, which has one already
-  (`BlendSection.svelte` hides the inner heading with CSS until then); and
-  names for the parts it does not know yet, which are blank rows in the list
-  and missing from the mask on screen, though they render.
+- **Mask parts `rx-ui` does not draw yet** (ellipse, color, named mask,
+  piece) are listed but missing from the mask on screen, though they render,
+  until their controls are made.
 - `rawler` can ask for gigabytes on a damaged raw (photoRx's fuzzing found
   it). glitchRx reads raws through the same code, `rx-raw`: move its pin to
   photoRx v0.18.0 once that is tagged.

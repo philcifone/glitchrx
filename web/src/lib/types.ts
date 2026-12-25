@@ -143,39 +143,14 @@ export interface ServerConfig {
 export type Channels = 1 | 2 | 3;
 
 // Masks are rx-ui's: the tools that make them are shared.
-import type { Mask, MaskCommon, MaskOp } from 'rx-ui/mask';
-export type { Mask, MaskCommon, MaskKind, MaskMode, MaskOp, MaskShape, Stroke } from 'rx-ui/mask';
-
-/** A color picked from the photo, with its spans of hue and light ([middle, half]). */
-export interface ColorPin {
-  rgb: [number, number, number];
-  at: [number, number];
-  hue: [number, number];
-  light: [number, number];
-}
-
-/**
- * Mask parts glitchrx-core 0.12.0 added, which have no controls yet: kept,
- * rendered and turned with the photo. A jam's own mask may hold them too.
- * They move to rx-ui's `MaskOp` with their controls.
- */
-export type NewMaskOp = MaskCommon &
-  (
-    /** An ellipse, placed as a rectangle is. */
-    | { shape: 'ellipse'; center: [number, number]; size: [number, number]; angle?: number }
-    /** The pixels near a few colors picked from the photo. */
-    | { shape: 'color'; color?: ColorPin[]; original?: boolean }
-    /** One of the setlist's named masks, counted from 1. */
-    | { shape: 'mask'; mask: number }
-    /** A piece of the photo, counted from 1: its copies, its original, or both. */
-    | { shape: 'piece'; piece: number; which?: 'copy' | 'original' | 'both' }
-  );
+import type { Mask, MaskOp } from 'rx-ui/mask';
+export type { Mask, MaskKind, MaskMode, MaskOp, MaskShape, NewShape, Stroke } from 'rx-ui/mask';
 
 /** A mask with a name, which any jam can use (`[[mask]]`, 0.12.0). */
 export interface ListedMask {
   name: string;
   invert?: boolean;
-  op?: (MaskOp | NewMaskOp)[];
+  op?: MaskOp[];
 }
 
 /** A piece of the photo and its copies (`[[piece]]`, 0.12.0; see crates/glitchrx-core/src/collage.rs). */

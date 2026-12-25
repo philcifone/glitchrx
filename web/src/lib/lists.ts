@@ -3,7 +3,7 @@
 // no controls for them here yet; a setlist that has them (made in photoRx,
 // or by hand) opens, renders and saves whole.
 
-import type { Lists, Mask, MaskOp, NewMaskOp, StepDto } from './types';
+import type { Lists, Mask, MaskOp, StepDto } from './types';
 
 /** A setlist's lists, without the empty ones. */
 export function listsOf(r: Lists): Lists {
@@ -14,7 +14,7 @@ export function listsOf(r: Lists): Lists {
 }
 
 /** Mask parts with the numbers they name moved up. */
-const moveOps = <T extends MaskOp | NewMaskOp>(ops: T[], masks: number, pieces: number): T[] =>
+const moveOps = (ops: MaskOp[], masks: number, pieces: number): MaskOp[] =>
   ops.map((o) => {
     if (o.shape === 'mask') return { ...o, mask: o.mask + masks };
     if (o.shape === 'piece') return { ...o, piece: o.piece + pieces };

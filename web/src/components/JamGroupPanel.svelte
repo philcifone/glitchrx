@@ -1,8 +1,8 @@
 <!-- RX-UI: a group in the list, over rx-ui's GroupPanel, a near copy of photoRx's. -->
 <script lang="ts">
   // A group of the user's own (0.10.0): the family's group panel (rx-ui)
-  // around its jams' cards, with the Toolbox a jam has, which here says
-  // how the group blends as one over the picture it gets.
+  // around its jams' cards, with the opacity and mask a jam has,
+  // which here say how the group blends as one over the picture it gets.
   import GroupPanel from 'rx-ui/GroupPanel.svelte';
   import { app } from '../lib/app.svelte';
   import { numbered } from '../lib/groups';
@@ -38,5 +38,5 @@
   {#each steps as s (s.step.uid)}
     <li><StepCard step={s.step} index={s.i} /></li>
   {/each}
-  {#snippet toolbox()}<BlendSection {group} />{/snippet}
+  {#snippet blend()}<BlendSection {group} />{/snippet}
 </GroupPanel>

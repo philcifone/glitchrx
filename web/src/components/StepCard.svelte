@@ -75,12 +75,9 @@
   const opacity = $derived(app.opacity(step));
   /** Something in the Toolbox differs from a new jam's (which has no
    *  params of its own): an encoding or channels of its own, placement off
-   *  its defaults, an opacity under 100% or a mask. The seed does not
-   *  count: every jam has its own. */
+   *  its defaults. The seed does not count: every jam has its own. */
   const toolboxSet = $derived(
-    opacity < 1 ||
-      !!step.mask ||
-      !!stepEncoding ||
+    !!stepEncoding ||
       !!stepChannels ||
       !!stepLayout ||
       (!drawn && placement.some((p) => step.params[p.name] !== undefined && step.params[p.name] !== p.default)),
@@ -158,9 +155,11 @@
              stay out of the Toolbox, as its settings do. -->
         <PullSection {step} />
         {/if}
-        <!-- How and where the jam applies, folded away (Phil, 2026-12-06):
-             encoding and channels, placement, then blend. -->
-        <Toolbox open={!!app.toolboxOpen[step.uid]} ontoggle={() => app.toggleToolbox(step.uid)} set={toolboxSet} holds="encoding, channels, layout, bands, seed, masks &amp; opacity">
+        <!-- How much of the jam shows, and where: always in sight. -->
+        <BlendSection {step} />
+        <!-- The rest of how it applies, folded away (Phil, 2026-12-06):
+             encoding and channels, then placement. -->
+        <Toolbox open={!!app.toolboxOpen[step.uid]} ontoggle={() => app.toggleToolbox(step.uid)} set={toolboxSet} holds="encoding, channels, layout, bands &amp; seed">
         {#if samples}
         <div class="sample">
           <label>
@@ -238,7 +237,6 @@
           </div>{/if}
         </section>
         {/if}
-        <BlendSection {step} />
         </Toolbox>
       {:else}
         <p class="err">Unknown effect `{step.effect}`.</p>

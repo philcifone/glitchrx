@@ -4,7 +4,8 @@
   // tab hanging from the top-left corner, its mirror image at the top right
   // as the green Export button, and between them a frosted bar in the
   // cards' color. The tools sit in the middle, Settings just left of
-  // Export (on phones, the fifth of an evenly spaced row).
+  // Export. On phones the name tab pulls down a menu with Settings and the
+  // theme (PullTab.svelte), and Settings leaves the bar.
   //
   // While a mask or pull is being drawn it becomes an edit bar, as in iOS:
   // what is being drawn, compare, undo and redo in the middle, and the
@@ -15,6 +16,7 @@
   // side, so only the inner end curves, in one cubic Bezier from the tab's
   // foot up to the top edge, tangent to both. They reach a little below
   // the bar.
+  import { MediaQuery } from 'svelte/reactivity';
   import Check from '@lucide/svelte/icons/check';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import ListRestart from '@lucide/svelte/icons/list-restart';
@@ -25,6 +27,7 @@
   import Settings from '@lucide/svelte/icons/settings';
   import { app } from '../lib/app.svelte';
   import HangingTab from './HangingTab.svelte';
+  import PullTab from './PullTab.svelte';
   import { hangingCurve } from '../lib/edgetab';
 
   let {
@@ -43,16 +46,35 @@
   let tabH = $state(DEPTH);
   let nameW = $state(124);
   let endW = $state(124);
-  const curve = $derived(hangingCurve(tabH, Math.min(52, Math.min(nameW, endW) - 24)));
+  /** Where the labels go too (the styles below): the name tab pulls down. */
+  const phone = new MediaQuery('max-width: 599px');
+  let pullW = $state(142);
+  const curve = $derived(hangingCurve(tabH, Math.min(52, Math.min(phone.current ? pullW : nameW, endW) - 24)));
 
   const drawing = $derived(app.maskTarget ?? app.pullTarget);
+
+  // Done turns back into Export under the finger, so for half a second
+  // after it the second tap of a double tap does nothing.
+  let doneAt = -Infinity;
+  function done(pull: boolean) {
+    doneAt = performance.now();
+    if (pull) app.stopPulling();
+    else app.stopMasking();
+  }
+  function startExport() {
+    if (performance.now() - doneAt > 500) onexport();
+  }
 </script>
 
-<header style:--flare="{curve.s.toFixed(2)}px" style:--tab-h="{DEPTH}px">
+<header style:--name-w={phone.current ? `${pullW}px` : null} style:--flare="{curve.s.toFixed(2)}px" style:--tab-h="{DEPTH}px">
   <!-- The name, in its dark tab at the left. -->
-  <div class="tab name" bind:clientHeight={tabH} bind:clientWidth={nameW}>
-    <HangingTab id="tab-name" w={nameW} h={tabH} visible={DEPTH}><h1>glitchRx</h1></HangingTab>
-  </div>
+  {#if phone.current}
+    <PullTab {onsettings} version={app.config?.version} depth={DEPTH} safe={Math.max(0, tabH - DEPTH)} bind:width={pullW} />
+  {:else}
+    <div class="tab name" bind:clientWidth={nameW}>
+      <HangingTab id="tab-name" w={nameW} h={tabH} visible={DEPTH}><h1>glitchRx</h1></HangingTab>
+    </div>
+  {/if}
 
   {#if drawing}
     {@const pull = !app.maskTarget}
@@ -94,8 +116,9 @@
     </div>
     <button
       class="tab end"
+      bind:clientHeight={tabH}
       bind:clientWidth={endW}
-      onclick={() => (pull ? app.stopPulling() : app.stopMasking())}
+      onclick={() => done(pull)}
       title={pull ? 'Done pulling (Enter)' : 'Done painting (Enter)'}
       aria-label="Done"
     >
@@ -119,14 +142,16 @@
         <button class="icon-btn flat" onclick={() => app.redo()} disabled={!app.canRedo} title="Redo (Ctrl+Shift+Z)" aria-label="Redo">
           <Redo2 size={18} strokeWidth={1.75} />
         </button>
-        <!-- Beside Export on wider screens; the fifth of the row on phones. -->
-        <button class="icon-btn flat settings" onclick={onsettings} title="Settings: appearance, folders" aria-label="Settings">
-          <Settings size={18} strokeWidth={1.75} />
-        </button>
+        <!-- Beside Export; on phones it is in the name tab's menu. -->
+        {#if !phone.current}
+          <button class="icon-btn flat settings" onclick={onsettings} title="Settings: appearance, folders" aria-label="Settings">
+            <Settings size={18} strokeWidth={1.75} />
+          </button>
+        {/if}
       </div>
     </div>
     <!-- Export, in the name tab's mirror image, green. -->
-    <button class="tab end" bind:clientWidth={endW} onclick={onexport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
+    <button class="tab end" bind:clientHeight={tabH} bind:clientWidth={endW} onclick={startExport} disabled={!app.doc || !!app.exportRun} title="Export" aria-label="Export">
       <HangingTab id="tab-end" w={endW} h={tabH} visible={DEPTH} flip><Download size={18} strokeWidth={2} /><span class="label">Export</span></HangingTab>
     </button>
   {/if}
@@ -284,7 +309,7 @@
   }
 
   /* Settings sits at the bar's right end, beside Export, outside the
-     centering (on phones it joins the row instead, below). */
+     centering. */
   .tools .settings {
     position: absolute;
     right: calc(var(--flare) / 2);
@@ -363,7 +388,6 @@
      narrower tab around its icon. */
   @media (max-width: 599px) {
     header {
-      --name-w: 122px;
       --end-w: 68px;
     }
     .label {
@@ -372,8 +396,7 @@
     .mode .what {
       display: none;
     }
-    /* Too narrow for four centered tools and Settings apart: all five
-       spread evenly from curve to curve, like an iOS toolbar (Phil,
+    /* The tools spread evenly from curve to curve, like an iOS toolbar (Phil,
        2026-11-30). */
     /* Equal buttons, and the row inset by half a button's spare width,
        so the icons themselves are evenly spaced, the gaps at the ends
@@ -393,9 +416,6 @@
       padding-inline: 0;
       justify-content: center;
     }
-    .tools .settings {
-      position: static;
-    }
     /* While drawing, "Mask" (or "Pull") is the first of the evenly spaced
        items, so it keeps clear of the name tab's curve. */
     .editing {
@@ -410,22 +430,18 @@
   /* Phones up to the Pro Max (430 px): tighter, still tappable. */
   @media (max-width: 429px) {
     header {
-      --name-w: 114px;
       --end-w: 64px;
-    }
-    .name h1 {
-      font-size: 1.08rem;
     }
   }
 
   @media (max-width: 359px) {
     header {
-      --name-w: 98px;
       --end-w: 52px;
       --tool-w: 34px;
     }
-    .name h1 {
-      font-size: 0.98rem;
+    /* No room for the word beside the name tab and its arrow. */
+    .kind {
+      display: none;
     }
   }
 </style>

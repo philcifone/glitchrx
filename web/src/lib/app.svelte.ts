@@ -64,7 +64,7 @@ import type {
   Mask,
   MaskKind,
   MaskOp,
-  MaskShape,
+  NewShape,
   Stroke,
   PresetGroup,
   PresetInfo,
@@ -463,7 +463,7 @@ export class App {
     else this.collapsed[uid] = true;
   }
 
-  /** Step cards whose Toolbox (opacity and mask) is open, by step uid:
+  /** Step cards whose Toolbox is open, by step uid:
    *  closed unless opened (photoRx 0.10.0's cards, Phil 2026-12-05), view
    *  state, not in history. */
   toolboxOpen = $state<Record<string, boolean>>({});
@@ -1417,7 +1417,7 @@ export class App {
    * Add a component to a step's mask (creating the mask if needed), make
    * it the active one and start editing.
    */
-  addComponent(uid: string, shape: MaskShape): void {
+  addComponent(uid: string, shape: NewShape): void {
     const s = this.maskHolder(uid);
     if (!s) return;
     s.mask ??= emptyMask();

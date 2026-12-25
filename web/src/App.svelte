@@ -240,7 +240,7 @@
   <main class="stage" bind:this={stageEl}>
     <Preview onopen={open} />
   </main>
-  <aside class="sheet" bind:this={sheetEl} aria-label="Jams">
+  <aside class="sheet one-pane" bind:this={sheetEl} aria-label="Jams">
     <!-- Desktops: drag to make the panel wider or narrower. A focusable
          separator with a value is ARIA's resizable splitter, which the
          checker does not count as interactive. -->
@@ -414,8 +414,7 @@
     min-width: 0;
     overflow: hidden;
     border-left: var(--hairline);
-    --under: var(--bg);
-    background: var(--bg);
+    /* Its color is .one-pane's (rx-ui's depth.css). */
     display: flex;
     flex-direction: column;
   }
