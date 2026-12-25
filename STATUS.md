@@ -30,12 +30,14 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Try and merge `mask-screen`:** the mask tools on `rx-ui` 0.4.0, masks
-  and opacity out of the Toolbox, the pull-down name tab, the jam panel in one
-  color with Jams as a title bar, keys whose icon lights, and a smush line
-  that stops where it starts. On port 7885. On the phone: paint, pinch, the parts' strip,
-  a hold on a part to select several, the name tab's menu, and Settings,
+- [ ] **Try and merge `bar-polish`:** no "Mask" in the top bar, the bar's
+  shadow under the photo, light on the add tab's upper edge. On port 7885,
+  with the merged mask tools. On the phone: paint, pinch, the parts' strip, a
+  hold on a part to select several, the name tab's menu, and Settings,
   Magnifier. Tested in Chromium only.
+- [ ] **Merge and tag `collage-pieces`,** for photoRx: a Collage jam holds
+  many pieces. photoRx cannot merge its Collage without the tag
+  (`core-v0.12.0-alpha.2` suggested).
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
@@ -113,11 +115,11 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. Part 2's screen: on `mask-screen`, waiting to be tried. Then the new
-     parts' and Collage's controls, once `rx-ui` has them.
-  2. Part 3: photoRx's geometry tools, drag to group, quicker previews.
-  3. Release 0.12.0 when Phil says.
-- After it: 0.13.0 (several pictures, and new looks), and 1.0.0 (the three
+  1. Part 2's last piece: `rx-ui` 0.5.0 once it is pushed, with the color
+     channels as lights (`channel-lights`, waiting for it) and the controls
+     for Collage, Refine and the new mask parts.
+  2. Release 0.12.0 when Phil says.
+- After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).
 
 ## Loose ends
