@@ -13,10 +13,9 @@
 // Pixel distances are kept, so lengths stored as shares of the long side
 // (brush sizes, a rectangle's size) stay as they are.
 //
-// photoRx's also turns Retouch's spots and the tilts, and records the turn
-// a smushed picture was made at; glitchRx has neither, and turns are
-// locked while smushed (as the crop is), so it needs none of that. Pulls
-// are glitchRx's own.
+// The tilts turn too (tilts.ts). photoRx's also turns Retouch's spots, and
+// records the turn a smushed picture was made at; here turns are locked while
+// smushed (as the crop is). Pulls are glitchRx's own.
 
 import type { Crop, Lists, Mask, MaskOp, PullMark, StepState } from './types';
 

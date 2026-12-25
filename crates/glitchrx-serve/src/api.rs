@@ -273,6 +273,7 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/{id}/thumb", get(doc_thumb))
         .route("/docs/{id}/preview", post(preview))
         .route("/docs/{id}/mask", post(mask_view))
+        .route("/tilt/upright", post(tilt_upright))
         .route("/docs/{id}/before", post(picture_before))
         .route("/docs/{id}/cutout", post(cutout))
         .route("/machine", get(crate::machine::machine))
@@ -1013,11 +1014,12 @@ impl Crop {
 }
 
 /// The part of a full-resolution canvas a preview shows: `frame` (a crop
-/// of the result, or all of it), or `crop` within it (a zoomed view),
-/// rounded to 8 bits and shrunk to fit `max_w` x `max_h`. For the screen
+/// of the result, or all of it), or `crop` within it (a zoomed view), with
+/// `recipe`'s tilt of the result, rounded to 8 bits and shrunk to fit `max_w` x `max_h`. For the screen
 /// only, so by `Raster::shrink_exact`: whatever the size, each thing in the
 /// picture stays where it was.
 fn show<S: Sample>(
+    recipe: &Recipe,
     full: &Raster<S>,
     frame: (usize, usize, usize, usize),
     crop: Option<(usize, usize, usize, usize)>,
@@ -1030,10 +1032,10 @@ fn show<S: Sample>(
         None => (fx, fy, fw, fh),
     };
     let cut;
-    let full = if (w, h) == (full.width, full.height) {
+    let full = if (w, h) == (full.width, full.height) && recipe.result_tilt().is_none() {
         full
     } else {
-        cut = full.crop(x, y, w, h);
+        cut = recipe.shown_part(full, (x, y, w, h));
         &cut
     };
     let (w, h) = full.fit(max_w, max_h);
@@ -1093,9 +1095,10 @@ async fn preview(
     let budget = st.preview_budget * if exact { 10 } else { 1 };
     // Cut the frame and the crop (if any) from a full-resolution canvas,
     // then shrink it, at its depth (rounded to 8 bits to be shown).
+    let tilting = framing.clone();
     let shown = move |full: View<'_>| match full {
-        View::Eight(r) => show(r, frame, crop, max_w, max_h),
-        View::Sixteen(r) => show(r, frame, crop, max_w, max_h),
+        View::Eight(r) => show(&tilting, r, frame, crop, max_w, max_h),
+        View::Sixteen(r) => show(&tilting, r, frame, crop, max_w, max_h),
     };
     blocking(move || {
         let t0 = Instant::now();
@@ -1176,6 +1179,56 @@ async fn preview(
             set("x-crop", format!("{x},{y},{w},{h}"));
         }
         Ok(res)
+    })
+    .await
+}
+
+/// Guided upright, from the crop screen's Perspective: the frame as its
+/// sliders have it, the photo's size, and the lines drawn on it.
+#[derive(Deserialize)]
+struct TiltRequest {
+    frame: glitchrx_core::recipe::Frame,
+    width: usize,
+    height: usize,
+    /// As drawn on the tilted picture, in its pixels (x1, y1, x2, y2).
+    lines: Vec<[f64; 4]>,
+}
+
+impl TiltRequest {
+    fn check(&self) -> ApiResult<glitchrx_core::recipe::Tilt> {
+        let size = 1..=100_000;
+        if !size.contains(&self.width) || !size.contains(&self.height) {
+            return Err(ApiError::bad("the photo's size is out of range"));
+        }
+        // The recipe's own check of the settings' ranges.
+        Recipe {
+            frame: Some(self.frame),
+            ..Recipe::default()
+        }
+        .validate()?;
+        Ok(self.frame.tilt().unwrap_or_default())
+    }
+}
+
+/// Guided upright: the frame that makes the lines drawn on the picture
+/// vertical or horizontal.
+async fn tilt_upright(
+    Json(req): Json<TiltRequest>,
+) -> ApiResult<Json<glitchrx_core::recipe::Frame>> {
+    let tilt = req.check()?;
+    if !(1..=8).contains(&req.lines.len()) || req.lines.iter().flatten().any(|v| !v.is_finite()) {
+        return Err(ApiError::bad("draw one to eight lines"));
+    }
+    blocking(move || {
+        let found = tilt
+            .upright(&req.lines, req.width, req.height)
+            .ok_or_else(|| ApiError::bad("the tilt flattens the photo"))?;
+        Ok(Json(glitchrx_core::recipe::Frame {
+            angle: found.angle,
+            vertical: found.vertical,
+            horizontal: found.horizontal,
+            ..req.frame
+        }))
     })
     .await
 }

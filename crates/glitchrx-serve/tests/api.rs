@@ -1480,6 +1480,102 @@ async fn a_crop_of_the_result_frames_the_render() {
     assert_eq!((png.width, png.height), (120, 80));
 }
 
+/// Straighten and perspective on the result and on the photo: the export,
+/// the live preview and a zoomed part all show the same tilted picture.
+#[tokio::test]
+async fn tilts_show_in_previews_zooms_and_exports() {
+    let app = app(None, None);
+    let original = fixture("baseline-420.jpg"); // 480 x 320
+    let doc = upload(&app, "photo.jpg", original.clone()).await;
+    let id = doc["id"].as_str().unwrap();
+    let photo = codec::decode(&original).unwrap().raster;
+    for on in ["result", "photo"] {
+        let frame = json!({"angle": 5.0, "vertical": 20.0, "on": on});
+        let mut recipe = sample_recipe();
+        recipe["frame"] = frame.clone();
+        recipe["crop"] = json!({"x": 0.25, "y": 0.0, "w": 0.5, "h": 0.5});
+        recipe["crop_result"] = json!(on == "result");
+        let core = Recipe {
+            frame: Some(serde_json::from_value(frame).unwrap()),
+            crop: Some(serde_json::from_value(recipe["crop"].clone()).unwrap()),
+            crop_result: on == "result",
+            ..core_recipe()
+        };
+        let want = core.render(&photo).unwrap();
+
+        let (s, _, b) = send(
+            &app,
+            post_json(
+                &format!("/api/docs/{id}/export"),
+                json!({"recipe": recipe, "format": "png"}),
+            ),
+        )
+        .await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        assert_eq!(codec::decode(&b).unwrap().raster, want, "{on}");
+
+        let far = |a: &glitchrx_core::Raster, b: &glitchrx_core::Raster| {
+            assert_eq!((a.width, a.height), (b.width, b.height));
+            let sum: u64 = a
+                .bytes
+                .iter()
+                .zip(&b.bytes)
+                .map(|(x, y)| x.abs_diff(*y) as u64)
+                .sum();
+            sum as f64 / a.bytes.len() as f64
+        };
+        // The zoomed part, off by the JPEG only.
+        let zoom = json!({"recipe": recipe, "max_w": 4096, "max_h": 4096,
+                          "crop": {"x": 0.5, "y": 0.5, "w": 0.5, "h": 0.5}});
+        let (s, _, b) = send(&app, post_json(&format!("/api/docs/{id}/preview"), zoom)).await;
+        assert_eq!(s, StatusCode::OK);
+        let part = codec::decode(&b).unwrap().raster;
+        let err = far(&part, &want.crop(120, 80, 120, 80));
+        assert!(err < 6.0, "{on}: {err}");
+        // Before and after lie on each other: the original is tilted too.
+        let before = json!({"recipe": recipe, "original": true, "max_w": 240, "max_h": 160});
+        let (s, _, b) = send(&app, post_json(&format!("/api/docs/{id}/preview"), before)).await;
+        assert_eq!(s, StatusCode::OK);
+        let level = Recipe {
+            steps: vec![],
+            ..core
+        };
+        let err = far(
+            &codec::decode(&b).unwrap().raster,
+            &level.render(&photo).unwrap(),
+        );
+        assert!(err < 6.0, "{on}: {err}");
+    }
+}
+
+#[tokio::test]
+async fn guided_lines_answer_with_the_frame_that_stands_them_up() {
+    let app = app(None, None);
+    let ask = |what: &str, v: Value| {
+        let app = app.clone();
+        let uri = format!("/api/tilt/{what}");
+        async move { send(&app, post_json(&uri, v)).await }
+    };
+    // A line leaning right at its foot is stood up; the turns are kept.
+    let (s, _, b) = ask(
+        "upright",
+        json!({"frame": {"turns": 1, "on": "photo"}, "width": 300, "height": 200,
+               "lines": [[150.0, 20.0, 160.0, 180.0]]}),
+    )
+    .await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    let f = json_of(&b);
+    assert_eq!((&f["turns"], &f["on"]), (&json!(1), &json!("photo")));
+    assert!(f["angle"].as_f64().is_some_and(|a| a > 0.5), "{f}");
+    for bad in [
+        json!({"frame": {}, "width": 300, "height": 200, "lines": []}),
+        json!({"frame": {"angle": 50}, "width": 300, "height": 200, "lines": [[0, 0, 1, 9]]}),
+        json!({"frame": {}, "width": 0, "height": 200, "lines": [[0, 0, 1, 9]]}),
+    ] {
+        assert_eq!(ask("upright", bad).await.0, StatusCode::BAD_REQUEST);
+    }
+}
+
 /// Save As may update a project of the same name, once asked (Phil,
 /// 2026-11-25): the first try answers 409 with `X-Replaceable`, the second
 /// with `replace` writes over it. Pictures and non-projects are never

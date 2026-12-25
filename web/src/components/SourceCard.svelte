@@ -108,14 +108,14 @@
     <div class="tabs">
       {#if app.doc}
         <!-- A hardware key (~/.claude/patterns/keys.md): the icon alone,
-             which is lit while the photo is cropped or turned. -->
+             which is lit while the photo is cropped, turned or tilted. -->
         <button
           class="part raised glow opens"
-          class:lit={!!app.recipe.crop || app.turns > 0}
+          class:lit={app.cropChanged}
           onclick={() => app.startCrop()}
           disabled={busy || smushed}
           aria-label="Crop"
-          title={smushed ? 'Smushed: the crop stays as it is until you unsmush' : 'Crop: keep part of the photo, or of the result'}
+          title={smushed ? 'Smushed: the crop stays as it is until you unsmush' : 'Crop, turn, straighten or tilt the photo, or the result'}
         >
           <CropIcon size={22} strokeWidth={1.75} />
         </button>

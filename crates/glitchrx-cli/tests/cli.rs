@@ -503,6 +503,43 @@ fn crop_result_frames_the_finished_picture() {
     assert_eq!(code(&o), 2, "{}", stderr(&o));
 }
 
+/// `--straighten` and `--perspective` tilt the photo, or with
+/// `--crop-result` the finished picture, and are saved in the setlist.
+#[test]
+fn straighten_and_perspective_tilt_the_photo_or_the_result() {
+    let d = workdir();
+    let tilts = ["--straighten", "-4.5", "--perspective", "-20,10"];
+    let run_to = |more: &[&str], out: &str| {
+        let args = [
+            &["--echo", "delay=0.4rows", "--seed", "5"],
+            more,
+            &["photo.jpg", out],
+        ];
+        let o = run(d.path(), &args.concat());
+        assert_eq!(code(&o), 0, "{}", stderr(&o));
+        codec::decode(&fs::read(d.path().join(out)).unwrap())
+            .unwrap()
+            .raster
+    };
+    let whole = run_to(&[], "whole.png");
+    let photo = run_to(&[&tilts[..], &["--save-recipe"]].concat(), "photo.png");
+    let result = run_to(&[&tilts[..], &["--crop-result"]].concat(), "result.png");
+    let tilt = glitchrx_core::recipe::Tilt {
+        angle: -4.5,
+        vertical: -20.0,
+        horizontal: 10.0,
+    };
+    assert_eq!(result, tilt.apply(&whole));
+    assert_ne!(photo, result);
+    let recipe = fs::read_to_string(d.path().join("photo.setlist.toml")).unwrap();
+    assert!(
+        recipe.contains("angle = -4.5") && recipe.contains("on = \"photo\""),
+        "{recipe}"
+    );
+    let o = run(d.path(), &["--straighten", "60", "photo.jpg", "x.png"]);
+    assert_eq!(code(&o), 2, "{}", stderr(&o));
+}
+
 #[test]
 fn a_project_replays_to_the_same_picture_and_carries_the_original() {
     let d = workdir();

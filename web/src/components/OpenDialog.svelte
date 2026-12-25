@@ -6,7 +6,7 @@
   // Add Picture: no Open .glrx, projects and raws greyed out, and picking
   // adds a picture rather than replacing the open photo. It opens when
   // something asks for a picture (app.pictureAsk).
-  import XMark from './XMark.svelte';
+  import XMark from 'rx-ui/XMark.svelte';
   import Upload from '@lucide/svelte/icons/upload';
   import FileArchive from '@lucide/svelte/icons/file-archive';
   import DirList from './DirList.svelte';

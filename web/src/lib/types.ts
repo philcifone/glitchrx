@@ -212,7 +212,7 @@ export interface RecipeDto extends Lists {
   crop?: Crop;
   /** The crop frames the finished picture instead (D-69). */
   crop_result?: boolean;
-  /** Which way up the photo is: its quarter turns (`[frame]`, 0.11.0). */
+  /** Which way up the photo is, and its tilts (`[frame]`). */
   frame?: Frame;
   /** The photo's file name, recorded in saved recipes. */
   source?: string;
@@ -302,12 +302,22 @@ export interface Develop {
   sharpen?: number;
 }
 
-/** A crop: shares (0 to 1) of the photo's width and height. */
-/** The setlist's `[frame]`: quarter turns clockwise, 1 to 3 (a level frame is left out). */
+/** The setlist's `[frame]`: which way up the photo is, and how it is tilted.
+ *  Zeros are left out, and a level frame is too (lib/tilts.ts). */
 export interface Frame {
+  /** Quarter turns clockwise, 1 to 3. */
   turns?: number;
+  /** Straighten: degrees clockwise, -45 to 45. */
+  angle?: number;
+  /** Perspective, -100 to 100. */
+  vertical?: number;
+  horizontal?: number;
+  /** The angle and the tilts are of the photo, before the jams; left out, of
+   *  the finished picture. */
+  on?: 'photo';
 }
 
+/** A crop: shares (0 to 1) of the photo's width and height. */
 export interface Crop {
   x: number;
   y: number;

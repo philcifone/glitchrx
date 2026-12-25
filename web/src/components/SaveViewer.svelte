@@ -10,7 +10,7 @@
   // A native <dialog> shown modally: it covers everything in the top layer,
   // keeps focus inside, closes on Escape and hands focus back to the Save
   // button.
-  import XMark from './XMark.svelte';
+  import XMark from 'rx-ui/XMark.svelte';
   import Download from '@lucide/svelte/icons/download';
   import { app } from '../lib/app.svelte';
   import * as api from '../lib/api';

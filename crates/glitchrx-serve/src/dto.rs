@@ -47,7 +47,7 @@ pub struct RecipeDto {
     /// The crop frames the finished picture (`Recipe::crop_result`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub crop_result: bool,
-    /// Which way up the photo is: its quarter turns (`Recipe::frame`).
+    /// Which way up the photo is, and its tilts (`Recipe::frame`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub frame: Option<Frame>,
     /// Bits per channel the steps run at (`Recipe::depth`, D-97): 16, or
@@ -226,7 +226,7 @@ impl RecipeDto {
             crop: self.crop,
             crop_result: self.crop_result,
             // A level frame is none, as the file leaves it out.
-            frame: self.frame.filter(|f| f.turns != 0),
+            frame: self.frame.filter(|f| !f.is_level()),
             depth: self.depth,
             develop: raw::read(self.develop)?,
             // Names only, as for the source.

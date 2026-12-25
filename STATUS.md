@@ -30,8 +30,9 @@ Updated 2026-12-25.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Say yes to the plan for straighten and perspective,** or change it
-  (`docs/roadmap.md`, 0.12.0 part 3): it adds a key to the saved setlist.
+- [ ] **On port 7887 (`main`), phone and desktop:** the rest of the new crop
+  screen: Straighten, drawn lines, Photo with a mask that moves with it, and
+  the arrow keys on any slider. (Perspective and the smush line are good.)
 - [ ] **On the phone, port 7887 (`main`):** what was merged on 2026-12-25 and
   not yet said to be good: a card held in the card view and dragged on, a
   card opened going to the top, the mask switches as keys, the cards folding
@@ -79,18 +80,19 @@ Tick a box when it is done; the next session clears it.
   card's foot.
 - **0.12.0, part 3: closer to photoRx:** Lighting, the histogram, `.snrx`
   and the opened bottom bar are merged; drag to group and one card open at a time (`rx-ui` 0.7.0) are merged; the
-  straightening and perspective tools are next (`docs/roadmap.md`).
+  straighten and perspective, on the shared crop screen (`rx-ui` 0.8.0), are
+  merged.
 - **For the CHANGELOG,** under "For code using glitchrx-core": new public
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
   `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them
-  set empty in four places, and its edit tests then passed.
+  set empty in four places, and its edit tests then passed. Also `Frame`'s
+  tilts (it is no longer `Eq`) and what `Recipe::framing()` returns.
 - **Open question on the bottom bar:** does the signal go above the jam times,
   or stay below them.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. Straighten and perspective, once Phil has said yes to the plan.
-  2. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
+  1. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
      of any kind before that.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).

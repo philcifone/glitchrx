@@ -32,7 +32,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
 use glitchrx_core::codec::{self, Image};
-use glitchrx_core::recipe::{Cancel, Crop};
+use glitchrx_core::recipe::{self, Cancel};
 
 use glitchrx_core::group::{self, Span};
 use glitchrx_core::mask::{Area, Mask, Original};
@@ -45,20 +45,14 @@ use glitchrx_core::{Encoding, Raster, Recipe, Result, Step, Units};
 
 use crate::panics::Hold;
 
-/// What decides a photo's canvas: work size and crop (`Recipe::framing`),
-/// and the depth it runs at.
-/// What decides the canvas: the work size, crop and quarter turns, the
-/// depth, and a smush's picture (by fingerprint), which stands in for the
-/// canvas.
-type Framing = ((Option<u32>, Option<Crop>, u8), Depth, Option<String>);
+/// What decides the canvas: the work size, crop, quarter turns and tilt
+/// (`Recipe::framing`), the depth, and a smush's picture (by fingerprint),
+/// which stands in for the canvas.
+type Framing = (recipe::Framing, Depth, Option<String>);
 
 /// Which original photo: the framing, a one-way smush's picture (which
 /// stands in for the photo), and the size.
-type OriginalOf = (
-    (Option<u32>, Option<Crop>, u8),
-    Option<String>,
-    (usize, usize),
-);
+type OriginalOf = (recipe::Framing, Option<String>, (usize, usize));
 
 /// How many of them are kept: the preview's, the full size's, and one more.
 const ORIGINALS_KEPT: usize = 3;
@@ -398,7 +392,7 @@ impl Doc {
             zoom_generation: AtomicU64::new(0),
             cache: Mutex::new(RenderCache::default()),
             full: Mutex::new(FullCache::default()),
-            canvas: Mutex::new((((None, None, 0), Depth::Eight, None), None)),
+            canvas: Mutex::new(((Recipe::default().framing(), Depth::Eight, None), None)),
             earlier: Mutex::new(VecDeque::new()),
             originals: Mutex::new(VecDeque::new()),
             renders: Mutex::default(),
@@ -620,6 +614,7 @@ impl Doc {
                     let img = &self.image;
                     let (w, h) = (img.raster.width, img.raster.height);
                     let whole = recipe.turns() == 0
+                        && recipe.photo_tilt().is_none()
                         && recipe.crop_rect(w, h) == (0, 0, w, h)
                         && recipe.canvas_size(w, h) == (w, h);
                     // As `Recipe::render_image` does, so an export here is
@@ -822,8 +817,8 @@ impl Doc {
         fit_size(bw, bh, MAX_WHOLE_SIDE, MAX_WHOLE_SIDE)
     }
 
-    /// A preview of what the file shows: [`Doc::preview`], then, with a
-    /// crop of the result, that part of it. `ran` is told what each jam did.
+    /// A preview of what the file shows: [`Doc::preview`], then a tilt of
+    /// the result, and with a crop of the result, that part of it. `ran` is told what each jam did.
     pub fn preview_framed(
         &self,
         recipe: &Recipe,
@@ -834,9 +829,14 @@ impl Doc {
     ) -> Result<Raster> {
         let (bw, bh) = self.whole_box(recipe, max_w, max_h);
         let whole = self.preview_ran(recipe, bw, bh, cancel, ran)?;
-        Ok(match recipe.result_rect(whole.width, whole.height) {
-            Some((x, y, w, h)) => whole.crop(x, y, w, h),
-            None => whole,
+        // As the file is finished; the size stays the preview's.
+        let part = recipe.result_rect(whole.width, whole.height);
+        Ok(match (part, recipe.result_tilt()) {
+            (None, None) => whole,
+            (part, _) => {
+                let part = part.unwrap_or((0, 0, whole.width, whole.height));
+                recipe.shown_part(&whole, part)
+            }
         })
     }
 
@@ -1453,7 +1453,7 @@ mod tests {
             r.depth = Depth::Sixteen;
             for (work, crop) in [(None, None), (Some(100), None), (Some(100), Some(0.2))] {
                 r.work_size = work;
-                r.crop = crop.map(|x| Crop {
+                r.crop = crop.map(|x| recipe::Crop {
                     x,
                     y: 0.0,
                     w: 0.7,

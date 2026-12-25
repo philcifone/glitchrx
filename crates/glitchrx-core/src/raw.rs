@@ -220,7 +220,7 @@ pub fn leaves_as_is(recipe: &crate::Recipe) -> bool {
     recipe.steps.is_empty()
         && recipe.crop.is_none()
         && recipe.work_size.is_none()
-        && recipe.turns() == 0
+        && recipe.frame.is_none_or(|f| f.is_level())
         && recipe.develop.is_none_or(|d| d.is_as_shot())
 }
 

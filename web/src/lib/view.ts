@@ -174,23 +174,3 @@ export function visible(v: View, g: Geometry): { crop: Rect; screen: Size } {
     screen: { w: (x1 - x0) * r.w, h: (y1 - y0) * r.h },
   };
 }
-
-// Moving a picture by a matrix (from photoRx 0.18.0): rows of [x, y, 1].
-
-/** A 3 x 3 matrix as CSS: a 4 x 4 one with the z row and column left alone,
- *  listed by columns: x, y, z, then the constants. */
-export function matrix3d(m: number[][]): string {
-  const css = [m[0][0], m[1][0], 0, m[2][0], m[0][1], m[1][1], 0, m[2][1], 0, 0, 1, 0, m[0][2], m[1][2], 0, m[2][2]];
-  return `matrix3d(${css.join(',')})`;
-}
-
-/** `n` quarter turns clockwise of a picture this size, back onto (0, 0). */
-export function spinMatrix(n: number, { w, h }: Size): number[][] {
-  const turns = [
-    [[1, 0, 0], [0, 1, 0]],
-    [[0, -1, h], [1, 0, 0]],
-    [[-1, 0, w], [0, -1, h]],
-    [[0, 1, 0], [-1, 0, w]],
-  ];
-  return [...turns[((n % 4) + 4) % 4], [0, 0, 1]];
-}

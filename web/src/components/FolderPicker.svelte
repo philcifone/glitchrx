@@ -12,7 +12,7 @@
   //
   // New folder (D-65) makes one inside the folder shown and opens it; only
   // when asked, the app never makes folders by itself.
-  import XMark from './XMark.svelte';
+  import XMark from 'rx-ui/XMark.svelte';
   import FolderPlus from '@lucide/svelte/icons/folder-plus';
   import DirList from './DirList.svelte';
   import { working } from '../lib/work.svelte';
