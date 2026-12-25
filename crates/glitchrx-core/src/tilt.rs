@@ -69,7 +69,9 @@ impl Tilt {
     /// Guided upright: the tilt that makes `lines` upright. Each line
     /// (x1, y1, x2, y2) is as drawn on the `w` x `h` picture under this
     /// tilt, in its pixels; a steep one should be vertical, the rest
-    /// horizontal. What the lines leave open stays as it is.
+    /// horizontal. What the lines leave open stays as it is: upright lines
+    /// alone never need the sideways tilt, nor level ones the other. Left
+    /// free, it would make up for a tilt at its limit, and skew the picture.
     pub fn upright(&self, lines: &[[f64; 4]], w: usize, h: usize) -> Option<Tilt> {
         let back = invert(&self.matrix(w, h)?)?;
         let photo = |x: f64, y: f64| {
@@ -87,10 +89,15 @@ impl Tilt {
                 ((a.0, a.1, b.0, b.1), steep)
             })
             .collect();
+        let (up, across) = (lines.iter().any(|l| l.1), lines.iter().any(|l| !l.1));
         let of = |f: upright::Frame| Tilt {
             angle: f.angle,
-            vertical: f.vertical,
-            horizontal: f.horizontal,
+            vertical: if up { f.vertical } else { self.vertical },
+            horizontal: if across {
+                f.horizontal
+            } else {
+                self.horizontal
+            },
         };
         let from = upright::Frame {
             angle: self.angle,
@@ -200,9 +207,16 @@ mod tests {
             let d = at(x, y, 2);
             (at(x, y, 0) / d, at(x, y, 1) / d)
         });
-        let want = [(-63.4074, -201.5349), (3303.8495, -42.3410), (536.4205, 1519.3519)];
+        let want = [
+            (-63.4074, -201.5349),
+            (3303.8495, -42.3410),
+            (536.4205, 1519.3519),
+        ];
         for (g, w) in got.iter().zip(want) {
-            assert!((g.0 - w.0).abs() < 1e-3 && (g.1 - w.1).abs() < 1e-3, "{got:?}");
+            assert!(
+                (g.0 - w.0).abs() < 1e-3 && (g.1 - w.1).abs() < 1e-3,
+                "{got:?}"
+            );
         }
     }
 
@@ -217,5 +231,20 @@ mod tests {
         };
         let lean = x(100.0, 20.0) - x(110.0, 180.0);
         assert!(lean.abs() < 1.0, "{lean} {found:?}");
+    }
+
+    #[test]
+    fn walls_that_lean_in_too_far_are_not_skewed_sideways() {
+        // About as much as the vertical tilt can stand up: it does nearly all
+        // of it, and the sideways one stays where it was.
+        let walls = [[190.0, 850.0, 310.0, 190.0], [990.0, 850.0, 914.0, 220.0]];
+        let from = Tilt {
+            horizontal: 5.0,
+            ..Tilt::default()
+        };
+        let f = from.upright(&walls, 1200, 800).unwrap();
+        assert!(f.vertical > 90.0, "{f:?}");
+        assert_eq!(f.horizontal, 5.0, "{f:?}");
+        assert!(f.angle.abs() < 10.0, "{f:?}");
     }
 }
