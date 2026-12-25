@@ -3430,6 +3430,10 @@ export class App {
    * The picture to frame. For the photo: the whole photo, unbent, since
    * the steps run on the crop and cannot be shown outside it. For the
    * result: every step over the whole photo, uncropped.
+   *
+   * The server renders only the newest request for a photo, so one still on
+   * its way from the page (a change just before Crop, a turn) can overtake
+   * this one, which then comes back empty: it is asked again until it comes.
    */
   private async loadCropPicture(): Promise<void> {
     const doc = this.doc;
@@ -3437,26 +3441,39 @@ export class App {
     if (!doc || !c) return;
     const which = c.result ? 'bent' : 'photo';
     if (c[which]) return;
+    const load = ++this.cropLoad;
+    // Closed, or a newer picture asked for (a turn, Photo or Result).
+    const stale = () => this.cropping !== c || load !== this.cropLoad;
     const { crop: _c, crop_result: _r, work_size: _w, ...rest } = this.dto();
     const recipe = c.result ? { ...rest, ...(_w ? { work_size: _w } : {}) } : rest;
     const { w, h } = this.target('full');
     try {
-      const res = c.result
-        ? await api.preview(doc.id, recipe, w, h, this.needsExact)
-        : await api.preview(doc.id, recipe, w, h, false, undefined, true);
-      if (!res) return;
+      const ask = () =>
+        which === 'bent'
+          ? api.preview(doc.id, recipe, w, h, this.needsExact)
+          : api.preview(doc.id, recipe, w, h, false, undefined, true);
+      let res = await ask();
+      while (!res) {
+        await new Promise((r) => setTimeout(r, 50));
+        if (stale()) return;
+        res = await ask();
+      }
       const url = URL.createObjectURL(res.blob);
       await preload(url);
-      if (this.cropping === c && !c[which]) {
+      if (!stale()) {
         c[which] = url;
         this.dropSpin();
       } else URL.revokeObjectURL(url);
     } catch (e) {
+      if (stale()) return;
       // Too heavy to show the result live: the frame can still be set.
       if (!(e instanceof TooHeavyError)) this.cancelCrop();
       this.fail(e);
     }
   }
+
+  /** Counts the crop screen's pictures asked for: only the last is used. */
+  private cropLoad = 0;
 
   setCropRect(r: Crop): void {
     if (this.cropping) this.cropping.rect = r;
