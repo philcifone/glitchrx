@@ -80,7 +80,7 @@ Tick a box when it is done; the next session clears it.
   card's foot.
 - **0.12.0, part 3: closer to photoRx:** Lighting, the histogram, `.snrx`
   and the opened bottom bar are merged; drag to group and one card open at a time (`rx-ui` 0.7.0) are merged; the
-  straighten and perspective, on the shared crop screen (`rx-ui` 0.8.0), are
+  straighten and perspective, on the shared crop screen (`rx-ui` 0.8.1), are
   merged.
 - **For the CHANGELOG,** under "For code using glitchrx-core": new public
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
