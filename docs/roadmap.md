@@ -249,16 +249,6 @@ So the two apps match when they come out together.
 The tools photoRx has and glitchRx lacks, and a smoother time editing long
 setlists. Briefs and mock-ups first where an item says so.
 
-#### From photoRx
-
-- **Rendering zoom patches by region** (photoRx `edit/part.rs`): a
-  zoomed patch renders only the part on screen instead of the whole
-  picture. Speed only, no change on screen; larger work than a fix.
-  Measured zoomed in on 24 MP, 8 and 16 bits: it could save under 0.1 s on
-  most photo jams and up to 0.4 s on Hue and saturation at 16 bits with a
-  mask, and only below the last glitch. Glitches (0.2 to 0.9 s each) read
-  the whole picture and would gain nothing.
-
 #### Editing
 
 - **Full size with the work size's look** (Phil, 2026-12-12: the 1K

@@ -25,6 +25,8 @@ export interface Heard {
   changed: boolean;
   before: Side;
   after: Side;
+  /** The wave: samples across half a row of the picture, `step` frames apart. */
+  trace: { step: number; before: number[]; after: number[] };
 }
 
 export interface Signal {
@@ -64,6 +66,28 @@ export function hex(bytes: number[], group: number): string[] {
 
 /** A sample as shown: always a sign and four places, so they line up. */
 export const level = (x: number): string => `${x < 0 ? '-' : '+'}${Math.abs(x).toFixed(4)}`;
+
+/** The part of the axis a wave is drawn on. */
+export interface Axis {
+  lo: number;
+  hi: number;
+}
+
+/**
+ * An axis that fits the samples, so a quiet wave is as tall as a loud one.
+ * While they still fill enough of `was` it stays, so the wave moves as a
+ * setting is dragged and the axis under it does not.
+ */
+export function axis(samples: number[], was?: Axis): Axis {
+  if (!samples.length) return was ?? { lo: -1, hi: 1 };
+  const lo = Math.min(...samples);
+  const hi = Math.max(...samples);
+  if (was && lo >= was.lo && hi <= was.hi && hi - lo >= 0.45 * (was.hi - was.lo)) return was;
+  // Room to move in, and never so close that one step of 8 bits is a cliff.
+  const half = Math.max(0.05, ((hi - lo) / 2) * 1.2);
+  const mid = (lo + hi) / 2;
+  return { lo: mid - half, hi: mid + half };
+}
 
 /** The first channel as an SVG path: full scale is 1 up and 1 down. */
 export function wave(samples: number[], channels: number): string {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { foldLog, format, hex, level, logLine, wave, type Heard } from './machine';
+import { axis, foldLog, format, hex, level, logLine, wave, type Heard } from './machine';
 
 const side = { bytes: [], samples: [] };
 const heard: Heard = {
   pixels: false, encoding: 's16le', channels: 1, layout: 'normal', width: 2, window: 1, windows: 1,
   stream: 72_000_000, at: 0, changed: true, before: side, after: side,
+  trace: { step: 1, before: [], after: [] },
 };
 
 describe('the signal', () => {
@@ -22,6 +23,24 @@ describe('the signal', () => {
   it('draws the first channel, loud up', () => {
     expect(wave([0.5, 9, -0.5, 9], 2)).toBe('M0 -0.5L100 0.5');
     expect(wave([], 1)).toBe('');
+  });
+});
+
+describe('the axis', () => {
+  it('fits a quiet wave', () => {
+    const a = axis([-0.55, -0.45]);
+    expect(a.lo).toBeCloseTo(-0.56);
+    expect(a.hi).toBeCloseTo(-0.44);
+  });
+  it('stays while the wave still fills it, and only then', () => {
+    const a = axis([-0.5, 0.5]);
+    expect(axis([-0.4, 0.3], a)).toBe(a);
+    expect(axis([-0.4, 0.9], a)).not.toBe(a);
+    expect(axis([0, 0.1], a)).not.toBe(a);
+  });
+  it('is never closer than a few steps of 8 bits', () => {
+    const a = axis([0.2, 0.2]);
+    expect(a.hi - a.lo).toBeCloseTo(0.1);
   });
 });
 

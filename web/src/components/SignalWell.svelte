@@ -2,7 +2,7 @@
      stretch of the real stream, as the jam read it and as it wrote it, from
      the render on screen. Each column is one sample, under its bytes. -->
 <script lang="ts">
-  import { format, hex, level, wave, type Heard } from '../lib/machine';
+  import { axis, format, hex, level, wave, type Axis, type Heard } from '../lib/machine';
   import type { Row } from '../lib/readout';
 
   interface Props {
@@ -17,7 +17,27 @@
 
   /** More than fit: what does not is cut, a whole column at a time. */
   const COLUMNS = 24;
-  const h = $derived(heard ?? null);
+  // While the next bytes are on their way, or the jam was kept (so the same
+  // still hold), the last ones stay: the box keeps its height, and the wave
+  // changes in place.
+  let last = $state.raw<{ of: string; heard: Heard; size?: string } | null>(null);
+  const of = $derived(`${jam.n} ${jam.effect}`);
+  $effect(() => {
+    if (heard) last = { of, heard, size };
+  });
+  const held = $derived(heard === undefined && last?.of === of ? last : null);
+  const h = $derived(heard ?? held?.heard ?? null);
+  const at = $derived(heard ? size : held?.size);
+
+  // Not $state: the axis is worked out from the one before it.
+  let before: { of: string; axis: Axis } | undefined;
+  const scale = $derived.by(() => {
+    if (!h) return { lo: -1, hi: 1 };
+    const next = axis([...h.trace.before, ...h.trace.after], before?.of === of ? before.axis : undefined);
+    before = { of, axis: next };
+    return next;
+  });
+  const signed = (x: number) => `${x < 0 ? '-' : '+'}${Math.abs(x).toFixed(2)}`;
   const group = $derived(h?.pixels ? 3 : (h?.width ?? 1));
   const read = $derived(h ? hex(h.before.bytes, group).slice(0, COLUMNS) : []);
   const wrote = $derived(h ? hex(h.after.bytes, group).slice(0, COLUMNS) : []);
@@ -36,7 +56,7 @@
 </script>
 
 <section>
-  <h3>Signal <span>{jam.n} {jam.name}{size && h ? `, at ${size}` : ''}</span></h3>
+  <h3>Signal <span>{jam.n} {jam.name}{at && h ? `, at ${at}` : ''}</span></h3>
   <div class="term">
     {#if h}
       <p>{format(h)}</p>
@@ -44,11 +64,13 @@
         from byte {h.at.toLocaleString('en-US')}{h.windows > 1 ? `, hit ${h.window} of ${h.windows}` : ''}{h.changed ? '' : ', no change here'}
       </p>
       {#if !h.pixels}
-        <svg viewBox="0 -1.05 100 2.1" preserveAspectRatio="none" aria-hidden="true">
+        <!-- Up is up: SVG counts down. -->
+        <svg viewBox="0 {-scale.hi} 100 {scale.hi - scale.lo}" preserveAspectRatio="none" aria-hidden="true">
           <path class="zero" d="M0 0H100" />
-          <path class="was" d={wave(h.before.samples, h.channels)} />
-          <path class="now" d={wave(h.after.samples, h.channels)} />
+          <path class="was" d={wave(h.trace.before, h.channels)} />
+          <path class="now" d={wave(h.trace.after, h.channels)} />
         </svg>
+        <p class="dim axis"><span>half a row{h.trace.step > 1 ? `, 1 in ${h.trace.step}` : ''}</span><span>{signed(scale.lo)} to {signed(scale.hi)}</span></p>
       {/if}
       <div class="row dim" class:wide={group === 3}><span>read</span>{#each read as b, i (i)}<span>{b}</span>{/each}</div>
       {#if !h.pixels}
@@ -78,6 +100,11 @@
   p {
     margin: 0;
   }
+  .axis {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
   .dim {
     color: var(--fg-dim);
   }
@@ -104,8 +131,8 @@
   svg {
     display: block;
     width: 100%;
-    height: 56px;
-    margin: 6px 0;
+    height: 84px;
+    margin: 6px 0 2px;
   }
   path {
     fill: none;

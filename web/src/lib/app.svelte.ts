@@ -50,12 +50,12 @@ import { shakeParams } from './shake';
 import { storageGet, storageSet } from './storage';
 import * as groups from './groups';
 import { effectLabel, numberSteps, stepName, stepNumber } from './stepnames';
-import { cropRect, fitSize } from './canvas';
+import { canvasOf, cropRect } from './canvas';
 import { CHANNELS_KEY, ENCODING_KEY, LAYOUT_KEY } from './groups';
 import { layoutName, parseLayout } from './layout';
 import { onlyKept, savesJams, withoutKeptJams } from './smush';
 import { toggleSmooth } from 'rx-ui/shapes';
-import { FIT, clampView, geometry, isZoomed, toggle, visible, type Geometry, type Point, type Rect, type Size, type View } from './view';
+import { FIT, clampView, geometry, isZoomed, spinMatrix, toggle, visible, type Geometry, type Point, type Rect, type Size, type View } from './view';
 import type {
   Crop,
   SavedRecipe,
@@ -335,6 +335,24 @@ export interface Patch {
    *  decides whether it still counts as made. */
   level?: number;
   recipe?: string;
+  /** The size of the canvas it is a part of. */
+  canvas: Size;
+}
+
+/**
+ * What the stage shows from Crop being pressed until the new render comes
+ * (from photoRx 0.18.0): the crop screen's own picture, cut by the page.
+ * `size` is the picture's, `matrix` turns it if it is behind by a quarter
+ * turn, and `crop` is the part kept, in the photo's pixels.
+ */
+interface JustCropped {
+  url: string;
+  size: Size;
+  matrix: number[][] | null;
+  crop: Rect;
+  /** The canvas its render will fill, and the revision that render shows. */
+  canvas: Size;
+  rev: number;
 }
 
 /** A patch's pixel rectangle as fractions of the photo. */
@@ -362,6 +380,16 @@ export class App {
   /** Blob URLs of the latest glitched preview and of the original. */
   imageUrl = $state<string | null>(null);
   originalUrl = $state<string | null>(null);
+  /**
+   * The canvas each was rendered for. A crop, a turn or an undo changes the
+   * recipe's canvas at once, but the picture only when its render comes:
+   * until then it keeps its own shape, or it would be stretched into the
+   * new one.
+   */
+  private imageCanvas = $state<Size | null>(null);
+  private originalCanvas = $state<Size | null>(null);
+  /** The crop just made, until its render comes. */
+  justCropped = $state.raw<JustCropped | null>(null);
   /** Showing the original (before/after). */
   comparing = $state(false);
   /** A setting shown at its default while its name is held (a peek);
@@ -3255,7 +3283,11 @@ export class App {
 
   /** The stage and photo sizes the zoom works with, once both are known. */
   get geometry(): Geometry | null {
-    const c = this.canvasSize;
+    return this.geometryOf(this.canvasSize);
+  }
+
+  /** The same for a picture of another canvas. */
+  geometryOf(c: Size | null): Geometry | null {
     if (!c || this.box.w <= 0 || this.box.h <= 0) return null;
     return geometry(this.box, c, this.box.dpr);
   }
@@ -3316,11 +3348,21 @@ export class App {
    * measured in it, as the server measures them.
    */
   get canvasSize(): Size | null {
-    const c = this.croppedSize;
-    if (!c) return null;
-    const n = this.recipe.work_size;
-    const [w, h] = n ? fitSize(c.w, c.h, n, n) : [c.w, c.h];
-    return this.framed({ w, h });
+    return this.canvasOf(this.recipe);
+  }
+
+  /** The canvas a render of `recipe` fills. */
+  private canvasOf(recipe: RecipeState | RecipeDto): Size | null {
+    return this.doc ? canvasOf(recipe, { w: this.doc.width, h: this.doc.height }) : null;
+  }
+
+  /**
+   * The canvas of the picture on screen now, which a new render may be about
+   * to replace; `canvasSize` is the recipe's.
+   */
+  get shownCanvas(): Size | null {
+    if (this.comparing && this.originalUrl) return this.originalCanvas;
+    return this.justCropped?.canvas ?? this.imageCanvas;
   }
 
   /** The size `scale_back` gives: the crop's (or the frame of the whole photo). */
@@ -3450,17 +3492,17 @@ export class App {
   /** The last picture under the crop frame, drawn turned while the turned one comes. */
   cropSpin = $state<{ url: string; deg: number } | null>(null);
 
-  private endCrop(): void {
+  /** Close the crop screen, letting go of its pictures but for `keep`. */
+  private endCrop(keep?: string): void {
     const c = this.cropping;
-    if (c?.photo) URL.revokeObjectURL(c.photo);
-    if (c?.bent) URL.revokeObjectURL(c.bent);
-    this.dropSpin();
+    for (const url of [c?.photo, c?.bent]) if (url && url !== keep) URL.revokeObjectURL(url);
+    this.dropSpin(keep);
     this.cropping = null;
   }
 
   /** Done spinning: the turned picture is here, or the crop ended. */
-  private dropSpin(): void {
-    if (this.cropSpin) URL.revokeObjectURL(this.cropSpin.url);
+  private dropSpin(keep?: string): void {
+    if (this.cropSpin && this.cropSpin.url !== keep) URL.revokeObjectURL(this.cropSpin.url);
     this.cropSpin = null;
   }
 
@@ -3480,13 +3522,38 @@ export class App {
     const r6 = (v: number) => Math.round(v * 1e6) / 1e6;
     const next = whole ? null : { x: r6(c.rect.x), y: r6(c.rect.y), w: r6(c.rect.w), h: r6(c.rect.h) };
     const result = !!next && c.result;
-    this.endCrop();
-    if (JSON.stringify([next, result]) === old) return;
-    if (next) this.recipe.crop = next;
-    else delete this.recipe.crop;
-    if (result) this.recipe.crop_result = true;
-    else delete this.recipe.crop_result;
-    this.changed();
+    const cut = this.cropCut(px);
+    this.endCrop(cut?.url);
+    if (JSON.stringify([next, result]) !== old) {
+      if (next) this.recipe.crop = next;
+      else delete this.recipe.crop;
+      if (result) this.recipe.crop_result = true;
+      else delete this.recipe.crop_result;
+      this.changed();
+    }
+    // A render is on its way, for the crop or for a turn made on its screen
+    // (none is, when the picture was seen before).
+    const canvas = this.canvasSize;
+    if (cut && canvas && this.queue.busy && this.imageRevision < this.revision) {
+      this.setJustCropped({ ...cut, canvas, rev: this.revision });
+    } else if (cut) URL.revokeObjectURL(cut.url);
+  }
+
+  /** The picture under the crop frame, to be cut to `crop`: the turned one
+   *  if it has come, else the last one, turned by the page. */
+  private cropCut(crop: Rect): Pick<JustCropped, 'url' | 'size' | 'matrix' | 'crop'> | null {
+    const p = this.photoSize;
+    if (!p) return null;
+    if (this.cropUrl) return { url: this.cropUrl, size: p, matrix: null, crop };
+    if (!this.cropSpin) return null;
+    const n = this.cropSpin.deg / 90;
+    const size = turnedSize(p.w, p.h, Math.abs(n) % 2);
+    return { url: this.cropSpin.url, size, matrix: spinMatrix(n, size), crop };
+  }
+
+  private setJustCropped(s: JustCropped | null): void {
+    if (this.justCropped) URL.revokeObjectURL(this.justCropped.url);
+    this.justCropped = s;
   }
 
   /** Choose the work size (none: full). Undoable, like any recipe change. */
@@ -3644,11 +3711,12 @@ export class App {
         URL.revokeObjectURL(url);
         return;
       }
-      const size = this.canvasSize;
+      // The canvas it was cut from: the recipe may have changed since.
+      const size = this.canvasOf(recipe);
       if (!size) return;
       this.shownCropKey = key;
       const made = JSON.stringify(recipe);
-      const next: Patch = { url, rect: fractions(res.crop, size), rev, level: this.targetLevel(t), recipe: made };
+      const next: Patch = { url, rect: fractions(res.crop, size), rev, level: this.targetLevel(t), recipe: made, canvas: size };
       // The zoom prefetch: the patch it replaces, of the same edit and
       // sharp enough, stays as a piece (a pan's gap covers only part of
       // the screen).
@@ -3679,15 +3747,17 @@ export class App {
     const doc = this.doc;
     const t = this.cropTarget();
     if (!doc || !t) return;
-    const key = JSON.stringify([doc.id, t, this.recipe.work_size, this.recipe.crop, this.cropsResult]);
+    const key = JSON.stringify([doc.id, t, this.recipe.work_size, this.recipe.crop, this.cropsResult, this.turns]);
     if (key === this.originalCropKey) return;
     this.originalCropKey = key;
     try {
-      const res = await api.preview(doc.id, this.dto(), t.w, t.h, false, t.crop, true);
-      if (!res?.crop || this.originalCropKey !== key || !this.canvasSize) return;
+      const recipe = this.dto();
+      const canvas = this.canvasOf(recipe);
+      const res = await api.preview(doc.id, recipe, t.w, t.h, false, t.crop, true);
+      if (!res?.crop || this.originalCropKey !== key || !canvas) return;
       const url = URL.createObjectURL(res.blob);
       await preload(url);
-      this.setPatch('originalCrop', { url, rect: fractions(res.crop, this.canvasSize), rev: 0 });
+      this.setPatch('originalCrop', { url, rect: fractions(res.crop, canvas), rev: 0, canvas });
     } catch (e) {
       this.originalCropKey = '';
       this.fail(e);
@@ -3816,7 +3886,7 @@ export class App {
           URL.revokeObjectURL(url);
           return;
         }
-        this.pieceCache.set(next.key, { url, rect: fractions(res.crop, canvas), rev: this.revision, level: tg.level, recipe: made });
+        this.pieceCache.set(next.key, { url, rect: fractions(res.crop, canvas), rev: this.revision, level: tg.level, recipe: made, canvas });
         this.syncPieces();
       };
     });
@@ -3908,7 +3978,7 @@ export class App {
       }
       const url = URL.createObjectURL(res.blob);
       await preload(url);
-      this.setImage(url);
+      this.setImage(url, this.canvasOf(recipe), rev);
       this.imageRevision = rev;
       this.settleHeld();
       this.renderMs = res.ms;
@@ -3922,6 +3992,8 @@ export class App {
       // Too heavy is not an error: keep the last image and say so.
       if (e instanceof TooHeavyError) this.stopped(e, quality === 'exact', jams);
       else this.fail(e);
+      // No render is coming for the crop: back to the last one.
+      if (this.justCropped && rev >= this.justCropped.rev) this.setJustCropped(null);
     }
   }
 
@@ -3944,7 +4016,7 @@ export class App {
   private showRemembered(docId: string, recipe: RecipeDto): boolean {
     const blob = this.results.get(this.resultKey(docId, recipe));
     if (!blob) return false;
-    this.setImage(URL.createObjectURL(blob));
+    this.setImage(URL.createObjectURL(blob), this.canvasOf(recipe), this.revision);
     this.imageRevision = this.revision;
     this.settleHeld();
     this.baseQuality = 'exact';
@@ -3976,24 +4048,28 @@ export class App {
     const doc = this.doc;
     if (!doc) return;
     const { w, h } = this.target('full');
-    const key = JSON.stringify([doc.id, w, h, this.recipe.work_size, this.recipe.crop]);
+    const key = JSON.stringify([doc.id, w, h, this.recipe.work_size, this.recipe.crop, this.cropsResult, this.turns]);
     if (key === this.originalKey) return;
     this.originalKey = key;
     try {
-      const res = await api.preview(doc.id, this.dto(), w, h, false, undefined, true);
+      const recipe = this.dto();
+      const res = await api.preview(doc.id, recipe, w, h, false, undefined, true);
       if (!res || this.originalKey !== key) return;
       const url = URL.createObjectURL(res.blob);
       await preload(url);
-      this.setOriginal(url, key);
+      this.setOriginal(url, key, this.canvasOf(recipe));
     } catch (e) {
       this.originalKey = '';
       this.fail(e);
     }
   }
 
-  private setImage(url: string | null): void {
+  /** Show a render: of a canvas this size, at this revision. */
+  private setImage(url: string | null, canvas: Size | null = null, rev = Infinity): void {
     if (this.imageUrl) URL.revokeObjectURL(this.imageUrl);
     this.imageUrl = url;
+    this.imageCanvas = canvas;
+    if (this.justCropped && rev >= this.justCropped.rev) this.setJustCropped(null);
     // The photo's own render is here: the stand-in steps aside, and the
     // render sharpens in if the stand-in had time to go soft.
     if (url && this.standIn) {
@@ -4002,9 +4078,10 @@ export class App {
     }
   }
 
-  private setOriginal(url: string | null, key: string): void {
+  private setOriginal(url: string | null, key: string, canvas: Size | null = null): void {
     if (this.originalUrl) URL.revokeObjectURL(this.originalUrl);
     this.originalUrl = url;
+    this.originalCanvas = canvas;
     this.originalKey = key;
   }
 

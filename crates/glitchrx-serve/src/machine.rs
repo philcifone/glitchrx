@@ -57,6 +57,16 @@ struct Jam {
     changed: bool,
     before: Side,
     after: Side,
+    /// The wave drawn: samples across half a row of the picture.
+    trace: Trace,
+}
+
+#[derive(Serialize)]
+struct Trace {
+    /// Frames from one to the next.
+    step: usize,
+    before: Vec<f64>,
+    after: Vec<f64>,
 }
 
 /// Bytes, and the samples they are in the jam's encoding.
@@ -66,20 +76,22 @@ struct Side {
     samples: Vec<f64>,
 }
 
+fn samples(bytes: &[u8], h: &Heard) -> Vec<f64> {
+    if h.pixels {
+        return Vec::new();
+    }
+    bytes
+        .chunks_exact(h.encoding.width())
+        // Enough places to tell 16-bit samples apart.
+        .map(|b| (h.encoding.read(b) * 1e5).round() / 1e5)
+        .collect()
+}
+
 impl Side {
     fn of(bytes: &[u8], h: &Heard) -> Side {
-        let samples = if h.pixels {
-            Vec::new()
-        } else {
-            bytes
-                .chunks_exact(h.encoding.width())
-                // Enough places to tell 16-bit samples apart.
-                .map(|b| (h.encoding.read(b) * 1e5).round() / 1e5)
-                .collect()
-        };
         Side {
             bytes: bytes.to_vec(),
-            samples,
+            samples: samples(bytes, h),
         }
     }
 }
@@ -99,6 +111,11 @@ impl From<&Heard> for Jam {
             changed: h.changed,
             before: Side::of(&h.before, h),
             after: Side::of(&h.after, h),
+            trace: Trace {
+                step: h.trace.step,
+                before: samples(&h.trace.before, h),
+                after: samples(&h.trace.after, h),
+            },
         }
     }
 }
