@@ -30,14 +30,9 @@ Updated 2026-12-25.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **On the phone:** a deleted jam sliding away (merged with
-  `small-fixes`, tested in Chromium only).
-- [ ] **On the phone, port 7886 (`main`):** Collage, the one-line settings,
-  the histogram, Lighting, a real `.snrx` from ScanRx, the jams' on/off keys,
-  and a crop, which no longer stretches the photo. Tested in Chromium only.
-- [ ] **On the phone, from the home-screen app:** the crop screen reaches
-  the foot of the screen, with the frame's top handles clear of the status
-  bar and Crop clear of the home bar.
+- [ ] **On port 7887 (branch `quiet-delete`):** deleting a jam: its card goes
+  at once and the others fall into place. If good, it moves into `rx-ui` for
+  photoRx too.
 - [ ] **Install 0.11.2 on the desktop** (it has 0.11.1): `just aur
   0.11.2`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).

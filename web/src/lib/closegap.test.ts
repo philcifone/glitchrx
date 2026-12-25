@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moves } from './slideaway';
+import { moves } from './closegap';
 
 const at = (o: Record<string, number>) => new Map(Object.entries(o));
 const flat = () => null;
