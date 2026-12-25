@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CROP_RATIOS, cropRect, fitSize, ratioLabel, ratioSize, ratioValue } from './canvas';
+import { CROP_RATIOS, canvasOf, cropRect, fitSize, ratioLabel, ratioSize, ratioValue } from './canvas';
 
 describe('canvas size', () => {
   it('fits like the server', () => {
@@ -51,5 +51,22 @@ describe('canvas size', () => {
       const c = { x: r6(x / W), y: r6(3 / H), w: r6(1201 / W), h: r6(1201 / H) };
       expect(cropRect(c, W, H)).toEqual({ x, y: 3, w: 1201, h: 1201 });
     }
+  });
+});
+
+describe('canvasOf', () => {
+  const photo = { w: 3000, h: 2000 };
+  const crop = { x: 0, y: 0, w: 0.5, h: 1 };
+
+  it('turns, crops, then shrinks to the work size', () => {
+    expect(canvasOf({}, photo)).toEqual(photo);
+    expect(canvasOf({ frame: { turns: 1 } }, photo)).toEqual({ w: 2000, h: 3000 });
+    expect(canvasOf({ crop }, photo)).toEqual({ w: 1500, h: 2000 });
+    expect(canvasOf({ crop, frame: { turns: 3 } }, photo)).toEqual({ w: 1000, h: 3000 });
+    expect(canvasOf({ crop, work_size: 1000 }, photo)).toEqual({ w: 750, h: 1000 });
+  });
+
+  it('cuts the frame last with a crop of the result', () => {
+    expect(canvasOf({ crop, crop_result: true, work_size: 1500 }, photo)).toEqual({ w: 750, h: 1000 });
   });
 });

@@ -1843,6 +1843,7 @@ dependencies = [
  "ravif",
  "rayon",
  "rgb",
+ "rx-develop",
  "rx-raw",
  "same-file",
  "serde",

@@ -535,12 +535,26 @@ impl Prepared {
         units: &Units,
         cancel: Cancel<'_>,
     ) -> Result<()> {
+        self.apply_heard(bytes, units, cancel, &mut None)
+    }
+
+    /// [`Prepared::apply`], keeping in `heard` a short stretch of the stream
+    /// as the effect read it and as it wrote it (two small copies). `None`
+    /// is left for a jam that reads no stream of bytes: a pull, or a photo
+    /// step at 16 bits.
+    pub fn apply_heard<S: Sample>(
+        &self,
+        bytes: &mut [S],
+        units: &Units,
+        cancel: Cancel<'_>,
+        heard: &mut Option<Heard>,
+    ) -> Result<()> {
         if self.info.id == crate::collage::ID {
             return self.apply_collage(bytes, units, cancel);
         }
         match S::view(bytes) {
-            Samples::Eight(b) => self.apply8(b, units, cancel),
-            Samples::Sixteen(w) => self.apply16(w, units, cancel),
+            Samples::Eight(b) => self.apply8(b, units, cancel, heard),
+            Samples::Sixteen(w) => self.apply16(w, units, cancel, heard),
         }
     }
 
@@ -604,11 +618,17 @@ impl Prepared {
             && self.effect.sixteen()
     }
 
-    fn apply16(&self, wide: &mut [u16], units: &Units, cancel: Cancel<'_>) -> Result<()> {
+    fn apply16(
+        &self,
+        wide: &mut [u16],
+        units: &Units,
+        cancel: Cancel<'_>,
+        heard: &mut Option<Heard>,
+    ) -> Result<()> {
         if !self.sixteen() {
             let before = to_8(wide);
             let mut view = before.clone();
-            self.apply8(&mut view, units, cancel)?;
+            self.apply8(&mut view, units, cancel, heard)?;
             wide.par_iter_mut()
                 .zip(view.par_iter().zip(&before))
                 .for_each(|(w, (&v, &b))| {
@@ -655,17 +675,29 @@ impl Prepared {
         Ok(())
     }
 
-    fn apply8(&self, bytes: &mut [u8], units: &Units, cancel: Cancel<'_>) -> Result<()> {
+    fn apply8(
+        &self,
+        bytes: &mut [u8],
+        units: &Units,
+        cancel: Cancel<'_>,
+        heard: &mut Option<Heard>,
+    ) -> Result<()> {
         if !self.blends() {
-            return self.run(bytes, units, cancel);
+            return self.run(bytes, units, cancel, heard);
         }
         let before = bytes.to_vec();
-        self.run(bytes, units, cancel)?;
+        self.run(bytes, units, cancel, heard)?;
         self.blend(&before, bytes, units, cancel)
     }
 
     /// The effect alone, window by window (a pull: the whole raster).
-    fn run(&self, bytes: &mut [u8], units: &Units, cancel: Cancel<'_>) -> Result<()> {
+    fn run(
+        &self,
+        bytes: &mut [u8],
+        units: &Units,
+        cancel: Cancel<'_>,
+        heard: &mut Option<Heard>,
+    ) -> Result<()> {
         if let Some(p) = &self.pull {
             return p.apply(bytes, units, cancel);
         }
@@ -695,6 +727,7 @@ impl Prepared {
                 windows,
                 units,
                 cancel,
+                heard,
             );
         }
         // Another pixel layout (0.10.0): the jam runs on the raster laid
@@ -727,6 +760,7 @@ impl Prepared {
             windows,
             &laid,
             cancel,
+            heard,
         )?;
         layout.back(&stream, bytes, w, h, palette.as_ref());
         Ok(())
@@ -770,12 +804,24 @@ impl Prepared {
         windows: Vec<std::ops::Range<usize>>,
         units: &Units,
         cancel: Cancel<'_>,
+        heard: &mut Option<Heard>,
     ) -> Result<()> {
+        let (count, len) = (windows.len(), bytes.len());
         for (h, w) in windows.into_iter().enumerate() {
             if cancel() {
                 return Err(Error::Cancelled);
             }
             let start = w.start;
+            // Listen in at the middle of the middle window.
+            let tap = (h == count / 2 && !w.is_empty()).then(|| {
+                let frame = self.frame();
+                let from = w.start + w.len() / 2 / frame * frame;
+                let to = (from + HEARD_LOOK / frame * frame).min(w.end);
+                let (at, step) = self.trace_at(&w, units);
+                let was = self.traced(bytes, at, w.end, step);
+                (from..to, bytes[from..to].to_vec(), at, step, was)
+            });
+            let end = w.end;
             let other = picture.map(|p| &p[w.clone()]);
             let mut win = Window {
                 bytes: &mut bytes[w],
@@ -790,9 +836,124 @@ impl Prepared {
                 Some(p) => self.effect.run_with(&mut win, p, rng)?,
                 None => self.effect.run(&mut win, rng)?,
             }
+            if let Some((at, before, from, step, was)) = tap {
+                let now = self.traced(bytes, from, end, step);
+                let trace = Trace {
+                    at: from,
+                    step,
+                    before: was,
+                    after: now,
+                };
+                *heard =
+                    Some(self.heard(before, &bytes[at.clone()], at.start, len, (h, count), trace));
+            }
         }
         Ok(())
     }
+
+    /// Where a [`Trace`] of window `w` starts, and how many frames apart its
+    /// samples are: the middle half of the row in the window's middle, so a
+    /// small preview and the full picture show the same part of the photo.
+    fn trace_at(&self, w: &std::ops::Range<usize>, units: &Units) -> (usize, usize) {
+        let frame = self.frame();
+        let row = (units.width * 3).max(1);
+        let middle = (w.start + w.len() / 2) / row * row + row / 4;
+        // Near the window's end, step back to keep the full length.
+        let last = w.end.saturating_sub(row / 2).max(w.start);
+        let from = w.start + (middle.clamp(w.start, last) - w.start) / frame * frame;
+        // One more than a multiple of three, so a mono stream's samples still
+        // take turns between red, green and blue, as neighbors do.
+        let apart = row / 2 / frame / TRACE_FRAMES;
+        (from, apart / 3 * 3 + 1)
+    }
+
+    /// Every `step`th frame of the stream from `from`, up to `end`.
+    fn traced(&self, bytes: &[u8], from: usize, end: usize, step: usize) -> Vec<u8> {
+        let frame = self.frame();
+        bytes[from..end]
+            .chunks_exact(frame)
+            .step_by(step)
+            .take(TRACE_FRAMES)
+            .flatten()
+            .copied()
+            .collect()
+    }
+
+    /// The part of the stretch listened to that is worth keeping: from its
+    /// first frame that changed, or its start if none did.
+    fn heard(
+        &self,
+        before: Vec<u8>,
+        after: &[u8],
+        at: usize,
+        stream: usize,
+        window: (usize, usize),
+        trace: Trace,
+    ) -> Heard {
+        let frame = self.frame();
+        let first = before.iter().zip(after).position(|(a, b)| a != b);
+        let changed = first.is_some();
+        let skip = first.unwrap_or(0) / frame * frame;
+        let keep = HEARD_KEEP / frame * frame;
+        let end = (skip + keep).min(before.len());
+        // Near the end of the stretch, step back to keep a full length.
+        let skip = end.saturating_sub(keep) / frame * frame;
+        Heard {
+            pixels: self.info.group.on_pixels() || self.effect.on_pixels(),
+            encoding: self.encoding,
+            channels: self.channels,
+            layout: self.sample_layout(),
+            window,
+            stream,
+            at: at + skip,
+            changed,
+            before: before[skip..end].to_vec(),
+            after: after[skip..end].to_vec(),
+            trace,
+        }
+    }
+}
+
+/// How many bytes of the stream are looked at for a change, and how many of
+/// them are kept. Few enough to cost nothing beside a jam.
+const HEARD_LOOK: usize = 4096;
+const HEARD_KEEP: usize = 192;
+/// How many frames a [`Trace`] has.
+const TRACE_FRAMES: usize = 192;
+
+/// The stream's shape across half a row of the picture, before and after a
+/// jam: whole frames, `step` apart. Every one of them in a small preview; at
+/// full size a run of neighbors would be a sliver of the photo, and flat.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trace {
+    /// Where in the stream it starts, in bytes.
+    pub at: usize,
+    pub step: usize,
+    pub before: Vec<u8>,
+    pub after: Vec<u8>,
+}
+
+/// A short stretch of the stream one jam ran on: what its effect read, and
+/// what it wrote there, before any opacity or mask ([`Prepared::apply_heard`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Heard {
+    /// The effect works on whole pixels: the bytes are R, G, B, not samples.
+    pub pixels: bool,
+    pub encoding: Encoding,
+    pub channels: usize,
+    /// The order the bytes were read in.
+    pub layout: Layout,
+    /// Which window (hit) this is in, from 0, and how many there were.
+    pub window: (usize, usize),
+    /// The whole stream's length, in bytes.
+    pub stream: usize,
+    /// Where in the stream this starts, in bytes.
+    pub at: usize,
+    /// Whether the jam changed anything where it was listened to.
+    pub changed: bool,
+    pub before: Vec<u8>,
+    pub after: Vec<u8>,
+    pub trace: Trace,
 }
 
 fn default_channels() -> usize {
@@ -3208,5 +3369,76 @@ piece = 1
         assert_eq!(smushed(true), whole);
         // The copy's light is its own now, not what was under it.
         assert_ne!(smushed(false), whole);
+    }
+}
+
+#[cfg(test)]
+mod heard_tests {
+    use super::*;
+
+    /// A preview and the full picture trace the same part of the photo.
+    #[test]
+    fn a_trace_lies_on_the_same_place_at_any_size() {
+        let p = Step::new("echo", "", 7).unwrap();
+        let p = p.prepare(Encoding::U8, 1).unwrap();
+        for (w, h) in [(136, 91), (1290, 860), (6240, 4160)] {
+            let units = Units::full(w, h);
+            let (at, step) = p.trace_at(&(0..w * h * 3), &units);
+            let x = (at % (w * 3)) as f64 / (w * 3) as f64;
+            let y = (at / (w * 3)) as f64 / h as f64;
+            let long = (TRACE_FRAMES * step) as f64 / (w * 3) as f64;
+            assert!(
+                (x - 0.25).abs() < 0.01 && (y - 0.5).abs() < 0.01,
+                "{w}: {x} {y}"
+            );
+            assert!((0.4..0.55).contains(&long), "{w}: {long}");
+        }
+    }
+
+    /// Listening changes nothing, and what is heard is what was there: the
+    /// input's own bytes before the jam, the output's after.
+    #[test]
+    fn what_is_heard_is_what_ran() {
+        let (w, h) = (64, 48);
+        let input: Vec<u8> = (0..w * h * 3).map(|i| (i * 7 % 251) as u8).collect();
+        let units = Units::full(w, h);
+        for (effect, params) in [("echo", ""), ("shift", "hits=5"), ("bitcrush", "bits=3")] {
+            for (encoding, channels) in [
+                (Encoding::U8, 1),
+                (Encoding::S16Le, 2),
+                (Encoding::S24Be, 1),
+            ] {
+                let p = Step::new(effect, params, 7)
+                    .unwrap()
+                    .prepare(encoding, channels)
+                    .unwrap();
+                let (mut plain, mut listened) = (input.clone(), input.clone());
+                p.apply(&mut plain, &units, NEVER).unwrap();
+                let mut heard = None;
+                p.apply_heard(&mut listened, &units, NEVER, &mut heard)
+                    .unwrap();
+                assert_eq!(plain, listened);
+                let x = heard.unwrap();
+                let at = x.at..x.at + x.before.len();
+                assert_eq!(x.at % p.frame(), 0, "{effect}: whole frames");
+                assert_eq!(x.stream, input.len());
+                assert_eq!(x.changed, x.before != x.after);
+                assert!(x.before.len() <= HEARD_KEEP && !x.before.is_empty());
+                assert_eq!(x.after, listened[at.clone()]);
+                // Windows may overlap (shift's hits): one alone reads the input.
+                let t = &x.trace;
+                assert_eq!(t.step % 3, 1);
+                assert_eq!(t.before.len(), t.after.len());
+                assert!(!t.before.is_empty());
+                let kept = t.after.chunks_exact(p.frame()).enumerate();
+                for (i, f) in kept {
+                    let from = t.at + i * t.step * p.frame();
+                    assert_eq!(f, &listened[from..from + p.frame()]);
+                }
+                if x.window.1 == 1 {
+                    assert_eq!(x.before, input[at]);
+                }
+            }
+        }
     }
 }

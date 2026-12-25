@@ -30,32 +30,12 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **On the phone,** port 7885 (`main`): the mask tools (paint, pinch, the
-  parts' strip, a hold on a part to select several), and the name tab's menu
-  with Open and Setlists. Tested in Chromium only.
-- [ ] **Push** `main` and the tag `core-v0.12.0-alpha.2`, for photoRx (not a
-  release).
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
-- [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
-  a crop, a turn or an undo while its new render is on its way. Not cured
-  by it: a small photo (one shown whole at full size) turned in the crop
-  screen, then Crop with the frame untouched, stays the old way up until the
-  next change. The crop screen's own request makes the server drop the
-  turn's render, and nothing asks again. Larger photos recover by
-  themselves.
-- [ ] **Try and merge the opened bottom bar** (SPEC 9.12 on the branch).
-  Three branches, each on top of the last, so merging one brings those
-  before it: `bar-opens` (each jam's time, full height), `bar-half` (half
-  height, the jams usable above it; Phil likes it), `bar-signal` (the bytes
-  as sound, memory and the log, dragging the bar taller or shorter, and the
-  add tab staying put as the bar slides over it). On the phone too: tested
-  in Chromium only.
-- [ ] **Try and merge `add-tab-room`:** the cards above the jams keep their
-  width while the add tab is out; only the jams make room.
-- [ ] **Try and merge `step-key`:** a jam's on/off switch as a hardware key.
-  A group's switch is still the old one: it is in `rx-ui`'s `GroupPanel`
-  (Loose ends).
+- [ ] **On the phone, port 7886 (`main`):** the mask tools and Collage, the
+  histogram, Lighting, a real `.snrx`, the opened bottom bar with its wave,
+  the jams' on/off keys, and a crop, which no longer stretches the photo.
+  Tested in Chromium only.
 - [ ] **Say whether the smush line is fixed.** The one way found to get it
   onto the first jam card was a right click on its handle, which left it
   loose. If you saw it some other way, say what you were doing.
@@ -93,29 +73,25 @@ Tick a box when it is done; the next session clears it.
   (`rx-ui` 0.5.0). Tested in Chromium only; to try on the phone: port 7886.
   Left in this part: the ellipse, color, named mask and piece parts'
   controls, which `rx-ui` needs first.
+- **0.12.0, part 3: closer to photoRx:** Lighting, the histogram, `.snrx`
+  and the opened bottom bar are merged; drag to group and the straightening
+  and perspective tools are next (`docs/roadmap.md`).
+- **The rest of the mask tools and one-line sliders** (`rx-ui` 0.6.0), on the
+  branch `rx-ui-0.6`. Done: the store and the server's `before` route. Left:
+  the Masks card over the jams, every setting as `SliderRow` with its line
+  behind an (i), deleting `RangeInput.svelte`, browser tests, SPEC, and a list
+  for Phil of the lines that could go.
 - **For the CHANGELOG,** under "For code using glitchrx-core": new public
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
   `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them
   set empty in four places, and its edit tests then passed.
-- **The bottom bar and its neighbors: paused 2026-12-24** for the work
-  photoRx needed. Nothing is half done: all of it is committed, and the gate passed on
-  `bar-signal`. To pick up again:
-  - The unmerged branches are the ones to try under "Waiting on Phil".
-    `bar-signal` merges cleanly with each of `add-tab-room`, `crop-warp` and
-    `step-key`, tried one at a time, not all together.
-  - Two open questions on the bottom bar: should it open shorter on a phone
-    the first time, so the add tab's plus shows (recommended); and does the
-    signal go above the jam times, or stay below them.
-  - Builds to try, while they run: port 7883 `bar-signal`, 7882 `bar-half`,
-    7881 `bar-opens`, 7880 `add-tab-room`, each with the dev server's token
-    (`~/.local/share/glitchrx-dev/lan.token`); 5181 is the bottom bar's
-    options page. The binaries are beside the token. The dev server on 7878
-    runs `main`; 7884 is `small-fixes`, merged, and can be
-    stopped. Stop the five once the branches are merged.
+- **Two open questions on the bottom bar:** should it open shorter on a phone
+  the first time, so the add tab's plus shows (recommended); and does the
+  signal go above the jam times, or stay below them.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. The other mask parts' controls, when `rx-ui` has them.
+  1. `rx-ui-0.6`, then drag to group, then straighten and perspective.
   2. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
      of any kind before that.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
@@ -123,6 +99,10 @@ Tick a box when it is done; the next session clears it.
 
 ## Loose ends
 
+- **A small photo turned on the crop screen** (one shown whole at full size),
+  then Crop with the frame untouched, stays the old way up until the next
+  change: the crop screen's own request makes the server drop the turn's
+  render, and nothing asks again. Larger photos recover by themselves.
 - **Mask parts `rx-ui` does not draw yet** (ellipse, color, named mask,
   piece) are listed but missing from the mask on screen, though they render,
   until their controls are made.

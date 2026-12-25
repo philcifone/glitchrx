@@ -8,7 +8,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [features]
-default = ["fs", "raw"]
+default = ["fs", "raw", "photo"]
 # libjpeg-turbo (TurboJPEG 3 API) is always used and found through pkg-config.
 # This builds it from bundled source instead (needs cmake; nasm for SIMD),
 # for macOS/Windows builds where no system library is present.
@@ -19,6 +19,9 @@ fs = ["dep:tempfile", "dep:same-file"]
 # (D-98). photoRx builds glitchrx-core without it, since it has rx-raw
 # in its own workspace.
 raw = ["dep:rx-raw", "dep:moxcms"]
+# Photo jams on photoRx's own math (Lighting). photoRx builds without it: it
+# has the same step from rx-develop itself, under the same id.
+photo = ["dep:rx-develop"]
 
 [dependencies]
 turbojpeg-sys.workspace = true
@@ -44,6 +47,7 @@ symphonia.workspace = true
 tempfile = { workspace = true, optional = true }
 same-file = { workspace = true, optional = true }
 rx-raw = { workspace = true, optional = true }
+rx-develop = { workspace = true, optional = true }
 moxcms = { workspace = true, optional = true }
 
 # On a Mac, libjpeg-turbo is always built from the source the crate

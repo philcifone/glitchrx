@@ -25,6 +25,11 @@ export class ResultCache {
     return this.items.size;
   }
 
+  /** What the pictures kept take, in bytes. */
+  get byteSize(): number {
+    return this.bytes;
+  }
+
   /** The picture for `key`, now the most recently used, or undefined. */
   get(key: string): Blob | undefined {
     const b = this.items.get(key);

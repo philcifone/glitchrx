@@ -33,7 +33,7 @@ export function inApp(): boolean {
 }
 
 /** File types the Open dialog offers: the decoders' formats, and projects. */
-const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'tif', 'tiff', 'bmp', 'raf', 'cr2', 'dng', 'glrx'];
+const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'tif', 'tiff', 'bmp', 'raf', 'cr2', 'dng', 'glrx', 'snrx'];
 
 /** A full path, or null when the dialog was cancelled. */
 const asPath = (chosen: unknown): string | null => (typeof chosen === 'string' ? chosen : null);

@@ -179,7 +179,7 @@
           <Upload size={18} strokeWidth={1.75} /> From Device
         </button>
         {#if !picture}
-          <button class="button" onclick={() => projectInput.click()} title="A .glrx project: the original, its jams and a preview">
+          <button class="button" onclick={() => projectInput.click()} title="A .glrx project (the original, its jams and a preview), or a ScanRx frame (.snrx)">
             <FileArchive size={18} strokeWidth={1.75} /> Open .glrx
           </button>
         {/if}
@@ -187,7 +187,7 @@
       {#if picture}
         <p class="dim small">Sent to this glitchrx server only. A JPEG, PNG or TIFF for jams that use a second picture; the open photo stays as it is.</p>
       {:else}
-        <p class="dim small">Sent to this glitchrx server only. A photo (JPEG, PNG, TIFF, BMP, or a raw: RAF, CR2, DNG), or a .glrx project to carry on with.</p>
+        <p class="dim small">Sent to this glitchrx server only. A photo (JPEG, PNG, TIFF, BMP, or a raw: RAF, CR2, DNG), a .glrx project to carry on with, or a ScanRx frame (.snrx).</p>
       {/if}
     </section>
 

@@ -6,6 +6,7 @@
 // reserved for re-rolling seeds, and shuffle for shaking settings. Distort
 // is a shell (Phil, 2026-11-22), for its spiralling warp.
 
+import Lightbulb from '@lucide/svelte/icons/lightbulb';
 import Puzzle from '@lucide/svelte/icons/puzzle';
 import Mountain from '@lucide/svelte/icons/mountain';
 import MicVocal from '@lucide/svelte/icons/mic-vocal';
@@ -91,6 +92,7 @@ const ICONS: Record<string, IconComponent> = {
   // Phase 5c adjustments: more literal, as photo tools are: a histogram for
   // levels, an S curve for curves, a palette for hue and saturation, and sun
   // and moon for tinting highlights and shadows.
+  lighting: Lightbulb,
   levels: ChartColumn,
   // A photo editor's S curve on chart axes (Phil, 2026-11-28).
   curves: CurvesIcon as IconComponent,

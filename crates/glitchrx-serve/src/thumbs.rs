@@ -29,6 +29,7 @@ use glitchrx_core::{Raster, codec};
 use crate::panics::survive;
 use crate::peek;
 use glitchrx_core::project::{self, Project};
+use glitchrx_core::scan;
 use tokio::sync::Semaphore;
 
 /// The box a thumbnail fits in, in pixels: sharp at Open's 120 to 200 px
@@ -200,6 +201,9 @@ pub fn make(path: &Path) -> Result<Vec<u8>, String> {
             if project::is_project(&bytes) {
                 let p = Project::from_bytes(&bytes).map_err(|e| e.to_string())?;
                 bytes = p.preview.unwrap_or(p.original);
+            } else if scan::is_scan(&bytes) {
+                let s = scan::read(io::Cursor::new(&bytes)).map_err(|e| e.to_string())?;
+                bytes = s.positive;
             }
             codec::decode_scaled(&bytes, Some((SIDE, SIDE)))
                 .map_err(|e| e.to_string())?
@@ -226,6 +230,15 @@ fn peeked(path: &Path) -> Result<Option<Raster>, String> {
             let preview = File::open(path)
                 .ok()
                 .and_then(|f| project::preview_of(io::BufReader::new(f)).ok().flatten());
+            match preview {
+                Some(jpeg) => (jpeg, 1),
+                None => return Ok(None),
+            }
+        }
+        "snrx" => {
+            let preview = File::open(path)
+                .ok()
+                .and_then(|f| scan::preview_of(io::BufReader::new(f)).ok().flatten());
             match preview {
                 Some(jpeg) => (jpeg, 1),
                 None => return Ok(None),

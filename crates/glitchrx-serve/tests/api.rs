@@ -8,6 +8,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use glitchrx_core::codec::{self, Format};
+use glitchrx_core::project::Project;
 use glitchrx_core::{Encoding, Recipe, Step};
 use glitchrx_serve::{AppState, router};
 use http_body_util::BodyExt;
@@ -99,7 +100,7 @@ async fn effects_and_config() {
     assert_eq!(s, StatusCode::OK);
     assert!(h.contains_key(header::CONTENT_SECURITY_POLICY));
     let effects = json_of(&b);
-    assert_eq!(effects.as_array().unwrap().len(), 46);
+    assert_eq!(effects.as_array().unwrap().len(), 47);
     assert_eq!(effects[0]["id"], "echo");
     // The filters (D-71) come in their own picker section.
     let high = effects
@@ -301,6 +302,10 @@ async fn exact_preview_and_budget() {
     let (s, h, b) = send(&app, req(true, &id)).await;
     assert_eq!(s, StatusCode::OK);
     assert_eq!(h["x-width"], "480");
+    // Both jams ran, each with its time.
+    let jams = h["x-jams"].to_str().unwrap();
+    let times = jams.strip_prefix("0/2 ").unwrap();
+    assert_eq!(times.split(',').count(), 2, "{jams}");
     let mut want = codec::decode(&bytes).unwrap();
     core_recipe().apply(&mut want.raster).unwrap();
     let got = codec::decode(&b).unwrap().raster;
@@ -327,6 +332,9 @@ async fn exact_preview_and_budget() {
         let (s, h, b) = send(&app, req(exact, &id)).await;
         assert_eq!(s, StatusCode::SERVICE_UNAVAILABLE);
         assert_eq!(h["x-too-heavy"], "1");
+        // It says where it stopped: in the first jam of two.
+        assert_eq!(h["x-jams"], "0/2 ");
+        assert!(h.contains_key("x-render-ms"));
         assert!(
             json_of(&b)["error"]
                 .as_str()
@@ -3020,7 +3028,6 @@ async fn a_cookie_per_port_and_the_windows_switches() {
 #[tokio::test]
 async fn exports_carry_the_camera_and_the_location_when_asked() {
     use glitchrx_core::exif::{self, Camera, Gps};
-    use glitchrx_core::project::Project;
     let camera = Camera {
         make: Some("FUJIFILM".into()),
         model: Some("X100V".into()),
@@ -3190,7 +3197,6 @@ async fn pictures_render_travel_in_projects_and_come_back() {
 /// (web/src/lib/app.svelte.ts, `fail`).
 #[tokio::test]
 async fn a_smush_survives_projects_kept_or_not_and_a_restart() {
-    use glitchrx_core::project::Project;
     let original = fixture("baseline-444.jpg");
     let app = app(None, None);
     let doc = upload(&app, "photo.jpg", original.clone()).await;
@@ -3279,4 +3285,86 @@ async fn a_smush_survives_projects_kept_or_not_and_a_restart() {
 
 fn app_fresh() -> Router {
     app(None, None)
+}
+
+/// A ScanRx frame opens as its finished picture, a plain photo with no jams,
+/// and saves as a glitchRx project with that picture inside.
+#[tokio::test]
+async fn a_scanrx_frame_opens_as_its_positive() {
+    let app = app_without_presets();
+    let positive = fixture("rgb16.tif");
+    let snrx = glitchrx_core::scan::sample("roll-3-12", 1, &positive, None);
+    let doc = upload(&app, "roll-3-12.snrx", snrx).await;
+    assert_eq!(doc["name"], "roll-3-12.tif");
+    assert!(doc["project"].is_null(), "{doc}");
+    assert!(doc["recipe"].is_null(), "{doc}");
+    let plain = upload(&app, "roll-3-12.tif", positive.clone()).await;
+    assert_eq!(doc["width"], plain["width"]);
+    let id = doc["id"].as_str().unwrap().to_string();
+    let jam = json!({"encoding": "u8",
+                     "steps": [{"effect": "lighting", "seed": "1", "params": {"shadows": "40"}}]});
+    let body = json!({"recipe": jam, "format": "jpeg", "project": true});
+    let url = format!("/api/docs/{id}/export");
+    let (s, _, glrx) = send(&app, post_json(&url, body)).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&glrx));
+    let p = Project::from_bytes(&glrx).unwrap();
+    assert_eq!(p.name, "roll-3-12.tif");
+    assert_eq!(p.recipe.steps[0].effect, "lighting");
+    assert_eq!(
+        codec::decode(&p.original).unwrap().raster.bytes,
+        codec::decode(&positive).unwrap().raster.bytes,
+        "the positive itself is inside"
+    );
+}
+
+/// The opened bottom bar's page of facts: the bytes the jams of the render
+/// shown read and wrote, and the memory held.
+#[tokio::test]
+async fn the_machine_says_what_the_jams_read_and_wrote() {
+    let app = app(None, None);
+    let id = upload(&app, "a.jpg", fixture("baseline-420.jpg")).await["id"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let ask = |uri: String| Request::get(uri).body(Body::empty()).unwrap();
+    let (_, h, _) = send(
+        &app,
+        post_json(
+            &format!("/api/docs/{id}/preview"),
+            json!({"recipe": sample_recipe(), "max_w": 200, "max_h": 200, "exact": true}),
+        ),
+    )
+    .await;
+    let render = h["x-render-id"].to_str().unwrap();
+    let (s, _, b) = send(&app, ask(format!("/api/machine?doc={id}&render={render}"))).await;
+    assert_eq!(s, StatusCode::OK);
+    let m = json_of(&b);
+    let jams = m["signal"]["jams"].as_array().unwrap();
+    assert_eq!(jams.len(), 2);
+    assert_eq!(m["signal"]["width"], 480);
+    // The jams' own encodings, and each sample from its bytes.
+    let (echo, shift) = (&jams[0], &jams[1]);
+    assert_eq!(echo["encoding"], "ulaw");
+    assert_eq!(shift["encoding"], "s16le");
+    assert_eq!(echo["stream"], 480 * 320 * 3);
+    for (jam, enc) in [(echo, Encoding::ULaw), (shift, Encoding::S16Le)] {
+        for side in ["before", "after"] {
+            let bytes: Vec<u8> = serde_json::from_value(jam[side]["bytes"].clone()).unwrap();
+            let samples: Vec<f64> = serde_json::from_value(jam[side]["samples"].clone()).unwrap();
+            assert_eq!(samples.len(), bytes.len() / enc.width());
+            for (x, b) in samples.iter().zip(bytes.chunks_exact(enc.width())) {
+                assert!((x - enc.read(b)).abs() < 1e-4);
+            }
+        }
+    }
+    assert_eq!(m["memory"]["photo"], 480 * 320 * 3);
+    assert!(m["memory"]["full"].as_u64().unwrap() >= 480 * 320 * 3);
+
+    // No photo, or a render long gone: the rest still answers.
+    let (s, _, b) = send(&app, ask("/api/machine".into())).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(json_of(&b)["signal"].is_null());
+    let (_, _, b) = send(&app, ask(format!("/api/machine?doc={id}&render=0"))).await;
+    assert!(json_of(&b)["signal"].is_null());
+    assert!(json_of(&b)["memory"].is_object());
 }

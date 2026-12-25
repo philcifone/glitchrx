@@ -1143,6 +1143,34 @@ Example:
 glitchrx --setlist collage.toml photo.jpg
 ```
 
+## lighting
+
+Bring back or lift the highlights and shadows, and set the white and black point.
+
+`highlights` and `shadows` bend the tones above and below the middle, and leave black, white and the middle alone. `whites` and `blacks` move the ends themselves. Each works on red, green and blue alike, as a curve does. photoRx has the same step, with the same result.
+
+Version: 1.
+
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `highlights` | `0` | the bright tones: down brings detail back, up brightens them |
+| `shadows` | `0` | the dark tones: up opens them, down deepens them |
+| `whites` | `0` | the white point: up clips the brightest tones sooner, down holds white back |
+| `blacks` | `0` | the black point: down deepens the darkest tones, up fades black to gray |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --lighting highlights=-40,shadows=30 photo.jpg
+```
+
 ## levels
 
 Set the black point, white point and midtone gamma.

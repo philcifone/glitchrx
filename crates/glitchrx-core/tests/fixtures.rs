@@ -171,6 +171,7 @@ fn lively(effect: &str) -> &'static str {
         "curves" => "points=0:0/64:52/192:204/255:255",
         "hsl" => "saturation=30",
         "balance" => "midtones_red=12,midtones_blue=-12",
+        "lighting" => "highlights=-40,shadows=30,whites=12,blacks=-8",
         _ => "",
     }
 }

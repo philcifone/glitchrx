@@ -2,13 +2,21 @@
   // Layout shell: top bar, preview stage, step stack, status bar.
   // Desktop: stage centre, stack on the right. Phone: stage on top, the
   // stack as a bottom sheet that can be expanded.
-  import { onMount } from 'svelte';
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import { storageGet, storageSet } from './lib/storage';
+  import Histogram from './components/Histogram.svelte';
+  import { noClipping } from './lib/clipping.svelte';
+  import { onMount, tick } from 'svelte';
+  import { sineInOut } from 'svelte/easing';
+  import { MediaQuery } from 'svelte/reactivity';
   import { app } from './lib/app.svelte';
   import { applySavedTheme } from './lib/theme';
   import TopBar from './components/TopBar.svelte';
   import Preview from './components/Preview.svelte';
   import StepStack from './components/StepStack.svelte';
   import StatusBar from './components/StatusBar.svelte';
+  import Readout from './components/Readout.svelte';
+  import { edgeTab } from './lib/edgetab.svelte';
   import OpenDialog from './components/OpenDialog.svelte';
   import ExportDialog from './components/ExportDialog.svelte';
   import PresetsDialog from './components/PresetsDialog.svelte';
@@ -21,6 +29,7 @@
   import MaskScreen from 'rx-ui/MaskScreen.svelte';
   import { removeCopy } from 'rx-ui/collage';
   import type { Place } from 'rx-ui/pane';
+  import { CLOSE_BELOW, limits, savedShare, saveShare, shareOf } from './lib/barheight';
   import { stepSize } from './lib/pull';
   import { clampWidth, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, saveWidth, savedWidth } from './lib/panelwidth';
 
@@ -64,6 +73,21 @@
   // Below this the panel is a sheet, as in the styles.
   const narrow = matchMedia('(max-width: 760px)');
   let phone = $state(narrow.matches);
+
+  // The histogram of the finished picture, as photoRx's editor has it: under
+  // the photo on a phone, on top of the panel on a desktop, where it folds.
+  const HISTOGRAM_KEY = 'glitchrx.histogramHidden';
+  let histogramHidden = $state(storageGet(HISTOGRAM_KEY) === '1');
+  function toggleHistogram() {
+    histogramHidden = !histogramHidden;
+    storageSet(HISTOGRAM_KEY, histogramHidden ? '1' : '0');
+  }
+  const histogramOf = $derived(app.imageUrl ?? '');
+  const histogramUnder = $derived(phone && !!histogramOf && !full && !app.cropping);
+  // Its lights' marks go with it: there would be no way to turn them off.
+  $effect(() => {
+    if (!histogramUnder && (phone || histogramHidden)) noClipping();
+  });
   $effect(() => {
     const on = () => (phone = narrow.matches);
     narrow.addEventListener('change', on);
@@ -90,6 +114,123 @@
     return `${top} minmax(0, ${dragShare}fr) minmax(var(--peek), ${100 - dragShare}fr) ${status}`;
   });
 
+  // RX-UI: the bottom bar opening as a drawer, copied from photoRx's editor.
+  //
+  // It opens (its chevron, a tap on it, or I) to what the last render did,
+  // over the lower part of the jams' room (photoRx's takes all of it), so
+  // the jams above can be worked while their times show. The photo stays put.
+  const calm = new MediaQuery('prefers-reduced-motion: reduce');
+  let barOpen = $state(false);
+  let drawerEl = $state<HTMLElement>();
+  let footEl = $state<HTMLElement>();
+  let drawerH = $state(0);
+
+  // Its height is the user's: the line is dragged up or down, or the arrow
+  // keys move it from the grip. Kept on this device, as a share of the
+  // room, for a phone and a desktop apart.
+  let shares = $state({ phone: savedShare(true), desktop: savedShare(false) });
+  const share = $derived(phone ? shares.phone : shares.desktop);
+  let sizing = $state<{ y: number; h: number; moved: boolean; want: number } | null>(null);
+
+  $effect(() => {
+    edgeTab.covered = barOpen ? Math.max(0, drawerH - statusH) : 0;
+  });
+
+  /** The room it may take: the jams' panel and the bar's own row. */
+  function barRoom(): number {
+    if (!sheetEl || !footEl) return 0;
+    // A phone's panel laps over the photo by its rounded corners.
+    const lap = parseFloat(getComputedStyle(sheetEl).marginTop) || 0;
+    return footEl.getBoundingClientRect().bottom - sheetEl.getBoundingClientRect().top + lap;
+  }
+
+  function setBar(h: number) {
+    shares[phone ? 'phone' : 'desktop'] = shareOf(h, barRoom(), phone);
+  }
+
+  function sizeDown(e: PointerEvent) {
+    if (e.button !== 0 || !e.isPrimary || (e.target as HTMLElement).closest('.dismiss')) return;
+    sizing = { y: e.clientY, h: drawerH, moved: false, want: drawerH };
+  }
+
+  // Heard on the whole window: a quick mouse is off the thin line at once,
+  // and capturing the pointer would take the chevron's clicks.
+  function sizeMove(e: PointerEvent) {
+    if (!sizing) return;
+    const by = sizing.y - e.clientY;
+    // A few pixels are still a tap, which closes it.
+    if (!sizing.moved) {
+      if (Math.abs(by) < 5) return;
+      sizing.moved = true;
+    }
+    sizing.want = sizing.h + by;
+    setBar(sizing.want);
+  }
+
+  function sizeUp(e: PointerEvent) {
+    const s = sizing;
+    sizing = null;
+    if (!s?.moved) return;
+    // The click that follows a drag is not a tap on the bar.
+    const stop = (c: Event) => c.stopPropagation();
+    window.addEventListener('click', stop, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener('click', stop, { capture: true }));
+    if (s.want < statusH + CLOSE_BELOW && e.type === 'pointerup') {
+      // Dragged all the way down: closed, to open next time as it was.
+      setBar(s.h);
+      toggleBar();
+    } else saveShare(share, phone);
+  }
+
+  function sizeKey(e: KeyboardEvent) {
+    const step = e.shiftKey ? 96 : 24;
+    if (e.key === 'ArrowUp') setBar(drawerH + step);
+    else if (e.key === 'ArrowDown') setBar(drawerH - step);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    saveShare(share, phone);
+  }
+
+  function toggleBar() {
+    if (edgeTab.open || app.cropping) return; // the add tab's palette is up
+    // It takes the jams' room, which full view gives to the photo.
+    if (!barOpen) app.fullView = false;
+    const held = document.activeElement?.closest('.opener');
+    barOpen = !barOpen;
+    // The chevron rides on the drawer: the keyboard's focus goes along.
+    if (held) void tick().then(() => (barOpen ? drawerEl : footEl)?.querySelector<HTMLElement>('.opener')?.focus());
+  }
+
+  /** The drawer starts with its line exactly on the closed bar's, and rises
+   *  by the rest of its height. `--lift` (0 to 1) flips the chevron along
+   *  the way. */
+  function drawer(_: Element) {
+    return {
+      // A desktop's has about twice as far to go.
+      duration: calm.current ? 0 : phone ? 300 : 375,
+      easing: sineInOut,
+      css: (t: number, u: number) => `transform: translateY(calc((100% - ${statusH}px) * ${u})); --lift: ${t}`,
+    };
+  }
+
+  // The photo filling the screen (full view, cropping) closes it.
+  $effect(() => {
+    if (full) barOpen = false;
+  });
+
+  /** I opens and closes the bar, and Escape closes it, before Escape's
+   *  other uses: it lies over them. True when the key was for it. */
+  function barKey(e: KeyboardEvent): boolean {
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false;
+    const i = e.key.toLowerCase() === 'i';
+    if (!i && !(e.key === 'Escape' && barOpen)) return false;
+    // A dialog on top has the keys, and so does the add tab's palette.
+    if (edgeTab.open || document.querySelector('dialog[open]')) return false;
+    toggleBar();
+    return true;
+  }
+
   onMount(() => {
     applySavedTheme();
     void app.init();
@@ -100,7 +241,9 @@
     const el = e.target as HTMLElement;
     if (el.closest('input[type="text"], input[type="number"], textarea, select')) return;
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 'z') {
+    if (barKey(e)) {
+      e.preventDefault();
+    } else if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();
       if (e.shiftKey) app.redo();
       else app.undo();
@@ -224,14 +367,21 @@
 </script>
 
 <!-- A smaller window keeps the panel inside its limits. -->
-<svelte:window onkeydown={onKey} onkeyup={onKeyUp} onresize={() => setPanel(panelW)} />
+<svelte:window
+  onkeydown={onKey}
+  onkeyup={onKeyUp}
+  onresize={() => setPanel(panelW)}
+  onpointermove={sizeMove}
+  onpointerup={sizeUp}
+  onpointercancel={sizeUp}
+/>
 
 <div
   class="app"
   class:expanded={sheetExpanded}
   class:full
   class:cropping={!!app.cropping}
-  class:grabbing={dragShare !== null || resizing !== null}
+  class:grabbing={dragShare !== null || resizing !== null || !!sizing?.moved}
   style:--panel-w={`${panelW}px`}
   style:--status-h={statusH ? `${statusH}px` : undefined}
   style:grid-template-rows={dragRows}
@@ -253,8 +403,9 @@
       <TopBar onopen={open} onexport={() => exportDialog.show()} onpresets={() => presetsDialog.show()} onsettings={() => settingsDialog.show()} />
     </div>
   </div>
-  <main class="stage" bind:this={stageEl}>
+  <main class="stage" class:strip={histogramUnder} bind:this={stageEl}>
     <Preview onopen={open} />
+    {#if histogramUnder}<div class="under-photo"><Histogram src={histogramOf} /></div>{/if}
   </main>
   <aside class="sheet one-pane" bind:this={sheetEl} aria-label="Jams">
     <!-- Desktops: drag to make the panel wider or narrower. A focusable
@@ -294,7 +445,23 @@
       />
     </div>
     <!-- Fades while the panel is down to its grabber. -->
-    <div class="sheet-body">
+    <!-- Shorter by the opened bottom bar, so the list scrolls to its last
+         jam. The add tab stays put, and the bar slides over it. -->
+    <div class="sheet-body" style:padding-bottom={barOpen ? `${Math.max(0, drawerH - statusH)}px` : undefined}>
+      {#if !phone && histogramOf}
+        <div class={['histogram-top', { away: histogramHidden }]}>
+          {#if !histogramHidden}<div class="graph"><Histogram src={histogramOf} /></div>{/if}
+          <button
+            class="fold bare"
+            onclick={toggleHistogram}
+            aria-expanded={!histogramHidden}
+            aria-label={histogramHidden ? 'Show the histogram' : 'Hide the histogram'}
+            title={histogramHidden ? 'Show the histogram' : 'Hide the histogram'}
+          >
+            <ChevronDown size={14} strokeWidth={1.75} />
+          </button>
+        </div>
+      {/if}
       <!-- A mask is worked on in the jams' place. They are kept meanwhile,
            so the list comes back scrolled as it was. -->
       {#if maskScreen}<MaskScreen host={app} sheet={phone} />{/if}
@@ -303,11 +470,42 @@
       </div>
     </div>
   </aside>
-  <div class="bar status">
+  {#if barOpen}
+    <!-- The bottom bar, opened: a drawer whose front is the bar's own line. -->
+    <section class="drawer" id="last-render" aria-label="The last render" bind:this={drawerEl} transition:drawer bind:offsetHeight={drawerH}
+      style:height={`${100 * share}%`} style:min-height={`${limits(0, phone).min}px`}>
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="front"
+        class:held={sizing?.moved}
+        title="Drag to make this taller or shorter"
+        onpointerdown={sizeDown}
+      >
+        <!-- A focusable separator with a value is ARIA's resizable splitter. -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="grip"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Height of the last render's panel"
+          aria-valuenow={Math.round(100 * share)}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          tabindex="0"
+          onkeydown={sizeKey}
+        ></div>
+        <StatusBar open ontoggle={toggleBar} {phone} front />
+      </div>
+      <div class="inside"><Readout /></div>
+    </section>
+  {/if}
+  <!-- On a phone the opened bar covers this one. On a desktop its chevron
+       stands under the jams, whose place the opened bar takes. -->
+  <footer class="bar status" class:open={barOpen} inert={barOpen && phone} bind:this={footEl}>
     <div class="bar-in" bind:offsetHeight={statusH}>
-      <StatusBar />
+      <StatusBar open={barOpen} ontoggle={toggleBar} {phone} />
     </div>
-  </div>
+  </footer>
 </div>
 
 <OpenDialog bind:this={openDialog} />
@@ -405,6 +603,78 @@
 
   .bar.status {
     grid-area: status;
+    --under: var(--card);
+    background: var(--bar);
+  }
+
+  /* A desktop's chevron and version have gone up with the drawer. */
+  .bar.status.open :global(.opener),
+  .bar.status.open :global(.version) {
+    visibility: hidden;
+  }
+
+  /* The opened bar: over the lower part of the jams and the bar's own row, in the bar's
+     surface with square corners, so it does not read as the jams' panel.
+     The window's foot hides what has not risen yet. */
+  .drawer {
+    --lift: 1;
+    --under: var(--card);
+    grid-row: sheet-start / status-end;
+    grid-column: sheet;
+    align-self: end;
+    z-index: 51; /* the add tab is 50 */
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: linear-gradient(var(--bar), var(--bar)) var(--bg);
+    will-change: transform;
+  }
+
+  .front {
+    --line-foot: 6px;
+    flex: none;
+    position: relative;
+    cursor: row-resize;
+    touch-action: none; /* a finger moves the bar, not the page */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* In the line's own empty top edge, so it takes no room. */
+  .grip {
+    position: absolute;
+    top: 3px;
+    left: calc(50% - 16px);
+    width: 32px;
+    height: 3px;
+    border-radius: 2px;
+    background: var(--fg-dim);
+    opacity: 0.45;
+    transition: opacity 0.15s ease;
+  }
+  .held .grip,
+  .grip:focus-visible {
+    background: var(--accent);
+    opacity: 1;
+  }
+  @media (hover: hover) {
+    .front:hover .grip {
+      opacity: 1;
+    }
+  }
+
+  .inside {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 12px var(--pad) calc(12px + env(safe-area-inset-bottom));
+    border-top: var(--hairline);
+    font-size: 0.86rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .bar-in {
@@ -457,6 +727,62 @@
     flex-direction: column;
   }
 
+  /* Phones: the histogram, between the photo and the sheet, as photoRx's. */
+  .stage.strip {
+    --strip: 44px;
+  }
+  .under-photo {
+    position: absolute;
+    inset: auto 16px var(--under-sheet, 0px);
+    height: 40px;
+    color: var(--stage-fg);
+    --histogram-gray: color-mix(in srgb, var(--stage-fg) 45%, var(--stage));
+    --histogram-strength: 0.72;
+  }
+
+  /* Desktops: on top of the panel, cut into it, its handle under it. */
+  .histogram-top {
+    flex: none;
+    padding: 12px 16px 0;
+  }
+  .graph {
+    height: 88px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--track) var(--track-ink), transparent);
+    box-shadow: var(--field);
+  }
+  .histogram-top .fold {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 16px;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    margin: 0 auto -6px;
+    position: relative; /* over the jams' shade */
+    z-index: 3;
+    color: var(--fg-dim);
+  }
+  .fold :global(svg) {
+    rotate: 180deg;
+    transition: rotate 0.2s ease;
+  }
+  .fold:hover {
+    color: var(--fg);
+  }
+  .histogram-top.away {
+    padding-top: 0;
+  }
+  .histogram-top.away .fold {
+    margin-bottom: -10px;
+  }
+  .away .fold :global(svg) {
+    rotate: 0deg;
+  }
+
   .grabber {
     display: none;
   }
@@ -497,6 +823,18 @@
     }
   }
 
+  /* The bar's terminal wells (the signal, the log): sunk as the stage's
+     strips are, in the monospace. */
+  .inside :global(.term) {
+    padding: 9px 11px;
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--track) calc(var(--track-ink) * 1.4), var(--under));
+    box-shadow: var(--well);
+    color: var(--fg);
+    font: 0.76rem/1.5 var(--font-mono);
+    font-variant-ligatures: none;
+  }
+
   @media (max-width: 760px) {
     .resizer {
       display: none;
@@ -508,7 +846,20 @@
     min-height: 0;
     display: flex;
     flex-direction: column;
-    transition: opacity 0.25s var(--ease);
+    /* The foot moves as the drawer does (its times, and a sine in and out). */
+    transition:
+      opacity 0.25s var(--ease),
+      padding-bottom 0.375s cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  .app.grabbing .sheet-body {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sheet-body {
+      transition: none;
+    }
   }
 
   .jams {
@@ -586,6 +937,10 @@
     .grabber {
       display: block;
       flex: none;
+    }
+
+    .sheet-body {
+      transition-duration: 0.25s, 0.3s;
     }
 
     /* Cropping: the crop screen to the foot of the screen, over the
