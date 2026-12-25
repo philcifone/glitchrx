@@ -12,6 +12,10 @@
   // middle. While dragging, the list scrolls once the line has sat at the
   // bottom or top edge of the pane a moment (see edgeScroll).
   //
+  // Once it moves, every card and group folds to its header, so a long list
+  // is short to drag through; they open again, as they were, once the line
+  // is let go and the smush is made (see fold).
+  //
   // On touch the line moves only after a short hold: a swipe that starts
   // on the handle scrolls the list as any other (the handle lets the
   // browser pan until the hold), and a tap still opens the menu. Once
@@ -57,6 +61,26 @@
   let passed = $state(0);
   let menu = $state(false);
   let raf = 0;
+
+  /**
+   * Fold the list to its headers, or open it again. By a class that hides the
+   * cards' insides: they stay as they are, with the tab or the help open in
+   * them, and which cards the user folded is not touched. The list keeps its
+   * height meanwhile, so nothing scrolls or jumps under the finger.
+   */
+  let folded: HTMLOListElement | null = null;
+  function fold(on: boolean) {
+    if (on === !!folded) return;
+    if (on && list) {
+      list.style.minHeight = `${list.offsetHeight}px`;
+      list.classList.add('smush-fold');
+      folded = list;
+    } else if (folded) {
+      folded.style.minHeight = '';
+      folded.classList.remove('smush-fold');
+      folded = null;
+    }
+  }
 
   /** Where the line is drawn, from its home: set each frame by tick(). */
   let offset = $state(0);
@@ -159,7 +183,10 @@
       if (Math.abs(drag.y - drag.y0) > 8) cancel();
       return;
     }
-    if (Math.abs(drag.y - drag.y0) > 6) drag.moved = true;
+    if (!drag.moved && Math.abs(drag.y - drag.y0) > 6) {
+      drag.moved = true;
+      fold(true);
+    }
   }
 
   /** A pointercancel: before the hold, the browser is scrolling, so let go;
@@ -185,7 +212,9 @@
     const bottom = Math.min(r.bottom, vv ? vv.offsetTop + vv.height : window.innerHeight);
     const band = Math.min(72, (bottom - top) * 0.15);
     const depth = line > bottom - band ? line - (bottom - band) : line < top + band ? line - (top + band) : 0;
-    if (!depth) {
+    // Past the last card there is only the room the folded cards left.
+    const last = children().at(-1)?.getBoundingClientRect().bottom ?? 0;
+    if (!depth || (depth > 0 && last < bottom - band)) {
       edgeSince = 0;
       return;
     }
@@ -263,9 +292,10 @@
       // nothing: toggle() does it
     } else if (passed === -1) {
       app.unsmush();
+      fold(false);
     } else if (passed > 0) {
-      void app.smush(ends[passed - 1]);
-    }
+      void app.smush(ends[passed - 1]).finally(() => fold(false));
+    } else fold(false);
     if (was?.moved) draggedAt = performance.now();
     passed = 0;
   }
@@ -281,6 +311,7 @@
 
   function cancel() {
     stop();
+    fold(false);
     passed = 0;
   }
 
@@ -370,6 +401,14 @@
 {/if}
 
 <style>
+  /* While the line is dragged: a card, a group of the user's and a setlist's
+     group each show their header alone. */
+  :global(.smush-fold article > .body),
+  :global(.smush-fold > li > .inner),
+  :global(.smush-fold > li > :is(.tools, .gfoot)) {
+    display: none !important;
+  }
+
   /* In the list's flow; the line itself moves with the finger, above the
      cards it passes. */
   .home {
