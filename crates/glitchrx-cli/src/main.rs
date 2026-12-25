@@ -21,6 +21,7 @@ use glitchrx_core::io::{
 };
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raw;
+use glitchrx_core::scan;
 use glitchrx_core::{Error, Recipe, Step, picture};
 
 use args::{Cli, EffectArg};
@@ -466,6 +467,14 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>, Files)>, job: &Job) ->
         let name = input
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        // A ScanRx frame: its finished picture is the photo.
+        let (bytes, name) = match scan::is_scan(&bytes) {
+            true => {
+                let s = scan::read(std::io::Cursor::new(&bytes))?;
+                (s.positive, s.name.unwrap_or(name))
+            }
+            false => (bytes, name),
+        };
         (bytes, name, recipe.clone(), *seed, files.clone())
     };
     // Never a different picture: a jam whose picture is missing stops it.
@@ -596,6 +605,10 @@ fn print_info(path: &Path) -> Result<(), Fail> {
     println!("{}", path.display());
     if project::is_project(&bytes) {
         return print_project(&bytes);
+    }
+    if scan::is_scan(&bytes) {
+        println!("  project      ScanRx frame; its finished picture:");
+        return print_photo(&scan::read(std::io::Cursor::new(&bytes))?.positive);
     }
     print_photo(&bytes)
 }

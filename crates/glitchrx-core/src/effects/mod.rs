@@ -49,6 +49,8 @@ mod generate;
 mod hsl;
 mod invert;
 mod levels;
+#[cfg(feature = "photo")]
+mod lighting;
 mod modulation;
 mod paulstretch;
 mod phaser;
@@ -550,6 +552,8 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &pixelsort::INFO,
     &crate::pull::INFO,
     &crate::collage::INFO,
+    #[cfg(feature = "photo")]
+    &lighting::INFO,
     &levels::INFO,
     &curves::INFO,
     &hsl::INFO,

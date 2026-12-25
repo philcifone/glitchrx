@@ -79,9 +79,15 @@ pub fn is_project(path: &Path) -> bool {
         .is_some_and(|e| e.eq_ignore_ascii_case(glitchrx_core::project::EXTENSION))
 }
 
-/// What Open offers: photos and projects.
+/// A ScanRx frame (`.snrx`), by its name: opened as a photo.
+fn is_scan(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(glitchrx_core::scan::EXTENSION))
+}
+
+/// What Open offers: photos, projects and ScanRx's frames.
 pub fn is_openable(path: &Path) -> bool {
-    is_photo(path) || is_project(path)
+    is_photo(path) || is_project(path) || is_scan(path)
 }
 
 pub fn is_photo(path: &Path) -> bool {

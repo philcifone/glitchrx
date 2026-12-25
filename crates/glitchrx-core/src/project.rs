@@ -79,8 +79,8 @@ const ORIGINALS: &[&str] = &[
 /// film scan. The server's upload limit leaves room for a project's other
 /// entries around it.
 pub const MAX_ORIGINAL: u64 = 1 << 30;
-const MAX_TEXT: u64 = 1 << 20;
-const MAX_PREVIEW: u64 = 8 << 20;
+pub(crate) const MAX_TEXT: u64 = 1 << 20;
+pub(crate) const MAX_PREVIEW: u64 = 8 << 20;
 /// A smushed picture is a PNG of the whole canvas, 16 bits deep at most:
 /// for a 100 MP canvas, up to about 600 MB.
 const MAX_SMUSHED: u64 = 1 << 30;
@@ -88,7 +88,7 @@ const MAX_SMUSHED: u64 = 1 << 30;
 const SMUSHED: &str = "smushed.png";
 /// A project has five entries and its pictures; a zip with far more is
 /// not one of ours.
-const MAX_ENTRIES: usize = 64;
+pub(crate) const MAX_ENTRIES: usize = 64;
 /// The most pictures a project holds.
 pub const MAX_PICTURES: usize = 32;
 /// The most sounds a project holds.
@@ -160,7 +160,7 @@ struct Manifest {
     smushed: Option<String>,
 }
 
-fn bad(msg: impl Into<String>) -> Error {
+pub(crate) fn bad(msg: impl Into<String>) -> Error {
     Error::Project(msg.into())
 }
 
@@ -526,7 +526,11 @@ pub fn preview_of<R: Read + Seek>(mut r: R) -> Result<Option<Vec<u8>>> {
 }
 
 /// One entry, at most `cap` bytes, however large the zip says it is.
-fn entry<R: Read + Seek>(z: &mut ZipArchive<R>, name: &str, cap: u64) -> Result<Vec<u8>> {
+pub(crate) fn entry<R: Read + Seek>(
+    z: &mut ZipArchive<R>,
+    name: &str,
+    cap: u64,
+) -> Result<Vec<u8>> {
     let f = z
         .by_name(name)
         .map_err(|_| bad(format!("{name} is missing")))?;
@@ -549,6 +553,11 @@ fn entry<R: Read + Seek>(z: &mut ZipArchive<R>, name: &str, cap: u64) -> Result<
 /// local header and the 8-byte name), which is what file managers look
 /// for; the lengths are read anyway, in case another zip tool rewrote it.
 pub fn is_project(bytes: &[u8]) -> bool {
+    starts_as(bytes, &[MIMETYPE, OLD_MIMETYPE])
+}
+
+/// Whether `bytes` start like one of the family's projects, of these types.
+pub(crate) fn starts_as(bytes: &[u8], types: &[&str]) -> bool {
     let u16_at = |i: usize| {
         bytes
             .get(i..i + 2)
@@ -561,7 +570,7 @@ pub fn is_project(bytes: &[u8]) -> bool {
     bytes.starts_with(b"PK\x03\x04")
         && method == 0
         && bytes.get(30..30 + name) == Some(b"mimetype")
-        && [MIMETYPE, OLD_MIMETYPE]
+        && types
             .iter()
             .any(|m| bytes.get(data..data + m.len()) == Some(m.as_bytes()))
 }

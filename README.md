@@ -41,7 +41,7 @@ Everything runs locally. No image is ever uploaded anywhere besides the server o
 - **A desktop app** (Linux and macOS) with the same GUI in its own window.
 - **A command-line tool** (`glitchrx`) for scripts and batches.
 
-It reads JPEG, PNG, TIFF and BMP photos, camera raws (Fujifilm RAF, Canon CR2, DNG) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF, DNG and BMP. There are 45 effects: audio, data and filter effects that read the pixels as sound, pixel sorting, a hand-drawn pull, and photo adjustments.
+It reads JPEG, PNG, TIFF and BMP photos, camera raws (Fujifilm RAF, Canon CR2, DNG), ScanRx's film frames (`.snrx`) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF, DNG and BMP. There are 45 effects: audio, data and filter effects that read the pixels as sound, pixel sorting, a hand-drawn pull, and photo adjustments.
 
 **One engine, three ways in.** All three use the same engine, so every effect, format and safety rule is the same everywhere, and an export from the GUI is byte for byte what the command line writes (the tests check this). Setlists and projects move freely between them: make something in the GUI, replay it with `glitchrx --setlist`, open the project on another device. The differences are in how you work, not in what comes out:
 
@@ -337,6 +337,7 @@ A distance of whole pixels keeps colors. `phase=1` or `phase=2` adds one or two 
 | `speed` | Change Speed | Squeezes or stretches parts of the picture: shears |
 | `pixelsort` | (pixel effect) | Sorts runs of pixels by brightness, hue or saturation: streaks down or across the picture |
 | `pull` | (pixel effect) | Drags pixels along with your finger, and moves grid points as pins ([Pull](#pull-moving-pixels-by-hand)) |
+| `lighting` | (adjustment) | Highlights, shadows, white and black point, as photoRx's |
 | `levels` | (adjustment) | Black point, white point and midtone gamma, for RGB and for each channel (`red_black`, ...) |
 | `curves` | (adjustment) | Tone curves through up to 16 points, `points=0:0/64:52/192:204/255:255` for RGB and `red_points` to `blue_points` for each channel; the GUI has a curve editor |
 | `hsl` | (adjustment) | Hue turn, saturation and lightness, for every color (`hue`, `saturation`, `lightness`) and for each of six (`reds_hue`, `blues_saturation`, ...) |

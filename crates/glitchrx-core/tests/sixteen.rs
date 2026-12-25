@@ -136,6 +136,7 @@ fn photo_steps_gain_precision() {
         ("curves", "points=0:0/64:52/192:204/255:255"),
         ("hsl", "saturation=30,hue=40"),
         ("balance", "midtones_red=12,midtones_blue=-12"),
+        ("lighting", "highlights=-40,shadows=30"),
     ] {
         let r = setlist(&[(e, p)], Encoding::U8, 1);
         let at8 = r.render(&narrow).unwrap();
@@ -167,6 +168,7 @@ fn golden_hashes_at_16_bits() {
         "curves" => "points=0:0/64:52/192:204/255:255",
         "hsl" => "saturation=30",
         "balance" => "midtones_red=12,midtones_blue=-12",
+        "lighting" => "highlights=-40,shadows=30,whites=12,blacks=-8",
         _ => "",
     };
     for e in REGISTRY.iter().filter(|e| !e.strokes) {

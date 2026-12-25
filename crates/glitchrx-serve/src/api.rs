@@ -22,6 +22,7 @@ use glitchrx_core::io::{
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Picture, Sample};
 use glitchrx_core::raw;
+use glitchrx_core::scan;
 use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
 use tower_http::catch_panic::CatchPanicLayer;
@@ -3284,6 +3285,10 @@ async fn open_picture(
         if project::is_project(&bytes) {
             return Err(ApiError::bad("a project cannot be a picture"));
         }
+        let bytes = match scan::is_scan(&bytes) {
+            true => scan::read(std::io::Cursor::new(&bytes))?.positive,
+            false => bytes,
+        };
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())

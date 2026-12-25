@@ -8,6 +8,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode, header};
 use glitchrx_core::codec::{self, Format};
+use glitchrx_core::project::Project;
 use glitchrx_core::{Encoding, Recipe, Step};
 use glitchrx_serve::{AppState, router};
 use http_body_util::BodyExt;
@@ -99,7 +100,7 @@ async fn effects_and_config() {
     assert_eq!(s, StatusCode::OK);
     assert!(h.contains_key(header::CONTENT_SECURITY_POLICY));
     let effects = json_of(&b);
-    assert_eq!(effects.as_array().unwrap().len(), 46);
+    assert_eq!(effects.as_array().unwrap().len(), 47);
     assert_eq!(effects[0]["id"], "echo");
     // The filters (D-71) come in their own picker section.
     let high = effects
@@ -3020,7 +3021,6 @@ async fn a_cookie_per_port_and_the_windows_switches() {
 #[tokio::test]
 async fn exports_carry_the_camera_and_the_location_when_asked() {
     use glitchrx_core::exif::{self, Camera, Gps};
-    use glitchrx_core::project::Project;
     let camera = Camera {
         make: Some("FUJIFILM".into()),
         model: Some("X100V".into()),
@@ -3190,7 +3190,6 @@ async fn pictures_render_travel_in_projects_and_come_back() {
 /// (web/src/lib/app.svelte.ts, `fail`).
 #[tokio::test]
 async fn a_smush_survives_projects_kept_or_not_and_a_restart() {
-    use glitchrx_core::project::Project;
     let original = fixture("baseline-444.jpg");
     let app = app(None, None);
     let doc = upload(&app, "photo.jpg", original.clone()).await;
@@ -3279,4 +3278,34 @@ async fn a_smush_survives_projects_kept_or_not_and_a_restart() {
 
 fn app_fresh() -> Router {
     app(None, None)
+}
+
+/// A ScanRx frame opens as its finished picture, a plain photo with no jams,
+/// and saves as a glitchRx project with that picture inside.
+#[tokio::test]
+async fn a_scanrx_frame_opens_as_its_positive() {
+    let app = app_without_presets();
+    let positive = fixture("rgb16.tif");
+    let snrx = glitchrx_core::scan::sample("roll-3-12", 1, &positive, None);
+    let doc = upload(&app, "roll-3-12.snrx", snrx).await;
+    assert_eq!(doc["name"], "roll-3-12.tif");
+    assert!(doc["project"].is_null(), "{doc}");
+    assert!(doc["recipe"].is_null(), "{doc}");
+    let plain = upload(&app, "roll-3-12.tif", positive.clone()).await;
+    assert_eq!(doc["width"], plain["width"]);
+    let id = doc["id"].as_str().unwrap().to_string();
+    let jam = json!({"encoding": "u8",
+                     "steps": [{"effect": "lighting", "seed": "1", "params": {"shadows": "40"}}]});
+    let body = json!({"recipe": jam, "format": "jpeg", "project": true});
+    let url = format!("/api/docs/{id}/export");
+    let (s, _, glrx) = send(&app, post_json(&url, body)).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&glrx));
+    let p = Project::from_bytes(&glrx).unwrap();
+    assert_eq!(p.name, "roll-3-12.tif");
+    assert_eq!(p.recipe.steps[0].effect, "lighting");
+    assert_eq!(
+        codec::decode(&p.original).unwrap().raster.bytes,
+        codec::decode(&positive).unwrap().raster.bytes,
+        "the positive itself is inside"
+    );
 }

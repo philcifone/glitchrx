@@ -40,6 +40,7 @@ use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Depth, Picture, Raster16, fit_size};
 use glitchrx_core::raw::{self, Develop};
 use glitchrx_core::recipe::{Prepared, give_original, reads_original};
+use glitchrx_core::scan;
 use glitchrx_core::{Encoding, Raster, Recipe, Result, Step, Units};
 
 use crate::panics::Hold;
@@ -284,6 +285,12 @@ fn into_8(pic: Picture) -> Raster {
     }
 }
 
+/// A ScanRx frame that names itself nothing, called after its file.
+fn scan_name(file: &str) -> String {
+    let stem = std::path::Path::new(file).file_stem();
+    format!("{}.tif", stem.unwrap_or_default().to_string_lossy())
+}
+
 #[derive(Default)]
 struct RenderCache {
     base: Option<Base>,
@@ -400,6 +407,19 @@ impl Doc {
         source: Option<PathBuf>,
         bytes: &[u8],
     ) -> Result<Opened> {
+        if scan::is_scan(bytes) {
+            // A ScanRx frame: its finished picture is the photo. The file
+            // itself is only read, as a photo is.
+            let s = scan::read(std::io::Cursor::new(bytes))?;
+            let name = s.name.unwrap_or_else(|| scan_name(&file_name));
+            return Ok((
+                Doc::new(id, name, source, &s.positive)?,
+                None,
+                Default::default(),
+                Default::default(),
+                None,
+            ));
+        }
         if !project::is_project(bytes) {
             return Ok((
                 Doc::new(id, file_name, source, bytes)?,
