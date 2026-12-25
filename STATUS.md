@@ -79,6 +79,13 @@ Tick a box when it is done; the next session clears it.
 - **The rest of the mask tools and one-line sliders** (`rx-ui` 0.6.0), on the
   branch `rx-ui-0.6`, port 7885: finished, to be tried by Phil and merged
   when he says. Then: which settings lose their (i) line, for him to pick.
+- **When `rx-ui` 0.6.1 is tagged** (photoRx's session says so): pass each
+  `SliderRow` its `chars` (`valueChars`, from `rx-ui/rowfit`), then delete
+  `lib/rowfit.ts`, `fitNames` and the `.slider-row` rules in `app.css`, and
+  check that the longest names (Sensitivity) still fit. `ListBar.svelte` takes
+  the place of `.bar-card` and `SmushedCard.svelte`: what is smushed goes
+  inside the Jams card, as a line under the name. `SmushLine.svelte` then
+  looks for `.list-bar` in its parent.
 - **For the CHANGELOG,** under "For code using glitchrx-core": new public
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
   `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them
