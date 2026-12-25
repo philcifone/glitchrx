@@ -13,6 +13,8 @@
   import { blocksOf, isPreset } from '../lib/groups';
   import JamGroupPanel from './JamGroupPanel.svelte';
   import { tick } from 'svelte';
+  import { fitNames } from '../lib/rowfit';
+  import { JAM } from '../lib/words';
   import { app } from '../lib/app.svelte';
   import { revealIn } from 'rx-ui/scroll';
   import EdgeTab from './EdgeTab.svelte';
@@ -22,6 +24,7 @@
   import SmushedCard from './SmushedCard.svelte';
   import SmushLine from './SmushLine.svelte';
   import PicturesCard from './PicturesCard.svelte';
+  import MaskList from 'rx-ui/MaskList.svelte';
   import SoundsCard from './SoundsCard.svelte';
   import SourceCard from './SourceCard.svelte';
 
@@ -73,6 +76,8 @@
         <PicturesCard />
         <SoundsCard />
       {/if}
+      <!-- The setlist's named masks (rx-ui): here once there is one. -->
+      <MaskList host={app} usable={!!app.doc && !app.cropping} words={JAM} />
     </div>
   {/if}
 
@@ -124,7 +129,7 @@
   {#if app.recipe.smush}<SmushedCard />{/if}
   <!-- The smush line (0.10.0): drag it down past jams to smush them. -->
   <SmushLine {list} />
-  <ol class="steps" bind:this={list}>
+  <ol class="steps" bind:this={list} {@attach fitNames}>
     {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
       {#if b.kind === 'step'}
         <li><StepCard step={b.step} index={b.i} /></li>

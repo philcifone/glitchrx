@@ -959,6 +959,42 @@ async fn masks_travel_and_show() {
     assert_eq!(s, StatusCode::BAD_REQUEST);
 }
 
+/// The picture as it reaches a jam: what the color and brightness parts of its
+/// mask read, drawn by the page.
+#[tokio::test]
+async fn the_picture_before_a_jam() {
+    let app = app(None, None);
+    let doc = upload(&app, "baseline-420.jpg", fixture("baseline-420.jpg")).await;
+    let id = doc["id"].as_str().unwrap().to_string();
+    let recipe = json!({"steps": [
+        {"effect": "invert", "seed": "1", "params": {"hits": "0"}},
+        {"effect": "invert", "seed": "2", "params": {"hits": "0"}}]});
+    let ask = |step: usize| {
+        post_json(
+            &format!("/api/docs/{id}/before"),
+            json!({"recipe": recipe, "step": step, "max_w": 200, "max_h": 200}),
+        )
+    };
+    let mean = |b: &[u8]| {
+        let raster = codec::decode(b).unwrap().raster;
+        assert!(raster.width <= 200 && raster.height <= 200);
+        let data = &raster.bytes;
+        data.iter().map(|&v| f64::from(v)).sum::<f64>() / data.len() as f64
+    };
+    let mut means = Vec::new();
+    for step in 0..=2 {
+        let (s, h, b) = send(&app, ask(step)).await;
+        assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+        assert_eq!(h[header::CONTENT_TYPE], "image/jpeg");
+        means.push(mean(&b));
+    }
+    // The photo, then inverted, then the photo again.
+    assert!((means[0] + means[1] - 255.0).abs() < 3.0, "{means:?}");
+    assert!((means[0] - means[2]).abs() < 1.0, "{means:?}");
+    let (s, _, _) = send(&app, ask(3)).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+}
+
 fn put_json(uri: &str, v: Value) -> Request<Body> {
     Request::put(uri)
         .header(header::CONTENT_TYPE, "application/json")

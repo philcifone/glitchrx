@@ -25,12 +25,14 @@
   import BlendSection from './BlendSection.svelte';
   import CollageCard from 'rx-ui/CollageCard.svelte';
   import Toolbox from 'rx-ui/Toolbox.svelte';
-  import ShakeRow from 'rx-ui/ShakeRow.svelte';
+  import Shuffle from '@lucide/svelte/icons/shuffle';
   import PullSection from './PullSection.svelte';
   import MaskToggle from 'rx-ui/MaskToggle.svelte';
   import MoreInfo from './MoreInfo.svelte';
   import { slideAway } from '../lib/slideaway';
   import { ticks } from '../lib/ticks';
+  import { valueChars } from '../lib/rowfit';
+  import { clock } from '../lib/sounds';
 
   let { step, index }: { step: StepState; index: number } = $props();
 
@@ -67,6 +69,16 @@
   const banded = $derived(app.banded(step));
   // Hits and length only mean something with bands on (D-56).
   const shownPlacement = $derived(placement.filter((p) => banded || (p.name !== 'hits' && p.name !== 'len')));
+  /** The value column, in characters: the longest this card's sliders can
+   *  show, 100% (opacity) at least. A sound's start reads as a clock. */
+  const valueWidth = $derived.by(() => {
+    const sound = app.soundParam(step);
+    const seconds = sound ? app.soundInfo[step.params[sound] ?? '']?.seconds : undefined;
+    const chars = [...own.filter((p) => fields.includes(p) || tabbed?.has(p.name)), ...shownPlacement].map((p) =>
+      sound && p.name === 'start' ? clock(seconds ?? 0).length : valueChars(p, step.params[p.name]),
+    );
+    return Math.max(4, ...chars);
+  });
   const Icon = $derived(iconFor(step.effect));
   const encodings = $derived(app.config?.encodings ?? []);
   // Empty string = follow the recipe.
@@ -93,6 +105,29 @@
     seedText = step.seed;
   });
 
+  /** Presses of Shake: each new count draws its icon anew, so its three
+   *  flashes start over even while the last ones run. */
+  let shaken = $state(0);
+  function shake() {
+    shaken++;
+    app.shake(step.uid);
+  }
+
+  /** A key in the foot lights as it is pressed and goes out quickly. Lit while
+   *  held by the CSS; from the click on by an animation, as Up and Down move
+   *  the card in the page, which would cut a CSS transition short. */
+  function glow(e: MouseEvent) {
+    const key = (e.target as Element).closest('button');
+    if (!key || key.classList.contains('shake')) return; // it flashes instead
+    const lit = { color: getComputedStyle(key).getPropertyValue('--lamp'), filter: 'drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px currentColor)' };
+    key.querySelector('svg')?.animate([lit, { ...lit, offset: 0.3 }, {}], { duration: 350, easing: 'ease-out' });
+  }
+
+  const glowing = (foot: HTMLElement) => {
+    foot.addEventListener('click', glow);
+    return () => foot.removeEventListener('click', glow);
+  };
+
   let card: HTMLElement;
   /** Delete this jam, its card sliding away. */
   function remove() {
@@ -104,7 +139,7 @@
 <!-- Text with `backticked` names set as code (the effects' write-ups). -->
 {#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
 
-<article bind:this={card} class:off={!step.enabled}>
+<article bind:this={card} class:off={!step.enabled} style:--value-w="calc({valueWidth}ch + 0.5em)">
   <!-- Held (not on the switch): Edit mode for the whole list. -->
   <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
     <span class="n">{index + 1}</span>
@@ -139,7 +174,6 @@
     <div class="body">
       {#if info}
         <section class="group">
-          {#if own.length && shakes(info) && !drawn}<ShakeRow title="Random settings for this jam (placement stays)" onclick={() => app.shake(step.uid)} />{/if}
           {#if input}<SecondInput uid={step.uid} />{/if}
           {#if step.effect === 'collage'}
             <!-- Its pieces and their copies, worked on on the photo. -->
@@ -253,20 +287,27 @@
         <p class="err">Unknown effect `{step.effect}`.</p>
       {/if}
 
-      <!-- What to do with the step itself, apart from its settings: icons
-           only (Phil, 2026-11-24); hold one for its name. -->
-      <div class="foot" role="group" aria-label="Jam">
-        <button class="icon" {@attach tip} onclick={() => app.moveStep(step.uid, -1)} disabled={!app.canMoveStep(step.uid, -1)} title="Move up" aria-label="Move up">
+      <!-- What to do with the step itself, apart from its settings: keys
+           with icons only; hold one for its name. -->
+      <div class="foot" role="group" aria-label="Jam" {@attach glowing}>
+        <button class="raised" {@attach tip} onclick={() => app.moveStep(step.uid, -1)} disabled={!app.canMoveStep(step.uid, -1)} title="Move up" aria-label="Move up">
           <ChevronUp size={20} strokeWidth={1.75} />
         </button>
-        <button class="icon" {@attach tip} onclick={() => app.moveStep(step.uid, 1)} disabled={!app.canMoveStep(step.uid, 1)} title="Move down" aria-label="Move down">
+        <button class="raised" {@attach tip} onclick={() => app.moveStep(step.uid, 1)} disabled={!app.canMoveStep(step.uid, 1)} title="Move down" aria-label="Move down">
           <ChevronDown size={20} strokeWidth={1.75} />
         </button>
-        <button class="icon" {@attach tip} onclick={() => app.duplicateStep(step.uid)} title="Duplicate (with a new seed)" aria-label="Duplicate">
+        <button class="raised" {@attach tip} onclick={() => app.duplicateStep(step.uid)} title="Duplicate (with a new seed)" aria-label="Duplicate">
           <Copy size={18} strokeWidth={1.75} />
         </button>
+        <!-- Its icon is a lamp: three flashes when pressed. Down here, not on
+             the header, where scrolling bumps it, and away from Remove. -->
+        {#if info && own.length && shakes(info) && !drawn}
+          <button class={['raised shake', { flash: shaken }]} {@attach tip} onclick={shake} title="Shake: random settings for this jam (placement stays)" aria-label="Shake settings">
+            {#key shaken}<Shuffle size={18} strokeWidth={1.75} />{/key}
+          </button>
+        {/if}
         <span class="grow"></span>
-        <button class="icon danger" {@attach tip} onclick={remove} title="Remove this jam" aria-label="Remove jam">
+        <button class="raised danger" {@attach tip} onclick={remove} title="Remove this jam" aria-label="Remove jam">
           <Trash2 size={18} strokeWidth={1.75} />
         </button>
       </div>
@@ -406,6 +447,20 @@
     padding: 0;
   }
 
+  /* On, then nearly out, as an LED blinks. */
+  @keyframes flash {
+    0%,
+    50% {
+      color: var(--accent);
+      filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 7px var(--accent));
+    }
+    60%,
+    100% {
+      color: color-mix(in srgb, var(--accent) 25%, transparent);
+      filter: none;
+    }
+  }
+
   .led {
     width: 20px;
     height: 4px;
@@ -438,7 +493,8 @@
   .group {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    --row-gap: 12px;
+    gap: var(--row-gap);
   }
 
   /* Encoding, channels and pixel layout: a row that wraps on a phone. */
@@ -473,8 +529,45 @@
   .foot {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 0;
+    gap: 8px;
+    padding: 12px 0;
+  }
+
+  .foot .raised {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 36px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+  }
+
+  /* One faint green for all of them at rest, lit while pressed. */
+  .foot .raised {
+    --lamp: var(--accent);
+  }
+
+  .foot .raised > :global(svg) {
+    color: color-mix(in srgb, var(--accent) 62%, transparent);
+  }
+
+  .foot .raised:active:not(:disabled) > :global(svg) {
+    color: var(--lamp);
+    filter: drop-shadow(0 0 3px currentColor) drop-shadow(0 0 7px currentColor);
+  }
+
+  /* Remove stays red, as it is everywhere. */
+  .foot .danger {
+    --lamp: var(--danger);
+  }
+
+  .foot .danger > :global(svg) {
+    color: var(--lamp);
+  }
+
+  .foot .flash > :global(svg) {
+    animation: flash 0.25s 3;
   }
 
   .foot .grow {

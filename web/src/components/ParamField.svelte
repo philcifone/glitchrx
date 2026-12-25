@@ -1,6 +1,7 @@
 <!-- RX-UI: a parameter's control, also in photoRx, drifted. -->
 <script lang="ts">
-  // Editor for one effect parameter, chosen by its kind:
+  // Editor for one effect parameter, chosen by its kind. One with a slider is
+  // one line (rx-ui's SliderRow); what it does is behind an (i).
   //   int / float  slider (log scale for wide ranges) + exact number
   //   choice       a segmented control when the options fit on one line
   //                (as drawings for wave shapes), a dropdown otherwise
@@ -16,6 +17,7 @@
   //                that adds one from this device (0.10.0)
   // A jam with a sound has its `start` as a slider over the sound's length.
   // Sliders update the preview live and record one history entry on release.
+  import type { Snippet } from 'svelte';
   import RotateCcw from '@lucide/svelte/icons/rotate-ccw';
   import Plus from '@lucide/svelte/icons/plus';
   import * as api from '../lib/api';
@@ -26,7 +28,8 @@
   import type { ParamInfo } from '../lib/types';
   import DualRange from 'rx-ui/DualRange.svelte';
   import VocoderRoles from './VocoderRoles.svelte';
-  import RangeInput from './RangeInput.svelte';
+  import InfoKey from 'rx-ui/InfoKey.svelte';
+  import SliderRow from 'rx-ui/SliderRow.svelte';
   import CurveField from './CurveField.svelte';
   import SetField from './SetField.svelte';
   import { DRAWINGS, drawn } from '../lib/waves';
@@ -70,11 +73,13 @@
   const text = $derived(names.length > 1 ? (mix ? spec.default : (app.step(uid)?.params[names[0]] ?? spec.default)) : (value ?? spec.default));
   const overridden = $derived(names.length > 1 ? names.some((n) => app.step(uid)?.params[n] !== undefined) : value !== undefined);
   const shownHelp = $derived(mix ? mix.each : (help ?? spec.help));
+  /** `pitch_from` reads "Pitch from". */
+  const shownName = $derived((label ?? spec.name).replaceAll('_', ' '));
   const id = $derived(`${uid}-${spec.name}`);
   /** Its name held: the picture (and the control) show the default. */
   const peeking = $derived(app.peek?.uid === uid && app.peek.name === spec.name);
 
-  /** The help line shows in full after a tap; one line (cut short) otherwise. */
+  /** What it does shows under its name, after a tap on the (i). */
   let helpOpen = $state(false);
 
   const numeric = $derived(spec.kind === 'int' || spec.kind === 'float');
@@ -145,9 +150,6 @@
     return spec.kind === 'choice' && c.length <= 5 && (pictures || c.join('').length <= 28);
   });
 
-  /** Whether the field shows a slider (which resets with a double tap). */
-  const hasSlider = $derived((numeric && scale !== null) || sizeSlider !== null);
-
   /** Live value from a slider position; the default exactly when on its tick. */
   function slide(p: number, dflt: number | null, value: () => string) {
     live(p === dflt ? spec.default : value());
@@ -194,6 +196,72 @@
   }
 </script>
 
+{#snippet row(slider: { pos: number; dflt: number | null; at: (p: number) => string } | null, type: 'number' | 'text', span?: Snippet)}
+  <SliderRow
+    name={shownName}
+    label="{spec.name} slider"
+    pos={slider?.pos}
+    defaultPos={slider?.dflt}
+    oninput={(p) => slider && slide(p, slider.dflt, () => slider.at(p))}
+    onchange={() => app.commit()}
+    onreset={() => set(null)}
+    value={mix ? '' : text}
+    rest={!overridden}
+    field={{
+      id,
+      type,
+      min: numeric ? spec.min : undefined,
+      max: numeric ? spec.max : undefined,
+      step: spec.kind === 'int' ? 1 : numeric ? 0.01 : undefined,
+      placeholder: mix ? 'mixed' : undefined,
+      onchange: commitField,
+    }}
+    help={shownHelp}
+    onpeek={() => app.peekDefault(uid, spec.name)}
+    onpeekend={() => app.endPeek()}
+    {peeking}
+    children={span}
+  />
+{/snippet}
+
+{#snippet band()}
+  {#if region}
+    <DualRange
+      lo={region.s}
+      hi={region.e}
+      labelLo="region start (percent from the top)"
+      labelHi="region end (percent from the top)"
+      oninput={dragRegion}
+      onchange={endRegion}
+    />
+  {/if}
+{/snippet}
+
+{#if soundStart}
+  <!-- Whole seconds along the sound; a double tap goes back to its start. -->
+  <SliderRow
+    name={shownName}
+    label="{spec.name} slider"
+    pos={(Math.min(Number(text), soundSeconds) / soundSeconds) * SLIDER_STEPS}
+    defaultPos={0}
+    oninput={(p) => live(p === 0 ? spec.default : String(Math.round((p / SLIDER_STEPS) * soundSeconds)))}
+    onchange={() => app.commit()}
+    onreset={() => set(null)}
+    value={clock(Number(text))}
+    rest={!overridden}
+    help={shownHelp}
+    onpeek={() => app.peekDefault(uid, spec.name)}
+    onpeekend={() => app.endPeek()}
+    {peeking}
+  />
+{:else if numeric && scale}
+  {@render row({ pos: scale.toSlider(Number(text)), dflt: Math.round(scale.toSlider(Number(spec.default))), at: (p) => String(scale.fromSlider(p)) }, 'number')}
+{:else if sizeSlider}
+  {@const sl = sizeSlider}
+  {@render row({ pos: sl.scale.toSlider(sl.value), dflt: sl.dflt, at: (p) => `${sl.scale.fromSlider(p)}${sl.unit}` }, 'text')}
+{:else if region}
+  {@render row(null, 'text', band)}
+{:else}
 <div class="field">
   {#if roles}
     <VocoderRoles {uid} {spec} {value} />
@@ -208,25 +276,10 @@
       class:peeking
       class:moved={overridden || peeking}
       {@attach hold(() => app.peekDefault(uid, spec.name), { onend: () => app.endPeek() })}
-    >{label ?? spec.name}</label>
-    <!-- Cut to one line to keep the card short; a tap shows all of it
-         (phones have no hover for the title). -->
-    <button
-      type="button"
-      class="help dim"
-      class:open={helpOpen}
-      onclick={() => (helpOpen = !helpOpen)}
-      aria-expanded={helpOpen}
-      title={shownHelp}
-    >
-      {shownHelp}
-    </button>
-    <!-- Sliders reset with a double tap (D-55), so only fields without
-         one get a reset button. It stays when at the default (dimmed), so
-         the row never changes height. -->
-    {#if soundStart}
-      <span class="clock">{clock(Number(text))}</span>
-    {:else if !hasSlider}
+    >{shownName}</label>
+    <InfoKey bind:open={helpOpen} name={shownName} title={shownHelp} />
+    <span class="space"></span>
+    <!-- It stays when at the default (dimmed), so the row never changes height. -->
       <button
         class="icon reset"
         onclick={() => set(null)}
@@ -236,44 +289,11 @@
       >
         <RotateCcw size={14} strokeWidth={2} />
       </button>
-    {/if}
   </div>
+  {#if helpOpen}<p class="help">{shownHelp}</p>{/if}
   {/if}
 
-  {#if soundStart}
-    <!-- Whole seconds along the sound; a double tap goes back to its start. -->
-    <RangeInput
-      pos={(Math.min(Number(text), soundSeconds) / soundSeconds) * SLIDER_STEPS}
-      defaultPos={0}
-      label="{spec.name} slider"
-      oninput={(p) => live(p === 0 ? spec.default : String(Math.round((p / SLIDER_STEPS) * soundSeconds)))}
-      onchange={() => app.commit()}
-      onreset={() => set(null)}
-    />
-  {:else if numeric && scale}
-    {@const dflt = Math.round(scale.toSlider(Number(spec.default)))}
-    <div class="ctl">
-      <RangeInput
-        pos={scale.toSlider(Number(text))}
-        defaultPos={dflt}
-        label="{spec.name} slider"
-        oninput={(p) => slide(p, dflt, () => String(scale.fromSlider(p)))}
-        onchange={() => app.commit()}
-        onreset={() => set(null)}
-      />
-      <input
-        {id}
-        class="num"
-        type="number"
-        value={mix ? '' : text}
-        placeholder={mix ? 'mixed' : undefined}
-        min={spec.min}
-        max={spec.max}
-        step={spec.kind === 'int' ? 1 : 0.01}
-        onchange={(e) => commitField(e.currentTarget)}
-      />
-    </div>
-  {:else if spec.kind === 'choice' && segmented}
+  {#if spec.kind === 'choice' && segmented}
     <div class="segmented choice" role="radiogroup" aria-label={spec.name}>
       {#each spec.choices ?? [] as c (c)}
         <button
@@ -296,29 +316,6 @@
     </select>
   {:else if spec.kind === 'set'}
     <SetField {id} options={spec.choices ?? []} {text} onchange={(v) => set(v)} />
-  {:else if spec.kind === 'size'}
-    <div class="ctl">
-      {#if sizeSlider}
-        {@const sl = sizeSlider}
-        <RangeInput
-          pos={sl.scale.toSlider(sl.value)}
-          defaultPos={sl.dflt}
-          label="{spec.name} slider"
-          oninput={(p) => slide(p, sl.dflt, () => `${sl.scale.fromSlider(p)}${sl.unit}`)}
-          onchange={() => app.commit()}
-          onreset={() => set(null)}
-        />
-      {/if}
-      <input
-        {id}
-        class="num"
-        type="text"
-        value={text}
-        onchange={(e) => commitField(e.currentTarget)}
-        spellcheck="false"
-        autocomplete="off"
-      />
-    </div>
   {:else if spec.kind === 'curve' || spec.kind === 'eq-curve'}
     <CurveField {uid} {text} eq={spec.kind === 'eq-curve'} oninput={live} onchange={(v) => set(v)} />
     <input
@@ -391,32 +388,21 @@
     {:else if app.soundInfo[text]}
       <p class="dim small">{app.recipe.sounds?.[text]}, {clock(app.soundInfo[text]!.seconds)}</p>
     {/if}
-  {:else if spec.kind === 'region'}
-    <div class="ctl">
-      {#if region}
-        {@const r = region}
-        <DualRange
-          lo={r.s}
-          hi={r.e}
-          labelLo="region start (percent from the top)"
-          labelHi="region end (percent from the top)"
-          oninput={dragRegion}
-          onchange={endRegion}
-        />
-      {/if}
-      <input
-        {id}
-        class="num"
-        type="text"
-        value={text}
-        onchange={(e) => commitField(e.currentTarget)}
-        spellcheck="false"
-        autocomplete="off"
-      />
-    </div>
+  {:else if spec.kind === 'size' || spec.kind === 'region'}
+    <!-- One a slider cannot show (bytes, rows): typed. -->
+    <input
+      {id}
+      class="num"
+      type="text"
+      value={text}
+      onchange={(e) => commitField(e.currentTarget)}
+      spellcheck="false"
+      autocomplete="off"
+    />
   {/if}
   {/if}
 </div>
+{/if}
 
 <style>
   /* The picture picker: the setlist's pictures, then a + to add one.
@@ -477,13 +463,6 @@
     }
   }
 
-  .clock {
-    margin-left: auto;
-    font-size: 0.85rem;
-    color: var(--fg-dim);
-    font-variant-numeric: tabular-nums;
-  }
-
   .small {
     margin: 0;
     font-size: 0.8rem;
@@ -531,14 +510,14 @@
 
   .top {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
     min-width: 0;
   }
 
   label {
-    font-size: 0.9rem;
-    font-weight: 500;
+    font-size: 0.85rem;
+    color: var(--fg-dim);
     text-transform: capitalize;
     /* Held for a peek: no text selection or callout under the finger. */
     user-select: none;
@@ -556,37 +535,15 @@
     color: var(--accent);
   }
 
-  .help {
+  .space {
     flex: 1;
-    min-width: 0;
-    /* Plain text, not a button look; a block, since the ellipsis does not
-       work in the flex box buttons get by default. */
-    display: block;
-    min-height: 0;
-    appearance: none;
-    background: none;
-    border: 0;
-    border-radius: 0;
-    padding: 0;
+  }
+
+  .help {
     margin: 0;
-    font-weight: 400;
-    font: inherit;
-    font-size: 0.75rem;
+    font-size: 0.8rem;
+    line-height: 1.35;
     color: var(--fg-dim);
-    text-align: left;
-    cursor: pointer;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .help:hover {
-    background: none;
-  }
-
-  .help.open {
-    white-space: normal;
-    overflow: visible;
   }
 
   .reset:disabled {
@@ -598,12 +555,6 @@
     min-width: 24px;
     padding: 3px;
     align-self: center;
-  }
-
-  .ctl {
-    display: flex;
-    align-items: center;
-    gap: 12px;
   }
 
   /* Every option in view, the card's width. */

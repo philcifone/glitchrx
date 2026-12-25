@@ -260,6 +260,14 @@ export async function preview(
   };
 }
 
+/** The picture as it reaches jam `step` (from 0; with no jams, the photo), for
+ *  the mask parts that read one: the whole canvas, whatever crops the result. */
+export async function pictureBefore(docId: string, recipe: RecipeDto, step: number, maxW: number, maxH: number): Promise<Blob> {
+  const res = await postJson(`/api/docs/${docId}/before`, { recipe, step, max_w: maxW, max_h: maxH });
+  if (!res.ok) await fail(res);
+  return res.blob();
+}
+
 /**
  * A step's mask at preview size, as a PNG of `tint` with the mask as alpha,
  * for laying over the preview. `step` counts the steps sent, from 0.
