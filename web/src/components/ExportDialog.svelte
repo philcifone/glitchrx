@@ -198,7 +198,7 @@
 </script>
 
 {#snippet slider(label: string, value: number, min: number, max: number, onset: (v: number) => void, hint = '')}
-  <SliderRow name={label} pos={value - min} max={max - min} value={String(value)} help={hint} oninput={(p) => onset(p + min)} />
+  <SliderRow name={label} pos={value - min} max={max - min} value={String(value)} chars={String(max).length} help={hint} oninput={(p) => onset(p + min)} />
 {/snippet}
 
 <dialog bind:this={dialog} aria-labelledby="export-title">

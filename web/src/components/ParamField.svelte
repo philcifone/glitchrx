@@ -24,6 +24,7 @@
   import { fadeIn } from '../lib/fade';
   import { app } from '../lib/app.svelte';
   import { hold } from 'rx-ui/hold';
+  import { valueChars } from 'rx-ui/rowfit';
   import { percentScale, pxScale, rowsScale, SLIDER_STEPS, sliderScale } from 'rx-ui/slider';
   import type { ParamInfo } from '../lib/types';
   import DualRange from 'rx-ui/DualRange.svelte';
@@ -218,6 +219,7 @@
     onreset={() => set(null)}
     value={mix ? '' : text}
     rest={!overridden}
+    chars={Math.max(valueChars(spec, text), mix ? 5 : 0)}
     field={{
       id,
       type,
@@ -260,6 +262,7 @@
     onreset={() => set(null)}
     value={clock(Number(text))}
     rest={!overridden}
+    chars={clock(soundSeconds).length}
     help={shownHelp}
     onpeek={() => app.peekDefault(uid, spec.name)}
     onpeekend={() => app.endPeek()}

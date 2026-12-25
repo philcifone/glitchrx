@@ -6,14 +6,11 @@
   // alike (Phil, 2026-12-19: the desktop's effect rail, D-87, is cut).
   import ChevronUp from '@lucide/svelte/icons/chevron-up';
   import ChevronDown from '@lucide/svelte/icons/chevron-down';
-  import ChevronsDownUp from '@lucide/svelte/icons/chevrons-down-up';
-  import ChevronsUpDown from '@lucide/svelte/icons/chevrons-up-down';
-  import Pencil from '@lucide/svelte/icons/pencil';
-  import { tip } from 'rx-ui/hold';
+  import ListBar from 'rx-ui/ListBar.svelte';
   import { blocksOf, isPreset } from '../lib/groups';
   import JamGroupPanel from './JamGroupPanel.svelte';
   import { tick } from 'svelte';
-  import { fitNames } from '../lib/rowfit';
+  import { iconFor } from '../lib/icons';
   import { JAM } from '../lib/words';
   import { app } from '../lib/app.svelte';
   import { revealIn } from 'rx-ui/scroll';
@@ -21,7 +18,6 @@
   import { edgeTab } from '../lib/edgetab.svelte';
   import StepCard from './StepCard.svelte';
   import StepEditList from './StepEditList.svelte';
-  import SmushedCard from './SmushedCard.svelte';
   import SmushLine from './SmushLine.svelte';
   import PicturesCard from './PicturesCard.svelte';
   import MaskList from 'rx-ui/MaskList.svelte';
@@ -51,6 +47,14 @@
 
   // The stack as blocks: loose steps, and preset groups holding theirs.
   const blocks = $derived(blocksOf(app.recipe.steps, app.recipe.groups));
+
+  /** The smushed jams, said in the list's title bar. */
+  const smushed = $derived.by(() => {
+    const m = app.recipe.smush;
+    if (!m) return undefined;
+    const kept = m.jams.map((s) => ({ id: s.uid, name: app.stepName(s), Icon: iconFor(s.effect), off: !s.enabled }));
+    return { count: m.count, bytes: m.bytes, kept, saved: m.keep !== false };
+  });
 </script>
 
 <!-- The list is a well (depth.css): its shade comes from the edges here, or
@@ -81,55 +85,31 @@
     </div>
   {/if}
 
-  <!-- The list's title bar: a card as wide as the Source card, its keys in
-       line with that card's. In Edit mode the row stays pinned as the list
+  <!-- The list's title bar (rx-ui's): a card as wide as the Source card, with
+       what is smushed in it. In Edit mode the row stays pinned as the list
        scrolls, and its Edit key lights and ends the mode. -->
   <div class="head" class:lip={editing}>
-    <div class="bar-card">
-      <!-- With how many are selected in Edit mode (0.10.0: up here, which
-           left the bar room for Group). -->
-      <h2 class="serif">
-        Jams{#if editing && app.pickedLive.length}<span class="count">&nbsp;· {app.pickedLive.length} selected</span>{/if}
-      </h2>
-      <!-- Fold every card shut or open them all, and Edit mode, which
-           holding a step also starts (Phil, 2026-11-25). Keys whose icon is
-           the light (rx-ui's .glow): lit while every card is folded, and in
-           Edit mode, which the same key ends. -->
-      <button
-        class="key raised glow"
-        class:lit={app.allCollapsed}
-        {@attach tip}
-        onclick={() => app.setAllCollapsed(!app.allCollapsed)}
-        disabled={editing || !app.recipe.steps.length}
-        title={app.allCollapsed ? 'Expand all jams' : 'Collapse all jams'}
-        aria-label={app.allCollapsed ? 'Expand all jams' : 'Collapse all jams'}
-      >
-        <!-- Carets pointing apart open everything; pointing together fold it. -->
-        {#if app.allCollapsed}<ChevronsUpDown size={20} strokeWidth={1.75} />{:else}<ChevronsDownUp size={20} strokeWidth={1.75} />{/if}
-      </button>
-      <button
-        class="key raised glow"
-        class:lit={editing}
-        {@attach tip}
-        onclick={() => (editing ? app.stopEditingSteps() : app.startEditingSteps())}
-        disabled={!app.recipe.steps.length}
-        aria-pressed={editing}
-        title={editing ? 'Done: back to the cards (or hold a jam)' : 'Edit the list: select, reorder, duplicate, remove (or hold a jam)'}
-        aria-label="Edit the list of jams"
-      >
-        <Pencil size={19} strokeWidth={1.75} />
-      </button>
-    </div>
+    <ListBar
+      name="Jams"
+      words={JAM}
+      any={app.recipe.steps.length > 0}
+      {editing}
+      selected={app.pickedLive.length}
+      folded={app.allCollapsed}
+      smush={smushed}
+      onfold={() => app.setAllCollapsed(!app.allCollapsed)}
+      onedit={() => (editing ? app.stopEditingSteps() : app.startEditingSteps())}
+      onunsmush={() => app.unsmush()}
+    />
   </div>
 
   {#if editing}
     <StepEditList />
   {:else}
 
-  {#if app.recipe.smush}<SmushedCard />{/if}
   <!-- The smush line (0.10.0): drag it down past jams to smush them. -->
   <SmushLine {list} />
-  <ol class="steps" bind:this={list} {@attach fitNames}>
+  <ol class="steps" bind:this={list}>
     {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
       {#if b.kind === 'step'}
         <li><StepCard step={b.step} index={b.i} /></li>
@@ -286,47 +266,6 @@
 
   .head {
     flex: none; /* or a long list squashes it */
-  }
-
-  .bar-card {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 10px 10px 14px;
-    --under: var(--card);
-    background: var(--card);
-    box-shadow: var(--raised-low);
-    border-radius: var(--radius-lg);
-  }
-
-  /* A title, in the font of the jams' names and as big. */
-  .head h2 {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    font-size: 1.05rem;
-    font-weight: 400;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .head .count {
-    font-family: var(--font);
-    font-size: 0.85rem;
-    color: var(--accent);
-  }
-
-  /* The size of the Source card's zoom key. */
-  .head .key {
-    flex: none;
-    width: 40px;
-    min-height: 36px;
-    padding: 0;
-  }
-
-  .head .key:disabled {
-    opacity: 0.45;
   }
 
   /* In focus mode the title bar stays at the top of the panel while the

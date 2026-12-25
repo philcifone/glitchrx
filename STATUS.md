@@ -30,6 +30,12 @@ Updated 2026-12-24.
 
 Tick a box when it is done; the next session clears it.
 
+- [ ] **Try on port 7887** (branches `small-items`, then `rx-ui-0.6.1` on top
+  of it; neither merged): no (i) on the four photo tools, the bottom bar's
+  first height on a phone (clear the site's data to see it, if you have ever
+  dragged the bar), a small photo turned on the crop screen, the smushed jams
+  in the Jams card, and the cards folding while you drag the smush line.
+- [ ] **Say yes to the plan for drag to group,** or change it.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **On the phone, port 7886 (`main`):** Collage, the one-line settings,
@@ -74,13 +80,6 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 3: closer to photoRx:** Lighting, the histogram, `.snrx`
   and the opened bottom bar are merged; drag to group and the straightening
   and perspective tools are next (`docs/roadmap.md`).
-- **When `rx-ui` 0.6.1 is tagged** (photoRx's session says so): pass each
-  `SliderRow` its `chars` (`valueChars`, from `rx-ui/rowfit`), then delete
-  `lib/rowfit.ts`, `fitNames` and the `.slider-row` rules in `app.css`, and
-  check that the longest names (Sensitivity) still fit. `ListBar.svelte` takes
-  the place of `.bar-card` and `SmushedCard.svelte`: what is smushed goes
-  inside the Jams card, as a line under the name. `SmushLine.svelte` then
-  looks for `.list-bar` in its parent.
 - **For the CHANGELOG,** under "For code using glitchrx-core": new public
   fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
   `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them
