@@ -2,9 +2,9 @@
   // The Source card (0.10.1): the setlist's settings for how the photo
   // becomes sound, in one card at the top of the jam panel. It replaces
   // the Encoding and Canvas cards, which sat side by side at uneven
-  // heights. A row of tabs (Crop, Work size, Layout, Encoding, Channels),
-  // each showing its value; a tap opens that tab's controls under the row,
-  // a second tap closes them. Under them, Libraries: the setlist's
+  // heights. A row: Crop, a key that opens the crop screen, then tabs (Work
+  // size, Layout, Encoding, Channels), each showing its value; a tap opens
+  // that tab's controls under the row, a second tap closes them. Under them, Libraries: the setlist's
   // pictures and sounds, and the zoom. With no photo open, only the tabs
   // that apply without one: Layout, Encoding and Channels.
   //
@@ -26,7 +26,7 @@
   import LayoutPicker from './LayoutPicker.svelte';
   import MoreInfo from './MoreInfo.svelte';
 
-  type Tab = 'crop' | 'size' | 'layout' | 'encoding' | 'channels';
+  type Tab = 'size' | 'layout' | 'encoding' | 'channels';
 
   /** The open tab, if any: closed to begin with, the card at its shortest. */
   let open = $state<Tab | null>(null);
@@ -64,13 +64,6 @@
   const tabs = $derived.by(() => {
     const all: { id: Tab; label: string; value: string; title: string; mono?: boolean; doc?: boolean }[] = [
       {
-        id: 'crop',
-        label: 'Crop',
-        value: app.recipe.crop ? 'On' : 'Off',
-        title: app.recipe.crop ? 'Crop: the photo is cropped' : 'Crop: the whole photo',
-        doc: true,
-      },
-      {
         id: 'size',
         label: 'Work size',
         value: WORK_SIZES.find((w) => w.size === workSize)?.label ?? `${workSize}`,
@@ -101,7 +94,7 @@
     return all.filter((t) => !t.doc || !!app.doc);
   });
 
-  /** The open tab, if it is still shown (a photo closed hides Crop). */
+  /** The open tab, if it is still shown (a photo closed hides Work size). */
   const shown = $derived(tabs.some((t) => t.id === open) ? open : null);
 
   function toggle(t: Tab): void {
@@ -113,43 +106,38 @@
   <h3 class="section-label">Source</h3>
   <section class="card" aria-label="Source">
     <div class="tabs">
+      {#if app.doc}
+        <!-- A hardware key (~/.claude/patterns/keys.md): the icon alone,
+             which is lit while the photo is cropped. -->
+        <button
+          class="part raised glow opens"
+          class:lit={!!app.recipe.crop}
+          onclick={() => app.startCrop()}
+          disabled={busy || smushed}
+          aria-label="Crop"
+          title={smushed ? 'Smushed: the crop stays as it is until you unsmush' : 'Crop: keep part of the photo, or of the result'}
+        >
+          <CropIcon size={22} strokeWidth={1.75} />
+        </button>
+      {/if}
       {#each tabs as t (t.id)}
         <button
           class="part raised"
-          class:glow={t.id === 'crop'}
-          class:opens={t.id === 'crop'}
           class:on={shown === t.id}
-          class:lit={t.id === 'crop' && !!app.recipe.crop}
-          aria-label={t.id === 'crop' ? t.title : undefined}
           aria-expanded={shown === t.id}
           aria-controls="source-drawer"
           onclick={() => toggle(t.id)}
           title={t.title}
         >
-          {#if t.id === 'crop'}
-            <!-- A hardware key (~/.claude/patterns/keys.md, as ScanRx's): the
-                 icon alone, which is lit while the photo is cropped. -->
-            <CropIcon size={22} strokeWidth={1.75} />
-          {:else}
-            <span class="k">{t.label}</span>
-            <span class="v" class:mono={t.mono}>{t.value}</span>
-          {/if}
+          <span class="k">{t.label}</span>
+          <span class="v" class:mono={t.mono}>{t.value}</span>
         </button>
       {/each}
     </div>
 
     {#if shown}
       <div class="drawer" id="source-drawer">
-        {#if shown === 'crop'}
-          <span class="name">Crop: keep part of the photo, or of the result</span>
-          <div class="line">
-            <button class="pill raised" class:on={!!app.recipe.crop} onclick={() => app.startCrop()} disabled={busy || smushed}>
-              <CropIcon size={18} strokeWidth={1.75} /> Edit crop
-            </button>
-            <button class="pill raised" onclick={() => app.clearCrop()} disabled={busy || smushed || !app.recipe.crop}>Clear</button>
-          </div>
-          {#if smushed}<p class="dim fixed">Smushed: the crop stays as it is until you unsmush.</p>{/if}
-        {:else if shown === 'size'}
+        {#if shown === 'size'}
           <span class="name">Work size: the size the jams run on</span>
           <div class="segmented" role="radiogroup" aria-label="Work size">
             {#each WORK_SIZES as ws (ws.label)}
@@ -442,7 +430,7 @@
     gap: clamp(6px, 2.2cqi, 8px);
   }
 
-  /* Keys: Edit crop and Clear, Pictures and Sounds. */
+  /* Keys: Pictures and Sounds. */
   .pill {
     position: relative;
     flex: 1 1 0;
@@ -473,7 +461,7 @@
     padding: 4px clamp(6px, 2cqi, 10px);
   }
 
-  /* On: cropped, or a library open. */
+  /* On: its library is open. */
   .pill.on {
     color: var(--accent);
   }

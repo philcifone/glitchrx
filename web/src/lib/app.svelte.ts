@@ -2729,14 +2729,6 @@ export class App {
     this.changed();
   }
 
-  /** Remove the crop (the Source card's Clear, 0.10.1). One undo step. */
-  clearCrop(): void {
-    if (!this.recipe.crop || this.recipe.smush) return;
-    delete this.recipe.crop;
-    delete this.recipe.crop_result;
-    this.changed();
-  }
-
   /** Choose the work size (none: full). Undoable, like any recipe change. */
   setWorkSize(n: number | null): void {
     if ((this.recipe.work_size ?? null) === n) return;
