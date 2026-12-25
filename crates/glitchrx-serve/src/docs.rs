@@ -840,6 +840,26 @@ impl Doc {
         })
     }
 
+    /// The picture as it reaches jam `index` (from 0), over the whole canvas
+    /// and sized as the preview it lies on, from the preview's cache.
+    pub fn before(
+        &self,
+        recipe: &Recipe,
+        index: usize,
+        (max_w, max_h): (usize, usize),
+        cancel: Cancel<'_>,
+    ) -> Result<Raster> {
+        recipe.validate()?;
+        if index > recipe.steps.len() {
+            return Err(glitchrx_core::Error::Recipe(format!(
+                "there is no jam {}",
+                index + 1
+            )));
+        }
+        let (bw, bh) = self.whole_box(recipe, max_w, max_h);
+        self.preview(&recipe.upto(index), bw, bh, cancel)
+    }
+
     /// Step `index`'s mask at preview size, as coverage 0..1 per pixel, with
     /// the preview's width and height. Brightness operations read the
     /// picture as it arrives at the step, which comes from the cache. A step

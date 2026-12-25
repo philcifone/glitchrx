@@ -273,6 +273,7 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/{id}/thumb", get(doc_thumb))
         .route("/docs/{id}/preview", post(preview))
         .route("/docs/{id}/mask", post(mask_view))
+        .route("/docs/{id}/before", post(picture_before))
         .route("/docs/{id}/cutout", post(cutout))
         .route("/machine", get(crate::machine::machine))
         .route("/docs/{id}/histogram", post(histogram))
@@ -1239,6 +1240,56 @@ async fn mask_view(
                 (header::CACHE_CONTROL, "no-store".to_string()),
             ],
             png,
+        )
+            .into_response())
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct BeforeRequest {
+    recipe: RecipeDto,
+    /// The picture as it reaches this jam, from 0.
+    step: usize,
+    max_w: u32,
+    max_h: u32,
+}
+
+/// The picture as it reaches a jam, as a JPEG at preview size: what the color
+/// and brightness parts of its mask read, so the page can draw them. The
+/// whole canvas, also with a crop of the result, which comes after the jams.
+/// Like the mask view, it leaves the preview's requests alone.
+async fn picture_before(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+    Json(req): Json<BeforeRequest>,
+) -> ApiResult<Response> {
+    let doc = find(&st, &id)?;
+    let recipe = st.recipe(&req.recipe)?;
+    let doc = developed(&st, doc, &recipe).await?;
+    let side = |n: u32| n.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
+    let max = (side(req.max_w), side(req.max_h));
+    let budget = st.preview_budget;
+    blocking(move || {
+        let t0 = Instant::now();
+        let stop = || t0.elapsed() > budget;
+        let raster = match doc.before(&recipe, req.step, max, &stop) {
+            Ok(r) => r,
+            Err(Error::Cancelled) => {
+                return Err(ApiError::new(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "too heavy to show the mask live".to_string(),
+                ));
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let jpeg = render::preview_jpeg(&raster, 92).map_err(ApiError::internal)?;
+        Ok((
+            [
+                (header::CONTENT_TYPE, "image/jpeg".to_string()),
+                (header::CACHE_CONTROL, "no-store".to_string()),
+            ],
+            jpeg,
         )
             .into_response())
     })
