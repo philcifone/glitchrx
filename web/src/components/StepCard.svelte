@@ -25,7 +25,7 @@
   import BlendSection from './BlendSection.svelte';
   import CollageCard from 'rx-ui/CollageCard.svelte';
   import Toolbox from 'rx-ui/Toolbox.svelte';
-  import ShakeRow from 'rx-ui/ShakeRow.svelte';
+  import Shuffle from '@lucide/svelte/icons/shuffle';
   import PullSection from './PullSection.svelte';
   import MaskToggle from 'rx-ui/MaskToggle.svelte';
   import MoreInfo from './MoreInfo.svelte';
@@ -105,6 +105,14 @@
     seedText = step.seed;
   });
 
+  /** Presses of Shake: each new count draws its icon anew, so its three
+   *  flashes start over even while the last ones run. */
+  let shaken = $state(0);
+  function shake() {
+    shaken++;
+    app.shake(step.uid);
+  }
+
   let card: HTMLElement;
   /** Delete this jam, its card sliding away. */
   function remove() {
@@ -118,7 +126,7 @@
 
 <article bind:this={card} class:off={!step.enabled} style:--value-w="calc({valueWidth}ch + 0.5em)">
   <!-- Held (not on the switch): Edit mode for the whole list. -->
-  <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
+  <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle, .shake' })}>
     <span class="n">{index + 1}</span>
     <button class="name" onclick={() => app.toggleCollapsed(step.uid)} aria-expanded={open} title={info?.summary}>
       <span class="glyph"><Icon size={18} strokeWidth={1.75} /></span>
@@ -138,6 +146,12 @@
     {/if}
     {#if opacity < 1}<span class="enc">{Math.round(opacity * 100)}%</span>{/if}
     <span class="grow"></span>
+    {#if info && own.length && shakes(info) && !drawn}
+      <!-- A key whose icon is its lamp: dim green, three flashes when pressed. -->
+      <button class={['raised glow hk shake', { flash: shaken }]} onclick={shake} title="Shake: random settings for this jam (placement stays)" aria-label="Shake settings">
+        {#key shaken}<Shuffle size={16} strokeWidth={1.75} />{/key}
+      </button>
+    {/if}
     <label class="toggle" title={step.enabled ? 'Turn this jam off' : 'Turn this jam on'}>
       <!-- A hardware key lying on its side, the switch's own size: the LED is
            lit while the step is on (~/.claude/patterns/keys.md). -->
@@ -151,7 +165,6 @@
     <div class="body">
       {#if info}
         <section class="group">
-          {#if own.length && shakes(info) && !drawn}<ShakeRow title="Random settings for this jam (placement stays)" onclick={() => app.shake(step.uid)} />{/if}
           {#if input}<SecondInput uid={step.uid} />{/if}
           {#if step.effect === 'collage'}
             <!-- Its pieces and their copies, worked on on the photo. -->
@@ -333,7 +346,7 @@
   }
 
   /* The name folds the card, and so does the rest of the header: its
-     ::after stretches over the header, under the mask switch and the
+     ::after stretches over the header, under the mask switch, Shake and the
      on/off switch (a "stretched link"; a button cannot hold buttons). */
   header {
     position: relative;
@@ -374,6 +387,7 @@
   }
 
   header :global(.mask-toggle),
+  .shake,
   .toggle {
     position: relative;
     z-index: 1;
@@ -416,6 +430,35 @@
     min-width: 0;
     min-height: 0;
     padding: 0;
+  }
+
+  .shake {
+    flex: none;
+    margin-left: 6px;
+  }
+
+  /* Its lamp at rest is a faint green (rx-ui's from 0.6.1), not gray, which
+     would read as a key that cannot be used. */
+  .shake:not(:active) > :global(svg) {
+    color: color-mix(in srgb, var(--accent) 62%, transparent);
+  }
+
+  .shake.flash > :global(svg) {
+    animation: flash 0.25s 3;
+  }
+
+  /* On, then nearly out, as an LED blinks. */
+  @keyframes flash {
+    0%,
+    50% {
+      color: var(--accent);
+      filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 7px var(--accent));
+    }
+    60%,
+    100% {
+      color: color-mix(in srgb, var(--accent) 25%, transparent);
+      filter: none;
+    }
   }
 
   .led {
