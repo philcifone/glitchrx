@@ -5,7 +5,8 @@
   // as the green Export button, and between them a frosted bar in the
   // cards' color. The tools sit in the middle, Settings just left of
   // Export. On phones Open, Setlists and Settings are in the menu the name
-  // tab pulls down (PullTab.svelte), and the bar keeps Undo and Redo.
+  // tab pulls down (PullTab.svelte), and the bar keeps Undo and Redo,
+  // beside Export as in photoRx's editor.
   //
   // While a mask or pull is being drawn it becomes an edit bar, as in iOS:
   // what is being drawn, compare, undo and redo in the middle, and the
@@ -417,19 +418,22 @@
     .mode:not(.pull) {
       display: none;
     }
-    /* The tools spread evenly from curve to curve, like an iOS toolbar (Phil,
-       2026-11-30). */
-    /* Equal buttons, and the row inset by half a button's spare width,
-       so the icons themselves are evenly spaced, the gaps at the ends
-       included. */
+    /* Undo and Redo stand beside the green tab, where photoRx's editor has
+       them: keys of 44 px, the last 4 px from the tab. While drawing, compare
+       comes before them, and "Pull" takes the room that is left. */
     header {
-      --tool-w: 38px;
+      --tool-w: 44px;
+      --tool-gap: 8px;
+      --tool-end: 4px;
+    }
+    .middle {
+      margin-inline-end: 0;
+      padding-inline-end: var(--tool-end);
+      justify-content: flex-end;
+      gap: 0;
     }
     .tools {
-      flex: 1;
-      justify-content: space-evenly;
-      gap: 0;
-      padding-inline: calc((var(--tool-w) - 18px) / 2);
+      gap: var(--tool-gap);
     }
     .tools > button {
       flex: 0 0 var(--tool-w);
@@ -437,13 +441,13 @@
       padding-inline: 0;
       justify-content: center;
     }
-    /* While pulling, "Pull" is the first of the evenly spaced items, so it keeps clear of the name tab's curve. */
-    .editing {
-      justify-content: space-evenly;
-      padding-inline: calc((var(--tool-w) - 18px) / 2);
+    .tools :global(svg) {
+      width: 20px;
+      height: 20px;
     }
-    .editing .tools {
-      display: contents;
+    .mode.pull {
+      flex: 1;
+      justify-content: center;
     }
   }
 
@@ -451,15 +455,19 @@
   @media (max-width: 429px) {
     header {
       --end-w: 64px;
+      --tool-gap: 0px;
+      --tool-end: 2px;
     }
   }
 
   @media (max-width: 359px) {
     header {
       --end-w: 52px;
-      --tool-w: 34px;
     }
-    /* No room for the word beside the name tab and its arrow. */
+  }
+
+  /* No room for the word between the name tab and the keys. */
+  @media (max-width: 379px) {
     .kind {
       display: none;
     }
