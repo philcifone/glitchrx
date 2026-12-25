@@ -13,7 +13,8 @@
   import { layoutLabel } from '../lib/layout';
   import LayoutPicker from './LayoutPicker.svelte';
   import { iconFor } from '../lib/icons';
-  import { hold, tip } from 'rx-ui/hold';
+  import { tip } from 'rx-ui/hold';
+  import { liftInto } from 'rx-ui/dragrows';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
   import type { Channels, StepState } from '../lib/types';
@@ -128,8 +129,9 @@
 {#snippet coded(text: string)}{#each ticks(text) as piece, i (i)}{#if piece.code}<code>{piece.text}</code>{:else}{piece.text}{/if}{/each}{/snippet}
 
 <article bind:this={card} class:off={!step.enabled}>
-  <!-- Held (not on the switch): Edit mode for the whole list. -->
-  <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
+  <!-- Held (not on the switch): Edit mode for the whole list, with this jam
+       lifted there. -->
+  <header {@attach liftInto({ kind: 'step', id: step.uid }, () => app.startEditingSteps(), '.toggle, .mask-toggle')}>
     <span class="n">{index + 1}</span>
     <button class="name" onclick={() => app.toggleCollapsed(step.uid)} aria-expanded={open} title={info?.summary}>
       <span class="glyph"><Icon size={18} strokeWidth={1.75} /></span>

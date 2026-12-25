@@ -2652,22 +2652,18 @@ export class App {
 
   // -------------------------------------------------------------------------
   // Edit mode for the step stack (SPEC 9.5): one line per step, to select
-  // several, re-roll, duplicate, remove and drag into order. Holding a step
-  // turns it on and off.
+  // several, re-roll, duplicate, remove and drag into order.
 
   editingSteps = $state(false);
-  /** The step held to start Edit mode: it starts out selected. */
-  editFirst: string | null = null;
   /**
    * The steps selected in Edit mode, by uid. Kept here so the pane's
    * header can count them (0.10.0); see StepEditList for the rest.
    */
   picked = $state<string[]>([]);
 
-  startEditingSteps(uid?: string): void {
+  startEditingSteps(): void {
     if (!this.recipe.steps.length) return;
     this.endWork();
-    this.editFirst = uid ?? null;
     this.picked = [];
     this.editingSteps = true;
   }

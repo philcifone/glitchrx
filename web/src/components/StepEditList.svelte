@@ -6,9 +6,10 @@
   // removed together. A group keeps its panel and has a grip of its own, so
   // it drags as a block; a preset group's steps drag only inside it.
   //
-  // The step held to start Edit mode comes in selected: its row draws a
-  // green ring inside its edge and sinks a little to make room for it, as
-  // every selected row does (Phil, 2026-11-25). Rows keep their size.
+  // The card held to start Edit mode comes in lifted, on the finger; let go
+  // without moving, it is selected. A selected row draws a
+  // green ring inside its edge and sinks a little to make room for it
+  // (Phil, 2026-11-25). Rows keep their size.
   //
   // Holding a row lifts it; Done or the lit Edit key leaves Edit mode. The
   // bar at the bottom: select all, Group (Ungroup with one group of the
@@ -79,21 +80,6 @@
     const all = uids.every(isSel);
     app.picked = all ? live.filter((u) => !uids.includes(u)) : [...new Set([...live, ...uids])];
   }
-  // Select the held step a frame after the list appears, so its ring
-  // draws in rather than being there from the start.
-  $effect(() => {
-    const first = app.editFirst;
-    app.editFirst = null;
-    if (!first) return;
-    const id = requestAnimationFrame(() => {
-      if (!isSel(first)) app.picked = [...live, first];
-      // The list's rows are shorter than the cards were, so the held jam
-      // may now be out of sight: bring it to the middle of the panel.
-      document.querySelector(`[data-uid="${first}"]`)?.scrollIntoView({ block: 'center' });
-    });
-    return () => cancelAnimationFrame(id);
-  });
-
   function selectAll() {
     app.picked = allSelected ? [] : app.recipe.steps.map((s) => s.uid);
   }
@@ -142,11 +128,12 @@
       app.arrange(steps, was, !join);
       if (join) app.groupSteps(join);
     },
-    label: (over) => {
-      if (over.kind === 'group') return `Add to ${app.jamGroup(over.id)?.name}`;
-      const s = app.step(over.id);
+    label: (uid) => {
+      const s = app.step(uid);
       return s ? `Group with ${name(s)}` : '';
     },
+    // The card held to get here, let go at once: selected.
+    onstill: (held) => (app.picked = [held.id]),
     bars: () => ({ above: list.closest('.stack')?.querySelector('.head'), below: list.nextElementSibling }),
   });
 

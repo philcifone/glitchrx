@@ -32,7 +32,7 @@ Tick a box when it is done; the next session clears it.
 
 - [ ] **Try on port 7887** (branches `small-items`, `rx-ui-0.6.1` and
   `drag-group`, each on the one before; none merged): drag to group in Edit
-  mode, the cards folding while the smush line is dragged, the smushed jams in
+  mode (a card held in the card view comes up already on the finger), the cards folding while the smush line is dragged, the smushed jams in
   the Jams card, no (i) on the four photo tools, the bottom bar's first height
   on a phone, and a small photo turned on the crop screen. Dragging by touch is
   tested in Chromium only, so the iPhone is the real test.
