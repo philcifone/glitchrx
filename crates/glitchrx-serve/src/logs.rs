@@ -47,7 +47,7 @@ const OURS: [&str; 4] = [
 ];
 /// Where a request's line says it is from: `glitchrx_serve::requests=warn`
 /// quiets the routine ones.
-const REQUESTS: &str = "glitchrx_serve::requests";
+pub(crate) const REQUESTS: &str = "glitchrx_serve::requests";
 /// The days of log files kept.
 const KEEP: usize = 7;
 
@@ -73,6 +73,8 @@ pub fn init(file: bool) {
     let _ = tracing_subscriber::registry()
         .with(day)
         .with(stderr)
+        // glitchRx only: the last lines, for the opened bottom bar.
+        .with(crate::recent::layer())
         .with(filter)
         .try_init();
     log_panics();

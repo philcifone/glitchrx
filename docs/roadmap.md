@@ -490,7 +490,8 @@ Not planned, and not to be raised.
 - **Each jam's time on its card** (from 0.4.2 phase 3a, parked by Phil,
   2026-12-01: the full render's time below the picture already says how
   long a setlist takes; the work is making it faster). The server logs
-  each jam's time with `GLITCHRX_TIMINGS=1` in the meantime.
+  each jam's time with `GLITCHRX_TIMINGS=1`, and the opened bottom bar
+  shows them (SPEC 9.12).
 - **Photo tools from photoRx, maybe, much later** (Phil, 2026-12-06:
   glitchRx stays slim on photo effects; the tone equalizer (Zone EQ) and
   the other EQ steps perhaps someday). Not Vignette, Grain, Lens,

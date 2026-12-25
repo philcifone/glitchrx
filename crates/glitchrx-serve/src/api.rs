@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 use tower_http::catch_panic::CatchPanicLayer;
 
 use crate::browse::{self, BrowseError};
-use crate::docs::{Doc, LastSave, MaskOf, Store, View, random_hex};
+use crate::docs::{Doc, LastSave, MaskOf, Ran, Store, View, random_hex};
 use crate::downloads::Downloads;
 use crate::dto::{self, DocDto, RecipeDto};
 use crate::jobs::{self, Job, JobGuard, Jobs};
@@ -259,7 +259,7 @@ impl AppState {
     }
 }
 
-type Shared = Arc<AppState>;
+pub(crate) type Shared = Arc<AppState>;
 
 /// Build the router (also used directly by the tests).
 pub fn router(state: AppState) -> Router {
@@ -274,6 +274,7 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/{id}/preview", post(preview))
         .route("/docs/{id}/mask", post(mask_view))
         .route("/docs/{id}/cutout", post(cutout))
+        .route("/machine", get(crate::machine::machine))
         .route("/docs/{id}/histogram", post(histogram))
         .route("/docs/{id}/smush", post(smush))
         .route("/docs/{id}/export", post(export))
@@ -421,7 +422,7 @@ async fn blocking<T: Send + 'static>(
     })?
 }
 
-fn find(st: &AppState, id: &str) -> ApiResult<Arc<Doc>> {
+pub(crate) fn find(st: &AppState, id: &str) -> ApiResult<Arc<Doc>> {
     st.store.get(id).ok_or_else(|| {
         ApiError::new(
             StatusCode::NOT_FOUND,
@@ -1042,7 +1043,8 @@ fn show<S: Sample>(
 /// has no limit; an exact preview gets longer, since it was asked for.
 pub const PREVIEW_BUDGET: Duration = Duration::from_secs(3);
 
-/// Render a preview. Answers `image/jpeg` with timing in `X-Render-Ms`, or
+/// Render a preview. Answers `image/jpeg` with timing in `X-Render-Ms` and,
+/// jam by jam, in `X-Jams` (kept/total, then the ms of each that ran), or
 /// 204 when a newer request for the same photo has arrived (latest wins):
 /// a render in progress notices within a block of samples and stops. A
 /// render over its time budget stops the same way and answers 503 with
@@ -1096,13 +1098,15 @@ async fn preview(
     };
     blocking(move || {
         let t0 = Instant::now();
+        let mut ran = Ran::default();
         let raster = match (&recipe, generation) {
             (Some(r), Some(g)) => {
                 let stop = || !current(&doc, g) || t0.elapsed() > budget;
                 let result = if exact {
-                    doc.render_full(r, &stop).map(|full| shown(View::of(&full)))
+                    doc.render_full_ran(r, &stop, &|_, _| {}, &mut ran)
+                        .map(|full| shown(View::of(&full)))
                 } else {
-                    doc.preview_framed(r, max_w, max_h, &stop)
+                    doc.preview_framed(r, max_w, max_h, &stop, &mut ran)
                 };
                 match result {
                     Ok(raster) => raster,
@@ -1119,8 +1123,15 @@ async fn preview(
                             ),
                         )
                         .into_response();
-                        res.headers_mut()
-                            .insert("x-too-heavy", HeaderValue::from_static("1"));
+                        let h = res.headers_mut();
+                        h.insert("x-too-heavy", HeaderValue::from_static("1"));
+                        // Where the time went, and so which jam it stopped in.
+                        let ms = t0.elapsed().as_millis() as u64;
+                        h.insert("x-render-ms", HeaderValue::from(ms));
+                        if let Ok(v) = HeaderValue::from_str(&ran.header()) {
+                            h.insert("x-jams", v);
+                        }
+                        h.insert("x-render-id", HeaderValue::from(doc.keep_ran(ran)));
                         return Ok(res);
                     }
                     Err(e) => return Err(e.into()),
@@ -1146,6 +1157,10 @@ async fn preview(
             }
         };
         set("x-render-ms", ms.to_string());
+        if recipe.is_some() {
+            set("x-jams", ran.header());
+            set("x-render-id", doc.keep_ran(ran).to_string());
+        }
         if !missing.is_empty() {
             set("x-missing-pictures", missing);
         }

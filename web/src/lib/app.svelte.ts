@@ -20,6 +20,7 @@ import { DELAY_MS } from './work.svelte';
 import { LatestOnly } from './latest';
 import { Background, Cache, around, gap, grid, levelOf, pixels, type Grid } from 'rx-ui/tiles';
 import { ResultCache } from './results';
+import type { JamName, Render } from './readout';
 import {
   DEFAULT_TOOL,
   afterRemoval,
@@ -388,6 +389,10 @@ export class App {
   exportNote = $state<string | null>(null);
   private exportNoteTimer: ReturnType<typeof setTimeout> | undefined;
   renderMs = $state<number | null>(null);
+  /** What the last render did, jam by jam, for the opened bottom bar. */
+  lastRender = $state.raw<Render | null>(null);
+  /** The last approximate render: how quick an edit is while it changes. */
+  lastLive = $state.raw<{ ms: number; w: number; h: number } | null>(null);
   /** The picture on screen came from the results kept in the browser. */
   remembered = $state(false);
   /** How the whole-picture preview was rendered. */
@@ -564,6 +569,12 @@ export class App {
   private queue = new LatestOnly(() => this.idle());
   /** Exact pictures already seen, so going back to one is instant. */
   private results = new ResultCache();
+  /** How many finished pictures the browser keeps, and their bytes. */
+  get resultsKept(): { count: number; bytes: number } {
+    return { count: this.results.size, bytes: this.results.byteSize };
+  }
+  /** What the render behind each of those did, for as long as it is kept. */
+  private madeBy = new WeakMap<Blob, Render>();
   /** Crops have their own lane, so a pan never waits behind a render. */
   private cropQueue = new LatestOnly(() => this.idle());
   private lightQueue = new LatestOnly();
@@ -976,6 +987,8 @@ export class App {
       this.maskEdges = new Map();
       this.edgeKeys.clear();
       this.heavy = null;
+      this.lastRender = null;
+      this.lastLive = null;
       this.error = null;
       this.render('full');
     } catch (e) {
@@ -2774,6 +2787,12 @@ export class App {
     return i < 0 ? undefined : i + 1;
   }
 
+  /** The jams a render now would run, as the opened bottom bar names them:
+   *  the same ones, in the same order, as `dto()` sends. */
+  private jamsSent(): JamName[] {
+    return this.recipe.steps.flatMap((s, i) => (this.runs(s) ? [{ n: i + 1, name: this.stepName(s), effect: s.effect }] : []));
+  }
+
   /** A jam that runs: on, and not in a group switched off. */
   private runs(s: StepState): boolean {
     return s.enabled && !(s.group && this.jamGroup(s.group)?.off);
@@ -3399,7 +3418,8 @@ export class App {
     // waits for the queue).
     this.stopPrefetch();
     const target = t;
-    this.cropQueue.request(() => this.runCrop(doc, recipe, target, rev, key));
+    const jams = this.jamsSent();
+    this.cropQueue.request(() => this.runCrop(doc, recipe, target, rev, key, jams));
   }
 
   /** The request the sharp crop on screen answers (see requestCrop). */
@@ -3411,6 +3431,7 @@ export class App {
     t: { crop: Rect; w: number; h: number },
     rev: number,
     key: string,
+    jams: JamName[],
   ): Promise<void> {
     try {
       const res = await api.preview(doc.id, recipe, t.w, t.h, true, t.crop);
@@ -3444,12 +3465,13 @@ export class App {
       }
       this.settleHeld();
       this.renderMs = res.ms;
+      this.lastRender = { ms: res.ms, exact: true, heavy: false, remembered: false, jams, times: res.jams, id: res.id };
       this.heavy = null;
       // The screen is sharp: the tiles around it follow, if nothing moves.
       if (this.zoomed && made === JSON.stringify(this.stageDto())) this.schedulePrefetch();
     } catch (e) {
       this.cropKey = '';
-      if (e instanceof TooHeavyError) this.heavy = e.message;
+      if (e instanceof TooHeavyError) this.stopped(e, true, jams);
       else this.fail(e);
     }
   }
@@ -3646,7 +3668,8 @@ export class App {
     // The progress line shows while it works; no message, since settling
     // to exact happens after every change.
     this.busy = true;
-    this.queue.request(() => this.runPreview(doc.id, recipe, w, h, quality, rev, whole));
+    const jams = this.jamsSent();
+    this.queue.request(() => this.runPreview(doc.id, recipe, w, h, quality, rev, jams, whole));
     if (this.masking) this.refreshLight();
     if (!exact && this.zoomed) {
       // The whole picture stays approximate behind the patch.
@@ -3667,6 +3690,7 @@ export class App {
     h: number,
     quality: 'fast' | 'full' | 'exact',
     rev: number,
+    jams: JamName[],
     whole = false,
   ): Promise<void> {
     try {
@@ -3678,22 +3702,35 @@ export class App {
       // kept, so it never stands in once the picture is back.
       this.notePictures(res.missing);
       this.noteSounds(res.missingSounds);
-      if ((quality === 'exact' || whole) && !res.missing.length && !res.missingSounds.length) this.results.put(this.resultKey(docId, recipe), res.blob);
+      const exact = quality === 'exact' || whole;
+      const made: Render = { ms: res.ms, exact, heavy: false, remembered: false, jams, times: res.jams, id: res.id };
+      if (exact && !res.missing.length && !res.missingSounds.length) {
+        this.results.put(this.resultKey(docId, recipe), res.blob);
+        this.madeBy.set(res.blob, made);
+      }
       const url = URL.createObjectURL(res.blob);
       await preload(url);
       this.setImage(url);
       this.imageRevision = rev;
       this.settleHeld();
       this.renderMs = res.ms;
+      this.lastRender = made;
+      if (!exact) this.lastLive = { ms: res.ms, w: res.width, h: res.height };
       this.remembered = false;
       this.baseQuality = whole ? 'exact' : quality;
       this.heavy = null;
       this.error = null;
     } catch (e) {
       // Too heavy is not an error: keep the last image and say so.
-      if (e instanceof TooHeavyError) this.heavy = e.message;
+      if (e instanceof TooHeavyError) this.stopped(e, quality === 'exact', jams);
       else this.fail(e);
     }
+  }
+
+  /** A render ran over its time limit. */
+  private stopped(e: TooHeavyError, exact: boolean, jams: JamName[]): void {
+    this.heavy = e.message;
+    this.lastRender = { ms: e.ms, exact, heavy: true, remembered: false, jams, times: e.jams, id: e.id };
   }
 
   /**
@@ -3714,6 +3751,9 @@ export class App {
     this.settleHeld();
     this.baseQuality = 'exact';
     this.remembered = true;
+    // The same jams, by the names and places they have now.
+    const made = this.madeBy.get(blob);
+    this.lastRender = made ? { ...made, remembered: true, jams: this.jamsSent() } : null;
     this.heavy = null;
     this.error = null;
     if (this.masking) this.refreshLight();

@@ -600,6 +600,25 @@ Started again while it runs (a `.glrx` double-clicked, or the launcher), the run
 - **Never logged:** the token, cookies, a URL's query string, a download link's id, a photo's contents. File and folder names are.
 - The banner with the addresses, for a person at a terminal, stays plain text.
 
+### 9.12 The bottom bar
+
+One line: the file's name, the photo's size (and the canvas's where a crop or work size makes it differ), format and raw size, the last render's time, and the version at the right end. A phone shows the name, the time and the version only. A name too long gives way in its middle, so its ending shows. An error or a notice takes the facts' place.
+
+**It opens** by the chevron, a tap anywhere on it, or I, to what the last render did; I, the chevron or Escape closes it, and so do full view and cropping. As photoRx's, a drawer whose front is the bar's own line, starting exactly on the closed bar and rising in 300 ms (375 ms on a desktop), with the bar's surface, square corners and no handle. Unlike photoRx's it takes only part of the jams' room, half until the user makes it taller or shorter by dragging its line (or with the arrow keys on the line's grip); the height is kept on the device, for a phone and a desktop apart. A tap on the line still closes it, and so does dragging it all the way down. It scrolls, so the jams above can be worked while their times show. The photo does not move. The jam list ends at the bar and scrolls to its last jam. The add tab stays where it is and the bar slides over it; what still shows of it works, so a shorter bar leaves the plus in reach, and its palette opens over the bar. The chevron is at the left end on a phone, and where the jams' panel begins on a desktop, whose bar keeps its facts below. With the add tab's palette or a dialog up, I does nothing.
+
+**What it shows:**
+
+- The last render's time, exact or approximate, and how many jams ran.
+- A row for each jam that is on, with its number in the list: its time and a bar, the slowest in green (when more than one ran), or `kept` for one whose picture was still in the cache. A group's blend counts in its last jam. Smushed jams are one row, not run. "The rest" is the total less the jams: fitting, encoding and any wait.
+- Stopped at its time limit (9.2): when, which jam it was in, and which it did not reach.
+- A remembered picture says so, with the times from when it was made.
+- **Signal:** how one jam turned the picture's bytes into sound and back, from the render on screen: the format it read them in and how many samples, then a short stretch of the stream, one sample to a column: the bytes read, the samples they are, the samples after the effect, and the bytes written, with a trace of the first channel before (grey) and after (green). The stretch is from the middle of the middle hit, at the first change within 4 KB, before any opacity or mask. It shows the jam being edited; tapping a jam's row picks another. A pixel jam shows its R, G, B bytes only; a pull or a 16-bit photo step has no stream to show.
+- **Memory:** the whole server's (on Linux), the photo decoded, the previews kept by jam, the full-size pictures, and the finished pictures the browser keeps.
+- **Log:** its last 8 lines, without the routine requests, runs of the same line folded into one (`rendered preview x6, 10-21 ms`). As in the log itself, file and folder names are there and secrets are not. The signal and the log stand in wells, in the monospace.
+- The photo, file, color profile and work size, and how long the last approximate render took ("While you drag").
+
+Only measured numbers. The server sends them with each preview, stopped ones too: `X-Render-Ms`, and `X-Jams: 3/5 412.0,1204.3` (jams kept, jams in all, then the ms of each that ran). `X-Render-Id` numbers a render, and `GET /api/machine?doc=&render=` gives its jams' bytes (the last 8 renders' are kept), the memory and the log's last lines; the page asks only while the bar is open, one request at a time.
+
 ## 10. Testing and quality
 
 ### 10.1 Gate

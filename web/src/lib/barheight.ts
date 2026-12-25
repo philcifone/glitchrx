@@ -1,0 +1,33 @@
+// The opened bottom bar's height, as a share of the room it may take (the
+// jams' panel and the bar's own row), remembered on this device. A phone and
+// a desktop have very different room, so each has its own.
+
+import { storageGet, storageSet } from './storage';
+
+const DEFAULT = 0.5;
+/** Dragged to within this many pixels of the closed bar, it closes. */
+export const CLOSE_BELOW = 40;
+
+/** The least and most of `room` it takes, in pixels. The least shows the
+ *  render's time and a jam or two; the most, on a phone, leaves the panel's
+ *  grabber in reach. */
+export function limits(room: number, phone: boolean): { min: number; max: number } {
+  const min = 116;
+  return { min, max: Math.max(min, room - (phone ? 12 : 0)) };
+}
+
+/** The share a height of `h` pixels is, kept within the limits. */
+export function shareOf(h: number, room: number, phone: boolean): number {
+  if (room <= 0) return DEFAULT;
+  const { min, max } = limits(room, phone);
+  return Math.min(max, Math.max(min, h)) / room;
+}
+
+const key = (phone: boolean) => `glitchrx.barHeight.${phone ? 'phone' : 'desktop'}`;
+
+export function savedShare(phone: boolean): number {
+  const n = Number(storageGet(key(phone)));
+  return n > 0 && n <= 1 ? n : DEFAULT;
+}
+
+export const saveShare = (share: number, phone: boolean): void => storageSet(key(phone), share.toFixed(4));
