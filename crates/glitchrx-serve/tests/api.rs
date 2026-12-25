@@ -1837,6 +1837,54 @@ async fn named_masks_and_pieces_travel_through_json_and_toml() {
     assert_eq!(json_of(&back), page);
 }
 
+/// A collage's piece, cut out for the page to drag: placed on the photo, with
+/// a crop or without, and nothing for an outline that covers nothing.
+#[tokio::test]
+async fn a_piece_is_cut_out_where_it_lies_on_the_photo() {
+    let app = app_without_presets();
+    let jpeg = fixture("baseline-420.jpg");
+    let doc = upload(&app, "photo.jpg", jpeg).await;
+    let url = format!("/api/docs/{}/cutout", doc["id"].as_str().unwrap());
+    let ask = |crop: Value, center: Value, step: usize, piece: usize| {
+        let mut recipe = json!({
+            "encoding": "u8",
+            "masks": [{"name": "Cut", "op": [
+                {"shape": "rect", "center": center, "size": [0.25, 0.25]}]}],
+            "pieces": [{"mask": 1, "center": center, "copy": [{"offset": [0.1, 0.1]}]}],
+            "steps": [{"effect": "collage", "seed": "1", "params": {}, "pieces": [1]}]});
+        if !crop.is_null() {
+            recipe["crop"] = crop;
+        }
+        json!({"recipe": recipe, "step": step, "piece": piece, "max_w": 400, "max_h": 400})
+    };
+    let place = |h: &axum::http::HeaderMap| -> Vec<f64> {
+        let v = h["x-place"].to_str().unwrap();
+        v.split(',').map(|n| n.parse().unwrap()).collect()
+    };
+    let near = |a: &[f64], b: &[f64]| a.iter().zip(b).all(|(a, b)| (a - b).abs() < 0.02);
+    let whole = ask(Value::Null, json!([0.5, 0.5]), 0, 1);
+    let (s, h, png) = send(&app, post_json(&url, whole)).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&png));
+    assert!(png.starts_with(b"\x89PNG"));
+    let at = place(&h);
+    assert!((at[0] + at[2] / 2.0 - 0.5).abs() < 0.02, "{at:?}");
+    assert!((at[1] + at[3] / 2.0 - 0.5).abs() < 0.02, "{at:?}");
+    // Cropped around it, it lies on the same part of the photo.
+    let crop = json!({"x": 0.25, "y": 0.2, "w": 0.6, "h": 0.65});
+    let (s, h, _) = send(&app, post_json(&url, ask(crop, json!([0.5, 0.5]), 0, 1))).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(near(&place(&h), &at), "{:?} {at:?}", place(&h));
+    // Cropped away, there is nothing to drag.
+    let crop = json!({"x": 0.7, "y": 0.7, "w": 0.3, "h": 0.3});
+    let (s, _, _) = send(&app, post_json(&url, ask(crop, json!([0.2, 0.2]), 0, 1))).await;
+    assert_eq!(s, StatusCode::NO_CONTENT);
+    for (step, piece) in [(0, 2), (3, 1)] {
+        let bad = ask(Value::Null, json!([0.5, 0.5]), step, piece);
+        let (s, _, _) = send(&app, post_json(&url, bad)).await;
+        assert!(s.is_client_error(), "{s}");
+    }
+}
+
 #[tokio::test]
 async fn pull_strokes_travel_through_json_and_toml() {
     let app = app_without_presets();

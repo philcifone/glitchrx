@@ -13,7 +13,8 @@
 // a grouped step moves only inside its group, a loose step hops over a
 // whole group, and a group moves as a block.
 
-import type { AnyGroup, Channels, JamGroup, PresetGroup, StepDto, StepState } from './types';
+import { onlyUsed } from './presetlists';
+import type { Lists, AnyGroup, Channels, JamGroup, PresetGroup, StepDto, StepState } from './types';
 
 /** A preset's group, as against one the user made. */
 export function isPreset(g: AnyGroup): g is PresetGroup {
@@ -64,6 +65,9 @@ export function presetForm(s: StepDto, group: Samples, recipe: Samples, samples:
     ...(s.name ? { name: s.name } : {}),
     params,
     ...(s.mask ? { mask: s.mask } : {}),
+    ...(s.pull?.length ? { pull: s.pull } : {}),
+    ...(s.pieces?.length ? { pieces: s.pieces } : {}),
+    ...(s.order?.length ? { order: s.order } : {}),
   };
 }
 
@@ -101,8 +105,9 @@ export function currentForm(g: PresetGroup, steps: StepState[], recipe: Samples,
 }
 
 /** Whether the group's steps differ from the preset's (turning one off counts). */
-export function isModified(g: PresetGroup, steps: StepState[], recipe: Samples, samples: UsesSamples): boolean {
-  return stable(currentForm(g, steps, recipe, samples)) !== stable(g.base);
+export function isModified(g: PresetGroup, steps: StepState[], recipe: Samples, samples: UsesSamples, lists: Lists = {}): boolean {
+  // By what the jams name, as their numbers move with the setlist's lists.
+  return stable(onlyUsed(lists, currentForm(g, steps, recipe, samples))) !== stable(onlyUsed(g.lists ?? {}, g.base));
 }
 
 /** The run of steps [start, end) that moves with the step at `i`: its group, or itself. */

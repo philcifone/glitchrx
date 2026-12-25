@@ -272,6 +272,7 @@ pub fn router(state: AppState) -> Router {
         .route("/docs/{id}/thumb", get(doc_thumb))
         .route("/docs/{id}/preview", post(preview))
         .route("/docs/{id}/mask", post(mask_view))
+        .route("/docs/{id}/cutout", post(cutout))
         .route("/docs/{id}/histogram", post(histogram))
         .route("/docs/{id}/smush", post(smush))
         .route("/docs/{id}/export", post(export))
@@ -1220,6 +1221,64 @@ async fn mask_view(
             [
                 (header::CONTENT_TYPE, "image/png".to_string()),
                 (header::CACHE_CONTROL, "no-store".to_string()),
+            ],
+            png,
+        )
+            .into_response())
+    })
+    .await
+}
+
+#[derive(Deserialize)]
+struct CutoutRequest {
+    recipe: RecipeDto,
+    /// The collage jam, from 0.
+    step: usize,
+    /// Which of its pieces, by its number in the setlist.
+    piece: usize,
+    max_w: u32,
+    max_h: u32,
+}
+
+/// One of a collage jam's pieces as a PNG with transparency, for the page to
+/// drag about while a copy is placed. Where it lies is in `x-place`: x, y,
+/// width and height, as shares of the photo. 204 while its outline is empty.
+/// Like the mask view, it leaves the preview's requests alone.
+async fn cutout(
+    State(st): State<Shared>,
+    Path(id): Path<String>,
+    Json(req): Json<CutoutRequest>,
+) -> ApiResult<Response> {
+    let doc = find(&st, &id)?;
+    let recipe = st.recipe(&req.recipe)?;
+    let doc = developed(&st, doc, &recipe).await?;
+    let side = |n: u32| n.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
+    let max = (side(req.max_w), side(req.max_h));
+    let budget = st.preview_budget;
+    blocking(move || {
+        let t0 = Instant::now();
+        let stop = || t0.elapsed() > budget;
+        let cut = match doc.cutout(&recipe, req.step, req.piece, max, &stop) {
+            Ok(Some(c)) => c,
+            Ok(None) => return Ok(StatusCode::NO_CONTENT.into_response()),
+            Err(Error::Cancelled) => {
+                return Err(ApiError::new(
+                    StatusCode::SERVICE_UNAVAILABLE,
+                    "too heavy to cut the piece live".to_string(),
+                ));
+            }
+            Err(e) => return Err(e.into()),
+        };
+        let png =
+            render::rgba_png(cut.size.0, cut.size.1, &cut.rgba).map_err(ApiError::internal)?;
+        Ok((
+            [
+                (header::CONTENT_TYPE, "image/png".to_string()),
+                (header::CACHE_CONTROL, "no-store".to_string()),
+                (
+                    header::HeaderName::from_static("x-place"),
+                    cut.place.map(|v| v.to_string()).join(","),
+                ),
             ],
             png,
         )

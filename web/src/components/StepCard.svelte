@@ -23,6 +23,7 @@
   import TabbedFields from './TabbedFields.svelte';
   import { tabbedNames } from '../lib/tabs';
   import BlendSection from './BlendSection.svelte';
+  import CollageCard from 'rx-ui/CollageCard.svelte';
   import Toolbox from 'rx-ui/Toolbox.svelte';
   import ShakeRow from 'rx-ui/ShakeRow.svelte';
   import PullSection from './PullSection.svelte';
@@ -137,6 +138,10 @@
         <section class="group">
           {#if own.length && shakes(info) && !drawn}<ShakeRow title="Random settings for this jam (placement stays)" onclick={() => app.shake(step.uid)} />{/if}
           {#if input}<SecondInput uid={step.uid} />{/if}
+          {#if step.effect === 'collage'}
+            <!-- Its pieces and their copies, worked on on the photo. -->
+            <CollageCard host={app} id={step.uid} disabled={!app.doc || !!app.cropping} />
+          {/if}
           {#if info.tabs}<TabbedFields {step} {info} />{/if}
           {#each fields as spec (spec.name)}
             <ParamField uid={step.uid} {spec} value={step.params[spec.name]} bare={!!input && (spec.kind === 'picture' || spec.kind === 'sound')} />
@@ -158,7 +163,9 @@
         <!-- How much of the jam shows, and where: always in sight. -->
         <BlendSection {step} />
         <!-- The rest of how it applies, folded away (Phil, 2026-12-06):
-             encoding and channels, then placement. -->
+             encoding and channels, then placement. A collage has neither:
+             it copies pixels, wherever its pieces are put. -->
+        {#if step.effect !== 'collage'}
         <Toolbox open={!!app.toolboxOpen[step.uid]} ontoggle={() => app.toggleToolbox(step.uid)} set={toolboxSet} holds="encoding, channels, layout, bands &amp; seed">
         {#if samples}
         <div class="sample">
@@ -238,6 +245,7 @@
         </section>
         {/if}
         </Toolbox>
+        {/if}
       {:else}
         <p class="err">Unknown effect `{step.effect}`.</p>
       {/if}

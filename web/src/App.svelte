@@ -19,6 +19,7 @@
   import SettingsDialog from './components/SettingsDialog.svelte';
   import Handle from 'rx-ui/Handle.svelte';
   import MaskScreen from 'rx-ui/MaskScreen.svelte';
+  import { removeCopy } from 'rx-ui/collage';
   import type { Place } from 'rx-ui/pane';
   import { stepSize } from './lib/pull';
   import { clampWidth, DEFAULT_WIDTH, MAX_WIDTH, MIN_WIDTH, saveWidth, savedWidth } from './lib/panelwidth';
@@ -41,7 +42,10 @@
    * does, so the frame has room on a phone (Phil, 2026-11-25). The crop
    * bar has its own Cancel and Crop; leaving puts the layout back.
    */
-  const full = $derived(!!app.cropping || (app.fullView && !app.drawing));
+  const full = $derived(!!app.cropping || (app.fullView && !app.drawing && !app.collage));
+  /** A mask has a screen in the jams' place; a collage's pieces are cut in
+   *  its card. */
+  const maskScreen = $derived(!!app.maskTarget && !app.collage);
 
   // The status bar's own height, so the layout can animate it away in
   // full view: grid rows animate between lengths, not from `auto`. The top
@@ -112,6 +116,8 @@
       pullKey(e);
     } else if (app.masking && !mod && !e.altKey) {
       maskKey(e);
+    } else if (app.collage && !mod && !e.altKey) {
+      collageKey(e);
     } else if (e.key === 'Escape' && app.fullView) {
       app.fullView = false;
     }
@@ -140,6 +146,16 @@
     else if ((e.key === 'Escape' || e.key === 'Enter') && app.penPlacing) app.finishPen();
     else if (e.key === 'Escape' || e.key === 'Enter') app.stopMasking();
     else if ((e.key === 'Delete' || e.key === 'Backspace') && app.penPoint !== null) app.removePenPoint();
+    else return;
+    e.preventDefault();
+  }
+
+  /** A collage: Enter or Esc finish (cutting leads on to moving), and Delete
+   *  removes the copy in hand. */
+  function collageKey(e: KeyboardEvent) {
+    const onButton = !!(e.target as HTMLElement).closest('button');
+    if ((e.key === 'Delete' || e.key === 'Backspace') && app.placing) removeCopy(app);
+    else if (e.key === 'Escape' || (e.key === 'Enter' && !onButton)) app.stopCollage();
     else return;
     e.preventDefault();
   }
@@ -274,15 +290,15 @@
         ondrag={(share) => (dragShare = share)}
         picture={stageEl}
         pane={sheetEl}
-        labels={{ down: app.maskTarget ? 'Show the mask' : 'Show the jam panel', expanded: 'Shrink the jam panel', normal: 'Expand the jam panel' }}
+        labels={{ down: maskScreen ? 'Show the mask' : 'Show the jam panel', expanded: 'Shrink the jam panel', normal: 'Expand the jam panel' }}
       />
     </div>
     <!-- Fades while the panel is down to its grabber. -->
     <div class="sheet-body">
       <!-- A mask is worked on in the jams' place. They are kept meanwhile,
            so the list comes back scrolled as it was. -->
-      {#if app.maskTarget}<MaskScreen host={app} sheet={phone} />{/if}
-      <div class="jams" class:away={!!app.maskTarget}>
+      {#if maskScreen}<MaskScreen host={app} sheet={phone} />{/if}
+      <div class="jams" class:away={maskScreen}>
         <StepStack />
       </div>
     </div>

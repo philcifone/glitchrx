@@ -36,13 +36,18 @@ pub fn mask_png(w: usize, h: usize, coverage: &[f32], tint: [u8; 3]) -> Result<V
         let a = (c.clamp(0.0, 1.0) * 255.0 + 0.5) as u8;
         rgba.extend_from_slice(&[tint[0], tint[1], tint[2], a]);
     }
+    rgba_png(w, h, &rgba)
+}
+
+/// R, G, B, A bytes as a PNG, made fast rather than small.
+pub fn rgba_png(w: usize, h: usize, rgba: &[u8]) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();
     let mut enc = png::Encoder::new(&mut out, w as u32, h as u32);
     enc.set_color(png::ColorType::Rgba);
     enc.set_depth(png::BitDepth::Eight);
     enc.set_compression(png::Compression::Fast);
     let mut writer = enc.write_header().map_err(|e| e.to_string())?;
-    writer.write_image_data(&rgba).map_err(|e| e.to_string())?;
+    writer.write_image_data(rgba).map_err(|e| e.to_string())?;
     writer.finish().map_err(|e| e.to_string())?;
     Ok(out)
 }

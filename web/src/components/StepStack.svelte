@@ -178,7 +178,7 @@
 <!-- Away too while the photo fills the window (cropping, full view): on a
      desktop the panel's column shrinks to nothing but keeps its height, so
      the tab would still fit, over the photo. -->
-<EdgeTab anchor={wrap} away={editing || app.drawing || !!app.cropping || app.fullView} onpick={add} />
+<EdgeTab anchor={wrap} away={editing || app.drawing || !!app.collage || !!app.cropping || app.fullView} onpick={add} />
 </div>
 
 <style>

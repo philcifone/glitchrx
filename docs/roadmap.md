@@ -209,9 +209,10 @@ the brief (`docs/briefs/masks-and-pieces.md`).
   and the two apps go out together.
 - ✓ **The screen** (SPEC 9.3): the mask tools on `rx-ui` 0.4.0, in place of
   the copies here.
-- ○ **The new parts' controls,** and Collage's, once they are in `rx-ui`
-  (photoRx builds them there next). Then take `collage` off the picker's
-  `NOT_YET` list (`web/src/lib/palette.ts`).
+- ✓ **Collage's and Refine's controls** (SPEC 8.7), and the color channels
+  as lights, on `rx-ui` 0.5.0.
+- ○ **The other new parts' controls** (ellipse, color, a named mask, a
+  piece), once they are in `rx-ui`.
 
 ## 0.13.0: photoRx's tools, several pictures, and new looks
 

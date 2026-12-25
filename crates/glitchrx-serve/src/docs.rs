@@ -84,6 +84,15 @@ pub type Opened = (
     Option<Vec<u8>>,
 );
 
+/// A piece of a collage, cut out ([`Doc::cutout`]).
+pub struct Cutout {
+    /// Where it lies: x, y, width and height, as shares of the photo.
+    pub place: [f64; 4],
+    /// Its size in pixels, and its R, G, B, A bytes.
+    pub size: (usize, usize),
+    pub rgba: Vec<u8>,
+}
+
 /// One open photo.
 /// Whose mask the mask view shows: a jam's (its index, from 0) or a
 /// group's (its number, from 1).
@@ -795,6 +804,55 @@ impl Doc {
             }
             None => (w, h, coverage),
         })
+    }
+
+    /// One of a collage jam's pieces (its number in the setlist), cut out of
+    /// the picture as it reaches the jam, for the page to drag about: where
+    /// it lies, as shares of the whole photo the right way up (x, y, w, h),
+    /// its size in pixels, and R, G, B, A bytes. None while its outline
+    /// covers nothing of the canvas. Its copies change nothing here.
+    pub fn cutout(
+        &self,
+        recipe: &Recipe,
+        index: usize,
+        piece: usize,
+        (max_w, max_h): (usize, usize),
+        cancel: Cancel<'_>,
+    ) -> Result<Option<Cutout>> {
+        let photo = self.photo_size();
+        let prepared = recipe.prepare_for(photo)?;
+        let Some(collage) = prepared.get(index).and_then(|p| p.collage.as_ref()) else {
+            return Err(glitchrx_core::Error::Recipe(format!(
+                "jam {} has no pieces",
+                index + 1
+            )));
+        };
+        // As the mask view: over the whole canvas, sized as the preview.
+        let (bw, bh) = self.whole_box(recipe, max_w, max_h);
+        let input = self.preview(&recipe.upto(index), bw, bh, cancel)?;
+        let (w, h) = (input.width, input.height);
+        let original = match collage.reads_original() {
+            true => Some(self.untouched(recipe, (w, h))?),
+            false => None,
+        };
+        let cut = collage.cutout(piece, &input.bytes, (w, h), original.as_deref(), cancel)?;
+        Ok(cut.map(|(a, rgba)| {
+            // From shares of the canvas to shares of the photo it was cut from.
+            let (fx, fy, sx, sy) = recipe
+                .mask_frame(photo)
+                .map_or((0.0, 0.0, 1.0, 1.0), |f| (f.x, f.y, f.sx, f.sy));
+            let (w, h) = (w as f64, h as f64);
+            Cutout {
+                place: [
+                    fx + a.x as f64 / w / sx,
+                    fy + a.y as f64 / h / sy,
+                    a.w as f64 / w / sx,
+                    a.h as f64 / h / sy,
+                ],
+                size: (a.w, a.h),
+                rgba,
+            }
+        }))
     }
 
     /// Histograms of the picture as it arrives at step `index`, at preview
