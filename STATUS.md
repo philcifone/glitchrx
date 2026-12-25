@@ -89,11 +89,15 @@ Tick a box when it is done; the next session clears it.
 
 ## In progress
 
-- **0.12.0, part 2's engine: built and merged** (SPEC 8.7). It has no controls here yet: those come with `rx-ui`
-  (`docs/roadmap.md`, part 2). For the CHANGELOG, under "For code using
-  glitchrx-core": new public fields on `Step` (`pieces`, `order`), `Recipe` (`masks`,
-  `pieces`), `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx
-  needed them set empty in four places, and its edit tests then passed.
+- **0.12.0, part 2: Collage and Refine have their controls** on the branch
+  `collage`, which holds `channel-lights` too (`rx-ui` 0.5.0). To try: port
+  7886, with the dev server's token. Tested in Chromium only. Left in this
+  part: the ellipse, color, named mask and piece parts' controls, which
+  `rx-ui` needs first.
+- **For the CHANGELOG,** under "For code using glitchrx-core": new public
+  fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
+  `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them
+  set empty in four places, and its edit tests then passed.
 - **The bottom bar and its neighbors: paused 2026-12-24** for the work
   photoRx needed. Nothing is half done: all of it is committed, and the gate passed on
   `bar-signal`. To pick up again:
@@ -112,9 +116,8 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. Part 2's last piece: `rx-ui` 0.5.0 once it is pushed, with the color
-     channels as lights (`channel-lights`, waiting for it) and the controls
-     for Collage, Refine and the new mask parts.
+  1. Merge `channel-lights` and `collage` once tried, then the other mask
+     parts' controls when `rx-ui` has them.
   2. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
      of any kind before that.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
