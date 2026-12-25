@@ -2,6 +2,10 @@
   // Layout shell: top bar, preview stage, step stack, status bar.
   // Desktop: stage centre, stack on the right. Phone: stage on top, the
   // stack as a bottom sheet that can be expanded.
+  import ChevronDown from '@lucide/svelte/icons/chevron-down';
+  import { storageGet, storageSet } from './lib/storage';
+  import Histogram from './components/Histogram.svelte';
+  import { noClipping } from './lib/clipping.svelte';
   import { onMount } from 'svelte';
   import { app } from './lib/app.svelte';
   import { applySavedTheme } from './lib/theme';
@@ -64,6 +68,21 @@
   // Below this the panel is a sheet, as in the styles.
   const narrow = matchMedia('(max-width: 760px)');
   let phone = $state(narrow.matches);
+
+  // The histogram of the finished picture, as photoRx's editor has it: under
+  // the photo on a phone, on top of the panel on a desktop, where it folds.
+  const HISTOGRAM_KEY = 'glitchrx.histogramHidden';
+  let histogramHidden = $state(storageGet(HISTOGRAM_KEY) === '1');
+  function toggleHistogram() {
+    histogramHidden = !histogramHidden;
+    storageSet(HISTOGRAM_KEY, histogramHidden ? '1' : '0');
+  }
+  const histogramOf = $derived(app.imageUrl ?? '');
+  const histogramUnder = $derived(phone && !!histogramOf && !full && !app.cropping);
+  // Its lights' marks go with it: there would be no way to turn them off.
+  $effect(() => {
+    if (!histogramUnder && (phone || histogramHidden)) noClipping();
+  });
   $effect(() => {
     const on = () => (phone = narrow.matches);
     narrow.addEventListener('change', on);
@@ -253,8 +272,9 @@
       <TopBar onopen={open} onexport={() => exportDialog.show()} onpresets={() => presetsDialog.show()} onsettings={() => settingsDialog.show()} />
     </div>
   </div>
-  <main class="stage" bind:this={stageEl}>
+  <main class="stage" class:strip={histogramUnder} bind:this={stageEl}>
     <Preview onopen={open} />
+    {#if histogramUnder}<div class="under-photo"><Histogram src={histogramOf} /></div>{/if}
   </main>
   <aside class="sheet one-pane" bind:this={sheetEl} aria-label="Jams">
     <!-- Desktops: drag to make the panel wider or narrower. A focusable
@@ -295,6 +315,20 @@
     </div>
     <!-- Fades while the panel is down to its grabber. -->
     <div class="sheet-body">
+      {#if !phone && histogramOf}
+        <div class={['histogram-top', { away: histogramHidden }]}>
+          {#if !histogramHidden}<div class="graph"><Histogram src={histogramOf} /></div>{/if}
+          <button
+            class="fold bare"
+            onclick={toggleHistogram}
+            aria-expanded={!histogramHidden}
+            aria-label={histogramHidden ? 'Show the histogram' : 'Hide the histogram'}
+            title={histogramHidden ? 'Show the histogram' : 'Hide the histogram'}
+          >
+            <ChevronDown size={14} strokeWidth={1.75} />
+          </button>
+        </div>
+      {/if}
       <!-- A mask is worked on in the jams' place. They are kept meanwhile,
            so the list comes back scrolled as it was. -->
       {#if maskScreen}<MaskScreen host={app} sheet={phone} />{/if}
@@ -455,6 +489,62 @@
     /* Its color is .one-pane's (rx-ui's depth.css). */
     display: flex;
     flex-direction: column;
+  }
+
+  /* Phones: the histogram, between the photo and the sheet, as photoRx's. */
+  .stage.strip {
+    --strip: 44px;
+  }
+  .under-photo {
+    position: absolute;
+    inset: auto 16px var(--under-sheet, 0px);
+    height: 40px;
+    color: var(--stage-fg);
+    --histogram-gray: color-mix(in srgb, var(--stage-fg) 45%, var(--stage));
+    --histogram-strength: 0.72;
+  }
+
+  /* Desktops: on top of the panel, cut into it, its handle under it. */
+  .histogram-top {
+    flex: none;
+    padding: 12px 16px 0;
+  }
+  .graph {
+    height: 88px;
+    border-radius: 10px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--track) var(--track-ink), transparent);
+    box-shadow: var(--field);
+  }
+  .histogram-top .fold {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 16px;
+    min-height: 0;
+    padding: 0;
+    border: none;
+    background: none;
+    margin: 0 auto -6px;
+    position: relative; /* over the jams' shade */
+    z-index: 3;
+    color: var(--fg-dim);
+  }
+  .fold :global(svg) {
+    rotate: 180deg;
+    transition: rotate 0.2s ease;
+  }
+  .fold:hover {
+    color: var(--fg);
+  }
+  .histogram-top.away {
+    padding-top: 0;
+  }
+  .histogram-top.away .fold {
+    margin-bottom: -10px;
+  }
+  .away .fold :global(svg) {
+    rotate: 0deg;
   }
 
   .grabber {

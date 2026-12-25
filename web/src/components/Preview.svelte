@@ -34,6 +34,8 @@
   import { photoRect } from 'rx-ui/mask';
   import { pan, pinch, placement, spread, wheelZoom, type Point, type Spread, type View } from '../lib/view';
   import MaskPainter from 'rx-ui/MaskPainter.svelte';
+  import ClipMarks from './ClipMarks.svelte';
+  import { clipping } from '../lib/clipping.svelte';
   import CollageStage from 'rx-ui/CollageStage.svelte';
   import PullPainter from './PullPainter.svelte';
   import WorkingLine from './WorkingLine.svelte';
@@ -413,6 +415,20 @@
         style:height="{patch.rect.h * rect.h}px"
       />
     {/if}
+    {#if (clipping.low || clipping.high) && !app.comparing && app.imageUrl}
+      <!-- The histogram's lights: what is clipped, over the picture, and
+           over its sharp part from that part's own pixels. -->
+      <ClipMarks src={app.imageUrl} x={rect.x} y={rect.y} w={rect.w} h={rect.h} />
+      {#if patch}
+        <ClipMarks
+          src={patch.url}
+          x={rect.x + patch.rect.x * rect.w}
+          y={rect.y + patch.rect.y * rect.h}
+          w={patch.rect.w * rect.w}
+          h={patch.rect.h * rect.h}
+        />
+      {/if}
+    {/if}
     {#if app.regionHint}
       <!-- The region is a share of the raster's bytes, and rows follow each
            other, so it is the same share of the height: a horizontal band. -->
@@ -583,7 +599,7 @@
      pan, are where the photo is still visible. */
   .box {
     position: absolute;
-    inset: 0 0 var(--under-sheet, 0px);
+    inset: 0 0 calc(var(--under-sheet, 0px) + var(--strip, 0px));
     display: flex;
     align-items: center;
     justify-content: center;
