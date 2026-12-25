@@ -208,6 +208,7 @@
     pos={slider?.pos}
     defaultPos={slider?.dflt}
     oninput={(p) => slider && slide(p, slider.dflt, () => slider.at(p))}
+    at={slider?.at}
     onchange={() => app.commit()}
     onreset={() => set(null)}
     value={mix ? '' : text}

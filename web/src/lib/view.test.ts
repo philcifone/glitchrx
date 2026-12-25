@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  spinMatrix,
   FIT,
   clampView,
   geometry,
@@ -160,20 +159,5 @@ describe('visible', () => {
     close(crop.h, 600 / (g.fit.h * 4));
     close(screen.w, 400);
     close(screen.h, 600);
-  });
-});
-
-describe('quarter turns', () => {
-  it('puts a turned picture back on the origin', () => {
-    const at = (n: number, x: number, y: number) =>
-      spinMatrix(n, { w: 300, h: 200 }).slice(0, 2).map((r) => r[0] * x + r[1] * y + r[2]);
-    // The top left corner goes clockwise round the turned picture.
-    expect(at(0, 0, 0)).toEqual([0, 0]);
-    expect(at(1, 0, 0)).toEqual([200, 0]);
-    expect(at(2, 0, 0)).toEqual([300, 200]);
-    expect(at(-1, 0, 0)).toEqual([0, 300]);
-    // The far corner stays inside.
-    expect(at(1, 300, 200)).toEqual([0, 300]);
-    expect(at(3, 300, 200)).toEqual([200, 0]);
   });
 });

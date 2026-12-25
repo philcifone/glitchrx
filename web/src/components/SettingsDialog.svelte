@@ -6,7 +6,7 @@
   // were. What is not a setting acts at once: the theme, the magnifier, the
   // server's switches, the token, and the folders other devices may browse.
   import Folder from '@lucide/svelte/icons/folder';
-  import XMark from './XMark.svelte';
+  import XMark from 'rx-ui/XMark.svelte';
   import * as api from '../lib/api';
   import { shownFolder } from '../lib/folders';
   import { app, type NewPhotoChoice } from '../lib/app.svelte';

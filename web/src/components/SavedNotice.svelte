@@ -7,7 +7,7 @@
   import CircleCheck from '@lucide/svelte/icons/circle-check';
   import FolderOpen from '@lucide/svelte/icons/folder-open';
   import TriangleAlert from '@lucide/svelte/icons/triangle-alert';
-  import XMark from './XMark.svelte';
+  import XMark from 'rx-ui/XMark.svelte';
   import { delivery } from '../lib/saved.svelte';
 
   const STAY_MS = 6000;

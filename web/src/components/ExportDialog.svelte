@@ -18,7 +18,7 @@
   // Once the photo has been saved on the server, Save over sits on top
   // (D-96, Phil's option A): the same file, format and settings, with the
   // current jams, at one tap. Everything under it is exporting as.
-  import XMark from './XMark.svelte';
+  import XMark from 'rx-ui/XMark.svelte';
   import Download from '@lucide/svelte/icons/download';
   import Save from '@lucide/svelte/icons/save';
   import { shownFolder } from '../lib/folders';

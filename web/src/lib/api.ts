@@ -2,7 +2,7 @@
 // access-token cookie (if any) rides along automatically.
 
 import * as desktop from './desktop';
-import type {
+import type { Frame,
   DocInfo,
   EffectInfo,
   ExportFormat,
@@ -325,6 +325,14 @@ export interface Histogram {
 
 export async function histogram(docId: string, recipe: RecipeDto, step: number, maxW: number, maxH: number): Promise<Histogram> {
   return json<Histogram>(await postJson(`/api/docs/${docId}/histogram`, { recipe, step, max_w: maxW, max_h: maxH }));
+}
+
+/**
+ * Guided upright: the frame that makes `lines` vertical or horizontal, drawn
+ * on a `w` x `h` photo as `frame` has it, in its pixels.
+ */
+export async function upright(frame: Frame, w: number, h: number, lines: number[][]): Promise<Frame> {
+  return json<Frame>(await postJson('/api/tilt/upright', { frame, width: w, height: h, lines }));
 }
 
 /**

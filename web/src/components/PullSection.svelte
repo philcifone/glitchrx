@@ -106,6 +106,7 @@
     pos={t}
     value={percent(size)}
     chars={5}
+    at={(p) => percent(pullSizeScale.fromSlider(p))}
     oninput={(p) => app.adjustPull({ size: pullSizeScale.fromSlider(p) }, false)}
     onchange={() => app.adjustPull({ size }, true)}
   />

@@ -3,7 +3,7 @@
   // the library and export folders, newest first, with those made on the
   // open photo at the top. No file picker, which on iOS cannot see the
   // server's folders anyway.
-  import XMark from './XMark.svelte';
+  import XMark from 'rx-ui/XMark.svelte';
   import FileText from '@lucide/svelte/icons/file-text';
   import * as api from '../lib/api';
   import { app } from '../lib/app.svelte';

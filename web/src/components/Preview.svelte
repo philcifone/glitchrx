@@ -22,10 +22,11 @@
   // Zoomed in, the picture underneath is the whole-photo preview enlarged
   // (soft), with a sharp patch on top: the visible part cut from the
   // full-resolution render, asked for once the view holds still.
-  import { onMount } from 'svelte';
-  import CropTool from './CropTool.svelte';
+  import { onMount, untrack } from 'svelte';
+  import CropScreen from 'rx-ui/CropScreen.svelte';
+  import { matrix3d } from 'rx-ui/tilt';
   import RecipePicker from './RecipePicker.svelte';
-  import XMark from './XMark.svelte';
+  import XMark from 'rx-ui/XMark.svelte';
   import Check from '@lucide/svelte/icons/check';
   import Save from '@lucide/svelte/icons/save';
   import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -33,7 +34,7 @@
   import { app } from '../lib/app.svelte';
   import { sameCanvas } from '../lib/canvas';
   import { photoRect } from 'rx-ui/mask';
-  import { clampView, matrix3d, pan, pinch, placement, spread, wheelZoom, type Point, type Spread, type View } from '../lib/view';
+  import { clampView, pan, pinch, placement, spread, wheelZoom, type Point, type Spread, type View } from '../lib/view';
   import MaskPainter from 'rx-ui/MaskPainter.svelte';
   import ClipMarks from './ClipMarks.svelte';
   import { clipping } from '../lib/clipping.svelte';
@@ -94,7 +95,7 @@
     !app.zoomed
       ? null
       : app.comparing
-        ? sameCanvas(app.originalCrop?.canvas, app.canvasSize)
+        ? sameCanvas(app.originalCrop?.canvas, app.stageSize)
           ? app.originalCrop
           : null
         : app.crop && app.crop.rev >= Math.max(app.imageRevision, app.justCropped?.rev ?? 0)
@@ -111,6 +112,15 @@
     const sg = app.geometryOf(shownCanvas);
     return sg ? placement(clampView(app.view, sg), sg) : rect;
   });
+  // A mask, a pull or a piece on a tilted result: the stage goes level for
+  // it, and tilts again after.
+  let level = untrack(() => app.unframed);
+  $effect(() => {
+    if (app.unframed === level) return;
+    level = app.unframed;
+    untrack(() => app.redraw());
+  });
+
   // The working line (WorkingLine.svelte) shows while a render or an
   // opening is under way, by its own timing rules.
   $effect(() => {
@@ -419,7 +429,7 @@
         style:height="{shownRect.h}px"
       />
     {/if}
-    {#if app.zoomed && !app.comparing && sameCanvas(app.canvasSize, shownCanvas)}
+    {#if app.zoomed && !app.comparing && sameCanvas(app.stageSize, shownCanvas)}
       <!-- The zoom prefetch (0.11.1, as photoRx 0.17.0's): sharp pieces
            made around the view, under the patch, so a pan shows them at
            once. -->
@@ -588,7 +598,7 @@
     </div>
   {/if}
   {#if app.cropping && app.doc}
-    <CropTool />
+    <CropScreen host={app} />
   {/if}
 </div>
 
