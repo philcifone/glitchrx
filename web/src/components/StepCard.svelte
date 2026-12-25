@@ -15,6 +15,7 @@
   import { iconFor } from '../lib/icons';
   import { tip } from 'rx-ui/hold';
   import { liftInto } from 'rx-ui/dragrows';
+  import { keepStill } from 'rx-ui/scroll';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
   import type { Channels, StepState } from '../lib/types';
@@ -86,7 +87,7 @@
   );
   // Open when first added. Collapsing is per card and not part of history;
   // the app keeps it, so it survives the cards being rebuilt (Edit mode).
-  const open = $derived(!app.collapsed[step.uid]);
+  const open = $derived(!!app.opened[step.uid]);
 
   // Seed field edits are applied on change; typing is not live.
   let seedText = $state('');
@@ -133,7 +134,7 @@
        lifted there. -->
   <header {@attach liftInto({ kind: 'step', id: step.uid }, () => app.startEditingSteps(), '.toggle, .mask-toggle')}>
     <span class="n">{index + 1}</span>
-    <button class="name" onclick={() => app.toggleCollapsed(step.uid)} aria-expanded={open} title={info?.summary}>
+    <button class="name" onclick={() => keepStill(card, () => app.toggleOpen(step.uid))} aria-expanded={open} title={info?.summary}>
       <span class="glyph"><Icon size={18} strokeWidth={1.75} /></span>
       <!-- The number in Outfit: Young Serif's old-style 1 reads as "i". -->
       {#if step.name}

@@ -518,7 +518,26 @@ export class App {
     }
   }
 
-  /** Step cards folded shut, by step uid (view state: not in history). */
+  /**
+   * The step cards that are open, by step uid (view state: not in history).
+   * One at a time, to keep the list short: opening one folds the others, and
+   * steps that arrive together (a setlist, a project) come folded. Only the
+   * title bar's key opens them all.
+   */
+  opened = $state<Record<string, boolean>>({});
+
+  toggleOpen(uid: string): void {
+    if (this.opened[uid]) delete this.opened[uid];
+    else this.openOnly(uid);
+  }
+
+  private openOnly(uid: string): void {
+    // A card being worked on (its mask, its pieces) is done as it folds.
+    if (this.recipe.steps.some((s) => s.uid !== uid && this.opened[s.uid] && this.worksOn(s.uid))) this.endWork();
+    this.opened = { [uid]: true };
+  }
+
+  /** Groups' panels folded shut, by group id: these fold on their own. */
   collapsed = $state<Record<string, boolean>>({});
 
   toggleCollapsed(uid: string): void {
@@ -539,14 +558,15 @@ export class App {
   /** Every step's card is folded shut. */
   get allCollapsed(): boolean {
     const steps = this.recipe.steps;
-    return steps.length > 0 && steps.every((s) => this.collapsed[s.uid]);
+    return steps.length > 0 && steps.every((s) => !this.opened[s.uid]);
   }
 
   /** Fold every card shut, or open them all. */
   setAllCollapsed(shut: boolean): void {
     // The smushed jams too, so they come back from Unsmush as the rest are.
     const all = [...(this.recipe.smush?.jams ?? []), ...this.recipe.steps];
-    this.collapsed = shut ? Object.fromEntries(all.map((s) => [s.uid, true])) : {};
+    this.opened = shut ? {} : Object.fromEntries(all.map((s) => [s.uid, true]));
+    this.collapsed = {};
   }
   /**
    * The mask component being edited (its index in the mask), or null.
@@ -1311,6 +1331,7 @@ export class App {
   addStep(effect: string): void {
     const uid = newUid();
     this.recipe.steps.push({ uid, effect, seed: randomSeed(), params: {}, enabled: true });
+    this.openOnly(uid);
     this.changed();
     // A pull does nothing until drawn: straight into pull mode.
     if (this.effect(effect)?.strokes && this.doc) this.startPulling(uid);
@@ -1660,7 +1681,7 @@ export class App {
 
   /** Working on a step on the stage needs its card open, and it and its group on. */
   private switchOn(uid: string): void {
-    delete this.collapsed[uid];
+    if (!this.opened[uid]) this.openOnly(uid);
     const s = this.step(uid);
     if (!s || this.runs(s)) return;
     s.enabled = true;
@@ -3128,9 +3149,9 @@ export class App {
   unsmush(): void {
     const s = this.recipe.smush;
     if (!s?.jams.length) return;
-    // Back folded as they went in (their uids keep their fold); and folded
-    // whatever they were, when every card in the list is folded now.
-    if (this.allCollapsed) for (const j of s.jams) this.collapsed[j.uid] = true;
+    // Back folded, as only one card is open at a time; as they went in (their
+    // uids keep it) when every card in the list is open.
+    if (!this.recipe.steps.every((j) => this.opened[j.uid])) for (const j of s.jams) delete this.opened[j.uid];
     this.recipe.steps = [...s.jams, ...this.recipe.steps];
     delete this.recipe.smush;
     this.changed();
