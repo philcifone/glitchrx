@@ -51,14 +51,17 @@
   let pullW = $state(142);
   const curve = $derived(hangingCurve(tabH, Math.min(52, Math.min(phone.current ? pullW : nameW, endW) - 24)));
 
-  const drawing = $derived(app.maskTarget ?? app.pullTarget);
+  /** The collage jam being worked on, while nothing of it is being drawn. */
+  const collage = $derived(app.collage ? app.step(app.collage.id) : undefined);
+  const drawing = $derived(app.maskTarget ?? app.pullTarget ?? collage);
 
   // Done turns back into Export under the finger, so for half a second
   // after it the second tap of a double tap does nothing.
   let doneAt = -Infinity;
   function done(pull: boolean) {
     doneAt = performance.now();
-    if (pull) app.stopPulling();
+    if (collage) app.stopCollage();
+    else if (pull) app.stopPulling();
     else app.stopMasking();
   }
   function startExport() {
@@ -77,12 +80,13 @@
   {/if}
 
   {#if drawing}
-    {@const pull = !app.maskTarget}
+    {@const pull = !app.maskTarget && !collage}
     <div class="middle editing">
       <div class="mode" class:pull role="status">
         {#if pull}<span class="kind">Pull</span>{/if}
         <span class="what">
           {#if app.maskTarget}{app.maskTarget.title}{app.maskTarget.off ? ' (off)' : ''}
+          {:else if collage}Jam {app.recipe.steps.indexOf(collage) + 1}: {app.stepName(collage)}
           {:else if app.pullTarget}Jam {app.pullTarget.n}: {app.stepName(app.pullTarget.step)}{app.pullTarget.step.enabled ? '' : ' (off)'}{/if}
         </span>
       </div>
@@ -119,7 +123,7 @@
       bind:clientHeight={tabH}
       bind:clientWidth={endW}
       onclick={() => done(pull)}
-      title={pull ? 'Done pulling (Enter)' : 'Done painting (Enter)'}
+      title={pull ? 'Done pulling (Enter)' : collage ? 'Done (Enter)' : 'Done painting (Enter)'}
       aria-label="Done"
     >
       <HangingTab id="tab-done" w={endW} h={tabH} visible={DEPTH} flip><Check size={20} strokeWidth={2} /><span class="label">Done</span></HangingTab>

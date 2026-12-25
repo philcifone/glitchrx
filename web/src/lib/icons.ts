@@ -6,6 +6,7 @@
 // reserved for re-rolling seeds, and shuffle for shaking settings. Distort
 // is a shell (Phil, 2026-11-22), for its spiralling warp.
 
+import Puzzle from '@lucide/svelte/icons/puzzle';
 import Mountain from '@lucide/svelte/icons/mountain';
 import MicVocal from '@lucide/svelte/icons/mic-vocal';
 import Copy from '@lucide/svelte/icons/copy';
@@ -85,6 +86,7 @@ const ICONS: Record<string, IconComponent> = {
   speed: Rabbit,
   // Phase 3: the sort glyph, wide to narrow, as pixels settle by brightness.
   pixelsort: ArrowDownWideNarrow,
+  collage: Puzzle,
   pull: HandGrab,
   // Phase 5c adjustments: more literal, as photo tools are: a histogram for
   // levels, an S curve for curves, a palette for hue and saturation, and sun

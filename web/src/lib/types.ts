@@ -143,29 +143,12 @@ export interface ServerConfig {
 export type Channels = 1 | 2 | 3;
 
 // Masks are rx-ui's: the tools that make them are shared.
-import type { Mask, MaskOp } from 'rx-ui/mask';
+import type { Mask } from 'rx-ui/mask';
 export type { Mask, MaskKind, MaskMode, MaskOp, MaskShape, NewShape, Stroke } from 'rx-ui/mask';
 
-/** A mask with a name, which any jam can use (`[[mask]]`, 0.12.0). */
-export interface ListedMask {
-  name: string;
-  invert?: boolean;
-  op?: MaskOp[];
-}
-
-/** A piece of the photo and its copies (`[[piece]]`, 0.12.0; see crates/glitchrx-core/src/collage.rs). */
-export interface Piece {
-  /** Its outline: a named mask, counted from 1. */
-  mask: number;
-  center: [number, number];
-  copy?: { offset: [number, number]; scale?: number; angle?: number; flip?: boolean }[];
-}
-
-/** The tables jams and mask parts name by number. */
-export interface Lists {
-  masks?: ListedMask[];
-  pieces?: Piece[];
-}
+// So are its lists of named masks and pieces (0.12.0).
+import type { Lists } from 'rx-ui/lists';
+export type { CopyOf, ListedMask, Lists, Piece, Placed } from 'rx-ui/lists';
 
 /** A step as sent to the server. Seeds are strings: they are full u64s. */
 export interface StepDto {
@@ -356,6 +339,8 @@ export interface PresetGroup {
   /** Absent for normal. */
   layout?: string;
   base: StepDto[];
+  /** The named masks and pieces `base` names, by number (0.12.0). */
+  lists?: Lists;
 }
 
 /**

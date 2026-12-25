@@ -99,13 +99,9 @@ const ORDER = [
   // Paulstretch in the middle: its long name crowded the row's open end.
   'speed', 'tempo', 'paulstretch', 'pitch', 'slide',
   'denoise', 'freqshift', 'freeze', 'crossrow', 'vocoder',
-  'pixelsort', 'pull', 'stutter',
+  'pixelsort', 'pull', 'collage', 'stutter',
   'levels', 'curves', 'hsl', 'balance', 'invert',
 ];
-
-/** Effects the server has and the picker does not offer yet: a collage has
- *  no way to outline its piece here (0.12.0). One in a setlist still runs. */
-const NOT_YET = ['collage'];
 
 /** The effects in picker order, by group; empty groups are left out. */
 export function groupEffects(effects: EffectInfo[]): Group[] {
@@ -117,7 +113,7 @@ export function groupEffects(effects: EffectInfo[]): Group[] {
     id: g.id,
     label: g.label,
     about: g.about,
-    effects: effects.filter((e) => shelfOf(e) === g.id && !NOT_YET.includes(e.id)).sort((a, b) => rank(a.id) - rank(b.id)),
+    effects: effects.filter((e) => shelfOf(e) === g.id).sort((a, b) => rank(a.id) - rank(b.id)),
   })).filter((g) => g.effects.length > 0);
 }
 

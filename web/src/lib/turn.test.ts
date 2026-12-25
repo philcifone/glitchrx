@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { nextTurns, turnGroups, turnMask, turnPoint, turnPull, turnRect, turnSteps, turnedSize } from './turn';
-import type { JamGroup, Mask, PullMark, StepState } from './types';
+import { nextTurns, turnGroups, turnLists, turnMask, turnPoint, turnPull, turnRect, turnSteps, turnedSize } from './turn';
+import type { JamGroup, Lists, Mask, PullMark, StepState } from './types';
 
 describe('quarter turns', () => {
   it('count round and swap the sides on an odd turn', () => {
@@ -50,5 +50,25 @@ describe('quarter turns', () => {
     expect(turnSteps(steps, 1)[0].mask).toEqual(turned);
     const groups = [{ id: 'g', name: 'G', mask }] as unknown as JamGroup[];
     expect(turnGroups(groups, 1)[0].mask).toEqual(turned);
+  });
+});
+
+const coat: Lists = {
+  masks: [{ name: 'Sky' }, { name: 'Coat', op: [{ shape: 'mask', mode: 'subtract', mask: 1 }] }],
+  pieces: [{ mask: 2, center: [0.3, 0.4], copy: [{ offset: [0.2, 0.1] }] }],
+};
+
+describe('turned lists', () => {
+  it('turns with the photo, four turns coming back', () => {
+    const once = turnLists(coat, 1);
+    // Right becomes down, and down becomes left.
+    expect(once.pieces?.[0]).toMatchObject({ center: [0.6, 0.3], copy: [{ offset: [-0.1, 0.2] }] });
+    let l = coat;
+    for (let i = 0; i < 4; i++) l = turnLists(l, 1);
+    expect(l.pieces).toEqual(coat.pieces);
+    // A flip stays left to right on the photo as it was, so half a turn joins it.
+    const flipped: Lists = { pieces: [{ mask: 1, center: [0.5, 0.5], copy: [{ offset: [0, 0], flip: true, angle: 10 }] }] };
+    expect(turnLists(flipped, 1).pieces?.[0].copy?.[0].angle).toBe(190);
+    expect(turnLists(turnLists(flipped, 1), -1).pieces?.[0].copy?.[0].angle).toBe(10);
   });
 });

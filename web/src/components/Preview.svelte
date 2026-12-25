@@ -34,6 +34,7 @@
   import { photoRect } from 'rx-ui/mask';
   import { pan, pinch, placement, spread, wheelZoom, type Point, type Spread, type View } from '../lib/view';
   import MaskPainter from 'rx-ui/MaskPainter.svelte';
+  import CollageStage from 'rx-ui/CollageStage.svelte';
   import PullPainter from './PullPainter.svelte';
   import WorkingLine from './WorkingLine.svelte';
   import { work } from '../lib/work.svelte';
@@ -51,6 +52,10 @@
   let maskPainter = $state<ReturnType<typeof MaskPainter>>();
   let pullPainter = $state<ReturnType<typeof PullPainter>>();
   const painter = $derived<Painter | undefined>(app.pullTarget ? pullPainter : maskPainter);
+  // Or a collage's copies, which take only what lands on them: one finger
+  // beside them pans, or holds for the original, and two zoom.
+  let copies = $state<ReturnType<typeof CollageStage>>();
+  const tool = $derived<Pick<Painter, 'move' | 'up' | 'cancel' | 'leave'> | undefined>(copies ?? painter);
   const drawing = $derived(app.drawing);
   /** The cursor the painter asks for while masking. */
   let paintCursor = $state('default');
@@ -128,6 +133,7 @@
     | { kind: 'pan'; last: Point }
     | { kind: 'hold' } // showing the original
     | { kind: 'paint' } // the mask painter has it
+    | { kind: 'pair' } // two fingers on a collage's copy
     | { kind: 'pinch'; last: Spread } // the fingers at the last move
     | { kind: 'spent' }; // fingers still down after a pinch: ignored until all lift
   let gesture: Gesture | null = null;
@@ -146,11 +152,20 @@
     return spread(a, b);
   }
 
+  /** The two fingers down, as a collage's copies take them. */
+  function pairOf(): [[number, number], [number, number]] {
+    const [a, b] = [...points.values()];
+    return [
+      [a.x, a.y],
+      [b.x, b.y],
+    ];
+  }
+
   /** Whatever one finger was doing stops: a stroke is dropped, the original hides. */
   function stopOne() {
     if (gesture?.kind === 'press' || gesture?.kind === 'wait') clearTimeout(gesture.timer);
     if (gesture?.kind === 'hold') app.compare(false);
-    if (gesture?.kind === 'paint') painter?.cancel();
+    if (gesture?.kind === 'paint') tool?.cancel();
   }
 
   function down(e: PointerEvent) {
@@ -172,7 +187,7 @@
     points.set(e.pointerId, p);
     if (points.size === 2) {
       stopOne();
-      gesture = { kind: 'pinch', last: twoFingers() };
+      gesture = copies?.pair(...pairOf()) ? { kind: 'pair' } : { kind: 'pinch', last: twoFingers() };
       return;
     }
     if (points.size > 2) return;
@@ -189,7 +204,9 @@
         app.compare(true);
       }, PAINT_HOLD_MS);
       gesture = { kind: 'wait', start: p, timer, e };
-    } else if (drawing) {
+    } else if (copies?.down(e)) {
+      gesture = { kind: 'paint' };
+    } else if (drawing && !app.placing) {
       gesture = painter ? { kind: 'paint' } : { kind: 'spent' };
       painter?.down(e);
     } else {
@@ -206,12 +223,15 @@
     const p = onStage(e);
     if (!points.has(e.pointerId)) {
       // The mouse moving with no button down: the brush outline, the cursor.
-      if (drawing) painter?.move(e);
+      if (drawing) tool?.move(e);
       return;
     }
     points.set(e.pointerId, p);
     if (!gesture || !g) return;
     switch (gesture.kind) {
+      case 'pair':
+        if (points.size >= 2) copies?.pairMove(...pairOf());
+        break;
       case 'pinch':
         // Step by step from the last move, not from where the pinch began:
         // past the zoom's limits a pinch reverses at once instead of
@@ -231,7 +251,7 @@
         painter?.move(e);
         break;
       case 'paint':
-        painter?.move(e);
+        tool?.move(e);
         break;
       case 'press':
         if (Math.hypot(p.x - gesture.start.x, p.y - gesture.start.y) <= SLOP) break;
@@ -260,18 +280,19 @@
     if (!points.has(e.pointerId)) return;
     points.delete(e.pointerId);
     const was = gesture;
+    if (was?.kind === 'pair') copies?.pairEnd();
     if (points.size === 0) {
       gesture = null;
       panning = false;
-    } else if (was?.kind === 'pinch') {
+    } else if (was?.kind === 'pinch' || was?.kind === 'pair') {
       gesture = { kind: 'spent' }; // one finger left: wait for it to lift
     }
     // Cancelled by the browser, or the capture lost with the finger still
     // down: no tap, and a stroke is dropped.
     const cancelled = e.type !== 'pointerup';
     if (was?.kind === 'paint') {
-      if (cancelled) painter?.cancel();
-      else painter?.up(e);
+      if (cancelled) tool?.cancel();
+      else tool?.up(e);
     } else if (was?.kind === 'wait') {
       clearTimeout(was.timer);
       if (!cancelled) {
@@ -302,7 +323,7 @@
     } else {
       singleTimer = window.setTimeout(() => {
         lastTap = null;
-        if (!drawing && !app.cropping) app.fullView = !app.fullView;
+        if (!drawing && !app.collage && !app.cropping) app.fullView = !app.fullView;
       }, DOUBLE_TAP_MS);
     }
   }
@@ -323,7 +344,7 @@
   let recipes: RecipePicker;
 
   const cursor = $derived(
-    drawing ? paintCursor : panning ? 'grabbing' : app.zoomed ? 'grab' : 'default',
+    drawing && !(app.placing && paintCursor === 'default') ? paintCursor : panning ? 'grabbing' : app.zoomed ? 'grab' : 'default',
   );
 </script>
 
@@ -337,7 +358,7 @@
   onpointerup={up}
   onpointercancel={up}
   onlostpointercapture={up}
-  onpointerleave={() => painter?.leave()}
+  onpointerleave={() => tool?.leave()}
   oncontextmenu={(e) => e.preventDefault()}
   role="presentation"
 >
@@ -409,6 +430,10 @@
         <div class="shade" style:top="{r.e}%" style:bottom="0"></div>
       </div>
     {/if}
+    {#if app.cutting && g}
+      <!-- Where a collage's other pieces are; the fingers are the painter's. -->
+      <CollageStage host={app} rect={maskRect} visible={rect} stage={g.box} hidden={app.comparing} />
+    {/if}
     {#if app.maskTarget && g}
       <!-- What is being painted, Done and compare are in the top bar:
            nothing floats over the photo while painting. -->
@@ -422,6 +447,16 @@
         host={app}
         rect={maskRect}
         canvas={app.cropsResult ? maskRect : rect}
+        visible={rect}
+        stage={g.box}
+        hidden={app.comparing}
+      />
+    {:else if app.placing && g}
+      <CollageStage
+        bind:this={copies}
+        bind:cursor={paintCursor}
+        host={app}
+        rect={maskRect}
         visible={rect}
         stage={g.box}
         hidden={app.comparing}
