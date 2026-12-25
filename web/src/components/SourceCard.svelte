@@ -15,7 +15,6 @@
   // still cannot fit ends in an ellipsis.
   import CropIcon from '@lucide/svelte/icons/crop';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
-  import ZoomOut from '@lucide/svelte/icons/zoom-out';
   import Images from '@lucide/svelte/icons/images';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
   import { app } from '../lib/app.svelte';
@@ -117,7 +116,8 @@
       {#each tabs as t (t.id)}
         <button
           class="part raised"
-          class:hk={t.id === 'crop'}
+          class:glow={t.id === 'crop'}
+          class:opens={t.id === 'crop'}
           class:on={shown === t.id}
           class:lit={t.id === 'crop' && !!app.recipe.crop}
           aria-label={t.id === 'crop' ? t.title : undefined}
@@ -128,8 +128,7 @@
         >
           {#if t.id === 'crop'}
             <!-- A hardware key (~/.claude/patterns/keys.md, as ScanRx's): the
-                 icon alone, and an LED lit while the photo is cropped. -->
-            <i class="led"></i>
+                 icon alone, which is lit while the photo is cropped. -->
             <CropIcon size={22} strokeWidth={1.75} />
           {:else}
             <span class="k">{t.label}</span>
@@ -240,7 +239,11 @@
 
     {#if app.doc}
       <div class="libraries">
-        <span class="name">Libraries</span>
+        <!-- The zoom shows over its key, which keeps its size. -->
+        <div class="names">
+          <span class="name">Libraries</span>
+          {#if app.zoomed && g}<span class="far">{percent(app.view, g)}%</span>{/if}
+        </div>
         <div class="line">
           <!-- The Pictures card (0.10.0) opens out of this button, under the
                card; the count is how many pictures the setlist holds. -->
@@ -280,21 +283,17 @@
             {/if}
           </button>
           <button
-            class="zoom raised"
-            class:on={app.zoomed}
+            class="zoom raised glow"
+            class:lit={app.zoomed}
             onclick={() => app.toggleZoom()}
             disabled={busy || !g}
             title={app.zoomed
               ? 'Back to fit (Z, or double tap)'
               : 'Zoom to 100% (Z, or double tap; pinch to zoom). Press and hold the photo for the original.'}
-            aria-label={app.zoomed ? 'Zoom to fit' : 'Zoom to 100%'}
+            aria-label="Zoom to 100%"
+            aria-pressed={app.zoomed}
           >
-            {#if app.zoomed && g}
-              <ZoomOut size={18} strokeWidth={1.75} />
-              <span class="label">{percent(app.view, g)}%</span>
-            {:else}
-              <ZoomIn size={18} strokeWidth={1.75} />
-            {/if}
+            <ZoomIn size={18} strokeWidth={1.75} />
           </button>
         </div>
       </div>
@@ -372,39 +371,6 @@
     color: var(--accent);
   }
 
-  /* Crop: its icon, green, under the LED bar. Open, the key is tinted as
-     any key that is on; only a crop lights the LED. */
-  .part.hk {
-    padding-top: 9px;
-  }
-
-  .part.hk :global(svg) {
-    color: var(--accent);
-  }
-
-  .part.hk.on {
-    --face: color-mix(in srgb, var(--accent) 16%, var(--key));
-  }
-
-  .led {
-    position: absolute;
-    top: 6px;
-    left: 50%;
-    width: 14px;
-    height: 3px;
-    margin-left: -7px;
-    border-radius: 2px;
-    background: color-mix(in srgb, var(--fg) 24%, transparent);
-    transition:
-      background 0.1s,
-      box-shadow 0.1s;
-  }
-
-  .lit .led {
-    background: var(--accent);
-    box-shadow: 0 0 6px 1px var(--accent);
-  }
-
   /* The open tab's controls, and the libraries, each under a hairline. */
   .drawer,
   .libraries {
@@ -422,6 +388,19 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .names {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .far {
+    margin-right: 2px;
+    font-size: clamp(11px, 3.2cqi, 12px);
+    font-variant-numeric: tabular-nums;
+    color: var(--accent);
   }
 
   /* Segmented controls here and in the layout picker: equal cells whose
@@ -482,8 +461,7 @@
     text-overflow: ellipsis;
   }
 
-  .pill :global(svg),
-  .zoom :global(svg) {
+  .pill :global(svg) {
     flex: none;
     color: var(--accent);
   }
@@ -493,14 +471,10 @@
     min-width: clamp(36px, 11cqi, 44px);
     min-height: 36px;
     padding: 4px clamp(6px, 2cqi, 10px);
-    font-size: clamp(11.5px, 3.4cqi, 13px);
-    font-weight: 400;
-    font-variant-numeric: tabular-nums;
   }
 
-  /* On: cropped, a library open, or zoomed in. */
-  .pill.on,
-  .zoom.on {
+  /* On: cropped, or a library open. */
+  .pill.on {
     color: var(--accent);
   }
 

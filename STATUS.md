@@ -31,12 +31,11 @@ Updated 2026-12-24.
 Tick a box when it is done; the next session clears it.
 
 - [ ] **Try and merge `mask-screen`:** the mask tools on `rx-ui` 0.4.0, masks
-  and opacity out of the Toolbox, the pull-down name tab, and the jam panel
-  in one color. On port 7885. On the phone: paint, pinch, the parts' strip,
+  and opacity out of the Toolbox, the pull-down name tab, the jam panel in one
+  color with Jams as a title bar, keys whose icon lights, and a smush line
+  that stops where it starts. On port 7885. On the phone: paint, pinch, the parts' strip,
   a hold on a part to select several, the name tab's menu, and Settings,
   Magnifier. Tested in Chromium only.
-- [ ] **Decide, from photoRx:** the keys whose icon lights (fold all, Edit,
-  crop, zoom), and a smush line that stops where it starts.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **Try and merge `crop-warp`:** the photo is no longer stretched after
