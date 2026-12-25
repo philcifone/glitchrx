@@ -4,8 +4,8 @@
   // tab hanging from the top-left corner, its mirror image at the top right
   // as the green Export button, and between them a frosted bar in the
   // cards' color. The tools sit in the middle, Settings just left of
-  // Export. On phones the name tab pulls down a menu with Settings and the
-  // theme (PullTab.svelte), and Settings leaves the bar.
+  // Export. On phones Open, Setlists and Settings are in the menu the name
+  // tab pulls down (PullTab.svelte), and the bar keeps Undo and Redo.
   //
   // While a mask or pull is being drawn it becomes an edit bar, as in iOS:
   // what is being drawn, compare, undo and redo in the middle, and the
@@ -69,7 +69,7 @@
 <header style:--name-w={phone.current ? `${pullW}px` : null} style:--flare="{curve.s.toFixed(2)}px" style:--tab-h="{DEPTH}px">
   <!-- The name, in its dark tab at the left. -->
   {#if phone.current}
-    <PullTab {onsettings} version={app.config?.version} depth={DEPTH} safe={Math.max(0, tabH - DEPTH)} bind:width={pullW} />
+    <PullTab onopen={drawing ? null : onopen} onpresets={!drawing && app.config?.presets ? onpresets : null} {onsettings} version={app.config?.version} depth={DEPTH} safe={Math.max(0, tabH - DEPTH)} bind:width={pullW} />
   {:else}
     <div class="tab name" bind:clientWidth={nameW}>
       <HangingTab id="tab-name" w={nameW} h={tabH} visible={DEPTH}><h1>glitchRx</h1></HangingTab>
@@ -127,14 +127,17 @@
   {:else}
     <div class="middle">
       <div class="tools">
-        <button class="icon-btn flat open" onclick={onopen} title="Open a photo" aria-label="Open">
-          <FolderOpen size={18} strokeWidth={1.75} />
-          <span class="label">Open</span>
-        </button>
-        {#if app.config?.presets}
-          <button class="icon-btn flat" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
-            <ListRestart size={18} strokeWidth={1.75} />
+        <!-- On phones these are in the name tab's menu, as Settings is. -->
+        {#if !phone.current}
+          <button class="icon-btn flat open" onclick={onopen} title="Open a photo" aria-label="Open">
+            <FolderOpen size={18} strokeWidth={1.75} />
+            <span class="label">Open</span>
           </button>
+          {#if app.config?.presets}
+            <button class="icon-btn flat" onclick={onpresets} title="Setlists: your saved jams" aria-label="Setlists">
+              <ListRestart size={18} strokeWidth={1.75} />
+            </button>
+          {/if}
         {/if}
         <button class="icon-btn flat" onclick={() => app.undo()} disabled={!app.canUndo} title="Undo (Ctrl+Z)" aria-label="Undo">
           <Undo2 size={18} strokeWidth={1.75} />
