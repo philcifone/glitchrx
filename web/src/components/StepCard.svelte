@@ -126,7 +126,7 @@
 
 <article bind:this={card} class:off={!step.enabled} style:--value-w="calc({valueWidth}ch + 0.5em)">
   <!-- Held (not on the switch): Edit mode for the whole list. -->
-  <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle, .shake' })}>
+  <header {@attach hold(() => app.startEditingSteps(step.uid), { ignore: '.toggle, .mask-toggle' })}>
     <span class="n">{index + 1}</span>
     <button class="name" onclick={() => app.toggleCollapsed(step.uid)} aria-expanded={open} title={info?.summary}>
       <span class="glyph"><Icon size={18} strokeWidth={1.75} /></span>
@@ -146,12 +146,6 @@
     {/if}
     {#if opacity < 1}<span class="enc">{Math.round(opacity * 100)}%</span>{/if}
     <span class="grow"></span>
-    {#if info && own.length && shakes(info) && !drawn}
-      <!-- A key whose icon is its lamp: dim green, three flashes when pressed. -->
-      <button class={['raised glow hk shake', { flash: shaken }]} onclick={shake} title="Shake: random settings for this jam (placement stays)" aria-label="Shake settings">
-        {#key shaken}<Shuffle size={16} strokeWidth={1.75} />{/key}
-      </button>
-    {/if}
     <label class="toggle" title={step.enabled ? 'Turn this jam off' : 'Turn this jam on'}>
       <!-- A hardware key lying on its side, the switch's own size: the LED is
            lit while the step is on (~/.claude/patterns/keys.md). -->
@@ -278,20 +272,27 @@
         <p class="err">Unknown effect `{step.effect}`.</p>
       {/if}
 
-      <!-- What to do with the step itself, apart from its settings: icons
-           only (Phil, 2026-11-24); hold one for its name. -->
+      <!-- What to do with the step itself, apart from its settings: keys
+           with icons only; hold one for its name. -->
       <div class="foot" role="group" aria-label="Jam">
-        <button class="icon" {@attach tip} onclick={() => app.moveStep(step.uid, -1)} disabled={!app.canMoveStep(step.uid, -1)} title="Move up" aria-label="Move up">
+        <button class="raised" {@attach tip} onclick={() => app.moveStep(step.uid, -1)} disabled={!app.canMoveStep(step.uid, -1)} title="Move up" aria-label="Move up">
           <ChevronUp size={20} strokeWidth={1.75} />
         </button>
-        <button class="icon" {@attach tip} onclick={() => app.moveStep(step.uid, 1)} disabled={!app.canMoveStep(step.uid, 1)} title="Move down" aria-label="Move down">
+        <button class="raised" {@attach tip} onclick={() => app.moveStep(step.uid, 1)} disabled={!app.canMoveStep(step.uid, 1)} title="Move down" aria-label="Move down">
           <ChevronDown size={20} strokeWidth={1.75} />
         </button>
-        <button class="icon" {@attach tip} onclick={() => app.duplicateStep(step.uid)} title="Duplicate (with a new seed)" aria-label="Duplicate">
+        <button class="raised" {@attach tip} onclick={() => app.duplicateStep(step.uid)} title="Duplicate (with a new seed)" aria-label="Duplicate">
           <Copy size={18} strokeWidth={1.75} />
         </button>
+        <!-- Its icon is a lamp: three flashes when pressed. Down here, not on
+             the header, where scrolling bumps it, and away from Remove. -->
+        {#if info && own.length && shakes(info) && !drawn}
+          <button class={['raised', { flash: shaken }]} {@attach tip} onclick={shake} title="Shake: random settings for this jam (placement stays)" aria-label="Shake settings">
+            {#key shaken}<Shuffle size={18} strokeWidth={1.75} />{/key}
+          </button>
+        {/if}
         <span class="grow"></span>
-        <button class="icon danger" {@attach tip} onclick={remove} title="Remove this jam" aria-label="Remove jam">
+        <button class="raised" {@attach tip} onclick={remove} title="Remove this jam" aria-label="Remove jam">
           <Trash2 size={18} strokeWidth={1.75} />
         </button>
       </div>
@@ -346,7 +347,7 @@
   }
 
   /* The name folds the card, and so does the rest of the header: its
-     ::after stretches over the header, under the mask switch, Shake and the
+     ::after stretches over the header, under the mask switch and the
      on/off switch (a "stretched link"; a button cannot hold buttons). */
   header {
     position: relative;
@@ -387,7 +388,6 @@
   }
 
   header :global(.mask-toggle),
-  .shake,
   .toggle {
     position: relative;
     z-index: 1;
@@ -430,21 +430,6 @@
     min-width: 0;
     min-height: 0;
     padding: 0;
-  }
-
-  .shake {
-    flex: none;
-    margin-left: 6px;
-  }
-
-  /* Its lamp at rest is a faint green (rx-ui's from 0.6.1), not gray, which
-     would read as a key that cannot be used. */
-  .shake:not(:active) > :global(svg) {
-    color: color-mix(in srgb, var(--accent) 62%, transparent);
-  }
-
-  .shake.flash > :global(svg) {
-    animation: flash 0.25s 3;
   }
 
   /* On, then nearly out, as an LED blinks. */
@@ -529,8 +514,27 @@
   .foot {
     display: flex;
     align-items: center;
-    gap: 6px;
-    padding: 6px 0;
+    gap: 8px;
+    padding: 12px 0;
+  }
+
+  .foot .raised {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 36px;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+  }
+
+  /* One faint green for all of them at rest. Only Shake's lights up. */
+  .foot .raised > :global(svg) {
+    color: color-mix(in srgb, var(--accent) 62%, transparent);
+  }
+
+  .foot .flash > :global(svg) {
+    animation: flash 0.25s 3;
   }
 
   .foot .grow {

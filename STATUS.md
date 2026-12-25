@@ -33,6 +33,7 @@ Tick a box when it is done; the next session clears it.
 - [ ] **On the phone:** a deleted jam sliding away (merged with
   `small-fixes`, tested in Chromium only).
 - [ ] **On the phone, port 7886 (`main`):** the mask tools and Collage, the
+  one-line settings, the
   histogram, Lighting, a real `.snrx`, the opened bottom bar with its wave,
   the jams' on/off keys, and a crop, which no longer stretches the photo.
   Tested in Chromium only.
@@ -69,16 +70,14 @@ Tick a box when it is done; the next session clears it.
 
 ## In progress
 
-- **0.12.0, part 2: Collage, Refine and the channel lights are merged**
-  (`rx-ui` 0.5.0). Tested in Chromium only; to try on the phone: port 7886.
-  Left in this part: the ellipse, color, named mask and piece parts'
-  controls, which `rx-ui` needs first.
+- **0.12.0, part 2: Collage and all the mask tools are merged** (`rx-ui`
+  0.6.0), with one-line settings fitted to each card and the keys at each
+  card's foot.
 - **0.12.0, part 3: closer to photoRx:** Lighting, the histogram, `.snrx`
   and the opened bottom bar are merged; drag to group and the straightening
   and perspective tools are next (`docs/roadmap.md`).
-- **The rest of the mask tools and one-line sliders** (`rx-ui` 0.6.0), on the
-  branch `rx-ui-0.6`, port 7885: finished, to be tried by Phil and merged
-  when he says. Then: which settings lose their (i) line, for him to pick.
+- **For Phil to pick:** which settings lose their (i) line. Recommended:
+  Lighting, Levels, Color balance, and Hue and saturation.
 - **When `rx-ui` 0.6.1 is tagged** (photoRx's session says so): pass each
   `SliderRow` its `chars` (`valueChars`, from `rx-ui/rowfit`), then delete
   `lib/rowfit.ts`, `fitNames` and the `.slider-row` rules in `app.css`, and
@@ -96,7 +95,7 @@ Tick a box when it is done; the next session clears it.
 - **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
   merged.
 - **Next, in this order:**
-  1. `rx-ui-0.6`, then drag to group, then straighten and perspective.
+  1. Drag to group, then straighten and perspective.
   2. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
      of any kind before that.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
@@ -108,9 +107,6 @@ Tick a box when it is done; the next session clears it.
   then Crop with the frame untouched, stays the old way up until the next
   change: the crop screen's own request makes the server drop the turn's
   render, and nothing asks again. Larger photos recover by themselves.
-- **Mask parts `rx-ui` does not draw yet** (ellipse, color, named mask,
-  piece) are listed but missing from the mask on screen, though they render,
-  until their controls are made.
 - `rawler` can ask for gigabytes on a damaged raw (photoRx's fuzzing found
   it). glitchRx reads raws through the same code, `rx-raw`: move its pin to
   photoRx v0.18.0 once that is tagged.
