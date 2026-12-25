@@ -347,14 +347,6 @@ setlists. Briefs and mock-ups first where an item says so.
 
 ### Setlists and mask parts
 
-- **Data carried in pictures** (Phil's idea): an export carrying its
-  setlist, or any payload, in its metadata (XMP or EXIF in a JPEG, a text
-  chunk in a PNG), optionally encrypted with a passphrase of its own (not
-  the server token, or changing the token would orphan every earlier
-  picture), so it reads as noise without the key. A field of random bytes
-  shows that something is there, though not what. Hiding it in the pixels
-  themselves (steganography) survives only lossless formats and must come
-  after the effects. Brief and options round first.
 - Dragging mask parts from one step to another (copy and paste already
   works).
 - Per-effect strength sliders (D-38 explains why opacity covers most of
