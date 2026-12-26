@@ -30,9 +30,6 @@ Updated 2026-12-25.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **On port 7888 (branch `mask-chevron` in `rx-ui`):** the Masks card's
-  chevron stays put. It comes here with the next `rx-ui` tag, which waits
-  for more small fixes.
 - [ ] **Install 0.11.2 on the desktop** (it has 0.11.1): `just aur
   0.11.2`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).
