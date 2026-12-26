@@ -30,9 +30,8 @@ Updated 2026-12-25.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **On port 7888 (branch `quiet-delete`):** deleting a jam: its
-  card slips left and fades while the others close the gap, in one movement.
-  If good, it moves into `rx-ui` for photoRx too.
+- [ ] **Merge `quiet-delete`** (test build on port 7888): a deleted jam slips
+  away as the others close the gap, on `rx-ui` 0.8.2.
 - [ ] **Install 0.11.2 on the desktop** (it has 0.11.1): `just aur
   0.11.2`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).

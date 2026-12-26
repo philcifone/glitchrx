@@ -22,7 +22,7 @@
   // as it goes; letting go is one undo step. animate:flip slides the other rows
   // into place, and the row dragged is the gap where it would land.
   import { flip } from 'svelte/animate';
-  import { closeGap } from '../lib/closegap';
+  import { closeGap } from 'rx-ui/closegap';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Circle from '@lucide/svelte/icons/circle';
   import CircleCheck from '@lucide/svelte/icons/circle-check';

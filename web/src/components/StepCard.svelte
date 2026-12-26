@@ -31,7 +31,7 @@
   import PullSection from './PullSection.svelte';
   import MaskToggle from 'rx-ui/MaskToggle.svelte';
   import MoreInfo from './MoreInfo.svelte';
-  import { closeGap } from '../lib/closegap';
+  import { closeGap } from 'rx-ui/closegap';
   import { ticks } from '../lib/ticks';
 
   let { step, index }: { step: StepState; index: number } = $props();
