@@ -31,7 +31,7 @@
   import PullSection from './PullSection.svelte';
   import MaskToggle from 'rx-ui/MaskToggle.svelte';
   import MoreInfo from './MoreInfo.svelte';
-  import { slideAway } from '../lib/slideaway';
+  import { closeGap } from 'rx-ui/closegap';
   import { ticks } from '../lib/ticks';
 
   let { step, index }: { step: StepState; index: number } = $props();
@@ -125,10 +125,10 @@
     if (open) toTop(card);
   }
 
-  /** Delete this jam, its card sliding away. */
+  /** Delete this jam: its card slips away and the others close the gap. */
   function remove() {
     const li = card.closest<HTMLElement>('li');
-    void slideAway(li ? [li] : [], card.closest<HTMLElement>('.stack'), () => app.removeStep(step.uid));
+    closeGap(li ? [li] : [], card.closest<HTMLElement>('.stack'), () => app.removeStep(step.uid));
   }
 </script>
 

@@ -22,6 +22,7 @@
   // as it goes; letting go is one undo step. animate:flip slides the other rows
   // into place, and the row dragged is the gap where it would land.
   import { flip } from 'svelte/animate';
+  import { closeGap } from 'rx-ui/closegap';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Circle from '@lucide/svelte/icons/circle';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -32,7 +33,6 @@
   import { iconFor } from '../lib/icons';
   import { tip } from 'rx-ui/hold';
   import { dragRows, type Dragging } from 'rx-ui/dragrows';
-  import { slideAway } from '../lib/slideaway';
   import { JAM } from '../lib/words';
   import type { AnyGroup, StepState } from '../lib/types';
 
@@ -85,12 +85,11 @@
   }
 
   function remove() {
-    // The list's own `animate:flip` moves the rest.
-    const cards = live.flatMap((u) => list.querySelector<HTMLElement>(`[data-uid="${u}"]`) ?? []);
-    void slideAway(cards, list.closest<HTMLElement>('.stack'), () => {
+    const cards = live.flatMap((u) => list.querySelector<HTMLElement>(`[data-uid="${u}"]`)?.closest('li') ?? []);
+    closeGap(cards, list.closest<HTMLElement>('.stack'), () => {
       app.removeSteps(live);
       app.picked = [];
-    }, false);
+    });
   }
   function duplicate() {
     app.duplicateSteps(live);
