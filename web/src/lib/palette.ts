@@ -17,7 +17,7 @@
 // Since 0.5.0 the groups follow Audacity's own menu (Phil, 2026-12-03):
 // Delay ("Delay and Reverb", the server's "audio"), Distortion ("Volume"
 // and the distortion half of "Distortion and Modulation"), Modulation,
-// Tempo ("Pitch and Tempo"), EQ and Filters ("EQ and Filters", split),
+// Tempo ("Pitch and Tempo"), EQ ("EQ and Filters"),
 // Spectral ("Spectral Tools" and "Noise Removal"), then glitchRx's own:
 // Data, Pixel and Photo. Distortion, EQ, Tempo and Spectral exist only
 // here; the server's groups decide how an effect reads the picture.
@@ -40,8 +40,7 @@ const GROUPS: { id: Shelf; label: string; about: string }[] = [
   { id: 'distortion', label: 'Distortion', about: 'Gain and grit: amplify, distort, bitcrush, compressor, limiter' },
   { id: 'modulation', label: 'Modulation', about: 'Swept by a wave: phaser, wah, tremolo, ring modulation, flanger, chorus' },
   { id: 'tempo', label: 'Tempo', about: 'Detail moved in time: faster, slower, higher, lower, stretched' },
-  { id: 'eq', label: 'EQ', about: 'Boost or cut detail by its size: bass and treble, or a curve you draw' },
-  { id: 'filter', label: 'Filters', about: 'Keep or remove detail by its size: low, high, band and notch' },
+  { id: 'eq', label: 'EQ', about: 'Boost, cut or remove detail by its size: bass and treble, a curve you draw, and the filters' },
   { id: 'spectral', label: 'Spectral', about: 'Taken apart into frequencies and rebuilt: gated, shifted, frozen, crossed, vocoded' },
   { id: 'data', label: 'Data', about: 'The bytes as data: reversed, moved around, or made anew' },
   { id: 'pixel', label: 'Pixel', about: 'Whole pixels and whole rows, in two dimensions' },
@@ -86,7 +85,9 @@ const SHELF: Record<string, Shelf> = {
 };
 
 /** The picker group an effect appears in. */
-export const shelfOf = (e: EffectInfo): Shelf => SHELF[e.id] ?? e.group ?? 'audio';
+export const shelfOf = (e: EffectInfo): Shelf =>
+  // The server's filters sit in EQ, which they are the blunt end of.
+  SHELF[e.id] ?? (e.group === 'filter' ? 'eq' : e.group) ?? 'audio';
 
 /** Picker order inside each group; effects not listed go last. */
 const ORDER = [

@@ -11,6 +11,8 @@
  * CSS cannot share one block between the two selectors. */
 
 :root {
+  --open-face: rgb(60 56 54 / 0.17); /* a choice held pressed in: the add tab's open group */
+  --open-shade: inset 1px 2px 4px rgb(0 0 0 / 0.24), 0 1px 0 rgb(255 255 255 / 0.7);
   --bg: #f4efe0; /* grouped background */
   --card: #fbf7ec; /* cards, sheets, dialogs */
   --fill: rgb(60 56 54 / 0.07); /* control backgrounds */
@@ -40,6 +42,8 @@
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
+    --open-face: rgb(0 0 0 / 0.36);
+    --open-shade: inset 1px 2px 4px rgb(0 0 0 / 0.5), 0 1px 0 rgb(255 255 255 / 0.07);
     --bg: #1d2021;
     --card: #282828;
     --fill: rgb(235 219 178 / 0.08);
@@ -66,6 +70,8 @@
 }
 
 :root[data-theme='dark'] {
+  --open-face: rgb(0 0 0 / 0.36);
+  --open-shade: inset 1px 2px 4px rgb(0 0 0 / 0.5), 0 1px 0 rgb(255 255 255 / 0.07);
   --bg: #1d2021;
   --card: #282828;
   --fill: rgb(235 219 178 / 0.08);

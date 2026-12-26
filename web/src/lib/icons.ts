@@ -48,7 +48,6 @@ import Funnel from '@lucide/svelte/icons/funnel';
 import SlidersVertical from '@lucide/svelte/icons/sliders-vertical';
 import AudioLines from '@lucide/svelte/icons/audio-lines';
 import Binary from '@lucide/svelte/icons/binary';
-import Blend from '@lucide/svelte/icons/blend';
 import Grid3x3 from '@lucide/svelte/icons/grid-3x3';
 import Aperture from '@lucide/svelte/icons/aperture';
 import ChartBellCurve from '@lucide/svelte/icons/chart-bell-curve';
@@ -155,7 +154,6 @@ const GROUP_ICONS: Record<string, IconComponent> = {
   modulation: ChartBellCurve,
   data: Binary,
   eq: ChartSpline,
-  filter: Blend,
   tempo: Metronome,
   spectral: Ghost,
   pixel: Grid3x3,

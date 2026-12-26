@@ -45,14 +45,13 @@ describe('groupEffects', () => {
     expect(stepUsesSamples(fx('invert'), {})).toBe(true);
   });
 
-  it('splits the filters along the Audacity menu, the Photo group last', () => {
+  it('keeps the filters in EQ, after its curves, the Photo group last', () => {
     const ids = ['invert', 'eq', 'lowpass', 'pitch', 'freeze', 'basstreble', 'denoise', 'pluck'];
     const groups = groupEffects(ids.map((id) => ({ ...fx(id), group: id === 'invert' ? 'data' : 'filter' })));
     expect(groups.map((g) => [g.label, g.effects.map((e) => e.id)])).toEqual([
       ['Delay', ['pluck']],
       ['Tempo', ['pitch']],
-      ['EQ', ['basstreble', 'eq']],
-      ['Filters', ['lowpass']],
+      ['EQ', ['basstreble', 'eq', 'lowpass']],
       ['Spectral', ['denoise', 'freeze']],
       ['Photo', ['invert']],
     ]);
