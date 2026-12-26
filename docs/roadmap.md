@@ -247,6 +247,11 @@ setlists. Briefs and mock-ups first where an item says so.
     already enlarge the work-size render to the photo's size, with hard
     pixel edges; add a smooth filter (Lanczos) as the other choice.
     Exactly the look, as soft as the work size enlarged. About a day.
+- **photoRx's v0.18.0 raw code:** the `rx-raw` and `rx-develop` pins move
+  from v0.14.0, for its memory fix, its new default raw look and the channel
+  mixer jam. First: a raw as shot is saved with no `[develop]` table, so
+  nothing says it was made with the old look; those must keep it. The steps
+  are in photoRx's ROADMAP, "To bring to glitchRx".
 - **Desktop keyboard shortcuts.** See [Desktop keyboard shortcuts](#desktop-keyboard-shortcuts).
 - **Accessibility, small gaps:** on phones the effect descriptions are only
   tooltips, which VoiceOver does not reliably read; opening the add tab
@@ -277,6 +282,10 @@ setlists. Briefs and mock-ups first where an item says so.
   prototypes behind a switch in Settings (they share the slider-held
   detection, about two days together), tried on a long setlist, then
   decided.
+- **Zoomed in, only the part on screen is rendered,** through masks, groups
+  and Collage, with the parts kept between changes, as photoRx does
+  (`edit/part.rs` and `parts.rs`). Today the whole photo is rendered and the
+  part cut from it.
 - **The serial-effect slowdown** from 0.4.2's threading (speed +22%, echo
   +14%, others +5 to 13%; `docs/speed/report.md` section 6): read the
   generated code for those loops and steer the compiler's inlining.
