@@ -1,11 +1,12 @@
-// The opened bottom bar's height, as a share of the room it may take (the
+// The opened bottom bar's height, as a share of the room there is (the
 // jams' panel and the bar's own row), remembered on this device. A phone and
 // a desktop have very different room, so each has its own.
 
 import { TAB_FOOT, TAB_HEIGHT } from './edgetab';
 import { storageGet, storageSet } from './storage';
 
-const DEFAULT = 0.5;
+/** A desktop's until dragged: its contents stand side by side, so it need not be tall. */
+const DEFAULT = 0.4;
 /** A phone's height above the closed bar until the user drags it: just under
  *  the add tab's plus, which stands in the middle of the tab (22 px high). In
  *  pixels, as the tab's place is the same on every phone. */
@@ -14,11 +15,12 @@ export const FIRST_ABOVE = TAB_FOOT + TAB_HEIGHT / 2 - 11 - 5;
 export const CLOSE_BELOW = 40;
 
 /** The least and most of `room` it takes, in pixels. The least shows the
- *  render's time and a jam or two; the most, on a phone, leaves the panel's
- *  grabber in reach. */
-export function limits(room: number, phone: boolean): { min: number; max: number } {
+ *  render's time and a jam or two; the most leaves what is `above` it: on a
+ *  phone the panel's grabber, on a desktop some of the photo and the jams. */
+export function limits(room: number, phone: boolean): { min: number; max: number; above: number } {
   const min = 116;
-  return { min, max: Math.max(min, room - (phone ? 12 : 0)) };
+  const above = phone ? 12 : 240;
+  return { min, max: Math.max(min, room - above), above };
 }
 
 /** The share a height of `h` pixels is, kept within the limits. */
