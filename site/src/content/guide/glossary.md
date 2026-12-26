@@ -26,7 +26,7 @@ The words glitchRx uses, in alphabetical order.
 
 **Jam.** One effect on your photo, with its settings, shown as a card. Jams run top to bottom, each on the picture the one above made.
 
-**Mask.** What limits where a jam shows. It is built from components (brush strokes, linear gradients, radial circles, rectangles, pen paths and brightness ranges) that add, subtract or intersect. **Paint in** shows the jam only inside the mask; **Paint out** everywhere else.
+**Mask.** What limits where a jam shows. It is built from components (brush strokes, loops, linear gradients, ellipses, rectangles, pen paths, and color and brightness ranges) that add, subtract or intersect. **Paint in** shows the jam only inside the mask; **Paint out** everywhere else.
 
 **Opacity.** How strongly a jam's result is blended over the picture it received, from 0 to 1.
 

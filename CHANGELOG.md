@@ -8,8 +8,33 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-26
+
 ### Added
 
+- **Masks have a screen of their own**, and follow your finger as you
+  draw. New ways to make one: a loop drawn by hand, an ellipse, and a color
+  range picked from the photo. Every part can grow or shrink, and **Refine**
+  settles a rough outline onto the photo's own edges. Brushes have flow and
+  pen pressure.
+- **Named masks:** save a mask under a name and use it on any jam. The
+  Masks card over the jams lists them; change one, and every jam that uses
+  it follows.
+- **Collage**, a new jam: cut pieces out of the picture and place copies of
+  them, moved, turned, resized or flipped, in any order.
+- **Lighting**, a new jam: highlights, shadows, white and black point, on
+  photoRx's math.
+- **Straighten and perspective** on the crop screen, by sliders or by
+  drawing lines along what should be upright or level. They apply to the
+  photo or to the result, as a crop does. On the command line:
+  `--straighten` and `--perspective`.
+- **The histogram** of the finished picture, with a light at each end for
+  what is crushed to black or blown out; press one to see where.
+- **The bottom bar opens** to what the last render did: each jam's time,
+  how one jam turned the picture into sound and back, the memory in use and
+  the end of the log. On a computer it spans the window.
+- **Drag to group:** in Edit mode, hold one jam over another and let go.
+- **ScanRx's film frames** (`.snrx`) open as photos.
 - **A log** of what the server did, how long it took and why anything
   failed. It stays on your machine: `journalctl --user -u glitchrx` with
   Keep running, or the desktop app's files in `~/.local/state/glitchrx`
@@ -18,10 +43,24 @@ earlier version always open in a later one.
 
 ### Changed
 
-- **Crop is a key with the crop icon,** and a light that is on while the
-  photo is cropped.
-- **The crop screen fills a phone's screen**, down to the foot, clear of
-  the status bar and the home bar.
+- **A new photo starts with no jams or masks**, and nothing asks. One undo
+  brings them back, onto the new photo.
+- **Lightness in Hue and saturation is softer:** it moves the midtones most
+  and leaves black and white alone. Jams made before keep the look they
+  had; the **flat** setting is the old way.
+- **One jam's card is open at a time.** The key beside Jams still opens or
+  folds them all.
+- **Every setting is on one line,** with what it does behind an (i).
+- **On/off, Crop, Shake and the row at a card's foot are keys** whose light
+  says what is on. Crop opens the crop screen in one press.
+- **The add tab:** the open group is pressed in and its icon glows, and the
+  filters are in EQ.
+- **The color channels** of Curves and Levels are lights.
+- **On a phone,** Open and Setlists are in the name tab, which pulls down,
+  Undo and Redo are beside Export, and the crop screen fills the screen,
+  clear of the status bar and the home bar.
+- **A deleted jam slips away** as the others close the gap.
+- **Sharper corners** on cards and controls, as photoRx's.
 - **The sign-in cookie is marked Secure over HTTPS** (behind a tunnel or a
   proxy that sends `X-Forwarded-Proto`), so a browser never sends it in
   the clear. Devices signed in already stay signed in, on their old
@@ -30,14 +69,35 @@ earlier version always open in a later one.
 ### Fixed
 
 - **A crop ratio lands on whole pixels:** 1:1 is square to the pixel.
+- **The picture is never stretched** into a new crop's shape while its
+  render is on the way, and it stays put when the sharp one arrives.
 - **The smush line stays in its place on a right click.** It came loose,
   sat on the first jam's card and followed the mouse.
+- **A row of effects too long for the panel** can be reached with a mouse:
+  it moves near the row's ends, and with the wheel.
 - **One desktop window at a time.** A second one shared the first one's
   server, and stopped working when the first was closed. Started again,
   glitchRx now opens the file in the window you have.
 - **A damaged file cannot take the server down with it:** it is passed
   over and logged, and everything else carries on. One bad setlist in the
   library could have kept every photo from opening.
+- The website's tabs no longer show through Safari's address bar.
+
+### For code using glitchrx-core
+
+- **Setlists are written as version 15** when they use a new mask part, a
+  named mask or a collage, and as **version 16** with a straighten or a
+  perspective; others are written as before. Older versions still read.
+- **New effects:** `lighting` and `collage`, both at version 1. `hsl` is at
+  version 4, with `lighten` (`soft` or `flat`); older steps read as `flat`.
+- **New public fields:** `Step` gained `pieces` and `order`; `Recipe`
+  gained `masks` and `pieces`; `Stroke`, `MaskOp`, `Span` and some
+  `Shape`s gained fields too. Code that builds these with struct syntax
+  needs the new fields, left empty.
+- **`Frame`** gained `angle`, `vertical`, `horizontal` and `on`, and is no
+  longer `Eq`. `Recipe::framing()` returns a `Framing`, not a tuple.
+- New modules: `collage`, `scan` (ScanRx's frames) and `tilt`.
+  `Mask::render_area` draws a mask for a part of the canvas.
 
 ## [0.11.2] - 2026-12-22
 
@@ -860,6 +920,7 @@ four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
 [Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.11.2...HEAD
+[0.12.0]: https://github.com/philcifone/glitchrx/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/philcifone/glitchrx/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/philcifone/glitchrx/compare/v0.11.0...v0.11.1
 [0.11.0]: https://github.com/philcifone/glitchrx/compare/v0.10.1...v0.11.0

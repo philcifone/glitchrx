@@ -64,25 +64,12 @@ Tick a box when it is done; the next session clears it.
 
 ## In progress
 
-- **0.12.0, part 2: Collage and all the mask tools are merged** (`rx-ui`
-  0.6.0), with one-line settings fitted to each card and the keys at each
-  card's foot.
-- **0.12.0, part 3: closer to photoRx:** Lighting, the histogram, `.snrx`
-  and the opened bottom bar are merged; drag to group and one card open at a time (`rx-ui` 0.7.0) are merged; the
-  straighten and perspective, on the shared crop screen (`rx-ui` 0.8.1), are
-  merged.
-- **For the CHANGELOG,** under "For code using glitchrx-core": new public
-  fields on `Step` (`pieces`, `order`), `Recipe` (`masks`, `pieces`),
-  `Stroke`, `MaskOp`, `Span` and some `Shape`s. A copy of photoRx needed them
-  set empty in four places, and its edit tests then passed. Also `Frame`'s
-  tilts (it is no longer `Eq`) and what `Recipe::framing()` returns.
+- **0.12.0 is prepared on `release-0.12.0`,** all three parts, and waits for
+  Phil's once-over, the merge and the tag. `just release-check` says what is
+  left before the tag. photoRx 0.18.0 follows it: its core passes its tests
+  on this code.
 - **Open question on the bottom bar:** does the signal go above the jam times,
   or stay below them.
-- **0.12.0, part 1: engineering** (plan: `docs/roadmap.md`): finished and
-  merged.
-- **Next, in this order:**
-  1. Release 0.12.0 together with photoRx 0.18.0, when Phil says. No release
-     of any kind before that.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).
 
@@ -107,8 +94,12 @@ Tick a box when it is done; the next session clears it.
 
 ## Release runbook (desktop package)
 
-Before tagging: `just package-check` on the release commit builds and tests
-the package from a clean copy.
+Before tagging, so that a tag never has to move: `just package-check` on the
+release commit builds and tests the package from a clean copy, and `just
+release-check` checks the versions, CHANGELOG and pins. After the push of
+`main`, start a trial build that publishes nothing (`gh workflow run
+release.yml --ref main`), and run `just release-check` again once it and CI
+have passed. Tag only when it says "Ready to tag".
 
 After you push a tag and the GitHub Release is up. Nothing goes to the
 AUR: new-account registration is closed, so `~/aur/glitchrx` is a local
