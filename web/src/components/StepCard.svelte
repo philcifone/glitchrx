@@ -125,10 +125,10 @@
     if (open) toTop(card);
   }
 
-  /** Delete this jam: its card slides away, then the others close the gap. */
+  /** Delete this jam: its card slips away and the others close the gap. */
   function remove() {
     const li = card.closest<HTMLElement>('li');
-    void closeGap(li ? [li] : [], card.closest<HTMLElement>('.stack'), () => app.removeStep(step.uid));
+    closeGap(li ? [li] : [], card.closest<HTMLElement>('.stack'), () => app.removeStep(step.uid));
   }
 </script>
 

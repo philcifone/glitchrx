@@ -1,101 +1,139 @@
 // RX-UI: a deleted step's animation, the same in photoRx.
-// The card slides off to the left, fading only as the last of it goes; then
-// the others move from where they were to where they now are. Without it, deleting one of two
-// steps alike would look as if nothing had happened.
+// The card slips off to the left and fades while its gap closes behind it, the
+// cards below following: one movement, under half a second. Without it,
+// deleting one of two steps alike would look as if nothing had happened.
 //
-// "Where they now are" is measured, not guessed: cards below come up; with
-// the list scrolled to its end the ones above come down instead, since the
-// list got shorter; and in a short list, losing its last card, none moves.
+// The step itself is gone at once (the photo, undo). What is seen to go is its
+// old element, kept in a stand-in of the same size in the list, and only the
+// stand-in's height is animated. The browser lays out the rest as it shrinks,
+// so groups, what is under the list and the scroll position all keep up, with
+// nothing to measure or move by hand.
 
-import { tick } from 'svelte';
+import { flushSync } from 'svelte';
 
-/** The card's slide, all the way out. */
-const AWAY_MS = 480;
-/** Its fade: the end of the slide, with most of the card out already. */
-const FADE_MS = 100;
-/** The others start only once the card is gone. */
-const MOVE_AFTER_MS = AWAY_MS + 40;
-const MOVE_MS = 280;
-const EASE = 'cubic-bezier(0.2, 0.7, 0.3, 1)';
+/** Air over the card that ends up at the pane's top (as rx-ui's `toTop`). */
+const TOP_GAP = 8;
+const SLIDE_MS = 240;
+/** The fade ends first: what is left of the card is never seen squashed. */
+const FADE_MS = 190;
+const CLOSE_MS = 360;
+/** The gap starts to close with the card on its way out. */
+const CLOSE_AFTER_MS = 70;
+/** Gathers speed and settles, so a long card does not snap shut. */
+const CLOSE_EASE = 'cubic-bezier(0.5, 0, 0.15, 1)';
 
-/** How far each of a list's items moved, less what its own parent item did
- *  (a card in a group rides along with the group). */
-export function moves<T>(items: T[], parent: (t: T) => T | null, was: Map<T, number>, now: Map<T, number>): Map<T, number> {
-  const by = (t: T) => (was.get(t) ?? 0) - (now.get(t) ?? 0);
-  const out = new Map<T, number>();
-  for (const t of items) {
-    const p = parent(t);
-    const d = by(t) - (p ? by(p) : 0);
-    if (Math.abs(d) >= 1) out.set(t, d);
-  }
-  return out;
+export interface Span {
+  top: number;
+  bottom: number;
+}
+
+/** The part of a card worth animating: what the pane shows of it. A long card
+ *  is mostly out of sight, and closing all of it would send the list flying.
+ *  `over` is how far the card reaches above its stand-in, `cut` how much of it
+ *  was above the pane. Null when none of it shows. */
+export function inSight(card: Span, pane: Span): { height: number; over: number; cut: number } | null {
+  if (card.bottom <= pane.top + TOP_GAP || card.top >= pane.bottom) return null;
+  const above = card.top < pane.top;
+  // A little past the pane's foot, so its lower corners stay out of sight.
+  const bottom = Math.min(card.bottom, pane.bottom + 16);
+  return {
+    height: bottom - (above ? pane.top + TOP_GAP : card.top),
+    over: above ? TOP_GAP : 0,
+    cut: above ? pane.top - card.top : 0,
+  };
 }
 
 /** The items as seen to go: a group losing all of its items goes as one. */
-function whole(items: HTMLElement[]): Set<HTMLElement> {
-  return new Set(
-    items.map((el) => {
-      const group = el.parentElement?.closest<HTMLElement>('ol > li');
-      return group && [...group.querySelectorAll<HTMLElement>('ol > li')].every((x) => items.includes(x)) ? group : el;
-    }),
-  );
+function whole(items: HTMLElement[]): HTMLElement[] {
+  const seen = items.map((el) => {
+    const group = el.parentElement?.closest<HTMLElement>('ol > li');
+    return group && [...group.querySelectorAll<HTMLElement>('ol > li')].every((x) => items.includes(x)) ? group : el;
+  });
+  return [...new Set(seen)];
+}
+
+/** Put a removed item's element in its stand-in, and play its leaving. */
+function leave(item: HTMLElement, standIn: HTMLElement, { height, over, cut }: { height: number; over: number; cut: number }): Promise<unknown> {
+  const gap = parseFloat(getComputedStyle(standIn.parentElement!).rowGap) || 0;
+  item.style.cssText = `position:absolute;left:0;right:0;top:${-over}px;height:calc(100% + ${over}px);margin:0;list-style:none`;
+  standIn.append(item);
+  // The card's own box shrinks, so its lower corners stay round on the way.
+  const box = item.classList.contains('panel') || item.classList.contains('group') ? item : (item.firstElementChild as HTMLElement);
+  if (box !== item) box.style.height = '100%';
+  box.style.minHeight = '0';
+  box.style.overflow = 'hidden';
+  if (cut) {
+    box.style.borderTopLeftRadius = box.style.borderTopRightRadius = '0';
+    box.scrollTop = cut;
+  }
+
+  const out = { duration: SLIDE_MS, easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)', fill: 'forwards' } as const;
+  item.animate([{}, { transform: 'translateX(-100%)' }], out);
+  item.animate([{}, { opacity: 0 }], { ...out, duration: FADE_MS, easing: 'ease-in' });
+  // The margin takes up the list's gap, so nothing jumps when the stand-in goes.
+  return standIn.animate([{ height: `${height}px`, marginBottom: '0px' }, { height: '0px', marginBottom: `${-gap}px` }], {
+    duration: CLOSE_MS,
+    delay: CLOSE_AFTER_MS,
+    easing: CLOSE_EASE,
+    fill: 'forwards',
+  }).finished;
 }
 
 /**
  * Remove `cards` (list items inside `well`, the part that scrolls) by calling
- * `remove`: they slide away, then the others close the gap.
+ * `remove`, showing them go.
  */
-export async function closeGap(cards: HTMLElement[], well: HTMLElement | null, remove: () => void): Promise<void> {
+export function closeGap(cards: HTMLElement[], well: HTMLElement | null, remove: () => void): void {
   if (!well || !cards.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return remove();
-  const top = (el: Element) => el.getBoundingClientRect().top;
-  const items = () => [...well.querySelectorAll<HTMLElement>('ol > li')];
-  const was = new Map(items().map((el) => [el, top(el)]));
+  const pane = well.getBoundingClientRect();
+  const going = whole(cards);
 
-  // What slides is a copy, over the list and cut off where it is: the cards
-  // themselves are gone at once, so a quick undo or a second delete never
-  // meets one still on its way out.
-  const frame = well.getBoundingClientRect();
-  const layer = document.createElement('div');
-  layer.setAttribute('aria-hidden', 'true');
-  layer.inert = true;
-  layer.style.cssText = `position:absolute;overflow:hidden;pointer-events:none;z-index:1;left:${well.scrollLeft}px;width:${well.clientWidth}px;height:${well.clientHeight}px`;
-  for (const card of whole(cards)) {
-    const r = card.getBoundingClientRect();
-    if (r.bottom < frame.top || r.top > frame.bottom) continue;
-    const copy = card.cloneNode(true) as HTMLElement;
-    // A copied canvas is blank.
-    const drawn = card.querySelectorAll('canvas');
-    copy.querySelectorAll('canvas').forEach((c, i) => {
-      if (drawn[i].width && drawn[i].height) c.getContext('2d')?.drawImage(drawn[i], 0, 0);
-    });
-    copy.style.cssText += `;position:absolute;margin:0;list-style:none;left:${r.left - frame.left - well.clientLeft}px;top:${r.top - frame.top - well.clientTop}px;width:${r.width}px;height:${r.height}px`;
-    layer.append(copy);
+  const shown = going.flatMap((item) => {
+    const part = inSight(item.getBoundingClientRect(), pane);
+    if (!part) return [];
+    let next = item.nextElementSibling;
+    while (next && going.includes(next as HTMLElement)) next = next.nextElementSibling;
+    return [{ item, part, top: item.getBoundingClientRect().top, standIn: document.createElement('div'), list: item.parentElement!, next }];
+  });
+  // What must not move as the change is made: the first card that goes, or
+  // when none is in sight, the first that stays.
+  const stays = [...well.querySelectorAll<HTMLElement>('ol > li')].find((el) => el.getBoundingClientRect().top >= pane.top && !going.some((g) => g.contains(el)));
+  const still = shown.length
+    ? { el: shown[0].standIn, top: shown[0].part.cut ? pane.top + TOP_GAP : shown[0].top }
+    : stays && { el: stays, top: stays.getBoundingClientRect().top };
+
+  // Each stand-in takes its card's place before the card goes, so Edit mode's
+  // own animate:flip finds nothing has moved.
+  for (const { item, part, standIn } of shown) {
+    standIn.className = 'leaving';
+    standIn.setAttribute('aria-hidden', 'true');
+    standIn.inert = true;
+    standIn.style.cssText = `position:relative;flex:none;height:${part.height}px`;
+    item.before(standIn);
+    item.style.display = 'none';
   }
+  // Chrome would hold the next card still and pull the ones above down.
+  well.style.overflowAnchor = 'none';
 
   remove();
-  await tick();
+  flushSync();
 
-  if (layer.childElementCount && well.isConnected) {
-    // After the change, as the list may have scrolled up with it.
-    if (getComputedStyle(well).position === 'static') well.style.position = 'relative';
-    layer.style.top = `${well.scrollTop}px`;
-    well.append(layer);
-    for (const copy of layer.children) {
-      copy.animate([{ transform: 'none' }, { transform: 'translateX(-105%)' }], { duration: AWAY_MS, easing: 'ease-in', fill: 'forwards' });
-      copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, delay: AWAY_MS - FADE_MS, fill: 'forwards' });
+  const left = shown.filter(({ item, standIn, list, next }) => {
+    // Svelte may take the stand-in out with its card: an item can begin at a
+    // marker of Svelte's before its element, and all from there on goes. Back
+    // where it was, or over the words an emptied list shows.
+    if (!standIn.isConnected && !item.isConnected && list.isConnected) {
+      list.insertBefore(standIn, next?.parentElement === list ? next : list.querySelector(':scope > .none'));
     }
-    setTimeout(() => layer.remove(), AWAY_MS);
-  }
-  const left = items().filter((el) => was.has(el));
-  const now = new Map(left.map((el) => [el, top(el)]));
-  for (const [el, d] of moves(left, (el) => el.parentElement?.closest<HTMLElement>('ol > li') ?? null, was, now)) {
-    el.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], {
-      duration: MOVE_MS,
-      // No wait for cards that were out of sight.
-      delay: layer.childElementCount ? MOVE_AFTER_MS : 0,
-      easing: EASE,
-      // Held where it was until then.
-      fill: 'backwards',
-    });
-  }
+    // Its list went with it (Edit mode ends with the last step), or it stayed.
+    if (standIn.isConnected && !item.isConnected) return true;
+    standIn.remove();
+    item.style.display = '';
+    return false;
+  });
+  if (still?.el.isConnected) well.scrollTop += still.el.getBoundingClientRect().top - still.top;
+
+  void Promise.allSettled(left.map(({ item, part, standIn }) => leave(item, standIn, part).finally(() => standIn.remove()))).then(() => {
+    if (!well.querySelector('.leaving')) well.style.overflowAnchor = '';
+  });
 }

@@ -84,15 +84,12 @@
     app.picked = allSelected ? [] : app.recipe.steps.map((s) => s.uid);
   }
 
-  /** While a delete is closing its own gap, `animate:flip` keeps out of it. */
-  let closing = $state(false);
   function remove() {
     const cards = live.flatMap((u) => list.querySelector<HTMLElement>(`[data-uid="${u}"]`)?.closest('li') ?? []);
-    closing = true;
-    void closeGap(cards, list.closest<HTMLElement>('.stack'), () => {
+    closeGap(cards, list.closest<HTMLElement>('.stack'), () => {
       app.removeSteps(live);
       app.picked = [];
-    }).finally(() => (closing = false));
+    });
   }
   function duplicate() {
     app.duplicateSteps(live);
@@ -210,7 +207,7 @@
 <ol class="edit" bind:this={list} class:dragging={!!drag} {@attach rows}>
   {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
     <li
-      animate:flip={{ duration: closing || lifted(b.kind, b.kind === 'step' ? b.step.uid : b.group.id) ? 0 : 160 }}
+      animate:flip={{ duration: lifted(b.kind, b.kind === 'step' ? b.step.uid : b.group.id) ? 0 : 160 }}
       data-drag={b.kind === 'step' ? `step:${b.step.uid}` : `group:${b.group.id}`}
       class={b.kind === 'group' ? 'group' : 'loose'}
       class:drag-gap={lifted(b.kind, b.kind === 'step' ? b.step.uid : b.group.id)}
@@ -267,7 +264,7 @@
         </div>
         <ol class="inner">
           {#each b.steps as s (s.step.uid)}
-            <li animate:flip={{ duration: closing || lifted('step', s.step.uid) ? 0 : 160 }} data-drag="step:{s.step.uid}" class:drag-gap={lifted('step', s.step.uid)}>{@render row(s.step)}</li>
+            <li animate:flip={{ duration: lifted('step', s.step.uid) ? 0 : 160 }} data-drag="step:{s.step.uid}" class:drag-gap={lifted('step', s.step.uid)}>{@render row(s.step)}</li>
           {/each}
         </ol>
       {/if}
