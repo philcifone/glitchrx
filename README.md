@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/app-desktop.webp" alt="glitchRx on a computer: rooftops glitched into hot pink, purple and teal, beside its four jams, the last of them, highpass, open" width="880">
+  <img src="docs/images/app-desktop.webp" alt="glitchRx on a computer: rooftops glitched into hot pink, purple and teal, beside its histogram and its jams, the last of them, highpass, open with its mask" width="880">
 </p>
 
 # glitchRx (glitcharaxia)
@@ -162,7 +162,7 @@ Icon-only buttons show their name when you hold them on a phone (with a mouse, h
 ### Photos
 
 - **Open** a photo with **From Device** (it goes to your own server, nowhere else), a project with **Open .glrx**, or from the server's library folder, chosen in Settings or with `--root`. On an iPhone, a HEIC photo arrives as a JPEG. Pictures of up to 200 megapixels open; larger ones are refused before they are decoded.
-- Another photo starts with no jams or masks; undo brings the last ones back, onto the new photo. To use a look again, save it as a setlist.
+- Another photo starts with no jams or masks, and glitchRx asks first if your work on this one isn't saved; undo brings the last jams back, onto the new photo. To use a look again, save it as a setlist.
 - **Continue from a saved setlist.** Setlists saved beside an export remember the photo they were made on. Opening that photo again offers to continue from the newest one; Export, then "Saved on the server", lists them all.
 
 ### Jams

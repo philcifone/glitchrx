@@ -34,6 +34,8 @@ earlier version always open in a later one.
   how one jam turned the picture into sound and back, the memory in use and
   the end of the log. On a computer it spans the window.
 - **Drag to group:** in Edit mode, hold one jam over another and let go.
+- **Opening another photo over unsaved work asks first:** save it, don't, or
+  cancel. Any export, project or saved setlist counts as saved.
 - **ScanRx's film frames** (`.snrx`) open as photos.
 - **A log** of what the server did, how long it took and why anything
   failed. It stays on your machine: `journalctl --user -u glitchrx` with
@@ -43,8 +45,8 @@ earlier version always open in a later one.
 
 ### Changed
 
-- **A new photo starts with no jams or masks**, and nothing asks. One undo
-  brings them back, onto the new photo.
+- **A new photo starts with no jams or masks.** One undo brings them back,
+  onto the new photo.
 - **Lightness in Hue and saturation is softer:** it moves the midtones most
   and leaves black and white alone. Jams made before keep the look they
   had; the **flat** setting is the old way.
@@ -68,6 +70,9 @@ earlier version always open in a later one.
 
 ### Fixed
 
+- **No jams without a photo:** after the server restarts, the list starts
+  empty, and the add tab is gray until a photo is open. One undo then brings
+  the last jams back.
 - **A crop ratio lands on whole pixels:** 1:1 is square to the pixel.
 - **The picture is never stretched** into a new crop's shape while its
   render is on the way, and it stays put when the sharp one arrives.

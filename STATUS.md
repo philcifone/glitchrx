@@ -68,6 +68,8 @@ Tick a box when it is done; the next session clears it.
   Phil's once-over, the merge and the tag. `just release-check` says what is
   left before the tag. photoRx 0.18.0 follows it: its core passes its tests
   on this code.
+- **On the phone, before the tag:** Open with unsaved jams asks to save
+  first, and Save there goes on to the Export window.
 - **Open question on the bottom bar:** does the signal go above the jam times,
   or stay below them.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
