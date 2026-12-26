@@ -161,15 +161,6 @@ export const MAX_JAM_NAME = 60;
 const DOC_KEY = 'glitchrx.doc';
 const TOOL_KEY = 'glitchrx.maskTool';
 const PULL_TOOL_KEY = 'glitchrx.pullTool';
-const NEW_PHOTO_KEY = 'glitchrx.newPhoto';
-
-/** What opening another photo does with the steps already there. */
-export type NewPhotoChoice = 'ask' | 'keep' | 'fresh';
-
-function loadNewPhoto(): NewPhotoChoice {
-  const v = storageGet(NEW_PHOTO_KEY);
-  return v === 'keep' || v === 'fresh' ? v : 'ask';
-}
 
 function loadPullTool(): PullTool {
   try {
@@ -582,10 +573,6 @@ export class App {
   penPlacing = $state(false);
   /** The pen point last touched on the active path, for Remove and Corner / Smooth. */
   penPoint = $state<number | null>(null);
-  /** Opening another photo: ask, keep the steps, or start fresh (per device). */
-  newPhoto = $state<NewPhotoChoice>(loadNewPhoto());
-  /** Steps carried onto a photo just opened, waiting for keep or start fresh (0: not asking). */
-  askNewPhoto = $state(0);
   /**
    * A save's name is taken (D-93): the question TakenDialog shows, and
    * where its answer goes (null is Cancel).
@@ -1007,25 +994,24 @@ export class App {
     try {
       const doc = await load();
       const { recipe: brought, ...info } = doc;
+      const another = !!this.doc;
       this.doc = info;
       this.continueFrom = doc.recipes ?? [];
       storageSet(DOC_KEY, doc.id);
       this.view = FIT;
       this.dropCrops();
-      const carried = this.recipe.steps.length;
       if (brought) {
         // A project (D-63) brings its own steps; undo goes back to the last ones.
-        this.askNewPhoto = 0;
         this.loadRecipe(brought);
       } else {
         // A crop (and a turn) belongs to the photo it was made on: a new
-        // photo starts uncropped and level, even when it keeps the steps.
+        // photo starts uncropped and level.
         this.dropCrop();
         this.dropDevelop();
         this.dropSmush();
-        // Steps from the last photo: keep them, clear them, or ask.
-        if (carried && this.newPhoto === 'fresh') this.startFresh();
-        else if (carried && this.newPhoto === 'ask') this.askNewPhoto = carried;
+        // So do the steps and masks. With no photo open before, they were
+        // picked for this one, or are left from it (the server restarted).
+        if (another) this.dropSteps();
       }
       this.setImage(null);
       this.setOriginal(null, '');
@@ -1063,22 +1049,17 @@ export class App {
     this.changed();
   }
 
-  /** Clear the steps for a new photo. Undo brings them back. */
-  startFresh(): void {
-    this.askNewPhoto = 0;
-    if (!this.recipe.steps.length) return;
+  /** Clear the steps for a new photo, with their groups and the masks, which
+   *  were drawn on the last one. The last of the drops, so one undo brings
+   *  them all back, onto the new photo. */
+  private dropSteps(): void {
+    const r = this.recipe;
+    if (!r.steps.length && !r.groups?.length && !r.masks?.length && !r.pieces?.length) return;
     this.endWork();
-    this.recipe.steps = [];
+    r.steps = [];
+    delete r.groups;
+    this.setLists({});
     this.changed();
-  }
-
-  keepSteps(): void {
-    this.askNewPhoto = 0;
-  }
-
-  setNewPhotoChoice(choice: NewPhotoChoice): void {
-    this.newPhoto = choice;
-    storageSet(NEW_PHOTO_KEY, choice);
   }
 
   // -------------------------------------------------------------------------
@@ -4508,7 +4489,7 @@ export class App {
    *  the window can say why and stay open. A new library is what Open
    *  browses from now on; downloads is the desktop app's (D-102), null for
    *  the system's folder. */
-  async saveSettings(s: { library?: string; export?: string; downloads?: string | null; newPhoto?: NewPhotoChoice }): Promise<void> {
+  async saveSettings(s: { library?: string; export?: string; downloads?: string | null }): Promise<void> {
     if (s.library !== undefined || s.export !== undefined) {
       const cur = this.folderSettings ?? (await api.getSettings());
       this.folderSettings = await api.putSettings({
@@ -4519,7 +4500,6 @@ export class App {
       if (s.library !== undefined) this.config = await api.getConfig();
     }
     if (s.downloads !== undefined) this.folderSettings = await api.setDownloads(s.downloads);
-    if (s.newPhoto) this.setNewPhotoChoice(s.newPhoto);
   }
 
   /** The desktop app only: the folders beyond home other devices may

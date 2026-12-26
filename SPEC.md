@@ -540,7 +540,7 @@ Pixel-domain glitches stay close to where they are applied, so masking works lik
 
 ### 9.4 Presets (Phase 3, D-39)
 
-A Presets button in the top bar: save the recipe under a name, use a preset (replaces the steps, undoable), add a preset's steps to the current recipe, delete. Presets with an effect version this build no longer has are listed with the reason and cannot be used. What opening another photo does with the steps (Ask, Keep steps, Start fresh; D-41) moved to Settings in 4c (D-45).
+A Presets button in the top bar: save the recipe under a name, use a preset (replaces the steps, undoable), add a preset's steps to the current recipe, delete. Presets with an effect version this build no longer has are listed with the reason and cannot be used. **Opening another photo** clears the jams, their groups and the masks, with no question; one undo brings them back, onto the new photo. The Source card's settings stay. Jams picked before any photo was open are kept for the first one.
 
 ### 9.5 Step card
 
@@ -608,7 +608,7 @@ The Toolbox, Edit mode's bar, the group panel, the Shake row and the Done key ar
 - **The name tab on a phone** (`PullTab.svelte`, as photoRx's) pulls down a short menu: Open, Setlists, light or dark theme, Settings, and the version. While a mask or a pull is drawn, Open and Setlists wait. Its arrow takes the tap or the pull; a tap outside or Escape closes it. Open, Setlists and Settings are in the bar only on wider screens.
 - **A window that changes something** has an X at the left, its title, and a green key at the right (Save, Choose). X and Escape leave everything as it was.
 - **A window with nothing to save** (Export, Setlists, Open) has only an X, at the right. The "already exists" window keeps its three buttons.
-- **Settings** changes on Save: the library, export and Downloads folders, and what opening another photo does. If saving fails the window stays open and says why. These act at once: the theme, Keep running, Open to other devices, the token, and the folders other devices may browse.
+- **Settings** changes on Save: the library, export and Downloads folders. If saving fails the window stays open and says why. These act at once: the theme, Keep running, Open to other devices, the token, and the folders other devices may browse.
 - **On a phone** the jam panel floats over the photo, which shows at its rounded corners.
 - **Signing in** (with a token) sets a cookie that lasts a year. When the request came over HTTPS, as a proxy in front says in `X-Forwarded-Proto`, the cookies carry the `Secure` flag, and the token's is named `__Secure-...`: a browser lets no page over plain HTTP replace a Secure cookie, and the same host must still sign in at its LAN port. Over plain HTTP there is no flag.
 

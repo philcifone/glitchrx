@@ -9,7 +9,7 @@
   import XMark from 'rx-ui/XMark.svelte';
   import * as api from '../lib/api';
   import { shownFolder } from '../lib/folders';
-  import { app, type NewPhotoChoice } from '../lib/app.svelte';
+  import { app } from '../lib/app.svelte';
   import { setTheme, themeChoice, type ThemeChoice } from '../lib/theme';
   import { keepRunning, setKeepRunning, type KeepRunning } from '../lib/desktop';
   import FolderPicker from './FolderPicker.svelte';
@@ -37,23 +37,15 @@
     { id: 'system', label: 'System' },
   ];
 
-  const NEW_PHOTO: { id: NewPhotoChoice; label: string }[] = [
-    { id: 'ask', label: 'Ask' },
-    { id: 'keep', label: 'Keep jams' },
-    { id: 'fresh', label: 'Start fresh' },
-  ];
-
   function chooseTheme(t: ThemeChoice) {
     theme = t;
     setTheme(t);
   }
 
   /** Changes not saved yet: Save sends them, X leaves them behind. */
-  let draft = $state<{ library?: string; export?: string; downloads?: string | null; newPhoto?: NewPhotoChoice }>({});
+  let draft = $state<{ library?: string; export?: string; downloads?: string | null }>({});
   let saving = $state(false);
   let error = $state('');
-  /** What opening another photo does, as the window shows it. */
-  const newPhoto = $derived(draft.newPhoto ?? app.newPhoto);
 
   async function change(which: 'library' | 'export') {
     const current = draft[which] ?? app.folderSettings?.[which] ?? null;
@@ -397,16 +389,6 @@
         </p>
       {/if}
     {/if}
-
-    <h3 class="section-label">When you open another photo</h3>
-    <div class="segmented" role="radiogroup" aria-label="When you open another photo">
-      {#each NEW_PHOTO as c (c.id)}
-        <button role="radio" aria-checked={newPhoto === c.id} class:on={newPhoto === c.id} onclick={() => (draft.newPhoto = c.id)}>
-          {c.label}
-        </button>
-      {/each}
-    </div>
-    <p class="dim small note">What happens to the jams already in the stack. Applies to this device.</p>
 
     <!-- This device's, so it acts at once, as the theme does. -->
     <h3 class="section-label">Masks</h3>

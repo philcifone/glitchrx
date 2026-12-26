@@ -161,7 +161,7 @@ Icon-only buttons show their name when you hold them on a phone (with a mouse, h
 ### Photos
 
 - **Open** a photo with **From Device** (it goes to your own server, nowhere else), a project with **Open .glrx**, or from the server's library folder, chosen in Settings or with `--root`. On an iPhone, a HEIC photo arrives as a JPEG. Pictures of up to 200 megapixels open; larger ones are refused before they are decoded.
-- If there are already jams, you are asked whether to keep them or start fresh (undoable; "Don't ask again" can be changed in Settings).
+- Another photo starts with no jams or masks; undo brings the last ones back, onto the new photo. To use a look again, save it as a setlist.
 - **Continue from a saved setlist.** Setlists saved beside an export remember the photo they were made on. Opening that photo again offers to continue from the newest one; Export, then "Saved on the server", lists them all.
 
 ### Jams
@@ -219,7 +219,7 @@ Nothing is ever written over, except a project you opened and chose to save over
 
 ### Settings
 
-The gear: light, dark or system appearance; the **library folder** (what Open browses) and the **export folder** (where Save As starts), picked from the server user's home folder and kept in `~/.config/glitchrx/config.toml` for every device; and what opening another photo does with the jams.
+The gear: light, dark or system appearance; the **library folder** (what Open browses) and the **export folder** (where Save As starts), picked from the server user's home folder and kept in `~/.config/glitchrx/config.toml` for every device.
 
 ## Pull: moving pixels by hand
 
