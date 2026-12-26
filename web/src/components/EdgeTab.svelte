@@ -423,7 +423,6 @@
     {/key}
 
     <nav class="col groups" aria-label="Effect groups" inert={!edgeTab.open} onscroll={placeRow}>
-      <div class="section-label title" aria-hidden="true">Type</div>
       {#each groups as g (g.id)}
         {@const Icon = groupIconFor(g.id)}
         <button
@@ -747,21 +746,12 @@
     gap: 2px;
   }
 
-  /* Each column's title, above its buttons (Phil, 2026-11-28). */
-  .title {
-    flex: none;
-    padding: 4px 0 2px;
-    text-align: center;
-    font-size: 0.62rem;
-  }
-
   /* The groups: just left of the tab, in from past the edge, behind it. */
-  /* As much room under the last group as the title takes above the
-     first, so a row out of either end meets the column's straight side,
-     clear of its rounded corners (Phil, 2026-12-03). The groups give two
-     pixels each to keep the column no taller than before. */
+  /* Room above the first group and under the last, so a row out of either
+     end meets the column's straight side, clear of its rounded corners
+     (Phil, 2026-12-03). */
   .groups {
-    padding-bottom: 24px;
+    padding-block: 20px;
     right: calc(var(--tab-w) + 8px);
     z-index: 2;
     transform: translateX(calc(100% + var(--tab-w) + 40px));
@@ -779,7 +769,7 @@
      foot). The first effect sits next to the button (row-reverse), so
      the row reads outwards from where the thumb is, and a long one
      scrolls sideways from there. */
-  /* Flush against the Type column, out of it (Phil, 2026-12-03: no gap). */
+  /* Flush against the groups' column, out of it (Phil, 2026-12-03: no gap). */
   .row {
     position: absolute;
     top: clamp(96px, var(--row-y), calc(100% - var(--foot) - 40px));
@@ -894,12 +884,31 @@
     color: var(--fg);
     transition:
       opacity 0.2s ease,
-      background 0.2s ease;
+      background 0.16s ease,
+      box-shadow 0.16s ease;
   }
 
+  /* The icons are lamps, as a glowing key's (rx-ui's .raised.glow): dim, and
+     lit for the open group or under the finger. */
   .it :global(svg) {
     flex: none;
+    color: color-mix(in srgb, var(--accent) 62%, transparent);
+    transition:
+      color 0.1s,
+      filter 0.1s;
+  }
+
+  .it.on :global(svg),
+  .it:active:not(:disabled) :global(svg) {
     color: var(--accent);
+    filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 7px color-mix(in srgb, var(--accent) 60%, transparent));
+  }
+
+  @media (hover: hover) {
+    .it:hover:not(:disabled, .on, :active) :global(svg) {
+      color: var(--accent);
+      filter: drop-shadow(0 0 3px var(--accent));
+    }
   }
 
   .it span {
@@ -911,12 +920,17 @@
 
   .it:active:not(:disabled) {
     opacity: 1;
-    background: var(--fill-strong);
+    background: rgb(0 0 0 / 0.22);
+    box-shadow: inset 1px 2px 4px rgb(0 0 0 / 0.35);
   }
 
-  /* The group picked: tinted; the others fade back. */
-  .it.on {
-    background: var(--accent-soft);
+  /* The open group, pressed in: a shade darker than the bar, with shade
+     under its top edge and a thin light along the bottom, like a key held
+     down. The others fade back a little. */
+  .it.on,
+  .it.on:hover:not(:disabled) {
+    background: var(--open-face);
+    box-shadow: var(--open-shade);
   }
 
   .groups .it {
@@ -924,7 +938,7 @@
   }
 
   .picked .groups .it:not(.on) {
-    opacity: 0.38;
+    opacity: 0.62;
   }
 
   @media (prefers-reduced-motion: reduce) {
