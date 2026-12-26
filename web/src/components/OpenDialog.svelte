@@ -327,7 +327,7 @@
     width: 100%;
     max-width: none;
     aspect-ratio: 4 / 3;
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: var(--fill);
     box-shadow: var(--cast); /* the photo itself is never shaded */
     overflow: hidden;

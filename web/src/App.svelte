@@ -754,7 +754,7 @@
   }
   .graph {
     height: 88px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     overflow: hidden;
     background: color-mix(in srgb, var(--track) var(--track-ink), transparent);
     box-shadow: var(--field);
@@ -920,7 +920,7 @@
        preview stops above it, or a zoomed picture's bottom edge could
        never be panned into view (Phil, 2026-11-25). */
     .stage {
-      --under-sheet: var(--radius-lg);
+      --under-sheet: var(--radius-window);
     }
 
     /* A phone's panel is not at the bar. */
@@ -931,8 +931,8 @@
     /* A bottom sheet: rounded top corners over the stage, with a grabber. */
     .sheet {
       border-left: none;
-      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-      margin-top: calc(-1 * var(--radius-lg));
+      border-radius: var(--radius-window) var(--radius-window) 0 0;
+      margin-top: calc(-1 * var(--radius-window));
       /* Raised, its shadow falling up, over the photo. */
       box-shadow: var(--rims), 0 -4px 20px rgb(0 0 0 / var(--raised-shadow));
       position: relative;

@@ -98,8 +98,11 @@
   --font-mono: 'Courier Prime', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --mono-scale: 1.12;
   --hairline: 1px solid var(--line);
-  --radius: 10px; /* controls */
-  --radius-lg: 14px; /* cards, dialogs */
+  /* Corners, the family's: controls and cards have 8 px, in both names
+     rx-ui gives them; a window, or a phone's sheet, is rounder. */
+  --radius: 8px;
+  --radius-lg: 8px;
+  --radius-window: 14px;
   --pad: 16px;
   /* Comfortable touch target (Apple's guideline is 44pt). */
   --touch: 44px;
@@ -573,7 +576,7 @@ dialog {
   background: var(--card);
   color: var(--fg);
   border: none;
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-window);
   padding: 0;
   width: min(640px, calc(100vw - 32px));
   max-height: calc(100dvh - 32px);

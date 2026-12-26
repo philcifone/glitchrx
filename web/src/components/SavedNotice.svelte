@@ -74,7 +74,7 @@
     align-items: center;
     gap: 12px;
     padding: 8px 6px 8px 14px;
-    border-radius: 14px;
+    border-radius: var(--radius-window);
     background: var(--card);
     color: var(--fg);
     box-shadow: var(--raised);

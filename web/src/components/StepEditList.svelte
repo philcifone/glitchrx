@@ -327,7 +327,7 @@
     --under: var(--card);
     background: var(--card);
     box-shadow: var(--raised-low);
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     min-height: 48px;
     padding: 0 4px;
     transition:

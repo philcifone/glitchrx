@@ -8,9 +8,10 @@
 
 name: check
 
-# Docs alone have nothing to test, but for two kinds: a test compares
-# docs/effects.md with the code, and the site uses docs/images. The last
-# pattern that matches a file decides.
+# Docs alone have nothing to test, but for three kinds: a test compares
+# docs/effects.md with the code, and the site is built from CHANGELOG.md
+# (its What's new page) and docs/images. The last pattern that matches a
+# file decides.
 on:
   push:
     branches: ["**"]
@@ -18,6 +19,7 @@ on:
       - "**"
       - "!*.md"
       - "!docs/**"
+      - "CHANGELOG.md"
       - "docs/effects.md"
       - "docs/images/**"
   pull_request:

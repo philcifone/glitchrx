@@ -528,7 +528,7 @@
     --under: var(--card);
     background: var(--card);
     box-shadow: var(--raised-low);
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     padding: 14px;
     display: flex;
     flex-direction: column;
@@ -548,7 +548,7 @@
     --under: var(--card);
     background: var(--card);
     box-shadow: var(--raised-low);
-    border-radius: 12px;
+    border-radius: var(--radius-lg);
     padding: 12px 14px;
     cursor: pointer;
   }

@@ -183,7 +183,7 @@
     padding: 0;
     background: none;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius);
     text-align: center;
     color: inherit;
     opacity: 0;
@@ -209,7 +209,7 @@
     justify-content: center;
     width: 58px;
     height: 58px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     background: var(--fill);
     box-shadow: var(--cast); /* a photo casts a shadow and is never shaded */
   }
@@ -218,7 +218,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
-    border-radius: 10px;
+    border-radius: var(--radius);
   }
 
   /* No filled hover from the global button: the thumbnail is the button. */

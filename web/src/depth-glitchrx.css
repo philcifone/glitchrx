@@ -98,3 +98,14 @@
   --face: var(--accent);
   color: var(--accent-fg);
 }
+
+/* A jam being dragged, where it would land, and the ring round what it would
+   join: the corners its card has (12 and 15 px in the shared file). */
+.drag-ghost > :first-child,
+.drag-gap {
+  border-radius: var(--radius-lg);
+}
+/* The ring stands 3 px outside it. */
+.drag-over::after {
+  border-radius: calc(var(--radius-lg) + 3px);
+}
