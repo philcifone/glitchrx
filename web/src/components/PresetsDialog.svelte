@@ -76,7 +76,7 @@
       <ul class="listcard">
         {#each app.presets as p (p.name)}
           <li class="lrow">
-            <button class="use open bare" onclick={() => use(p.name, false)} disabled={!!p.error} title={p.error ?? `Use ${p.name} (replaces the jams; undo brings them back)`}>
+            <button class="use open bare" onclick={() => use(p.name, false)} disabled={!!p.error || !app.doc} title={p.error ?? (!app.doc ? 'Open a photo first' : null) ?? `Use ${p.name} (replaces the jams; undo brings them back)`}>
               <span class="name">{p.name}</span>
               {#if p.error}
                 <span class="small err">{p.error}</span>
@@ -84,7 +84,7 @@
                 <span class="small dim">{p.steps} {p.steps === 1 ? 'jam' : 'jams'}: {summary(p.effects)}</span>
               {/if}
             </button>
-            <button class="icon-btn flat" onclick={() => use(p.name, true)} disabled={!!p.error} title="Add its jams after the current ones" aria-label="Add the jams of {p.name}">
+            <button class="icon-btn flat" onclick={() => use(p.name, true)} disabled={!!p.error || !app.doc} title="Add its jams after the current ones" aria-label="Add the jams of {p.name}">
               <ListPlus size={18} strokeWidth={1.75} />
             </button>
             <button class="icon-btn flat danger" onclick={() => remove(p.name)} title="Delete" aria-label="Delete {p.name}">

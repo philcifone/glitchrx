@@ -34,6 +34,13 @@
     }
   });
 
+  async function download() {
+    if (!link) return;
+    if (!app.desktop) api.follow(link);
+    else if (!(await delivery.save(link))) return;
+    app.taken();
+  }
+
   /** The picture did not show: gone from the server, too large, or a format
    *  this browser does not draw (TIFF outside Safari). */
   async function failed() {
@@ -67,7 +74,12 @@
           src={link.url}
           alt={link.name}
           class:shown={status === 'shown'}
-          onload={() => (status = 'shown')}
+          onload={() => {
+            status = 'shown';
+            // Holding it to save it to Photos is the browser's own menu,
+            // which a page never hears of: seen counts as saved.
+            app.taken();
+          }}
           onerror={failed}
         />
       {/if}
@@ -87,7 +99,7 @@
         <p class="hint">Press and hold the picture to save it to Photos.</p>
       {/if}
       {#if status !== 'expired'}
-        <button class="button" onclick={() => (app.desktop ? delivery.save(link) : api.follow(link))}>
+        <button class="button" onclick={download}>
           <Download size={18} strokeWidth={1.75} />
           Download file
         </button>

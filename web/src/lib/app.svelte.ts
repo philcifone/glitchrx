@@ -159,6 +159,9 @@ export const MAX_JAM_NAME = 60;
 /** The open photo's server id, so a reload (iOS discards background tabs
  * often) can pick the same photo up again while the server still has it. */
 const DOC_KEY = 'glitchrx.doc';
+/** '1' once the work on the open photo is saved, so a reload does not ask
+ *  about it again (see `unsaved`). */
+const SAVED_KEY = 'glitchrx.saved';
 const TOOL_KEY = 'glitchrx.maskTool';
 const PULL_TOOL_KEY = 'glitchrx.pullTool';
 
@@ -639,6 +642,15 @@ export class App {
       this.fail(e);
       return;
     }
+    // The photo first: the last jams are only shown on it.
+    const docId = storageGet(DOC_KEY);
+    if (docId) {
+      try {
+        this.doc = await api.getDoc(docId);
+      } catch {
+        // Closed or the server restarted: start empty.
+      }
+    }
     const saved = storageGet(RECIPE_KEY);
     if (saved) {
       try {
@@ -650,6 +662,8 @@ export class App {
         // A stale or corrupt saved recipe is simply ignored.
       }
     }
+    if (!this.doc) this.setAside();
+    else if (storageGet(SAVED_KEY) === '1') this.savedSnap = this.snapshot();
     // The desktop app started with a file (a double-clicked project): that
     // comes first. On a Mac the file can also arrive later, while the app
     // runs (Finder sends it as an event); the app then tells the page.
@@ -657,15 +671,7 @@ export class App {
       window.addEventListener('glitchrx-launch', () => void this.openLaunched());
       if (await this.openLaunched()) return;
     }
-    const docId = storageGet(DOC_KEY);
-    if (docId && !this.doc) {
-      try {
-        this.doc = await api.getDoc(docId);
-        this.render('full');
-      } catch {
-        // Closed or the server restarted: start empty.
-      }
-    }
+    if (this.doc) this.render('full');
   }
 
   /** Desktop app: open the file it was started with, if there is one
@@ -674,6 +680,7 @@ export class App {
     try {
       const launched = await api.desktopLaunch();
       if (!launched) return false;
+      if (!(await this.mayReplace())) return true;
       await this.opening(launched.project ?? launched.name, async () => launched);
       return true;
     } catch (e) {
@@ -973,6 +980,7 @@ export class App {
 
   /** Desktop app: pick a photo with the system's Open dialog. */
   async openNative(): Promise<void> {
+    if (!(await this.mayReplace())) return;
     let doc: DocInfo | null;
     try {
       doc = await api.desktopOpen(this.config?.pictures ?? null);
@@ -989,12 +997,101 @@ export class App {
     return (this.config?.desktop ?? false) && inApp();
   }
 
+  // -- Unsaved work ----------------------------------------------------------
+
+  /** The recipe as it was when last saved, or as the open photo came. */
+  private savedSnap: string | null = null;
+  /** What the export under way holds, and the finished one waiting on a
+   *  phone: they count as saved once they are out of the app. */
+  private exportSnap: string | null = null;
+  private readySnap: string | null = null;
+
+  /** The question UnsavedDialog shows before the work is replaced. */
+  askUnsaved = $state<{ answer: (a: 'save' | 'discard' | null) => void } | null>(null);
+
+  /** Whether opening another photo would lose work: something was made of
+   *  this one, and it changed since it was opened or last saved. */
+  get unsaved(): boolean {
+    const r = this.recipe;
+    const work = r.steps.length || r.masks?.length || r.smush || r.crop || r.frame || r.develop;
+    return !!this.doc && !!work && this.snapshot() !== this.savedSnap;
+  }
+
+  /** The work in this snapshot is saved. */
+  private markSaved(snap: string | null): void {
+    if (snap === null) return;
+    this.savedSnap = snap;
+    this.noteSaved();
+  }
+
+  private noteSaved(): void {
+    storageSet(SAVED_KEY, this.unsaved ? '0' : '1');
+  }
+
+  /**
+   * Before another photo takes the open one's place: true to go on. With
+   * unsaved work it asks; Save opens the Export window instead (App hears
+   * `wantExport`), and the photo is opened again afterwards.
+   */
+  async mayReplace(): Promise<boolean> {
+    if (!this.unsaved) return true;
+    if (this.askUnsaved) return false; // asked already
+    const a = await new Promise<'save' | 'discard' | null>((resolve) => {
+      this.askUnsaved = {
+        answer: (a) => {
+          this.askUnsaved = null;
+          resolve(a);
+        },
+      };
+    });
+    if (a === 'save') {
+      this.endWork();
+      this.wantExport = true;
+    }
+    return a === 'discard';
+  }
+
+  /** Save was picked: App opens the Export window. */
+  wantExport = $state(false);
+
+  /** Jams were set aside with no photo open; the next one says so. */
+  private aside = false;
+
+  /**
+   * No photo is open (the server restarted, or closed it): an empty list,
+   * rather than jams with nothing to run on. They are only set aside: the
+   * browser still has them, and once a photo is open one undo brings them
+   * back. The crop and the like were the lost photo's, so they go in an
+   * entry of their own, before the jams.
+   */
+  private setAside(): void {
+    this.endWork();
+    this.stopEditingSteps();
+    const had = this.recipe.steps.length || this.recipe.masks?.length || this.recipe.smush;
+    const r = $state.snapshot(this.recipe) as RecipeState;
+    if (r.smush?.jams.length) r.steps = [...r.smush.jams, ...r.steps];
+    for (const k of ['crop', 'crop_result', 'frame', 'develop', 'smush'] as const) delete r[k];
+    this.history.commit(JSON.stringify(r));
+    for (const k of ['groups', 'masks', 'pieces'] as const) delete r[k];
+    r.steps = [];
+    this.history.commit(JSON.stringify(r));
+    this.recipe = r;
+    this.revision++;
+    this.aside ||= !!had;
+    this.undoable();
+  }
+
+  /** Undo and redo, for the buttons: there is nothing to undo onto without a photo. */
+  private undoable(): void {
+    this.canUndo = !!this.doc && this.history.canUndo;
+    this.canRedo = !!this.doc && this.history.canRedo;
+  }
+
   private async opening(label: string, load: () => Promise<DocInfo>): Promise<void> {
     this.working = `Opening ${label}`;
     try {
       const doc = await load();
       const { recipe: brought, ...info } = doc;
-      const another = !!this.doc;
       this.doc = info;
       this.continueFrom = doc.recipes ?? [];
       storageSet(DOC_KEY, doc.id);
@@ -1009,10 +1106,15 @@ export class App {
         this.dropCrop();
         this.dropDevelop();
         this.dropSmush();
-        // So do the steps and masks. With no photo open before, they were
-        // picked for this one, or are left from it (the server restarted).
-        if (another) this.dropSteps();
+        // So do the steps and masks.
+        this.dropSteps();
       }
+      // As the photo came: nothing to save yet.
+      this.keep(this.snapshot());
+      this.markSaved(this.snapshot());
+      this.undoable();
+      if (this.aside && !brought) this.flash('Your last jams were set aside. Undo brings them back.');
+      this.aside = false;
       this.setImage(null);
       this.setOriginal(null, '');
       this.endCollage();
@@ -1238,13 +1340,16 @@ export class App {
     if (this.masking) this.refreshEdges();
     const snap = this.snapshot();
     this.history.commit(snap);
-    this.canUndo = this.history.canUndo;
-    this.canRedo = this.history.canRedo;
+    this.undoable();
     this.keep(snap);
   }
 
   /** Keep a history snapshot in the browser, its steps stamped with their versions. */
   private keep(snap: string): void {
+    // With no photo open the list is empty, but the jams set aside are
+    // still the ones to keep.
+    if (!this.doc) return;
+    this.noteSaved();
     try {
       storageSet(RECIPE_KEY, JSON.stringify(stamped(JSON.parse(snap) as RecipeState, (e) => this.effect(e))));
     } catch {
@@ -1253,10 +1358,12 @@ export class App {
   }
 
   undo(): void {
+    if (!this.doc) return;
     this.restore(this.history.undo());
   }
 
   redo(): void {
+    if (!this.doc) return;
     this.restore(this.history.redo());
   }
 
@@ -1268,8 +1375,7 @@ export class App {
     const sel = this.pullSel;
     if (!(sel && 'brush' in sel && sel.brush > 0)) this.pullSel = null;
     this.recipe = JSON.parse(snap) as RecipeState;
-    this.canUndo = this.history.canUndo;
-    this.canRedo = this.history.canRedo;
+    this.undoable();
     this.keep(snap);
     // Undoing past adding the Collage step ends work on it, and past its
     // first piece, moving.
@@ -1330,14 +1436,15 @@ export class App {
   }
 
   addStep(effect: string): void {
+    if (!this.doc) return; // nothing to run on
     const uid = newUid();
     this.recipe.steps.push({ uid, effect, seed: randomSeed(), params: {}, enabled: true });
     this.openOnly(uid);
     this.changed();
     // A pull does nothing until drawn: straight into pull mode.
-    if (this.effect(effect)?.strokes && this.doc) this.startPulling(uid);
+    if (this.effect(effect)?.strokes) this.startPulling(uid);
     // And a collage for cutting.
-    if (effect === 'collage' && this.doc) this.startCollage(uid, 'cut');
+    if (effect === 'collage') this.startCollage(uid, 'cut');
   }
 
   removeStep(uid: string): void {
@@ -3249,7 +3356,10 @@ export class App {
     try {
       const dto = await api.getPreset(name);
       if (append) this.appendRecipe(dto, name);
-      else this.loadRecipe(dto, name);
+      else {
+        this.loadRecipe(dto, name);
+        this.markSaved(this.snapshot()); // it is a setlist already
+      }
       this.flash(`${append ? 'Added' : 'Loaded'} ${name}`);
     } catch (e) {
       this.fail(e);
@@ -3262,6 +3372,7 @@ export class App {
    */
   async savePreset(name: string): Promise<boolean> {
     const recipe = this.dto(true);
+    const snap = this.snapshot();
     try {
       let saved: string;
       try {
@@ -3272,6 +3383,9 @@ export class App {
         saved = await api.savePreset(name, recipe, true);
       }
       this.flash(`Saved setlist ${saved}`);
+      // A setlist belongs to no photo: a crop or a smush is not in it.
+      const r = this.recipe;
+      if (!r.crop && !r.frame && !r.develop && !r.smush) this.markSaved(snap);
       await this.loadPresets();
       return true;
     } catch (e) {
@@ -4279,6 +4393,7 @@ export class App {
       return;
     }
     const id = exportId();
+    this.exportSnap = this.snapshot();
     this.exportRun = { id, stage: 'render', done: 0, total: 0, encodeLabel: this.encodeLabel(opts) };
     this.exportNote = null;
     const live = () => this.exportRun?.id === id;
@@ -4318,6 +4433,7 @@ export class App {
 
   /** How an export ended, in the pill for a few seconds. */
   private exported(note: string): void {
+    this.markSaved(this.exportSnap);
     this.exportNote = note;
     clearTimeout(this.exportNoteTimer);
     this.exportNoteTimer = setTimeout(() => (this.exportNote = null), 4000);
@@ -4335,16 +4451,27 @@ export class App {
       // the link, named by the server.
       if (api.shareFiles(new File([], link.name, { type: api.mimeOf(opts) }))) {
         const file = await api.fetchLink(link);
-        if (live()) this.ready = file;
+        if (live()) this.hold(file);
       } else if (api.touch()) {
-        this.ready = link;
+        this.hold(link);
       } else if (this.desktop) {
-        await delivery.save(link);
+        if (await delivery.save(link)) this.markSaved(this.exportSnap);
       } else {
         api.follow(link);
         this.exported(`Downloaded ${link.name}`);
       }
     });
+  }
+
+  /** A finished export waits for a tap (a phone); it is saved after that. */
+  private hold(file: File | api.DownloadLink): void {
+    this.ready = file;
+    this.readySnap = this.exportSnap;
+  }
+
+  /** The waiting export was shared or downloaded. */
+  taken(): void {
+    this.markSaved(this.readySnap);
   }
 
   /** Desktop app: the system's Save dialog, then a full-resolution render. */
@@ -4514,6 +4641,7 @@ export class App {
 
   async downloadRecipe(): Promise<void> {
     try {
+      this.exportSnap = this.snapshot();
       const text = await api.recipeToToml(this.saved());
       await this.deliver(new Blob([text], { type: 'application/toml' }), `${this.stem()}.setlist.toml`);
     } catch (e) {
@@ -4545,6 +4673,7 @@ export class App {
   async loadSaved(r: SavedRecipe): Promise<void> {
     try {
       this.loadRecipe(await api.readRecipe(r));
+      this.markSaved(this.snapshot());
       this.continueFrom = [];
       this.flash(`Loaded ${r.name}`);
     } catch (e) {
@@ -4555,6 +4684,7 @@ export class App {
   async importRecipe(file: File): Promise<void> {
     try {
       this.loadRecipe(await api.recipeFromToml(await file.text()));
+      this.markSaved(this.snapshot());
       this.flash(`Loaded ${file.name}`);
     } catch (e) {
       this.fail(e);
@@ -4571,6 +4701,7 @@ export class App {
       this.setImage(null);
       this.view = FIT;
       this.dropCrops();
+      this.setAside();
     }
     this.error = e instanceof Error ? e.message : String(e);
     // The server no longer holds the smushed picture (it was restarted):
@@ -4582,12 +4713,16 @@ export class App {
   private async deliver(blob: Blob, name: string): Promise<void> {
     const file = new File([blob], name, { type: blob.type });
     if (api.shareFiles(file)) {
-      this.ready = file;
+      this.hold(file);
     } else {
       const link = await api.linkFor(blob, name);
       // The desktop app saves it itself, and says where (D-102).
-      if (this.desktop) return delivery.save(link);
+      if (this.desktop) {
+        if (await delivery.save(link)) this.markSaved(this.exportSnap);
+        return;
+      }
       api.follow(link);
+      this.markSaved(this.exportSnap);
       this.flash(`Downloaded ${name}`);
     }
   }
@@ -4602,6 +4737,7 @@ export class App {
     }
     try {
       await navigator.share({ files: [file] });
+      this.taken();
       this.ready = null;
     } catch (e) {
       // Closing the sheet is not an error; keep the file for another try.

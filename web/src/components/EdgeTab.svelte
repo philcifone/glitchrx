@@ -186,6 +186,11 @@
     });
   });
 
+  // The photo gone (the server closed it): the palette shuts.
+  $effect(() => {
+    if (!app.doc) untrack(() => edgeTab.open && setOpen(false, false));
+  });
+
   // The last jam gone: out again. The first one arrived (a setlist, say)
   // while it was out: it goes back after the usual pause.
   $effect(() => {
@@ -459,6 +464,9 @@
     <button
       bind:this={tab}
       class="tab"
+      class:off={!app.doc}
+      disabled={!app.doc}
+      title={app.doc ? undefined : 'Open a photo to add jams'}
       aria-label={edgeTab.open ? 'Close' : 'Add a jam'}
       aria-expanded={edgeTab.open}
       tabindex={present && edgeTab.shown ? 0 : -1}
@@ -603,6 +611,15 @@
   .tab:hover:not(:disabled) {
     opacity: 1;
     background: none;
+  }
+
+  /* No photo open: nothing to add a jam to. Gray, as a key that is off. */
+  .tab.off {
+    opacity: 1;
+    cursor: default;
+  }
+  .tab.off .shape {
+    filter: grayscale(1) opacity(0.45);
   }
 
   .tab:focus-visible {
