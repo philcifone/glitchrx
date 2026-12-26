@@ -4,7 +4,7 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-25.
+Updated 2026-12-26.
 
 ## Released
 
@@ -25,6 +25,13 @@ Updated 2026-12-25.
 - **Your desktop (prod) has 0.11.1 installed** (`glitchrx` and
   `glitchrx-desktop`, pacman from `~/aur/glitchrx`).
 - The old Arch LXC runs an older version and is retiring.
+
+## UI lock
+
+**Once the add bar is picked and built, bugs only until 0.12.0 is out**, as in
+photoRx until its 0.18.0. Phil's own boundary, and he asked to be held to it. A
+new UI idea before then: say the lock is on, put it in `docs/roadmap.md` for
+later, and go back to the release. Only Phil lifts it, by saying so outright.
 
 ## Waiting on Phil
 
