@@ -30,6 +30,10 @@ Updated 2026-12-25.
 
 Tick a box when it is done; the next session clears it.
 
+- [ ] **On port 7888 (branches `new-photo-fresh`, and `mask-chevron` in
+  `rx-ui`):** a new photo starts with no jams or masks, without asking, and
+  one undo brings them back; the Masks card's chevron stays put. Merging
+  needs the next `rx-ui` tag, which waits for more small fixes.
 - [ ] **Install 0.11.2 on the desktop** (it has 0.11.1): `just aur
   0.11.2`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).
@@ -53,7 +57,7 @@ Tick a box when it is done; the next session clears it.
 - [ ] Server restart while smushed: the app should rebuild the picture by itself. The server's half is tested; the rebuild itself has not been watched.
 - [ ] A raw: smush runs after the develop, as for any 16-bit photo.
 - [ ] Group masks by hand: painting one on the phone, with a crop on, undo and Ungroup while painting.
-- [ ] Sanity: crop and work size locked while smushed; a new photo puts the kept jams back; before/after shows the photo.
+- [ ] Sanity: crop and work size locked while smushed; a new photo clears the jams, and undo brings the kept ones back; before/after shows the photo.
 
 ## In progress
 
