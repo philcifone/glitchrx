@@ -117,7 +117,9 @@
   //
   // It opens (its chevron, a tap on it, or I) to what the last render did,
   // over the lower part of the jams' room (photoRx's takes all of it), so
-  // the jams above can be worked while their times show. The photo stays put.
+  // the jams above can be worked while their times show. On a desktop it is
+  // as wide as the window, and the photo moves up to stay whole over it; a
+  // phone's photo is above the jams, and stays put.
   const calm = new MediaQuery('prefers-reduced-motion: reduce');
   let barOpen = $state(false);
   let drawerEl = $state<HTMLElement>();
@@ -132,8 +134,10 @@
   const share = $derived(phone ? shares.phone : shares.desktop);
   let sizing = $state<{ y: number; h: number; moved: boolean; want: number; was: number | null } | null>(null);
 
+  /** How far the opened bar stands over the closed one. */
+  const barLift = $derived(barOpen ? Math.max(0, drawerH - statusH) : 0);
   $effect(() => {
-    edgeTab.covered = barOpen ? Math.max(0, drawerH - statusH) : 0;
+    edgeTab.covered = barLift;
   });
 
   /** The room it may take: the jams' panel and the bar's own row. */
@@ -407,7 +411,7 @@
       <TopBar onopen={open} onexport={() => exportDialog.show()} onpresets={() => presetsDialog.show()} onsettings={() => settingsDialog.show()} />
     </div>
   </div>
-  <main class="stage" class:strip={histogramUnder} bind:this={stageEl}>
+  <main class="stage" class:strip={histogramUnder} class:sizing={sizing?.moved} bind:this={stageEl} style:margin-bottom={!phone && barLift ? `${barLift}px` : undefined}>
     <Preview onopen={open} />
     {#if histogramUnder}<div class="under-photo"><Histogram src={histogramOf} /></div>{/if}
   </main>
@@ -451,7 +455,7 @@
     <!-- Fades while the panel is down to its grabber. -->
     <!-- Shorter by the opened bottom bar, so the list scrolls to its last
          jam. The add tab stays put, and the bar slides over it. -->
-    <div class="sheet-body" style:padding-bottom={barOpen ? `${Math.max(0, drawerH - statusH)}px` : undefined}>
+    <div class="sheet-body" class:sizing={sizing?.moved} style:padding-bottom={barLift ? `${barLift}px` : undefined}>
       {#if !phone && histogramOf}
         <div class={['histogram-top', { away: histogramHidden }]}>
           {#if !histogramHidden}<div class="graph"><Histogram src={histogramOf} /></div>{/if}
@@ -477,13 +481,14 @@
   {#if barOpen}
     <!-- The bottom bar, opened: a drawer whose front is the bar's own line. -->
     <section class="drawer" id="last-render" aria-label="The last render" bind:this={drawerEl} transition:drawer bind:offsetHeight={drawerH}
-      style:height={share === null ? `${statusH + FIRST_ABOVE}px` : `${100 * share}%`} style:min-height={`${limits(0, phone).min}px`}>
+      style:height={share === null ? `${statusH + FIRST_ABOVE}px` : `${100 * share}%`} style:min-height={`${limits(0, phone).min}px`} style:max-height={`calc(100% - ${limits(0, phone).above}px)`}>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div
         class="front"
         class:held={sizing?.moved}
         title="Drag to make this taller or shorter"
         onpointerdown={sizeDown}
+        onmousedown={(e) => e.preventDefault() /* or Safari may start a drag of its own, and this one stops */}
       >
         <!-- A focusable separator with a value is ARIA's resizable splitter. -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -498,14 +503,13 @@
           tabindex="0"
           onkeydown={sizeKey}
         ></div>
-        <StatusBar open ontoggle={toggleBar} {phone} front />
+        <StatusBar open ontoggle={toggleBar} {phone} />
       </div>
       <div class="inside"><Readout /></div>
     </section>
   {/if}
-  <!-- On a phone the opened bar covers this one. On a desktop its chevron
-       stands under the jams, whose place the opened bar takes. -->
-  <footer class="bar status" class:open={barOpen} inert={barOpen && phone} bind:this={footEl}>
+  <!-- The opened bar covers this one. -->
+  <footer class="bar status" inert={barOpen} bind:this={footEl}>
     <div class="bar-in" bind:offsetHeight={statusH}>
       <StatusBar open={barOpen} ontoggle={toggleBar} {phone} />
     </div>
@@ -610,20 +614,15 @@
     background: var(--bar);
   }
 
-  /* A desktop's chevron and version have gone up with the drawer. */
-  .bar.status.open :global(.opener),
-  .bar.status.open :global(.version) {
-    visibility: hidden;
-  }
-
-  /* The opened bar: over the lower part of the jams and the bar's own row, in the bar's
-     surface with square corners, so it does not read as the jams' panel.
+  /* The opened bar: as wide as the window, over the bar's own row and the
+     lower part of what is above it, in the bar's surface with square
+     corners, so it does not read as the jams' panel.
      The window's foot hides what has not risen yet. */
   .drawer {
     --lift: 1;
     --under: var(--card);
     grid-row: sheet-start / status-end;
-    grid-column: sheet;
+    grid-column: 1 / -1;
     align-self: end;
     z-index: 51; /* the add tab is 50 */
     min-height: 0;
@@ -671,9 +670,6 @@
     min-height: 0;
     overflow-y: auto;
     overscroll-behavior: contain;
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
     padding: 12px var(--pad) calc(12px + env(safe-area-inset-bottom));
     border-top: var(--hairline);
     font-size: 0.86rem;
@@ -694,6 +690,14 @@
        ends where the sheet begins, and a zoomed photo runs on behind the
        sheet's rounded corners. */
     overflow: hidden;
+    /* The photo makes room for the opened bar as the jams do (.sheet-body). */
+    transition: margin-bottom 0.375s cubic-bezier(0.37, 0, 0.63, 1);
+  }
+
+  /* Dragged taller or shorter, the bar leads. */
+  .stage.sizing,
+  .sheet-body.sizing {
+    transition: none;
   }
 
   /* The top bar's shadow falls on the stage, under the photo: photos are
@@ -860,6 +864,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .stage,
     .sheet-body {
       transition: none;
     }

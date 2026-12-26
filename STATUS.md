@@ -30,6 +30,8 @@ Updated 2026-12-25.
 
 Tick a box when it is done; the next session clears it.
 
+- [ ] **On port 7888 (branch `wide-bar`), on a desktop:** the opened bottom
+  bar is as wide as the window, in columns, with the photo moved up over it.
 - [ ] **On port 7888 (branches `new-photo-fresh`, and `mask-chevron` in
   `rx-ui`):** a new photo starts with no jams or masks, without asking, and
   one undo brings them back; the Masks card's chevron stays put. Merging

@@ -115,9 +115,12 @@
   });
 </script>
 
+<!-- One column on a phone; side by side where there is room. -->
+<div class="readout"><div class="cols">
 {#if !app.doc}
   <p class="dim">No photo open.</p>
 {:else}
+  <div class="col">
   {#if r}
     <p class="head">
       <strong class:warn={r.heavy}>{headline(r)}</strong>
@@ -168,11 +171,13 @@
       {/if}
     </ul>
   {/if}
+  </div>
 
   {#if shown && r}
     <SignalWell jam={shown} {heard} asked={!!r.id && !signal} size={signal && `${signal.width} × ${signal.height}`} />
   {/if}
 
+  <div class="col">
   {#if held.length}
     <section>
       <h3>Memory</h3>
@@ -194,6 +199,7 @@
     {/each}
   </dl>
   </section>
+  </div>
 {/if}
 
 {#if log.length}
@@ -206,8 +212,34 @@
     </ol>
   </section>
 {/if}
+</div></div>
 
 <style>
+  .readout {
+    container-type: inline-size;
+  }
+  .cols,
+  .col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+  /* Two by two, then all four in a row. */
+  @container (min-width: 700px) {
+    .cols {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px 28px;
+      align-items: start;
+    }
+  }
+  @container (min-width: 1180px) {
+    .cols {
+      grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.2fr) minmax(0, 0.9fr) minmax(0, 1.2fr);
+    }
+  }
+
   h3 {
     margin: 0 0 6px;
     font: 500 0.72rem/1.2 var(--font);

@@ -13,26 +13,14 @@
     open: boolean;
     ontoggle: () => void;
     phone: boolean;
-    /** The opened bar's front, not the closed bar. */
-    front?: boolean;
   }
-  let { open, ontoggle, phone, front = false }: Props = $props();
+  let { open, ontoggle, phone }: Props = $props();
 
   const controls = $derived(open ? 'last-render' : undefined);
   /** The photo's size upright, as shown (turned by the setlist's quarter turns). */
   const p = $derived(app.photoSize ?? { w: 0, h: 0 });
   const mb = (n: number) => (n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : `${Math.round(n / 1024)} KB`);
 </script>
-
-{#snippet name()}
-  <!-- A project shows its own name; its original is in the tooltip. -->
-  {#if app.doc}
-    <FileName
-      name={app.doc.project ?? app.doc.name}
-      title={app.doc.project ? `${app.doc.project}: ${app.doc.name}` : (app.doc.path ?? app.doc.name)}
-    />
-  {/if}
-{/snippet}
 
 {#snippet facts()}
   {#if app.error}
@@ -43,7 +31,11 @@
   {:else if app.notice}
     <span class="ok message" role="status">{app.notice}</span>
   {:else if app.doc}
-    {@render name()}
+    <!-- A project shows its own name; its original is in the tooltip. -->
+    <FileName
+      name={app.doc.project ?? app.doc.name}
+      title={app.doc.project ? `${app.doc.project}: ${app.doc.name}` : (app.doc.path ?? app.doc.name)}
+    />
     <!-- A phone has room for the name and the time; the rest is in the
          opened bar. -->
     {#if !phone}
@@ -78,22 +70,10 @@
   {/if}
 {/snippet}
 
-{#if phone}
-  <BarLine {open} {ontoggle} {controls}>
-    {@render facts()}
-    {@render version()}
-  </BarLine>
-{:else if front}
-  <!-- A desktop's bar is wider than what opens: its facts stay below. -->
-  <BarLine {open} {ontoggle} {controls}>
-    {@render name()}
-    {@render version()}
-  </BarLine>
-{:else}
-  <BarLine {open} {ontoggle} {controls} lead={facts}>
-    {@render version()}
-  </BarLine>
-{/if}
+<BarLine {open} {ontoggle} {controls}>
+  {@render facts()}
+  {@render version()}
+</BarLine>
 
 <style>
   /* The version tag at the bar's right end. */

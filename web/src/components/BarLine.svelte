@@ -1,4 +1,4 @@
-<!-- RX-UI: the bottom bar's line, copied from photoRx, with this app's label. -->
+<!-- RX-UI: the bottom bar's line, copied from photoRx, with this app's label and without its `lead`. -->
 <!-- The bottom bar's line: a chevron at its left end, then the photo's
      facts. The chevron opens the bar, and so does a tap anywhere on the
      line; the keyboard has I.
@@ -14,12 +14,9 @@
     ontoggle: () => void;
     /** The id of what it opens, while that is on the page. */
     controls?: string;
-    /** On a desktop: facts before the chevron, which then stands
-     *  where the jams' panel (`--panel-w`) begins, under what it opens. */
-    lead?: Snippet;
     children?: Snippet;
   }
-  let { open, ontoggle, controls, lead, children }: Props = $props();
+  let { open, ontoggle, controls, children }: Props = $props();
 
   /** Not on the line's buttons, nor at the end of selecting its text. */
   function tap(e: MouseEvent) {
@@ -30,7 +27,6 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="line" onclick={tap}>
-  {#if lead}<div class="lead">{@render lead()}</div>{/if}
   <button
     class="opener"
     aria-label="What the last render did (I)"
@@ -45,15 +41,12 @@
 </div>
 
 <style>
-  .line,
-  .lead {
+  .line {
     display: flex;
     align-items: center;
     gap: 14px;
     white-space: nowrap;
     overflow: hidden;
-  }
-  .line {
     box-sizing: border-box;
     min-height: 30px;
     padding: 6px var(--pad);
@@ -63,19 +56,13 @@
     font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
   }
-  .lead {
-    width: calc(100% + 2 * var(--pad) - var(--panel-w, 380px) - 14px);
-  }
 
   /* Only the name and messages give way. */
-  .line > :global(*),
-  .lead > :global(*) {
+  .line > :global(*) {
     flex: none;
   }
   .line > :global(.name),
-  .line > :global(.message),
-  .lead > :global(.name),
-  .lead > :global(.message) {
+  .line > :global(.message) {
     flex: 0 1 auto;
   }
 
