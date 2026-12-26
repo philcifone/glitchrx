@@ -236,6 +236,7 @@ fn parse_opacity(s: &str) -> Result<f64> {
 
 /// One effect application.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(from = "StepRead")]
 pub struct Step {
     pub effect: String,
     pub effect_version: u32,
@@ -269,6 +270,79 @@ pub struct Step {
     /// counted from 1. See [`crate::group`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<usize>,
+}
+
+/// A [`Step`] as a file has it. The same fields, but `order` is two things
+/// there, as a step's settings sit beside its own fields: pixelsort's
+/// setting, a word (`order = "ascending"`, since 0.1), and a collage's list.
+/// The value says which.
+#[derive(Deserialize)]
+struct StepRead {
+    effect: String,
+    effect_version: u32,
+    seed: u64,
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(flatten, with = "param_values")]
+    params: BTreeMap<String, String>,
+    #[serde(default)]
+    mask: Option<Mask>,
+    #[serde(default)]
+    pull: Vec<crate::pull::Mark>,
+    #[serde(default)]
+    pieces: Vec<usize>,
+    #[serde(default, deserialize_with = "word_or_list")]
+    order: WordOrList,
+    #[serde(default)]
+    group: Option<usize>,
+}
+
+enum WordOrList {
+    Word(String),
+    List(Vec<[usize; 2]>),
+}
+
+impl Default for WordOrList {
+    fn default() -> Self {
+        WordOrList::List(Vec::new())
+    }
+}
+
+fn word_or_list<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> std::result::Result<WordOrList, D::Error> {
+    match toml::Value::deserialize(d)? {
+        toml::Value::String(word) => Ok(WordOrList::Word(word)),
+        list => list
+            .try_into()
+            .map(WordOrList::List)
+            .map_err(serde::de::Error::custom),
+    }
+}
+
+impl From<StepRead> for Step {
+    fn from(r: StepRead) -> Step {
+        let mut params = r.params;
+        let order = match r.order {
+            WordOrList::List(list) => list,
+            WordOrList::Word(word) => {
+                params.insert("order".into(), word);
+                Vec::new()
+            }
+        };
+        Step {
+            effect: r.effect,
+            effect_version: r.effect_version,
+            seed: r.seed,
+            name: r.name,
+            params,
+            mask: r.mask,
+            pull: r.pull,
+            pieces: r.pieces,
+            order,
+            group: r.group,
+        }
+    }
 }
 
 /// Move an old step's values into the tab it targeted (see
@@ -2117,6 +2191,49 @@ mod param_values {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A step's settings sit beside its own fields in a file, so a setting
+    /// and a field of one name would clash, as pixelsort's `order` and a
+    /// collage's once did: every setting of every effect comes back.
+    #[test]
+    fn every_setting_survives_a_file() {
+        for info in effects::REGISTRY {
+            for p in info.all_params() {
+                // An optional setting has no default: any word will do, as
+                // this only reads the file.
+                let value = if p.default.is_empty() { "x" } else { p.default };
+                let mut step = Step::new(info.id, "", 1).unwrap();
+                step.params.insert(p.name.into(), value.into());
+                let r = Recipe {
+                    steps: vec![step],
+                    ..Recipe::default()
+                };
+                let text = r.to_toml();
+                let back: Recipe =
+                    toml::from_str(&text).unwrap_or_else(|e| panic!("{} {}: {e}", info.id, p.name));
+                assert_eq!(
+                    back.steps[0].params.get(p.name).map(String::as_str),
+                    Some(value),
+                    "{} {}",
+                    info.id,
+                    p.name
+                );
+            }
+        }
+    }
+
+    /// As every version since 0.1 wrote it.
+    #[test]
+    fn pixelsort_keeps_its_order() {
+        let r = Recipe::from_toml(
+            "format = \"glitchrx-setlist\"\nversion = 10\nencoding = \"u8\"\nchannels = 3\n\
+             [[step]]\neffect = \"pixelsort\"\neffect_version = 1\nseed = 5\norder = \"descending\"\n",
+        )
+        .unwrap();
+        assert_eq!(r.steps[0].params["order"], "descending");
+        assert!(r.steps[0].order.is_empty());
+        assert_eq!(Recipe::from_toml(&r.to_toml()).unwrap(), r);
+    }
 
     #[test]
     fn toml_round_trip() {
