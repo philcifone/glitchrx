@@ -88,7 +88,7 @@
   <!-- The list's title bar (rx-ui's): a card as wide as the Source card, with
        what is smushed in it. In Edit mode the row stays pinned as the list
        scrolls, and its Edit key lights and ends the mode. -->
-  <div class="head" class:lip={editing}>
+  <div class="head" class:lip={editing} class:clear={!edgeTab.tight}>
     <ListBar
       name="Jams"
       words={JAM}
@@ -221,37 +221,40 @@
      and a gap, 44px in all, while it is out. The cards follow the tab a
      moment behind it; slower and even when it goes back on its own; under
      a finger they follow the finger. */
-  .stack:not(.editing) {
+  .stack {
     padding-right: calc(24px + var(--room, 0) * 20px);
     transition: padding-right 0.38s cubic-bezier(0.32, 0.72, 0, 1) 0.04s;
   }
 
-  .stack.tab-gentle:not(.editing) {
+  .stack.tab-gentle {
     transition: padding-right 0.5s cubic-bezier(0.37, 0, 0.63, 1) 0.07s;
   }
 
-  .stack.tab-drag:not(.editing) {
-    transition: none;
-  }
-
-  /* The cards above the jams stand above the tab, so they keep their width:
-     they take back the room the list gives up, in step with it. */
-  .stack:not(.editing) .top.clear {
+  /* The cards above the jams, and the list's title bar, stand above the tab,
+     so they keep their width: they take back the room the list gives up, in
+     step with it. Edit mode's title bar reaches to the panel's edge, its
+     padding making up for it, so the two move together and its keys stand
+     still. */
+  .stack .clear {
     margin-right: calc(var(--room, 0) * -20px);
-    transition: margin-right 0.38s cubic-bezier(0.32, 0.72, 0, 1) 0.04s;
+    --glide: 0.38s cubic-bezier(0.32, 0.72, 0, 1) 0.04s;
+    transition:
+      margin-right var(--glide),
+      padding-right var(--glide);
   }
 
-  .stack.tab-gentle:not(.editing) .top.clear {
-    transition: margin-right 0.5s cubic-bezier(0.37, 0, 0.63, 1) 0.07s;
+  .stack.tab-gentle .clear {
+    --glide: 0.5s cubic-bezier(0.37, 0, 0.63, 1) 0.07s;
   }
 
-  .stack.tab-drag:not(.editing) .top.clear {
+  .stack.tab-drag,
+  .stack.tab-drag .clear {
     transition: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .stack:not(.editing),
-    .stack:not(.editing) .top.clear {
+    .stack,
+    .stack .clear {
       transition: none;
     }
   }
@@ -275,10 +278,17 @@
     position: sticky;
     top: -12px; /* the panel's top padding: flush with its edge */
     z-index: 2;
-    margin: -12px calc(-1 * var(--pad)) -6px;
-    padding: 6px var(--pad);
+    margin: -12px -24px -6px calc(-1 * var(--pad));
+    padding: 6px 24px 6px var(--pad);
     --under: var(--pane, var(--bg));
     background: var(--under);
+  }
+
+  /* So does the plate of the bar at the foot (rx-ui's EditBar), which counts
+     on --pad at both sides. */
+  .stack.editing :global(.bar::before),
+  .stack.editing :global(.bar::after) {
+    right: -24px;
   }
 
   .steps {
