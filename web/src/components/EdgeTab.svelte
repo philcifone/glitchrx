@@ -32,6 +32,7 @@
   import { groupEffects } from '../lib/palette';
   import { TAB, TAB_FOOT, TAB_HEIGHT, clearsTop, crowdsTop, settlesOut, tabPath } from '../lib/edgetab';
   import { edgeTab } from '../lib/edgetab.svelte';
+  import { hoverScroll } from '../lib/hoverscroll';
 
   let {
     anchor,
@@ -407,7 +408,7 @@
         aria-label="{listedGroup?.label ?? ''} effects"
         inert={!edgeTab.open || picked === null}
       >
-        <div class="strip" class:more-left={moreLeft} class:more-right={moreRight} bind:this={strip} onscroll={fades}>
+        <div class="strip" class:more-left={moreLeft} class:more-right={moreRight} bind:this={strip} onscroll={fades} {@attach hoverScroll}>
           {#if listedGroup}
             {#each listedGroup.effects as e (e.id)}
               {@const Icon = iconFor(e.id)}
