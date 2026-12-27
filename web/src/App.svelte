@@ -20,6 +20,7 @@
   import OpenDialog from './components/OpenDialog.svelte';
   import ExportDialog from './components/ExportDialog.svelte';
   import PresetsDialog from './components/PresetsDialog.svelte';
+  import UnsavedDialog from './components/UnsavedDialog.svelte';
   import TakenDialog from './components/TakenDialog.svelte';
   import SaveViewer from './components/SaveViewer.svelte';
   import SavedNotice from './components/SavedNotice.svelte';
@@ -35,11 +36,17 @@
   let openDialog: OpenDialog;
 
   /** The system's Open dialog in the desktop app, ours in a browser. */
-  function open() {
+  async function open() {
     if (app.desktop) void app.openNative();
-    else openDialog.show();
+    else if (await app.mayReplace()) openDialog.show();
   }
   let exportDialog: ExportDialog;
+  // Save, in the question about unsaved work.
+  $effect(() => {
+    if (!app.wantExport) return;
+    app.wantExport = false;
+    void exportDialog.show();
+  });
   let presetsDialog: PresetsDialog;
   let settingsDialog: SettingsDialog;
   let sheetExpanded = $state(false);
@@ -301,7 +308,7 @@
     e.preventDefault();
   }
 
-  /** A collage: Enter or Esc finish (cutting leads on to moving), and Delete
+  /** A collage: Enter or Esc finish, and Delete
    *  removes the copy in hand. */
   function collageKey(e: KeyboardEvent) {
     const onButton = !!(e.target as HTMLElement).closest('button');
@@ -330,11 +337,11 @@
 
   // Drop a photo anywhere to open it (desktop).
   let dragging = $state(false);
-  function onDrop(e: DragEvent) {
+  async function onDrop(e: DragEvent) {
     e.preventDefault();
     dragging = false;
     const file = e.dataTransfer?.files[0];
-    if (file) void app.openFile(file);
+    if (file && (await app.mayReplace())) void app.openFile(file);
   }
 
   // The jam panel's width on a desktop: drag its left edge (or use the
@@ -522,6 +529,7 @@
 <SavedNotice />
 <PresetsDialog bind:this={presetsDialog} />
 <TakenDialog />
+<UnsavedDialog />
 <SettingsDialog bind:this={settingsDialog} />
 
 <style>

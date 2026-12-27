@@ -79,6 +79,29 @@ pub type Opened = (
     Option<Vec<u8>>,
 );
 
+/// A picture with transparency (R, G, B, A) made smaller. Each pixel counts by
+/// how solid it is: averaged plainly, the black of the clear ones darkens the
+/// edges. (photoRx's edit::shrink_clear.)
+fn shrink_clear(rgba: &[u8], (w, h): (usize, usize), (ow, oh): (usize, usize)) -> Vec<u8> {
+    let of = |f: &dyn Fn(&[u8]) -> [u8; 3]| {
+        Raster::new(w, h, rgba.chunks_exact(4).flat_map(f).collect()).shrink_exact(ow, oh)
+    };
+    let part = |v: u8, a: u8| ((v as u16 * a as u16 + 127) / 255) as u8;
+    let solid = of(&|p| [part(p[0], p[3]), part(p[1], p[3]), part(p[2], p[3])]);
+    let alpha = of(&|p| [p[3]; 3]);
+    let pixels = solid.bytes.chunks_exact(3).zip(alpha.bytes.chunks_exact(3));
+    pixels
+        .flat_map(|(rgb, a)| {
+            let a = a[0];
+            let full = |v: u8| ((v as u32 * 255 + a as u32 / 2) / a as u32).min(255) as u8;
+            match a {
+                0 => [0; 4],
+                _ => [full(rgb[0]), full(rgb[1]), full(rgb[2]), a],
+            }
+        })
+        .collect()
+}
+
 /// A piece of a collage, cut out ([`Doc::cutout`]).
 pub struct Cutout {
     /// Where it lies: x, y, width and height, as shares of the photo.
@@ -931,14 +954,17 @@ impl Doc {
     /// One of a collage jam's pieces (its number in the setlist), cut out of
     /// the picture as it reaches the jam, for the page to drag about: where
     /// it lies, as shares of the whole photo the right way up (x, y, w, h),
-    /// its size in pixels, and R, G, B, A bytes. None while its outline
-    /// covers nothing of the canvas. Its copies change nothing here.
+    /// its size in pixels, and R, G, B, A bytes. It is as large as in the
+    /// preview, or as on a canvas `long` pixels on its long edge if that is
+    /// less: a big one is many megabytes for a phone to fetch. None while its
+    /// outline covers nothing of the canvas. Its copies change nothing here.
     pub fn cutout(
         &self,
         recipe: &Recipe,
         index: usize,
         piece: usize,
         (max_w, max_h): (usize, usize),
+        long: Option<usize>,
         cancel: Cancel<'_>,
     ) -> Result<Option<Cutout>> {
         let photo = self.photo_size();
@@ -958,7 +984,20 @@ impl Doc {
             false => None,
         };
         let cut = collage.cutout(piece, &input.bytes, (w, h), original.as_deref(), cancel)?;
-        Ok(cut.map(|(a, rgba)| {
+        Ok(cut.map(|(a, mut rgba)| {
+            // The photo is still there under what is clear: out with it, or a
+            // small piece is as big a file as the whole photo.
+            for px in rgba.chunks_exact_mut(4).filter(|px| px[3] == 0) {
+                px.fill(0);
+            }
+            let mut size = (a.w, a.h);
+            if let Some(long) = long.filter(|&l| l < w.max(h)) {
+                let k = long as f64 / w.max(h) as f64;
+                let side = |v: usize| ((v as f64 * k).round() as usize).max(1);
+                let to = (side(a.w), side(a.h));
+                rgba = shrink_clear(&rgba, size, to);
+                size = to;
+            }
             // From shares of the canvas to shares of the photo it was cut from.
             let (fx, fy, sx, sy) = recipe
                 .mask_frame(photo)
@@ -971,7 +1010,7 @@ impl Doc {
                     a.w as f64 / w / sx,
                     a.h as f64 / h / sy,
                 ],
-                size: (a.w, a.h),
+                size,
                 rgba,
             }
         }))
@@ -1379,6 +1418,17 @@ mod tests {
                 .map(|(e, p, s)| Step::new(e, p, *s).unwrap())
                 .collect(),
             ..Recipe::default()
+        }
+    }
+
+    /// Every other pixel clear: half as solid, and the same color.
+    #[test]
+    fn a_smaller_cutout_keeps_its_color_to_the_edge() {
+        let two = [200, 40, 10, 255, 0, 0, 0, 0];
+        for px in shrink_clear(&two.repeat(16), (8, 4), (4, 2)).chunks_exact(4) {
+            for (v, want) in px.iter().zip([200u8, 40, 10, 128]) {
+                assert!(v.abs_diff(want) <= 2, "{px:?}");
+            }
         }
     }
 

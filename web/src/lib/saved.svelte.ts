@@ -33,13 +33,15 @@ class Delivery {
     this.notice = null;
   }
 
-  /** Save the file behind a download link (the desktop app). */
-  async save(link: DownloadLink): Promise<void> {
+  /** Save the file behind a download link (the desktop app); whether it was. */
+  async save(link: DownloadLink): Promise<boolean> {
     try {
       const f = await api.saveDownload(link);
       this.show('saved', f.name, f.dir, f.path);
+      return true;
     } catch (e) {
       this.show('failed', link.name, e instanceof Error ? e.message : String(e));
+      return false;
     }
   }
 

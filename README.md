@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/app-desktop.webp" alt="glitchRx on a computer: rooftops glitched into hot pink, purple and teal, beside its four jams, the last of them, highpass, open" width="880">
+  <img src="docs/images/app-desktop.webp" alt="glitchRx on a computer: rooftops glitched into hot pink, purple and teal, beside its histogram and its jams, the last of them, highpass, open with its mask" width="880">
 </p>
 
 # glitchRx (glitcharaxia)
@@ -35,13 +35,13 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.11.2; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
+**Status: beta (0.12.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux and macOS) with the same GUI in its own window.
 - **A command-line tool** (`glitchrx`) for scripts and batches.
 
-It reads JPEG, PNG, TIFF and BMP photos, camera raws (Fujifilm RAF, Canon CR2, DNG), ScanRx's film frames (`.snrx`) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF, DNG and BMP. There are 45 effects: audio, data and filter effects that read the pixels as sound, pixel sorting, a hand-drawn pull, and photo adjustments.
+It reads JPEG, PNG, TIFF and BMP photos, camera raws (Fujifilm RAF, Canon CR2, DNG), ScanRx's film frames (`.snrx`) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF, DNG and BMP. There are 47 effects: audio, data and filter effects that read the pixels as sound, pixel sorting, a hand-drawn pull, collage, and photo adjustments.
 
 **One engine, three ways in.** All three use the same engine, so every effect, format and safety rule is the same everywhere, and an export from the GUI is byte for byte what the command line writes (the tests check this). Setlists and projects move freely between them: make something in the GUI, replay it with `glitchrx --setlist`, open the project on another device. The differences are in how you work, not in what comes out:
 
@@ -152,43 +152,48 @@ To use it from your phone, see [Running it on a server or for a phone](#running-
 ### The screen
 
 - **Top bar:** Open, Setlists, Undo, Redo, Export, Settings. Throughout, a check means Done, an X Cancel and a floppy disk Save. While you paint a mask or pull, it becomes an edit bar instead: what you are working on, compare, undo, redo and the check (**Done**).
-- **The photo.** Above the jams, two cards: **Encoding** (the encoding and channels) on the left; **Canvas** (crop, zoom and the work size) on the right. More info at the foot of each explains it.
+- **The photo,** with its histogram: the light at each end is lit while something is crushed to black or blown out; press it to see where.
+- **Source,** the card above the jams: **Crop**, then the work size, layout, encoding and channels, then the picture and sound libraries and the zoom.
 - **The jams:** a card per effect, top to bottom, in the order they run. Effects are added from behind the green **add tab** on the right edge: on a computer it comes out when the pointer rests on it; on a phone, pull it out (or tap the chevron beside its sliver). Then its **+**, a group and an effect. It tucks away again on its own.
-- **Status bar:** the photo's name and size, how long the last render took, and whether the view is approximate or exact.
+- **Bottom bar:** the photo's name and size, how long the last render took, and whether the view is approximate or exact. Tap it (or press I) to open it: each jam's time, how a jam turned the picture into sound and back, the memory in use and the end of the log.
 
 Icon-only buttons show their name when you hold them on a phone (with a mouse, hover).
 
 ### Photos
 
 - **Open** a photo with **From Device** (it goes to your own server, nowhere else), a project with **Open .glrx**, or from the server's library folder, chosen in Settings or with `--root`. On an iPhone, a HEIC photo arrives as a JPEG. Pictures of up to 200 megapixels open; larger ones are refused before they are decoded.
-- Another photo starts with no jams or masks; undo brings the last ones back, onto the new photo. To use a look again, save it as a setlist.
+- Another photo starts with no jams or masks, and glitchRx asks first if your work on this one isn't saved; undo brings the last jams back, onto the new photo. To use a look again, save it as a setlist.
 - **Continue from a saved setlist.** Setlists saved beside an export remember the photo they were made on. Opening that photo again offers to continue from the newest one; Export, then "Saved on the server", lists them all.
 
 ### Jams
 
 - **Encoding** for the whole setlist (and mono, stereo or RGB) sits above the jams. Any jam can override both. See [Encodings](#encodings).
-- **Add jams** from the palette, grouped into audio effects (echo, delay, reverb, amplify, distort, speed), modulation (phaser, wahwah, tremolo, ringmod, flanger, chorus), data effects (bitcrush, backwards, shift, shuffle, noise, tone), filters (lowpass, highpass, bandpass, notch, basstreble), pixel effects (pixelsort, pull, stutter) and adjustments (levels, curves, hsl, balance, invert). Stutter and invert sit where they look at home; they still work on samples like the audio effects.
+- **Add jams** from the palette, in nine groups: Delay (echo, delay, reverb, pluck, drag), Distortion (amplify, compressor, limiter, distort, bitcrush), Modulation (phaser, wahwah, tremolo, ringmod, flanger, chorus), Tempo (speed, tempo, paulstretch, pitch, slide), EQ (basstreble, eq, lowpass, highpass, bandpass, notch), Spectral (denoise, freqshift, freeze, crossrow, vocoder), Data (backwards, shift, shuffle, noise, tone), Pixel (pixelsort, pull, collage, stutter) and Photo (lighting, levels, curves, hsl, balance, invert). Stutter and invert sit where they look at home; they still work on samples like the audio effects.
 - Each jam can be switched off, moved up or down, duplicated or removed (the icons at the foot of its card).
 - **Pixel layout** (in the Source card, or a jam's own): the order the jams read the bytes in, as another file would hold them. **BMP** is rows bottom-up in blue-green-red, padded, with an **8-bit** palette (sorted dark to light, or **Unsorted**); **Planar** is all the red, then the green, then the blue.
 - **Pictures and sounds:** the vocoder plays the photo through a second picture, or through a sound file (the Pictures and Sounds buttons in the Source card keep them for the setlist).
-- **Groups:** in Edit mode, **Group** gathers the selected jams into a green panel with a name, one switch, an opacity and a mask of its own.
+- **Groups:** in Edit mode, **Group** gathers the selected jams into a green panel with a name, one switch, an opacity and a mask of its own. Or hold one jam over another and let go.
 - **Smush:** drag the green **smush line** above the jams down past some of them (on a phone, hold it first), or use Edit mode's **Smush**, and those jams are pressed into one picture, so only the jams below re-render. Drag it back up, or **Unsmush**, to bring them back. A project keeps the smushed jams unless **Keep the smushed jams** is off when you save it.
 - **Sliders** mark their default with a small tick and snap onto it; double tap a slider to go back to the default. Fields without a slider have a reset arrow.
-- **Shake** (the shuffle arrows at the top of a jam's settings) rolls its settings at random, within the useful range; placement and encoding stay.
+- **Collage** cuts pieces out of the picture and places copies of them: draw an outline with any mask tool, then move, turn, resize or flip the copies on the photo.
+- **Shake** (the shuffle arrows at the foot of a jam's card) rolls its settings at random, within the useful range; placement and encoding stay.
 - **Placement:** every effect starts on the whole picture. The **Bands** switch scatters it in seeded bands instead and shows `hits`, `len` and the seed. Dragging the region's two handles shades the preview outside the band. **Re-roll** (the dice beside the seed) picks a new seed, which moves where the bands land; it is greyed out when nothing is random.
 - **Collapse and Edit mode:** the double caret beside Jams folds every card shut or opens them all; otherwise one card is open at a time. The pencil (or holding a jam's header) shows every jam on one line, with the cards above out of the way and Jams pinned at the top; a held jam starts out selected (a green ring). Tap the circles to select more, then re-roll, duplicate or remove them together; the pencil beside a selected jam renames it (the effect's name stays in grey under yours); drag the grip on the right to reorder. Hold a row (or tap a check, at the top or the foot) to go back. With nothing selected, the dice re-rolls every jam.
 
 ### Blend and masks
 
-Every jam has an **opacity**, and can have a **mask** that limits where it shows. A mask is built from components:
+Every jam has an **opacity**, and can have a **mask** that limits where it shows. A mask is made on a screen of its own and built from components:
 
 - **Brush** strokes (paint and erase).
-- **Linear** gradients and **radial** circles (hard-edged; feather fades them).
+- A **loop** drawn by hand.
+- **Linear** gradients and **ellipses** (hard-edged; feather fades them).
 - **Rectangles** that resize, turn and move.
 - **Pen** paths: tap out points, drag while placing one to curve the sides, tap the first to close. Points stay editable.
-- **Brightness ranges** that limit the mask to light or dark parts.
+- **Color ranges** picked from the photo, and **brightness ranges** that limit the mask to light or dark parts.
 
-Tap a component to make it active; a radial, linear or rectangle then shows handles on the photo, and the others show small pins to tap. Each component adds, subtracts or intersects, and has its own opacity and feather; long-press to select several and set them together. Copy, Cut and Paste move components between jams. **Paint in** shows the jam only inside the mask; **Paint out** everywhere else. The venetian mask switches a mask off and on without losing it: on the jam's header the whole mask, beside a component just that one. With the whole mask off every component shows off; switching the mask on brings each back as it was, and switching one component on turns the mask back on with just that one. The red overlay shows the mask (the apple hides it); the check, or Done in the top bar, ends editing. On a keyboard, B and E paint and erase, and `[` and `]` size the brush. Masks are saved as strokes and shapes, so they replay exactly at full resolution.
+Each can grow or shrink, and **Refine** settles a rough outline onto the photo's own edges. A mask saved under a name can be used on any jam, and changed for all of them at once from the **Masks** card.
+
+Tap a component to make it active; an ellipse, linear or rectangle then shows handles on the photo, and the others show small pins to tap. Each component adds, subtracts or intersects, and has its own opacity and feather; long-press to select several and set them together. Copy, Cut and Paste move components between jams. **Paint in** shows the jam only inside the mask; **Paint out** everywhere else. The venetian mask switches a mask off and on without losing it: on the jam's header the whole mask, beside a component just that one. With the whole mask off every component shows off; switching the mask on brings each back as it was, and switching one component on turns the mask back on with just that one. The red overlay shows the mask (the apple hides it); the check, or Done in the top bar, ends editing. On a keyboard, B and E paint and erase, and `[` and `]` size the brush. Masks are saved as strokes and shapes, so they replay exactly at full resolution.
 
 ### Saved setlists
 
@@ -198,7 +203,7 @@ Setlists (the circling list in the top bar) are your own saved jams, kept by the
 
 - **Compare:** press and hold the photo (or the `\` key) to see the untouched original. While masking or pulling, the photo is for drawing, so hold the compare button in the top bar instead.
 - **Zoom** with a pinch, ctrl + wheel or a trackpad pinch; double-tap, tap the magnifier or press Z for 100% and back. Zoomed in, drag (or scroll) to pan. Once the view holds still, what is on screen is cut from the full-resolution render, so it is sharp and exactly the export; then the parts around it are made in the background, so a pan shows them sharp at once.
-- **Crop** with the button beside the zoom: free, or at the photo's own shape, 1:1, 4:5 or 16:9, turned with the portrait and landscape switch. **Crop the: Photo | Result** decides when it happens; a new crop starts on Result. *Photo* crops first and glitches what is left, so the glitch is made for the crop (and changes with it). *Result* glitches the whole photo and then crops, so you frame the glitch you already have without changing it. Masks and pulls stay on the same part of the photo either way.
+- **Crop** with the button beside the zoom: free, or at the photo's own shape, 1:1, 4:5 or 16:9, turned with the portrait and landscape switch. **Crop the: Photo | Result** decides when it happens; a new crop starts on Result. *Photo* crops first and glitches what is left, so the glitch is made for the crop (and changes with it). *Result* glitches the whole photo and then crops, so you frame the glitch you already have without changing it. Masks and pulls stay on the same part of the photo either way. The crop screen also has **Straighten** and **Perspective**, by sliders or by drawing lines along what should be upright or level.
 - **Work size** (Full, 4K, 2K, 1K) runs the jams on a smaller copy: the glitch texture gets coarser and everything is faster. Export writes that size, or enlarges it back to the photo's size with hard pixel edges.
 - **Undo and redo** with the buttons, or Ctrl+Z and Ctrl+Shift+Z. History holds setlists, not images, so it costs almost nothing.
 

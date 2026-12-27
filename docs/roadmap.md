@@ -4,11 +4,11 @@ Where glitcharaxia is going, release by release. Each coming version has a
 section saying what goes in it, and that section is the plan it is built
 from; every idea has a release, or is on hold. Once a version ships it leaves this file: what changed is in
 `CHANGELOG.md`, and `SPEC.md` is updated to match. The longer write-ups behind several
-items are under [Reference](#reference). Updated 2026-12-22.
+items are under [Reference](#reference). Updated 2026-12-26.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.11.2. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.12.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
@@ -28,204 +28,14 @@ the desktop; the fixed top bar; the systemd Status line). 0.11.1
 (2026-12-19): photoRx 0.17.0's zoom prefetch, on `rx-ui`'s tiles, and
 its fix for jams kept in the browser from before the tabs. 0.11.2
 (2026-12-22): the family's depth, and Edit mode and the Toolbox on
-`rx-ui`'s components, with photoRx 0.17.1. The speed work of 0.4.2 is written up in
+`rx-ui`'s components, with photoRx 0.17.1. 0.12.0 (2026-12-26): masks on
+a screen of their own, Collage, Lighting, straighten and perspective, the
+histogram, a log, and fuzzed file readers. The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. Prod is
 Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 2026-11-29 the repository is public on GitHub, the site is live at
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
-
-## 0.12.0: solid ground, and masks
-
-Fewer, bigger releases (Phil, 2026-12-22): several finished pieces of
-work, each its own branch, merged when it is done; the version goes out
-when Phil says. A bug that bites in the meantime can still get a small fix
-release of its own. Two parts, in this order:
-
-1. [Engineering](#part-1-engineering)
-2. [Masks](#part-2-masks)
-
-### Part 1: engineering
-
-Engineering, and a few small fixes: but for those, nothing in the app
-looks or works differently, and every render stays byte for byte the same (the
-golden hashes do not move). From the senior-engineer review (Phil, 2026-12-15). Built here
-alongside photoRx's half (its 0.18.0, part 1): glitchRx builds Logs, the
-release check and the fuzzing setup with its `decode`, `peek`, `project`
-and `setlist` targets, and photoRx copies them; photoRx builds Surviving a
-panic and the `raw` target, and glitchRx copies those. One app fuzzes at a
-time. Then the small fixes ([below](#-small-fixes)).
-
-- **Problem.** When something goes wrong in the running server (Keep
-  running, or the desktop app), nothing records what happened: the server
-  prints a startup banner and a couple of dozen loose `eprintln!` lines,
-  with no request, timing or error record. 0.10.1's package failed to
-  build from its source tarball, in a test CI never runs that way. And
-  every photo, raw and project glitchRx opens is a file from anywhere,
-  read by parsers (some hand-written, like `peek.rs`) that only ever see
-  well-formed test files.
-- **Done looks like.** `journalctl --user -u glitchrx` (or the desktop
-  app's log file) says what the server did, how long it took and why
-  anything failed. A release cannot be tagged whose package will not
-  build. Each file reader has spent hours being fed mangled files without
-  crashing, hanging or running out of memory.
-- **Must keep.** No network calls; logs stay on the machine. The token
-  never appears in a log. The CLI's own messages (not `serve`) stay as
-  they are: they are its output, not logs.
-- **Out of scope.** Browser tests of the UI; crash reports sent anywhere.
-
-#### ✓ Two windows on one server (a bug, found in ScanRx)
-
-○ **Problem.** Started a second time (a double-clicked `.glrx` while the
-app is open, or the launcher), `glitchrx-desktop` opens a second window,
-which joins the server running inside the first app (it joins any
-server on 2323 that answers to its secrets). Close the first window and
-the server goes with it, under the second window, which then fails
-every request ("Load failed"), with nothing said; an export running on
-it is cut short. Keep running turned off in one window does the same in
-the other direction. Found in ScanRx's copy of photoRx's desktop app
-(its slice 14), where a preview was cut short.
-
-○ **Fix, as ScanRx did** (ScanRx's `crates/scanrx-desktop/src/main.rs`,
-`second_start`; read it first): one app at a time with
-`tauri-plugin-single-instance` (2.4), registered first. A second start
-hands the running app its file (the `launch_file` path, then the page's
-launch event, as macOS's open event already does) and brings the window
-forward; the new copy quits. A relative file argument is taken from the
-second start's own folder.
-
-#### ✓ Surviving a panic
-
-- **Requests.** A panic in a handler answers 500 instead of dropping the
-  connection (tower-http's `CatchPanic`); work in `spawn_blocking`
-  already answers 500.
-- **Locks.** The server's mutexes (the open photos, the render caches,
-  the thumbnail cache) recover from poisoning (`PoisonError::into_inner`)
-  where a panic can reach them, through one helper, so one bad file does
-  not leave every later request failing.
-- **Background work.** The thumbnail and folder-listing threads clear
-  their "busy" state in a guard dropped on the way out, panic or not, and
-  read each file inside `catch_unwind`: a file that panics is logged and
-  skipped.
-- A test per case: a reader that panics on one file, the rest still
-  listed; a poisoned lock, the next request answered.
-
-#### ✓ Logs
-
-- **`tracing`** (the Rust ecosystem's standard: `tracing` and
-  `tracing-subscriber` with `env-filter`), replacing the server's
-  `eprintln!`s. Each event has a level (error, warn, info, debug) and
-  fields, so a line reads as text and greps by field.
-- **What is logged, at info:** the start (version, address, library and
-  cache folders, whether a token is set), every request (method, path
-  without its query, status, milliseconds), each render and export (the
-  photo's size, the jams, the time), files refused and why (over the
-  pixel cap, a damaged project, a picture that is not what its name
-  says), settings that could not be read, the server stopping. At debug:
-  cache hits and misses, thumbnails made or kept, the paths opened.
-- **Never logged:** the token, the cookie, a URL's query string (the
-  token can ride in it), a photo's contents. A test makes sure the token
-  never reaches a log line.
-- **Where it goes** (local only, no telemetry, no sudo needed; the paths
-  are documented in `docs/hosting.md` and the site's guide). `glitchrx serve` writes to stderr, which systemd
-  keeps in the journal under Keep running (`journalctl --user -u
-  glitchrx`) and a terminal shows. The desktop app has no terminal, so
-  it also writes a file: `~/.local/state/glitchrx/glitchrx.DATE.log`
-  (`$XDG_STATE_HOME`), a new one each day and the last 7 kept (macOS:
-  `~/Library/Logs/glitchRx/`).
-- **How much:** info by default; `GLITCHRX_LOG=debug` (the usual
-  `RUST_LOG` syntax, so `GLITCHRX_LOG=glitchrx_serve::thumbs=debug`
-  narrows it) for more.
-- **Panics are logged** with where they happened, and a panic inside a
-  request answers 500 instead of dropping the connection (tower-http's
-  `CatchPanic`), so one bad file cannot take the page down silently.
-- The startup banner people read in a terminal (the LAN addresses, the
-  token's note) stays as plain text.
-
-#### ✓ The release check
-
-- **`just package-check`:** builds and tests the way the package does,
-  from a clean `git archive` of `HEAD` with no raw fixtures and the
-  PKGBUILD's own test command (`cargo test --frozen --release -p
-  glitchrx-core -p glitchrx-serve -p glitchrx-cli`). It catches what
-  0.10.1 hit (a test needing a file that is not in git) and a
-  `Cargo.lock` that does not match (`--frozen`).
-- Run in CI on every push to `main` (a job of its own, after the gate),
-  and as a step in the release runbook before tagging.
-
-#### ✓ Fuzzing
-
-- **`cargo-fuzz`** (libFuzzer) targets in `fuzz/`, outside the workspace
-  and the gate (it needs the nightly compiler, installed for fuzzing
-  only):
-  - `decode`: `codec::decode` on any bytes (JPEG, PNG, TIFF and BMP, as
-    sniffed). Raws are photoRx's `raw` target's.
-  - `project`: `Project::from_bytes` and `project::preview_of`.
-  - `peek`: the RAF, CR2, DNG and TIFF readers, on bytes in memory.
-  - `setlist`: `Recipe::from_toml` on any text (setlists are shared
-    files too).
-- Each starts from the test fixtures, runs with a time limit per input
-  (catches hangs) and a memory limit (catches a header that talks the
-  reader into a huge allocation). `just fuzz TARGET [MINUTES]`.
-- **What it finds gets fixed,** and the input that found it becomes a
-  regression test in the normal suite, so the gate keeps it fixed
-  without any fuzzing.
-- **How it runs** (Phil, 2026-12-19: not the machine at full tilt for
-  hours): one core, at the lowest priority (`nice -n 19`), a set time per
-  target. A first run: 15 minutes a target, about an hour in all. The
-  nightly compiler and `cargo-fuzz` are approved to install.
-
-#### ✓ Small fixes
-
-- **The smush line on the desktop** sat on top of the first jam card: a
-  right click on its handle left it loose.
-- **The crop's ratio fit in whole pixels,** photoRx's, and for a corner's
-  drag too.
-- **The crop screen full-screen on the phone,** over the panel's place, as
-  photoRx's.
-- **`rx-ui` 0.2.3,** in place of the copies here.
-- **The Secure cookie flag** when a request came in over HTTPS
-  (`X-Forwarded-Proto`, behind the tunnel).
-
-#### Also in this part
-
-- The DNG preview test skips without its raw fixture (already on `main`).
-- Public mode is no longer planned: taken out of the roadmap and
-  `docs/hosting.md`.
-- `docs/vault-sync.md`: how the docs sync with the vault, and adding a
-  project.
-
-### Part 2: masks
-
-Shared with photoRx, which has the plan (its ROADMAP, "0.18.0", part 2) and
-the brief (`docs/briefs/masks-and-pieces.md`).
-
-- ✓ **The engine** (SPEC 8.7): color, ellipse, loop,
-  grow, refine, flow and pen pressure, named masks, Collage, and a mask drawn
-  for part of the canvas.
-- ✓ **A tag for photoRx to pin:** `core-v0.12.0-alpha.2`. Tags named
-  `core-v...` are for that alone; they make no release. If the engine
-  changes before 0.12.0, the next is `alpha.3`; photoRx releases on `v0.12.0`,
-  and the two apps go out together.
-- ✓ **The screen** (SPEC 9.3): the mask tools on `rx-ui` 0.4.0, in place of
-  the copies here.
-- ✓ **Collage's and Refine's controls** (SPEC 8.7), and the color channels
-  as lights, on `rx-ui` 0.5.0.
-- ○ **The other new parts' controls** (ellipse, color, a named mask, a
-  piece), once they are in `rx-ui`.
-
-### Part 3: closer to photoRx
-
-So the two apps match when they come out together.
-
-- ✓ **The Lighting jam** (SPEC 6.6), on photoRx's own math.
-- ✓ **The histogram** under the photo (SPEC 9.6), as photoRx's.
-- ✓ **ScanRx's frames** (`.snrx`) open as their finished picture (SPEC 8.1.1).
-- ✓ **The bottom bar opens** (SPEC 9.12): each jam's time, the signal, the
-  memory and the log.
-- ✓ **Drag to group** in Edit mode, and one card open at a time (SPEC 9.5).
-- ✓ **Straighten and perspective** (SPEC 9.7.1), and the arrow keys on every
-  slider.
 
 ## 0.13.0: photoRx's tools, several pictures, and new looks
 
@@ -252,6 +62,14 @@ setlists. Briefs and mock-ups first where an item says so.
   mixer jam. First: a raw as shot is saved with no `[develop]` table, so
   nothing says it was made with the old look; those must keep it. The steps
   are in photoRx's ROADMAP, "To bring to glitchRx".
+- **The save and export format is chosen, not assumed** (both apps; brief
+  first). Pressing Save expecting a project can give a TIFF, because the last
+  format is remembered. Phil's idea: one setting instead of a toggle among
+  every format, blank until it is set, and no saving until it is.
+- **Card headings, with photoRx's:** its Canvas row becomes a card like its
+  Steps one, and the headings of both get bigger, Steps perhaps centered (Phil
+  is unsure). For the brief: what that means for the Source card and the Jams
+  heading here.
 - **Desktop keyboard shortcuts.** See [Desktop keyboard shortcuts](#desktop-keyboard-shortcuts).
 - **Accessibility, small gaps:** on phones the effect descriptions are only
   tooltips, which VoiceOver does not reliably read; opening the add tab

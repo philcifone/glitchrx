@@ -2009,6 +2009,19 @@ async fn a_piece_is_cut_out_where_it_lies_on_the_photo() {
     let at = place(&h);
     assert!((at[0] + at[2] / 2.0 - 0.5).abs() < 0.02, "{at:?}");
     assert!((at[1] + at[3] / 2.0 - 0.5).abs() < 0.02, "{at:?}");
+    // Asked for smaller, it lies in the same place, and the photo is gone from
+    // what is clear, as beside an ellipse in its box.
+    let (w, _, _) = rgba(&png);
+    let mut small = ask(Value::Null, json!([0.5, 0.5]), 0, 1);
+    small["long"] = json!(100);
+    small["recipe"]["masks"][0]["op"][0]["shape"] = json!("ellipse");
+    let (s, h, png) = send(&app, post_json(&url, small)).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&png));
+    assert!(near(&place(&h), &at), "{:?} {at:?}", place(&h));
+    let (less, _, pixels) = rgba(&png);
+    assert!(less.abs_diff(w / 4) <= 1, "{less} of {w}");
+    assert_eq!(pixels[..4], [0; 4]);
+    assert!(pixels.chunks_exact(4).any(|p| p[3] == 255));
     // Cropped around it, it lies on the same part of the photo.
     let crop = json!({"x": 0.25, "y": 0.2, "w": 0.6, "h": 0.65});
     let (s, h, _) = send(&app, post_json(&url, ask(crop, json!([0.5, 0.5]), 0, 1))).await;

@@ -155,8 +155,12 @@
       {/if}
     {:else}
       <li class="dim none">
-        No jams yet. <span class="wide-only">Click + on the right edge to add an effect</span><span class="phone-only">Tap + on the right edge to add an effect</span>;
-        jams run top to bottom.
+        {#if app.doc}
+          No jams yet. <span class="wide-only">Click + on the right edge to add an effect</span><span class="phone-only">Tap + on the right edge to add an effect</span>;
+          jams run top to bottom.
+        {:else}
+          Open a photo to add jams.
+        {/if}
       </li>
     {/each}
   </ol>

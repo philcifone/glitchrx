@@ -9,6 +9,11 @@ check:
 package-check:
     scripts/package-check.sh
 
+# Whether this commit can be tagged: versions, CHANGELOG, pins, and after the
+# push, CI and a trial release build. Changes nothing.
+release-check:
+    scripts/release-check.sh
+
 # Feed one file reader mangled files for some minutes, on one core at the
 # lowest priority: `just fuzz decode 15` (decode, peek, project, setlist).
 # Needs nightly Rust and cargo-fuzz.

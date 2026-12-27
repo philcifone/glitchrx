@@ -27,7 +27,7 @@ Add a second effect, say **pixelsort** from Pixel. Jams run top to bottom, so or
 
 ## 5. Keep it to one part of the picture
 
-Every jam has an **opacity**, and can have a **mask** that limits where it shows, both in its card's **Toolbox** with the jam's encoding and placement: paint it with a brush, or build it from gradients, circles, rectangles, pen paths and brightness ranges. The red overlay shows the mask while you work on it; the check ends editing.
+Every jam has an **opacity**, and can have a **mask** that limits where it shows, both in its card's **Toolbox** with the jam's encoding and placement: paint it with a brush, or build it from loops, gradients, ellipses, rectangles, pen paths, and color and brightness ranges. The red overlay shows the mask while you work on it; the check ends editing.
 
 ## 6. Export
 
