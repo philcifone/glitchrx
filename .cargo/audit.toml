@@ -7,6 +7,6 @@ ignore = [
     # tauri-plugin-single-instance; the sender has to be a program on this
     # computer already, and what stops is one window finding the other. Fixed
     # in zbus 6.9.0, which no stable plugin takes yet (2.5.5 asks for 5.9).
-    # Take this out once one does: STATUS, "Waiting on Phil".
+    # Take this out once one does: STATUS, "Loose ends".
     "RUSTSEC-2026-0724",
 ]

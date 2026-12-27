@@ -4,10 +4,15 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-26.
+Updated 2026-12-27.
 
 ## Released
 
+- **0.12.1** (2026-12-27): photoRx's one mask tool on `rx-ui` 0.10.0, the
+  iPhone's keyboard, and setlist version 17 (named masks that read the picture
+  at the jam). Checked in Chromium only.
+- **0.12.0** (2026-12-26), merged, tagged `v0.12.0` and pushed: masks on a
+  screen of their own, Collage, Lighting, straighten and perspective.
 - **0.11.2** (2026-12-22), merged, tagged `v0.11.2` and pushed. The
   family's depth in the app and the site, and Edit mode, the Toolbox, the
   group panel and Shake on `rx-ui` 0.2.2, level with photoRx 0.17.1.
@@ -22,7 +27,7 @@ Updated 2026-12-26.
   first; photoRx pins `v0.11.0`), the Toolbox heading, the fixed top
   bar, the bottom bar, the add tab on the desktop, the systemd Status
   line and quarter turns.
-- **Your desktop (prod) has 0.11.1 installed** (`glitchrx` and
+- **Your desktop (prod) has 0.12.0 installed** (`glitchrx` and
   `glitchrx-desktop`, pacman from `~/aur/glitchrx`).
 - The old Arch LXC runs an older version and is retiring.
 
@@ -37,8 +42,8 @@ later, and go back to the release. Only Phil lifts it, by saying so outright.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Install 0.11.2 on the desktop** (it has 0.11.1): `just aur
-  0.11.2`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
+- [ ] **Install 0.12.1 on the desktop**: `just aur
+  0.12.1`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).
 - [ ] **On the phone, zoomed in at 100%:** after the screen sharpens, pan:
   the neighbors should already be sharp, with only the far edge filling
@@ -64,13 +69,9 @@ Tick a box when it is done; the next session clears it.
 
 ## In progress
 
-- **0.12.0 is prepared on `release-0.12.0`,** all three parts, and waits for
-  Phil's once-over, the merge and the tag. `just release-check` says what is
-  left before the tag. photoRx 0.18.0 follows it: its core passes its tests
-  on this code.
-- **On the phone, before the tag:** Open with unsaved jams asks to save
+- **On the phone:** Open with unsaved jams asks to save
   first, and Save there goes on to the Export window.
-- **On the phone, before the tag:** a Collage by hand (`rx-ui` 0.8.4). Pan and
+- **On the phone:** a Collage by hand (`rx-ui` 0.8.4). Pan and
   pinch over a cut by color; a tap near the top of a short last card lands on
   its key.
 - **Open question on the bottom bar:** does the signal go above the jam times,
@@ -79,6 +80,11 @@ Tick a box when it is done; the next session clears it.
   apps' file formats made official).
 
 ## Loose ends
+
+- **RUSTSEC-2026-0724** (`zbus` 5, in the Linux desktop app): let through in
+  `.cargo/audit.toml`, as in photoRx. At each release, look for a stable
+  `tauri-plugin-single-instance` that takes `zbus` 6.9 or later; then update,
+  and take out the exception and the CHANGELOG's known issue.
 
 - `rawler` can ask for gigabytes on a damaged raw (photoRx's fuzzing found
   it). glitchRx reads raws through the same code, `rx-raw`: move its pin to

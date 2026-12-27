@@ -8,6 +8,46 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-27
+
+### Changed
+
+- **One mask tool.** Every mask is now in **Masks**, whichever jam you made it
+  for, so any jam can use it and there is nothing to save to a list. Add mask on
+  a jam shows the masks you have first; a tap uses one. A mask starts with its
+  jam's name, and a copy of a jam shares its mask. Masks inside older jams join
+  the list when you open them, and look the same.
+- **The Masks key**, beside the zoom, shows and hides them. The ones in use come
+  first.
+- **The mask screen says what the mask is on**, and a tap on its name renames it.
+  If several jams use it, choose: rename it on all of them, or save it as a new
+  mask for this jam. The new one takes the changes you just made, and the other
+  goes back to how it was.
+- **The trash can asks:** take the mask off this jam, or delete it.
+- **Color and brightness ranges in Masks** can read the picture as it reaches the
+  jam, not only the original photo.
+- **The magnifier** shows what your finger covers on every handle and point, and
+  on the crop screen. It is on by default; the switch is in Settings.
+- **Cancel on the crop screen asks first** if you changed something.
+
+### Fixed
+
+- **On an iPhone,** the keyboard no longer covers the field you are typing in.
+- **Leaving the app in the middle of a drag** no longer leaves the jam stuck on
+  the screen.
+
+### Known issues
+
+- An advisory in a library of the Linux desktop app (`zbus`, RUSTSEC-2026-0724)
+  has no fix we can take yet. Only a program already on your computer could use
+  it, and all it could do is stop a second window from finding the first.
+
+### For setlists, and code using glitchrx-core
+
+- A setlist with a named mask that reads the picture at the jam is version 17,
+  which 0.12.0 does not open. All others are written as before, and named masks
+  in older setlists still read the original photo.
+
 ## [0.12.0] - 2026-12-26
 
 ### Added
@@ -924,7 +964,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.11.2...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/philcifone/glitchrx/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/philcifone/glitchrx/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/philcifone/glitchrx/compare/v0.11.1...v0.11.2
 [0.11.1]: https://github.com/philcifone/glitchrx/compare/v0.11.0...v0.11.1

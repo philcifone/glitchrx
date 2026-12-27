@@ -8,7 +8,7 @@ items are under [Reference](#reference). Updated 2026-12-26.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.12.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.12.1. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
@@ -30,7 +30,8 @@ its fix for jams kept in the browser from before the tabs. 0.11.2
 (2026-12-22): the family's depth, and Edit mode and the Toolbox on
 `rx-ui`'s components, with photoRx 0.17.1. 0.12.0 (2026-12-26): masks on
 a screen of their own, Collage, Lighting, straighten and perspective, the
-histogram, a log, and fuzzed file readers. The speed work of 0.4.2 is written up in
+histogram, a log, and fuzzed file readers. 0.12.1 (2026-12-27): one mask
+tool, on `rx-ui` 0.10.0. The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. Prod is
 Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 2026-11-29 the repository is public on GitHub, the site is live at
