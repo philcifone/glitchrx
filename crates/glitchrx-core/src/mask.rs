@@ -297,8 +297,10 @@ pub struct Found {
 }
 
 /// A mask of the setlist's own list (`[[mask]]`), which any step can use.
-/// Its brightness and color ranges always read the original photo, so it is
-/// the same on every step.
+/// Its brightness and color ranges read what they say: with `original` the
+/// original photo, the same on every step, else the picture as it reaches
+/// each step (0.13.0; setlists before version 17 always read the original).
+/// As the outline of a piece it always reads the original.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Listed {
@@ -307,6 +309,30 @@ pub struct Listed {
     pub invert: bool,
     #[serde(rename = "op", default, skip_serializing_if = "Vec::is_empty")]
     pub ops: Vec<MaskOp>,
+}
+
+impl Listed {
+    /// Have every part read the original photo.
+    pub(crate) fn read_original(&mut self) {
+        read_original(&mut self.ops);
+    }
+
+    /// True if a part of its own reads the picture at the step.
+    pub(crate) fn reads_step(&self) -> bool {
+        self.ops.iter().any(MaskOp::reads_step)
+    }
+}
+
+/// Have `ops`, and the masks already put in their places, read the original
+/// photo.
+fn read_original(ops: &mut [MaskOp]) {
+    for op in ops {
+        match &mut op.shape {
+            Shape::Brightness { original, .. } | Shape::Color { original, .. } => *original = true,
+            Shape::Found(f) => read_original(&mut f.mask.ops),
+            _ => {}
+        }
+    }
 }
 
 /// The setlist's named masks and pieces, for looking them up.
@@ -337,7 +363,7 @@ impl Lists<'_> {
             let p = self.piece(number)?;
             Ok(Part {
                 number,
-                outline: self.named(p.mask, &mut Vec::new(), &mut Room::new())?,
+                outline: self.outline(p.mask, &mut Vec::new(), &mut Room::new())?,
                 piece: p.clone(),
             })
         };
@@ -387,7 +413,7 @@ impl Lists<'_> {
             )));
         }
         inside.push(n);
-        let mut mask = self.put_in(
+        let mask = self.put_in(
             &Mask {
                 invert: listed.invert,
                 off: false,
@@ -397,13 +423,14 @@ impl Lists<'_> {
             room,
         )?;
         inside.pop();
-        for op in &mut mask.ops {
-            if let Shape::Brightness { original, .. } | Shape::Color { original, .. } =
-                &mut op.shape
-            {
-                *original = true;
-            }
-        }
+        Ok(mask)
+    }
+
+    /// Mask `n` as the outline of a piece: all of it read from the original
+    /// photo, so a cut is the same on whichever step it is used.
+    fn outline(&self, n: usize, inside: &mut Vec<usize>, room: &mut Room) -> Result<Mask> {
+        let mut mask = self.named(n, inside, room)?;
+        read_original(&mut mask.ops);
         Ok(mask)
     }
 
@@ -421,7 +448,7 @@ impl Lists<'_> {
                 Shape::Piece { piece, which } => {
                     let p = self.piece(*piece)?;
                     Found {
-                        mask: self.named(p.mask, inside, room)?,
+                        mask: self.outline(p.mask, inside, room)?,
                         here: *which != Which::Copy,
                         copies: (*which != Which::Original).then(|| p.clone()),
                     }

@@ -76,7 +76,8 @@
 //! `[develop]` table; version 13 pictures, sounds, layouts, groups and a
 //! smush; version 14 a turned photo and tabs of their own settings; version
 //! 15 named masks (`[[mask]]`), pieces to copy (`[[piece]]`) and new mask
-//! parts (0.12.0); version 16 the frame's angle and tilts. A version 6 recipe loads
+//! parts (0.12.0); version 16 the frame's angle and tilts; version 17 named masks that
+//! read the picture at the step (0.13.0). A version 6 recipe loads
 //! with its pins after its strokes, the picture it made.
 //! Older recipes load unchanged (they have none of it) and are written
 //! back as the oldest version that holds them, 7 or newer (`needed_version`). A build that only knows an older version
@@ -159,7 +160,7 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 16;
+pub const VERSION: u32 = 17;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
@@ -1383,7 +1384,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=16) => {}
+            Some(2..=17) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -1402,6 +1403,10 @@ impl Recipe {
             toml::from_str(text)
         }
         .map_err(|e| Error::Recipe(e.to_string()))?;
+        // Named masks read the original photo until 0.13.0, whatever they said.
+        if version < Some(17) {
+            r.masks.iter_mut().for_each(Listed::read_original);
+        }
         // Older versions are subsets of this one; from here on it is current.
         r.version = VERSION;
         // A table that says "as shot" is the same as none, and a version 1
@@ -1430,8 +1435,12 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, version 15's named masks, pieces and new mask parts, and version 16's tilts raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, version 15's named masks, pieces and new mask parts, version 16's tilts, and version 17's named masks that read the picture at the step raise it.
     pub fn needed_version(&self) -> u32 {
+        // A named mask that reads the picture at the step (0.13.0).
+        if self.masks.iter().any(Listed::reads_step) {
+            return 17;
+        }
         // Straighten and perspective (0.12.0).
         if self.frame.is_some_and(|f| f.tilt().is_some()) {
             return 16;
@@ -2965,7 +2974,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 17")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 18")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.
@@ -3634,12 +3643,10 @@ piece = 1
         assert_eq!(r.render(&photo).unwrap(), whole.crop(10, 6, 80, 48));
     }
 
-    #[test]
-    fn listed_masks_are_shared_and_read_the_original() {
+    /// "Bright", a named mask, used by two jams that invert. What the first
+    /// inverts is dark by the second.
+    fn bright(original: bool) -> Recipe {
         use crate::mask::{MaskOp, Mode, Shape};
-        let photo = ramp(100, 60);
-        // "Bright", used by two jams. The first inverts it, so read at the
-        // second jam it would cover something else.
         let mut r = collage();
         r.pieces.clear();
         r.masks[0].ops = vec![MaskOp::new(
@@ -3647,7 +3654,7 @@ piece = 1
                 low: 0.6,
                 high: 1.0,
                 soft: 0.0,
-                original: false,
+                original,
             },
             Mode::Add,
         )];
@@ -3657,18 +3664,62 @@ piece = 1
             ..Mask::default()
         });
         r.steps = vec![s.clone(), s];
-        // Both jams cover the same pixels: those bright in the photo,
-        // though they are dark by the second.
-        let twice = r.render(&photo).unwrap();
-        r.steps.pop();
-        let once = r.render(&photo).unwrap();
-        let changed = |a: &Raster, b: &Raster| -> Vec<bool> {
-            let pairs = a.bytes.chunks(3).zip(b.bytes.chunks(3));
-            pairs.map(|(a, b)| a != b).collect()
+        r
+    }
+
+    #[test]
+    fn listed_masks_are_shared_and_read_what_they_say() {
+        let photo = ramp(100, 60);
+        // What the first jam changes, and what the second does after it.
+        let changed = |original| {
+            let mut r = bright(original);
+            let twice = r.render(&photo).unwrap();
+            r.steps.pop();
+            let once = r.render(&photo).unwrap();
+            [(&photo, &once), (&once, &twice)].map(|(a, b)| {
+                let pairs = a.bytes.chunks(3).zip(b.bytes.chunks(3));
+                pairs.map(|(a, b)| a != b).collect::<Vec<_>>()
+            })
         };
-        let first = changed(&photo, &once);
+        // Of the original: both jams cover the same pixels.
+        let [first, second] = changed(true);
         assert!(first.contains(&true) && first.contains(&false));
-        assert_eq!(changed(&once, &twice), first);
+        assert!(first == second);
+        // At the step: nothing is bright any more by the second.
+        let [at_first, at_second] = changed(false);
+        assert!(at_first == first && !at_second.contains(&true));
+    }
+
+    #[test]
+    fn only_a_listed_mask_that_reads_its_step_needs_version_17() {
+        let photo = ramp(100, 60);
+        assert_eq!(bright(true).needed_version(), 15);
+        let r = bright(false);
+        assert_eq!(r.needed_version(), 17);
+        let text = r.to_toml();
+        assert!(text.contains("version = 17"), "{text}");
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+        // Before that version it read the original, and still does.
+        for v in [15, 16] {
+            let old = Recipe::from_toml(&text.replace("version = 17", &format!("version = {v}")));
+            let old = old.unwrap();
+            assert_eq!(old, bright(true));
+            assert!(old.render(&photo).unwrap() == bright(true).render(&photo).unwrap());
+        }
+        assert!(r.render(&photo).unwrap() != bright(true).render(&photo).unwrap());
+    }
+
+    #[test]
+    fn a_piece_is_always_cut_from_the_original() {
+        let photo = ramp(100, 60);
+        let made = |original| {
+            let mut r = collage();
+            r.masks[0].ops = bright(original).masks[0].ops.clone();
+            // Dark by the time the collage and the jam after it run.
+            r.steps.insert(0, Step::new("invert", "", 1).unwrap());
+            r.render(&photo).unwrap()
+        };
+        assert!(made(false) == made(true));
     }
 
     #[test]

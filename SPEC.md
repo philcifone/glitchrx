@@ -477,9 +477,9 @@ Built in the engine for photoRx and glitchRx both. Their controls are `rx-ui`'s 
 
 **What a mask reads.** Refine always reads the original photo: the canvas before any jam, or a one-way smush's picture. `brightness` and `color` read the picture as it arrives at the jam, as brightness always has, or with `original = true` the original photo.
 
-**Named masks.** `[[mask]]` tables (`name`, `invert`, and `op` parts as any mask's) that any jam or group can use through a part, `shape = "mask"`, `mask = N`, counted from 1. Their ranges always read the original photo, so a named mask is the same on every jam. One may use another, but not in a circle.
+**Named masks.** `[[mask]]` tables (`name`, `invert`, and `op` parts as any mask's) that any jam or group can use through a part, `shape = "mask"`, `mask = N`, counted from 1. Their ranges read what they say, as any mask's do, so one without `original = true` covers what matches on each jam that uses it. A setlist holding such a mask is version 17; in one before that, every range of a named mask reads the original photo, whatever it says. One may use another, but not in a circle.
 
-**Collage.** A `collage` jam copies a piece of the picture as it arrives there and places it again; the original stays. The jam names its pieces, any number of them; each is a `[[piece]]` table, which names its outline (a named mask) and lists its copies:
+**Collage.** A `collage` jam copies a piece of the picture as it arrives there and places it again; the original stays. The jam names its pieces, any number of them; each is a `[[piece]]` table, which names its outline (a named mask, always read from the original photo, so that a cut is the same wherever it is used) and lists its copies:
 
 ```toml
 [[piece]]
