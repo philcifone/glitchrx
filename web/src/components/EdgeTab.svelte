@@ -32,7 +32,7 @@
   import { groupEffects } from '../lib/palette';
   import { TAB, TAB_FOOT, TAB_HEIGHT, clearsTop, crowdsTop, settlesOut, tabPath } from '../lib/edgetab';
   import { edgeTab } from '../lib/edgetab.svelte';
-  import { hoverScroll } from '../lib/hoverscroll';
+  import { hoverScroll } from 'rx-ui/hoverscroll';
 
   let {
     anchor,
