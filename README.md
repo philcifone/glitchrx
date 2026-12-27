@@ -35,7 +35,7 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.12.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
+**Status: beta (0.12.1; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux and macOS) with the same GUI in its own window.
@@ -191,7 +191,7 @@ Every jam has an **opacity**, and can have a **mask** that limits where it shows
 - **Pen** paths: tap out points, drag while placing one to curve the sides, tap the first to close. Points stay editable.
 - **Color ranges** picked from the photo, and **brightness ranges** that limit the mask to light or dark parts.
 
-Each can grow or shrink, and **Refine** settles a rough outline onto the photo's own edges. A mask saved under a name can be used on any jam, and changed for all of them at once from the **Masks** card.
+Each can grow or shrink, and **Refine** settles a rough outline onto the photo's own edges. Every mask is in **Masks** (the mask key beside the zoom), so any jam can use it, and a change shows on all of them.
 
 Tap a component to make it active; an ellipse, linear or rectangle then shows handles on the photo, and the others show small pins to tap. Each component adds, subtracts or intersects, and has its own opacity and feather; long-press to select several and set them together. Copy, Cut and Paste move components between jams. **Paint in** shows the jam only inside the mask; **Paint out** everywhere else. The venetian mask switches a mask off and on without losing it: on the jam's header the whole mask, beside a component just that one. With the whole mask off every component shows off; switching the mask on brings each back as it was, and switching one component on turns the mask back on with just that one. The red overlay shows the mask (the apple hides it); the check, or Done in the top bar, ends editing. On a keyboard, B and E paint and erase, and `[` and `]` size the brush. Masks are saved as strokes and shapes, so they replay exactly at full resolution.
 
