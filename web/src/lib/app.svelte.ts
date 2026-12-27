@@ -16,7 +16,7 @@ import * as api from './api';
 import { ApiError, TakenError, TooHeavyError } from './api';
 import { History } from './history';
 import { delivery } from './saved.svelte';
-import { DELAY_MS } from './work.svelte';
+import { DELAY_MS, work } from './work.svelte';
 import { LatestOnly } from './latest';
 import { Background, Cache, around, gap, grid, levelOf, pixels, type Grid } from 'rx-ui/tiles';
 import { ResultCache } from './results';
@@ -514,14 +514,17 @@ export class App {
   opened = $state<Record<string, boolean>>({});
 
   toggleOpen(uid: string): void {
-    if (this.opened[uid]) delete this.opened[uid];
-    else this.openOnly(uid);
+    if (this.opened[uid]) {
+      delete this.opened[uid];
+      this.refreshCuts();
+    } else this.openOnly(uid);
   }
 
   private openOnly(uid: string): void {
     // A card being worked on (its mask, its pieces) is done as it folds.
     if (this.recipe.steps.some((s) => s.uid !== uid && this.opened[s.uid] && this.worksOn(s.uid))) this.endWork();
     this.opened = { [uid]: true };
+    this.refreshCuts();
   }
 
   /** Groups' panels folded shut, by group id: these fold on their own. */
@@ -554,6 +557,7 @@ export class App {
     const all = [...(this.recipe.smush?.jams ?? []), ...this.recipe.steps];
     this.opened = shut ? {} : Object.fromEntries(all.map((s) => [s.uid, true]));
     this.collapsed = {};
+    this.refreshCuts();
   }
   /**
    * The mask component being edited (its index in the mask), or null.
@@ -593,6 +597,9 @@ export class App {
    * (rx-ui's maskdraw, the engine's own math).
    */
   maskPictures = $state.raw<{ original: Picture | null; step: Picture | null }>({ original: null, step: null });
+  /** The mask's picture is about to be drawn, which holds up the page (rx-ui's
+   *  MaskHost): the working line shows at once. */
+  drawingMask = (): (() => void) => work.begin(true);
   /** The mask's refined parts, as the engine draws them (rx-ui's MaskHost). */
   maskEdges = $state.raw<ReadonlyMap<string, Light>>(new Map());
   /**
@@ -615,11 +622,11 @@ export class App {
   private madeBy = new WeakMap<Blob, Render>();
   /** Crops have their own lane, so a pan never waits behind a render. */
   private cropQueue = new LatestOnly(() => this.idle());
-  private pictureQueue = new LatestOnly();
+  private pictureQueue = new LatestOnly(() => this.idle());
   private pictureKeys = { original: '', step: '' };
   /** What each of `maskEdges` was asked with. */
   private edgeKeys = new Map<string, string>();
-  private edgeQueue = new LatestOnly();
+  private edgeQueue = new LatestOnly(() => this.idle());
   private box = $state<Box>({ w: 0, h: 0, dpr: 1 });
   /** The stage's size when the picture on screen was asked for. */
   private renderedBox: Box = { w: 0, h: 0, dpr: 1 };
@@ -1118,6 +1125,7 @@ export class App {
       this.setImage(null);
       this.setOriginal(null, '');
       this.endCollage();
+      this.setCuts([]);
       this.dropPicture('original');
       this.dropPicture('step');
       this.maskEdges = new Map();
@@ -1443,8 +1451,6 @@ export class App {
     this.changed();
     // A pull does nothing until drawn: straight into pull mode.
     if (this.effect(effect)?.strokes) this.startPulling(uid);
-    // And a collage for cutting.
-    if (effect === 'collage') this.startCollage(uid, 'cut');
   }
 
   removeStep(uid: string): void {
@@ -1694,10 +1700,21 @@ export class App {
   /**
    * Its pieces cut out of the picture as it reaches the step, in the step's
    * order. `key` says what each was made of, and `wants` what it should be:
-   * until they agree, it is the one before.
+   * until they agree, it is the one before. `long` is how large it was asked
+   * for (`cutLong`).
    */
-  private cuts = $state.raw<{ wants: string; key: string; cut: Cutout | 'empty' | null; photo?: { w: number; h: number } }[]>([]);
-  private cutQueue = new LatestOnly();
+  private cuts = $state.raw<{ wants: string; key: string; long?: number; cut: Cutout | 'empty' | null; photo?: { w: number; h: number } }[]>([]);
+  /** The step they are of. */
+  private cutsOf: string | null = null;
+  private cutQueue = new LatestOnly(() => this.idle());
+
+  /** The long edge of the photo the cuts are made for. Cutting shows them as
+   *  tiles and outlines only, and asks again at every change: small ones. To
+   *  be moved, as sharp as the screen shows the photo at fit. */
+  private get cutLong(): number {
+    const { w, h } = this.target('full');
+    return this.cutting ? 480 : Math.max(480, w, h);
+  }
 
   get placing(): boolean {
     return this.collage?.mode === 'move';
@@ -1714,13 +1731,24 @@ export class App {
     return p && this.recipe.masks?.[p.mask - 1];
   }
 
+  /** Whether the step has a piece to move: one with anything drawn in it. */
   hasPieces(uid: string): boolean {
-    return !!this.step(uid)?.pieces?.length;
+    return !!this.step(uid)?.pieces?.some((_, i) => this.outlineOf(outlineId(uid, i))?.op?.some(drawn));
   }
 
-  /** The pieces of the step being worked on. */
+  /**
+   * The step `collagePieces` and `pile` are of: the one being worked on, or one
+   * whose card is open, which shows its copies before a key is pressed. Not one
+   * switched off, as nothing reaches it to be cut.
+   */
+  get collageCard(): string | null {
+    const open = () => this.recipe.steps.find((s) => s.effect === 'collage' && s.pieces?.length && this.opened[s.uid] && this.runs(s));
+    return this.collage?.id ?? open()?.uid ?? null;
+  }
+
+  /** Its pieces. */
   get collagePieces(): PieceShown[] {
-    const step = this.collage ? this.step(this.collage.id) : undefined;
+    const step = this.collageCard ? this.step(this.collageCard) : undefined;
     return (step?.pieces ?? []).flatMap((n, i) => {
       const p = this.recipe.pieces?.[n - 1];
       return p ? [{ n, center: p.center, cut: this.cuts[i]?.cut ?? null }] : [];
@@ -1729,7 +1757,7 @@ export class App {
 
   /** Their copies as they lie. */
   get pile(): Placed[] {
-    const step = this.collage ? this.step(this.collage.id) : undefined;
+    const step = this.collageCard ? this.step(this.collageCard) : undefined;
     return step ? pileOf(this.recipe, step) : [];
   }
 
@@ -1832,11 +1860,9 @@ export class App {
     }
   }
 
-  /** Done with the mode: cutting leads on to moving, if anything was cut. */
+  /** Done with either mode: only a key, or a copy's tile, turns one on. */
   stopCollage(): void {
-    if (!this.collage) return;
-    if (this.cutting) this.startCollage(this.collage.id, 'move');
-    else this.endCollage();
+    this.endCollage();
   }
 
   /** Back to the steps. */
@@ -1848,7 +1874,7 @@ export class App {
     this.collage = null;
     this.activeCopy = null;
     this.lifted = this.held = null;
-    this.setCuts([]);
+    this.refreshCuts();
     if (aside) this.redraw();
   }
 
@@ -1974,14 +2000,15 @@ export class App {
     this.cuts = next;
   }
 
-  /** Fetch the pieces of the step being worked on, each when its outline or a
-   *  step before it changed; the copies do not matter. */
+  /** Fetch the pieces of `collageCard`, each when its outline or a step before
+   *  it changed; the copies do not matter. With no such card they go. */
   private refreshCuts(): void {
     const doc = this.doc;
-    const uid = this.collage?.id;
+    const uid = this.collageCard;
     const mine = uid ? this.step(uid)?.pieces : undefined;
-    if (!doc || !uid) return;
-    if (!mine) return this.setCuts([]);
+    if (this.cuts.length && (!doc || !mine || this.cutsOf !== uid)) this.setCuts([]);
+    this.cutsOf = uid;
+    if (!doc || !uid || !mine) return;
     const index = this.recipe.steps.filter((s) => this.runs(s)).findIndex((s) => s.uid === uid);
     if (index < 0) return;
     const recipe = this.dto();
@@ -2005,14 +2032,19 @@ export class App {
       }),
     );
     this.centerPieces();
-    if (this.cuts.every((c) => c.key === c.wants)) return;
+    const long = this.cutLong;
+    // One already larger than asked for will do.
+    const ready = (c: (typeof this.cuts)[number]) => c.key === c.wants && (c.cut === 'empty' || (c.long ?? 0) >= long);
+    if (this.cuts.every(ready)) return;
+    this.busy = true;
     this.cutQueue.request(async () => {
-      for (const [i, { wants, key }] of this.cuts.entries()) {
-        if (key === wants) continue;
-        const current = () => this.doc?.id === doc.id && this.collage?.id === uid && this.cuts.some((c) => c.wants === wants);
+      for (const [i, c] of this.cuts.entries()) {
+        if (ready(c)) continue;
+        const { wants } = c;
+        const current = () => this.doc?.id === doc.id && this.cutsOf === uid && this.cuts.some((c) => c.wants === wants);
         if (!current()) return;
         try {
-          const got = await api.cutout(doc.id, recipe, index, mine[i], w, h);
+          const got = await api.cutout(doc.id, recipe, index, mine[i], w, h, long);
           let made: { cut: Cutout | 'empty'; photo?: { w: number; h: number } } = { cut: 'empty' };
           if (got) {
             const url = URL.createObjectURL(got.blob);
@@ -2021,9 +2053,9 @@ export class App {
             await img.decode();
             if (!current()) return URL.revokeObjectURL(url);
             const [x, y, w, h] = got.place;
-            made = { cut: { url, x, y, w, h }, photo: { w: img.naturalWidth / w, h: img.naturalHeight / h } };
+            made = { cut: { url, x, y, w, h }, photo: this.photoSize ?? undefined };
           }
-          this.setCuts(this.cuts.map((c) => (c.wants === wants ? { ...made, wants, key: wants } : c)));
+          this.setCuts(this.cuts.map((c) => (c.wants === wants ? { ...made, wants, key: wants, long } : c)));
           this.centerPieces();
         } catch (e) {
           // A picture too heavy to cut live is not worth an error banner.
@@ -2037,7 +2069,9 @@ export class App {
   /** What copies turn about is the middle of their piece. When a new outline
    *  moves it, the copies stay where they lie; one still in its place does. */
   private centerPieces(): void {
-    const step = this.collage ? this.step(this.collage.id) : undefined;
+    // Opening a card changes nothing: this waits for a key.
+    if (!this.collage) return;
+    const step = this.step(this.collage.id);
     let any = false;
     for (const [i, { cut, photo, key, wants }] of this.cuts.entries()) {
       const p = this.recipe.pieces?.[(step?.pieces?.[i] ?? 0) - 1];
@@ -2599,6 +2633,7 @@ export class App {
       return key === this.pictureKeys[which] ? [] : [{ which, recipe, at, key }];
     });
     if (!asks.length) return;
+    this.busy = true;
     this.pictureQueue.request(async () => {
       for (const { which, recipe, at, key } of asks) {
         if (this.doc?.id !== doc.id || this.pictureKeys[which] === key) continue;
@@ -2634,6 +2669,7 @@ export class App {
       return { shape: shapeKey(op), one, key: `${probe.key} ${JSON.stringify(one)}` };
     });
     if (wanted.every((w) => this.edgeKeys.get(w.shape) === w.key)) return;
+    this.busy = true;
     this.edgeQueue.request(async () => {
       try {
         for (const w of wanted) {
@@ -4055,7 +4091,9 @@ export class App {
   }
 
   private idle(): void {
-    this.busy = this.queue.busy || this.cropQueue.busy;
+    // The mask tools' fetches too: a color cannot be tapped before its picture
+    // is here, so the working line says that it is on its way.
+    this.busy = [this.queue, this.cropQueue, this.pictureQueue, this.edgeQueue, this.cutQueue].some((q) => q.busy);
   }
 
   // -------------------------------------------------------------------------
@@ -4195,7 +4233,7 @@ export class App {
       this.keepPieces((p) => p.recipe === made);
     }
     this.renderedBox = this.box;
-    if (this.collage) this.refreshCuts();
+    this.refreshCuts();
     // A picture seen before (a step switched off and on again) is shown
     // at once, already exact: nothing to render.
     if (!this.zoomed && this.needsExact && this.showRemembered(doc.id, recipe)) return;
