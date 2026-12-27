@@ -62,6 +62,14 @@ setlists. Briefs and mock-ups first where an item says so.
   mixer jam. First: a raw as shot is saved with no `[develop]` table, so
   nothing says it was made with the old look; those must keep it. The steps
   are in photoRx's ROADMAP, "To bring to glitchRx".
+- **The save and export format is chosen, not assumed** (both apps; brief
+  first). Pressing Save expecting a project can give a TIFF, because the last
+  format is remembered. Phil's idea: one setting instead of a toggle among
+  every format, blank until it is set, and no saving until it is.
+- **Card headings, with photoRx's:** its Canvas row becomes a card like its
+  Steps one, and the headings of both get bigger, Steps perhaps centered (Phil
+  is unsure). For the brief: what that means for the Source card and the Jams
+  heading here.
 - **Desktop keyboard shortcuts.** See [Desktop keyboard shortcuts](#desktop-keyboard-shortcuts).
 - **Accessibility, small gaps:** on phones the effect descriptions are only
   tooltips, which VoiceOver does not reliably read; opening the add tab

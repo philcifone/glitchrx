@@ -308,7 +308,7 @@
     e.preventDefault();
   }
 
-  /** A collage: Enter or Esc finish (cutting leads on to moving), and Delete
+  /** A collage: Enter or Esc finish, and Delete
    *  removes the copy in hand. */
   function collageKey(e: KeyboardEvent) {
     const onButton = !!(e.target as HTMLElement).closest('button');

@@ -298,7 +298,8 @@ export async function maskView(
  * One of a collage jam's pieces (its number in the setlist), cut out of the
  * picture as it reaches the jam, and where it lies: x, y, width and height, as
  * shares of the photo. Null while its outline covers nothing. `step` counts
- * the steps sent, from 0.
+ * the steps sent, from 0; `long`, how large to have it: no larger than on a
+ * photo with that long an edge.
  */
 export async function cutout(
   docId: string,
@@ -307,8 +308,9 @@ export async function cutout(
   piece: number,
   maxW: number,
   maxH: number,
+  long: number,
 ): Promise<{ blob: Blob; place: [number, number, number, number] } | null> {
-  const res = await postJson(`/api/docs/${docId}/cutout`, { recipe, step, piece, max_w: maxW, max_h: maxH });
+  const res = await postJson(`/api/docs/${docId}/cutout`, { recipe, step, piece, max_w: maxW, max_h: maxH, long });
   if (!res.ok) await fail(res);
   if (res.status === 204) return null;
   const place = (res.headers.get('x-place') ?? '').split(',').map(Number) as [number, number, number, number];

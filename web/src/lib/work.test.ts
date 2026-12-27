@@ -1,4 +1,4 @@
-// Copied from photoRx 0.14.0's lib/work.test.ts, unchanged.
+// Copied from photoRx 0.18.0's lib/work.test.ts, unchanged.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DELAY_MS, HOLD_MS, Signal } from './work.svelte';
 
@@ -31,6 +31,19 @@ describe('the working signal', () => {
     advance(50);
     end();
     advance(HOLD_MS - 60);
+    expect(s.shown).toBe(true);
+    advance(20);
+    expect(s.shown).toBe(false);
+  });
+
+  it('shows at once for work that holds up the page', () => {
+    const s = new Signal(() => t);
+    const quick = s.begin();
+    const end = s.begin(true);
+    expect(s.shown).toBe(true);
+    end();
+    quick();
+    advance(HOLD_MS - 10);
     expect(s.shown).toBe(true);
     advance(20);
     expect(s.shown).toBe(false);

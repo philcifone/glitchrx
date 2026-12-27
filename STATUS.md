@@ -70,6 +70,9 @@ Tick a box when it is done; the next session clears it.
   on this code.
 - **On the phone, before the tag:** Open with unsaved jams asks to save
   first, and Save there goes on to the Export window.
+- **On the phone, before the tag:** a Collage by hand (`rx-ui` 0.8.4). Pan and
+  pinch over a cut by color; a tap near the top of a short last card lands on
+  its key.
 - **Open question on the bottom bar:** does the signal go above the jam times,
   or stay below them.
 - After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three

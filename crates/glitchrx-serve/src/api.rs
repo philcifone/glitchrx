@@ -1358,6 +1358,9 @@ struct CutoutRequest {
     piece: usize,
     max_w: u32,
     max_h: u32,
+    /// No larger than on a photo this many pixels on its long edge.
+    #[serde(default)]
+    long: Option<u32>,
 }
 
 /// One of a collage jam's pieces as a PNG with transparency, for the page to
@@ -1374,11 +1377,12 @@ async fn cutout(
     let doc = developed(&st, doc, &recipe).await?;
     let side = |n: u32| n.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
     let max = (side(req.max_w), side(req.max_h));
+    let long = req.long.map(side);
     let budget = st.preview_budget;
     blocking(move || {
         let t0 = Instant::now();
         let stop = || t0.elapsed() > budget;
-        let cut = match doc.cutout(&recipe, req.step, req.piece, max, &stop) {
+        let cut = match doc.cutout(&recipe, req.step, req.piece, max, long, &stop) {
             Ok(Some(c)) => c,
             Ok(None) => return Ok(StatusCode::NO_CONTENT.into_response()),
             Err(Error::Cancelled) => {
