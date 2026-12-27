@@ -5,7 +5,7 @@
   // heights. A row: Crop, a key that opens the crop screen, then tabs (Work
   // size, Layout, Encoding, Channels), each showing its value; a tap opens
   // that tab's controls under the row, a second tap closes them. Under them, Libraries: the setlist's
-  // pictures and sounds, and the zoom. With no photo open, only the tabs
+  // pictures and sounds, the masks, and the zoom. With no photo open, only the tabs
   // that apply without one: Layout, Encoding and Channels.
   //
   // Nothing in the card wraps, however narrow the panel (a 320 px desktop
@@ -14,6 +14,7 @@
   // (1% of the container's width), so they shrink together. A label that
   // still cannot fit ends in an ellipsis.
   import CropIcon from '@lucide/svelte/icons/crop';
+  import VenetianMask from '@lucide/svelte/icons/venetian-mask';
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import Images from '@lucide/svelte/icons/images';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
@@ -269,6 +270,18 @@
                 <span class="count" class:pop={app.soundsPop > 0}>{app.sounds.length}</span>
               {/key}
             {/if}
+          </button>
+          <!-- Shows and hides the Masks card, over the jams. -->
+          <button
+            class="zoom raised glow"
+            class:lit={app.maskListOpen}
+            onclick={() => app.toggleMaskList()}
+            disabled={busy}
+            title={app.maskListOpen ? 'Hide the masks' : "Masks: this setlist's, and new ones"}
+            aria-label="Masks"
+            aria-pressed={app.maskListOpen}
+          >
+            <VenetianMask size={18} strokeWidth={1.75} />
           </button>
           <button
             class="zoom raised glow"

@@ -396,13 +396,13 @@
       <label class="row">
         <span class="text">
           <span>Magnifier</span>
-          <span class="dim small">Shows what your finger covers, for small brushes</span>
+          <span class="dim small">Shows what your finger covers, for fine work</span>
         </span>
         <input
           type="checkbox"
           class="switch"
-          checked={app.tool.magnify}
-          onchange={(e) => app.setTool({ magnify: e.currentTarget.checked })}
+          checked={app.tool.magnifier}
+          onchange={(e) => app.setTool({ magnifier: e.currentTarget.checked })}
         />
       </label>
     </section>
