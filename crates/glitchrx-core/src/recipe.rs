@@ -77,7 +77,7 @@
 //! smush; version 14 a turned photo and tabs of their own settings; version
 //! 15 named masks (`[[mask]]`), pieces to copy (`[[piece]]`) and new mask
 //! parts (0.12.0); version 16 the frame's angle and tilts; version 17 named masks that
-//! read the picture at the step (0.13.0). A version 6 recipe loads
+//! read the picture at the step (0.12.1). A version 6 recipe loads
 //! with its pins after its strokes, the picture it made.
 //! Older recipes load unchanged (they have none of it) and are written
 //! back as the oldest version that holds them, 7 or newer (`needed_version`). A build that only knows an older version
@@ -1403,7 +1403,7 @@ impl Recipe {
             toml::from_str(text)
         }
         .map_err(|e| Error::Recipe(e.to_string()))?;
-        // Named masks read the original photo until 0.13.0, whatever they said.
+        // Named masks read the original photo until 0.12.1, whatever they said.
         if version < Some(17) {
             r.masks.iter_mut().for_each(Listed::read_original);
         }
@@ -1437,7 +1437,7 @@ impl Recipe {
     /// older server). Never below 7, the version every build since Phase 8
     /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, version 15's named masks, pieces and new mask parts, version 16's tilts, and version 17's named masks that read the picture at the step raise it.
     pub fn needed_version(&self) -> u32 {
-        // A named mask that reads the picture at the step (0.13.0).
+        // A named mask that reads the picture at the step (0.12.1).
         if self.masks.iter().any(Listed::reads_step) {
             return 17;
         }

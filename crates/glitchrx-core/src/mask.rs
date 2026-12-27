@@ -299,7 +299,7 @@ pub struct Found {
 /// A mask of the setlist's own list (`[[mask]]`), which any step can use.
 /// Its brightness and color ranges read what they say: with `original` the
 /// original photo, the same on every step, else the picture as it reaches
-/// each step (0.13.0; setlists before version 17 always read the original).
+/// each step (0.12.1; setlists before version 17 always read the original).
 /// As the outline of a piece it always reads the original.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
