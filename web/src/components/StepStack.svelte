@@ -80,8 +80,8 @@
         <PicturesCard />
         <SoundsCard />
       {/if}
-      <!-- The setlist's named masks (rx-ui): here once there is one. -->
-      <MaskList host={app} usable={!!app.doc && !app.cropping} words={JAM} />
+      <!-- The setlist's masks (rx-ui), by their key in the Source card. -->
+      {#if app.doc && app.maskListOpen}<MaskList host={app} usable={!app.cropping} words={JAM} />{/if}
     </div>
   {/if}
 

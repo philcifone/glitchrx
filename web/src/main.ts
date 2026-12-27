@@ -10,6 +10,7 @@ import 'rx-ui/depth.css';
 import './depth-glitchrx.css';
 
 import { mount } from 'svelte';
+import { clearOfKeyboard } from 'rx-ui/keyboard';
 import App from './App.svelte';
 
 // iOS shows :active, a key going down, only on a page that listens for touches.
@@ -20,6 +21,7 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('pointerdown', () => delete document.documentElement.dataset.tabbing, { passive: true });
 
+clearOfKeyboard();
 mount(App, { target: document.getElementById('app')! });
 
 // Fade out the launch splash from index.html, then drop it. A frame first,
