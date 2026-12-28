@@ -41,6 +41,7 @@
   import { clipping } from '../lib/clipping.svelte';
   import CollageStage from 'rx-ui/CollageStage.svelte';
   import PaperLayer from 'rx-ui/PaperLayer.svelte';
+  import ThingLayer from 'rx-ui/ThingLayer.svelte';
   import ThingStage from 'rx-ui/ThingStage.svelte';
   import PullPainter from './PullPainter.svelte';
   import WorkingLine from './WorkingLine.svelte';
@@ -543,7 +544,8 @@
       <PullPainter bind:this={pullPainter} bind:cursor={paintCursor} rect={maskRect} />
     {:else if app.thingStep && !app.comparing && !app.fullView && g}
       {@const step = app.thingStep}
-      <ThingStage bind:this={words} it={step.it} rect={maskRect} onchange={(it, done) => app.setThing(step.uid, it, done)} ontap={([x, y]) => shownRect && app.pickThing([x - shownRect.x, y - shownRect.y], shownRect)} />
+      {#if app.heldStep?.uid === step.uid && shownRect && maskRect}<ThingLayer it={step.it} on={maskRect} clip={shownRect} stage={g.box} opacity={app.heldStep.opacity} />{/if}
+      <ThingStage bind:this={words} it={step.it} rect={maskRect} onchange={(it, done) => app.setThing(step.uid, it, done)} onlift={(up) => app.holdThing(up ? step.uid : null)} ontap={([x, y]) => shownRect && app.pickThing([x - shownRect.x, y - shownRect.y], shownRect)} />
     {/if}
   {:else if !app.doc}
     <div class="empty">
