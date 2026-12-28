@@ -89,3 +89,13 @@ export function subline(r: Render): string {
   if (ran < t.total) return `${how}, ${ran} of ${t.total} jams ran`;
   return `${how}, ${ran === 1 ? 'the one jam ran' : `all ${ran} jams ran`}`;
 }
+
+/** The server's words for a render that ran out of time ("too heavy to preview
+ *  live (over 5 s); export still works"), as a title and a line under it. */
+export function heavyWords(message: string): { title: string; detail: string } {
+  const [, what, seconds] = /^(.*?)(?: \(over (\d+) s\); export still works)?$/s.exec(message)!;
+  return {
+    title: what.charAt(0).toUpperCase() + what.slice(1),
+    detail: seconds ? `Stopped after ${seconds} s. Export still works.` : '',
+  };
+}
