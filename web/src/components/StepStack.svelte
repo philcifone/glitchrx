@@ -16,6 +16,7 @@
   import { toTop } from 'rx-ui/scroll';
   import EdgeTab from './EdgeTab.svelte';
   import { edgeTab } from '../lib/edgetab.svelte';
+  import JarMark from './JarMark.svelte';
   import StepCard from './StepCard.svelte';
   import StepEditList from './StepEditList.svelte';
   import SmushLine from 'rx-ui/SmushLine.svelte';
@@ -97,6 +98,7 @@
   <div class="head" class:lip={editing} class:clear={!edgeTab.tight} bind:this={top}>
     <ListBar
       name="Jams"
+      Icon={JarMark}
       words={JAM}
       any={app.recipe.steps.length > 0}
       {editing}
