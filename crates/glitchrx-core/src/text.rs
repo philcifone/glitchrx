@@ -878,8 +878,8 @@ pub struct Sketch {
     pub height: f64,
 }
 
-/// A sketch's units to the em: as fine as any font here.
-pub const SKETCH_UNITS: f64 = 2048.0;
+/// A sketch's units to the em: finer than any font here.
+pub const SKETCH_UNITS: f64 = 16384.0;
 
 struct Tracer {
     scale: f64,
