@@ -35,6 +35,7 @@ pub mod samples;
 pub mod scan;
 pub mod smush;
 pub mod sound;
+pub mod text;
 #[cfg(feature = "photo")]
 pub mod tilt;
 pub mod turbo;

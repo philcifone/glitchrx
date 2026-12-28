@@ -40,6 +40,7 @@ zip.workspace = true
 flate2.workspace = true
 crc32fast.workspace = true
 rayon.workspace = true
+rustybuzz.workspace = true
 # Pictures' fingerprints (0.10.0, `picture.rs`).
 blake3.workspace = true
 # Sounds (0.10.0 prototype, `sound.rs`): audio files decoded to PCM.
