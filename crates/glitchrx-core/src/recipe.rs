@@ -1943,6 +1943,13 @@ impl Recipe {
         self.paper.as_ref().map_or((w, h), |p| p.size(w, h))
     }
 
+    /// The dots per inch to write into the file ([`crate::dpi`]) for a
+    /// `w` x `h` photo. None without a paper: the setlist says nothing of it.
+    pub fn dpi(&self, w: usize, h: usize) -> Option<f64> {
+        let (w, h) = self.bare_size(w, h);
+        self.paper.as_ref().map(|p| p.dpi_of(w, h))
+    }
+
     /// The size of the picture alone, without its paper, for a `w` x `h`
     /// photo: the canvas, enlarged with `scale_back`, cut to a crop of the
     /// result.

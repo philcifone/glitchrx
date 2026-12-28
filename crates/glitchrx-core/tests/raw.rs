@@ -314,6 +314,10 @@ fn leaving_a_raw_as_it_is_means_nothing_changes_it() {
         ..raw::as_shot()
     });
     assert!(!raw::leaves_as_is(&r));
+    // A border alone is a change too.
+    let bordered = "format = \"glitchrx-setlist\"\nversion = 18\n[paper]\nborder = [0.1, 0.1, 0.1, 0.1]\ncolor = \"#ffffff\"\n";
+    let bordered = glitchrx_core::Recipe::from_toml(bordered).unwrap();
+    assert!(!raw::leaves_as_is(&bordered));
     r.develop = None;
     r.work_size = Some(800);
     assert!(!raw::leaves_as_is(&r));

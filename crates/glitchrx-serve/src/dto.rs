@@ -622,6 +622,7 @@ mod tests {
                 pin: Vec::new(),
                 pieces: Vec::new(),
                 order: Vec::new(),
+                text: None,
                 group: None,
             }],
             ..RecipeDto::default()

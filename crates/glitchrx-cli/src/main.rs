@@ -534,6 +534,11 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>, Files)>, job: &Job) ->
         let encoded = picture.encode_with(format, image.icc.as_deref(), &settings)?;
         glitchrx_core::exif::carry(encoded, format, &original, cli.include_location)
     };
+    // A paper says how large it prints.
+    let out_bytes = match recipe.dpi(image.raster.width, image.raster.height) {
+        Some(dpi) => glitchrx_core::dpi::set(out_bytes, format, dpi),
+        None => out_bytes,
+    };
     if format == Format::Avif
         && !glitchrx_core::avif::keeps_profile(image.icc.as_deref())
         && !cli.quiet

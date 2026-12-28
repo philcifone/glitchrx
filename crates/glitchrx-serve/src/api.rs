@@ -1775,6 +1775,11 @@ fn make_output(
         let encoded = picture.encode_with(format, doc.image.icc.as_deref(), settings)?;
         glitchrx_core::exif::carry(encoded, format, &doc.file, req.location)
     };
+    // A paper says how large it prints (a project keeps it in its setlist).
+    let bytes = match recipe.dpi(full.0, full.1) {
+        Some(dpi) if !req.project => glitchrx_core::dpi::set(bytes, req.format.into(), dpi),
+        _ => bytes,
+    };
     // An encode cannot be stopped part way (AVIF's encoder has no way to):
     // one cancelled while it ran is thrown away here, unwritten.
     if cancel() {
