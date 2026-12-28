@@ -26,6 +26,7 @@
   import { tabbedNames } from '../lib/tabs';
   import BlendSection from './BlendSection.svelte';
   import CollageCard from 'rx-ui/CollageCard.svelte';
+  import TextCard from 'rx-ui/TextCard.svelte';
   import Toolbox from 'rx-ui/Toolbox.svelte';
   import Shuffle from '@lucide/svelte/icons/shuffle';
   import PullSection from './PullSection.svelte';
@@ -176,6 +177,10 @@
             <!-- Its pieces and their copies, worked on on the photo. -->
             <CollageCard host={app} id={step.uid} disabled={!app.doc || !!app.cropping} />
           {/if}
+          {#if step.text}
+            <!-- Its words, which can be moved on the photo too. -->
+            <TextCard text={step.text} color={step.text.color} onchange={(patch, done) => app.setText(step.uid, patch, done)} disabled={!app.doc || !!app.cropping} />
+          {/if}
           {#if info.tabs}<TabbedFields {step} {info} />{/if}
           {#each fields as spec (spec.name)}
             <ParamField uid={step.uid} {spec} value={step.params[spec.name]} bare={!!input && (spec.kind === 'picture' || spec.kind === 'sound')} />
@@ -197,9 +202,9 @@
         <!-- How much of the jam shows, and where: always in sight. -->
         <BlendSection {step} />
         <!-- The rest of how it applies, folded away (Phil, 2026-12-06):
-             encoding and channels, then placement. A collage has neither:
-             it copies pixels, wherever its pieces are put. -->
-        {#if step.effect !== 'collage'}
+             encoding and channels, then placement. A collage and a text have
+             neither: they are put where they are. -->
+        {#if step.effect !== 'collage' && step.effect !== 'text'}
         <Toolbox open={!!app.toolboxOpen[step.uid]} ontoggle={() => app.toggleToolbox(step.uid)} set={toolboxSet} holds="encoding, channels, layout, bands &amp; seed">
         {#if samples}
         <div class="sample">

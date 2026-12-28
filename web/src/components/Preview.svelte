@@ -39,6 +39,8 @@
   import ClipMarks from './ClipMarks.svelte';
   import { clipping } from '../lib/clipping.svelte';
   import CollageStage from 'rx-ui/CollageStage.svelte';
+  import PaperLayer from 'rx-ui/PaperLayer.svelte';
+  import TextStage from 'rx-ui/TextStage.svelte';
   import PullPainter from './PullPainter.svelte';
   import WorkingLine from './WorkingLine.svelte';
   import { work } from '../lib/work.svelte';
@@ -59,7 +61,9 @@
   // Or a collage's copies, which take only what lands on them: one finger
   // beside them pans, or holds for the original, and two zoom.
   let copies = $state<ReturnType<typeof CollageStage>>();
-  const tool = $derived<Pick<Painter, 'move' | 'up' | 'cancel' | 'leave'> | undefined>(copies ?? painter);
+  // So does an open text jam's box.
+  let words = $state<ReturnType<typeof TextStage>>();
+  const tool = $derived<Pick<Painter, 'move' | 'up' | 'cancel' | 'leave'> | undefined>(copies ?? words ?? painter);
   const drawing = $derived(app.drawing);
   /** The cursor the painter asks for while masking. */
   let paintCursor = $state('default');
@@ -88,6 +92,9 @@
   const g = $derived(app.geometry);
   /** Where the picture sits on the stage, in CSS pixels. */
   const rect = $derived(g ? placement(app.view, g) : { x: 0, y: 0, w: 0, h: 0 });
+  /** The canvas it lies on, drawn here and not by the server. Out of the way
+   *  while the original is held up. */
+  const paper = $derived(app.comparing ? undefined : app.stagePaper);
   const maskRect = $derived(app.maskFrame ? photoRect(rect, app.maskFrame) : rect);
   const shown = $derived(app.comparing && app.originalUrl ? app.originalUrl : app.imageUrl);
   /** The sharp patch to lay on top, if it is current. */
@@ -229,7 +236,7 @@
         app.compare(true);
       }, PAINT_HOLD_MS);
       gesture = { kind: 'wait', start: p, timer, e };
-    } else if (copies?.down(e)) {
+    } else if (copies?.down(e) || words?.down(e)) {
       gesture = { kind: 'paint' };
     } else if (drawing && !app.placing) {
       gesture = painter ? { kind: 'paint' } : { kind: 'spent' };
@@ -393,6 +400,7 @@
          render sharpens in over it. Placed as the photo will be at fit. -->
     <img class="standin" src={app.standIn.url} alt="" draggable="false" />
   {:else if shown}
+    {#if paper && g}<PaperLayer {paper} photo={rect} stage={g.box} side="under" />{/if}
     {#if ahead}
       <!-- The patch below covers the screen. -->
     {:else if app.justCropped && !(app.comparing && app.originalUrl)}
@@ -494,6 +502,7 @@
         <div class="shade" style:top="{r.e}%" style:bottom="0"></div>
       </div>
     {/if}
+    {#if paper && g}<PaperLayer {paper} photo={rect} stage={g.box} side="over" />{/if}
     {#if app.cutting && g}
       <!-- Where a collage's other pieces are; the fingers are the painter's. -->
       <CollageStage host={app} rect={maskRect} visible={rect} stage={g.box} hidden={app.comparing} />
@@ -528,6 +537,9 @@
     {:else if app.pullTarget && !app.comparing && g}
       <!-- Strokes are shares of the whole photo too (D-64). -->
       <PullPainter bind:this={pullPainter} bind:cursor={paintCursor} rect={maskRect} />
+    {:else if app.textStep && !app.comparing && !app.fullView && g}
+      {@const step = app.textStep}
+      <TextStage bind:this={words} text={step.text} rect={maskRect} onchange={(patch, done) => app.setText(step.uid, patch, done)} />
     {/if}
   {:else if !app.doc}
     <div class="empty">

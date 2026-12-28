@@ -19,6 +19,7 @@ import type { Frame,
   LastSave,
 } from './types';
 
+import type { Drawn, Font, Text } from 'rx-ui/letters';
 import type { Machine } from './machine';
 import { parseJams, type JamTimes } from './readout';
 
@@ -100,6 +101,11 @@ function postJson(url: string, body: unknown, signal?: AbortSignal): Promise<Res
 
 export const getConfig = async () => json<ServerConfig>(await fetch('/api/config'));
 export const getEffects = async () => json<EffectInfo[]>(await fetch('/api/effects'));
+
+/** The fonts, each with its name drawn in it. */
+export const getFonts = async () => json<Font[]>(await fetch('/api/fonts'));
+/** Texts as outlines, for the page to draw. */
+export const drawLetters = async (texts: Text[]) => json<Drawn[]>(await postJson('/api/letters', texts));
 
 export async function uploadPhoto(file: File): Promise<DocInfo> {
   const res = await fetch(`/api/docs?name=${encodeURIComponent(file.name)}`, {

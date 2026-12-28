@@ -13,6 +13,7 @@
 //   - an ellipse, and sizes (a brush, a feather), take the nearest there is:
 //     as the picture is stretched at their middle
 
+import { letters, type Text } from 'rx-ui/letters';
 import { LEVEL, invert, isLevel, mapPoint, mul, tiltMatrix, turnTilt, type Mat, type Tilt } from 'rx-ui/tilt';
 import { nextTurns, type TurnDir } from './turn';
 import type { Frame, Lists, Mask, MaskOp, PullMark, StepState } from './types';
@@ -56,7 +57,7 @@ type Point = [number, number];
 
 /** What moves: a setlist's jams, or the editor's, and all they use. */
 interface Placed extends Lists {
-  steps: Pick<StepState, 'mask' | 'pull'>[];
+  steps: Pick<StepState, 'mask' | 'pull' | 'text'>[];
   groups?: object[];
 }
 
@@ -157,6 +158,22 @@ class Move {
     return { ...op, center, size, angle: round(angle, 2) };
   }
 
+  /** The middle of a text's box, in shares. */
+  private textMiddle(t: Text): Point {
+    const lines = letters.of(t)?.sketch.height ?? 1.2;
+    return [t.at[0] + (t.width * this.long) / 2 / this.size.w, t.at[1] + (lines * t.size * this.long) / 2 / this.size.h];
+  }
+
+  /** Words stay upright: they keep their middle, and grow with the photo. */
+  text = <T extends Text>(t: T): T => {
+    const was = this.textMiddle(t);
+    const [x, y] = this.point(was);
+    const s = this.scale(was);
+    const next = { ...t, size: round(t.size * s, 5), width: round(t.width * s, 5) };
+    const off = [was[0] - t.at[0], was[1] - t.at[1]].map((v) => v * s);
+    return { ...next, at: [near(x - off[0]), near(y - off[1])] };
+  };
+
   /** Where a part's sizes are measured. */
   private at(op: MaskOp): Point {
     switch (op.shape) {
@@ -170,6 +187,8 @@ class Move {
       case 'rect':
       case 'ellipse':
         return op.center;
+      case 'text':
+        return this.textMiddle(op);
       default:
         return [0.5, 0.5];
     }
@@ -198,6 +217,8 @@ class Move {
         return { ...op, points: op.points.map(this.flat) };
       case 'color':
         return op.color ? { ...op, color: op.color.map((c) => ({ ...c, at: this.point(c.at) })) } : op;
+      case 'text':
+        return this.text(op);
       // Moved where they are kept, or nowhere.
       case 'brightness':
       case 'mask':
@@ -265,7 +286,7 @@ export function moveTilted<T extends Placed>(r: T, from: Tilt, to: Tilt, size: {
   const holder = <H extends object>(h: H): H => ('mask' in h && h.mask ? { ...h, mask: move.mask(h.mask as Mask) } : h);
   return {
     ...r,
-    steps: r.steps.map((s) => ({ ...holder(s), ...(s.pull?.length ? { pull: s.pull.map(move.pull) } : {}) })),
+    steps: r.steps.map((s) => ({ ...holder(s), ...(s.pull?.length ? { pull: s.pull.map(move.pull) } : {}), ...(s.text ? { text: move.text(s.text) } : {}) })),
     ...(r.groups ? { groups: r.groups.map(holder) } : {}),
     ...(r.masks ? { masks: r.masks.map(move.mask) } : {}),
     ...(r.pieces ? { pieces: r.pieces.map(move.piece) } : {}),

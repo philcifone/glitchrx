@@ -38,7 +38,7 @@ export interface EffectInfo {
   random_within: boolean;
   /** A scaled preview cannot match the export; render exactly when idle. */
   exact_preview: boolean;
-  /** Drawn by hand (pull): strokes instead of placement and seed (D-64). */
+  /** Placed by hand (pull, collage, text): no placement and no seed (D-64). */
   strokes?: boolean;
   params: ParamInfo[];
   /** How steps from older versions become current (D-56), oldest first. */
@@ -146,6 +146,11 @@ export type Channels = 1 | 2 | 3;
 import type { Mask } from 'rx-ui/mask';
 export type { Mask, MaskKind, MaskMode, MaskOp, MaskShape, NewShape, Stroke } from 'rx-ui/mask';
 
+// So are texts, and the canvas a picture lies on.
+import type { Text } from 'rx-ui/letters';
+export type Colored = Text & { color: string };
+import type { Paper } from 'rx-ui/paper';
+
 // So are its lists of named masks and pieces (0.12.0).
 import type { Lists } from 'rx-ui/lists';
 export type { CopyOf, ListedMask, Lists, Piece, Placed } from 'rx-ui/lists';
@@ -166,6 +171,8 @@ export interface StepDto {
    *  lie on each other: [piece, copy], the bottom one first. */
   pieces?: number[];
   order?: [number, number][];
+  /** A text jam's words, how they are set, and their color. */
+  text?: Colored;
 }
 
 /** One thing drawn on a pull step: a stroke or a pin (it has `from`). */
@@ -214,6 +221,9 @@ export interface RecipeDto extends Lists {
   crop_result?: boolean;
   /** Which way up the photo is, and its tilts (`[frame]`). */
   frame?: Frame;
+  /** The canvas the finished picture lies on: a border, a print size, shapes
+   *  and texts (`[paper]`; "canvas" is taken there). */
+  paper?: Paper;
   /** The photo's file name, recorded in saved recipes. */
   source?: string;
   /**
@@ -396,6 +406,8 @@ export interface RecipeState extends Lists {
   crop_result?: boolean;
   /** See RecipeDto. Belongs to the photo, as a crop does. */
   frame?: Frame;
+  /** The canvas it lies on, as in RecipeDto. */
+  paper?: Paper;
   /** See RecipeDto. Belongs to the photo it came with, as a crop does. */
   develop?: Develop;
   /** See RecipeDto. The Pictures card's; undo covers adding and removing. */
