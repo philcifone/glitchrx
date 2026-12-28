@@ -33,6 +33,8 @@ mod amplify;
 mod backwards;
 mod balance;
 mod bitcrush;
+#[cfg(feature = "photo")]
+mod channelmixer;
 mod crossrow;
 mod curves;
 mod delay;
@@ -560,6 +562,8 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &curves::INFO,
     &hsl::INFO,
     &balance::INFO,
+    #[cfg(feature = "photo")]
+    &channelmixer::INFO,
 ];
 
 /// Find an effect by id.

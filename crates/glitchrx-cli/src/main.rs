@@ -496,6 +496,11 @@ fn process(cli: &Cli, base: Option<&(Recipe, Option<u64>, Files)>, job: &Job) ->
     if let Some(m) = recipe.missing_message() {
         return Err(Fail::Runtime(m));
     }
+    // A raw opened here, with no setlist or project to say how, gets
+    // today's look, and what is saved of it says so.
+    if cli.recipe.is_none() && !is_project && raw::sniff(&original).is_some() {
+        recipe.develop = Some(raw::as_shot());
+    }
     // A raw develops with the setlist's `[develop]` table, if it has one
     // (D-98); other photos have no use for it, and their setlists drop it.
     let image = codec::decode_developed(&original, &recipe.develop_settings())?;

@@ -28,23 +28,27 @@ const NUMBERS = [
   'whites',
   'blacks',
   'noise',
-  'color_noise',
   'dehaze',
   'vibrance',
   'saturation',
   'sharpen',
 ] as const;
 
+/** The look of a setlist or project that does not say (the server's
+ *  `raw::UNRECORDED`): every one from before versions were recorded. */
+export const UNRECORDED = 2;
+
 /**
- * Settings that change nothing (a raw as shot), which a setlist leaves out.
- * The version alone changes nothing: version 2's as shot looks as version
- * 1's did.
+ * Whether the settings are the raw as shot. The version may still differ, and
+ * so may the look; color noise set to 0 is a setting, as left out it is the
+ * version's own.
  */
 export function isAsShot(d: Develop | undefined): boolean {
   return (
     !d ||
     (d.temperature === undefined &&
       d.tint === undefined &&
+      d.color_noise === undefined &&
       NUMBERS.every((k) => !d[k]) &&
       !d.curve &&
       !d.rebuild_highlights)
@@ -73,8 +77,9 @@ export function describeDevelop(d: Develop): string {
   plus(d.blacks, 'black point');
   if (d.curve) parts.push('curve');
   if (d.rebuild_highlights) parts.push('rebuilt highlights');
+  // Said whenever it is set, a 0 too: left out, it is the version's own.
+  if (d.color_noise !== undefined) parts.push(`color noise ${d.color_noise.toFixed(0)}`);
   plain(d.noise, 'noise');
-  plain(d.color_noise, 'color noise');
   plain(d.sharpen, 'sharpen');
   plus(d.dehaze, 'dehaze');
   plus(d.vibrance, 'vibrance');
@@ -83,10 +88,11 @@ export function describeDevelop(d: Develop): string {
 }
 
 /**
- * Settings read from storage or a file, as version 2, or undefined when
- * they are not settings at all or are as shot. In a version 1 table, or
- * one without a version (which rx-raw reads as version 1), Highlights
- * changes sign, the picture the same (rx-raw's `upgraded`).
+ * Settings read from storage or a file, or undefined when they are not
+ * settings at all or say nothing. A version 1 table, or one without a version
+ * (which rx-raw reads as version 1), becomes version 2: Highlights changes
+ * sign, the picture the same (rx-raw's `upgraded`). A later version looks
+ * different, so it stays, alone too.
  */
 export function cleanDevelop(v: unknown): Develop | undefined {
   if (!v || typeof v !== 'object') return undefined;
@@ -95,15 +101,29 @@ export function cleanDevelop(v: unknown): Develop | undefined {
   const d: Develop = {};
   const version = num('version');
   if (version !== undefined) d.version = version;
-  for (const k of NUMBERS) {
+  for (const k of [...NUMBERS, 'color_noise'] as const) {
     const n = num(k);
     if (n !== undefined) d[k] = n;
   }
   if (typeof o.curve === 'string' && o.curve) d.curve = o.curve;
   if (o.rebuild_highlights === true) d.rebuild_highlights = true;
-  // No version means version 1, as in rx-raw; the result is always
-  // version 2, so the server reads it as it is meant.
-  if ((d.version ?? 1) === 1 && d.highlights) d.highlights = -d.highlights;
-  d.version = 2;
-  return isAsShot(d) ? undefined : d;
+  // No version means version 1, as in rx-raw.
+  if ((d.version ?? 1) === 1) {
+    if (isAsShot(d)) return undefined;
+    if (d.highlights) d.highlights = -d.highlights;
+    d.version = 2;
+  }
+  return d;
+}
+
+/**
+ * The raw settings a loaded setlist leaves on the open photo. A setlist from
+ * elsewhere changes the look only by real settings: its version alone says how
+ * the raw it was made on was developed. This photo's `own` edit brings its look
+ * back, and one that does not say was made with the first.
+ */
+export function loadedDevelop(d: Develop | undefined, own: boolean, developing: number | undefined): Develop | undefined {
+  const kept = own ? (d ?? { version: UNRECORDED }) : d;
+  if (!isAsShot(kept)) return kept;
+  return own && developing !== undefined && kept?.version !== developing ? kept : undefined;
 }

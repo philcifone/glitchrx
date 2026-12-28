@@ -100,7 +100,7 @@ import type {
   StepState,
   WireStep,
 } from './types';
-import { cleanDevelop, isRawFormat } from './raw';
+import { cleanDevelop, isAsShot, isRawFormat, loadedDevelop } from './raw';
 
 /** Recipe-wide encoding for new recipes, matching the CLI default. */
 export const DEFAULT_ENCODING = 'u8';
@@ -1044,7 +1044,7 @@ export class App {
    *  this one, and it changed since it was opened or last saved. */
   get unsaved(): boolean {
     const r = this.recipe;
-    const work = r.steps.length || r.masks?.length || r.smush || r.crop || r.frame || r.paper || r.develop;
+    const work = r.steps.length || r.masks?.length || r.smush || r.crop || r.frame || r.paper || !isAsShot(r.develop);
     return !!this.doc && !!work && this.snapshot() !== this.savedSnap;
   }
 
@@ -1130,7 +1130,7 @@ export class App {
       this.dropCrops();
       if (brought) {
         // A project (D-63) brings its own steps; undo goes back to the last ones.
-        this.loadRecipe(brought);
+        this.loadRecipe(brought, undefined, true);
       } else {
         // A crop (and a turn) belongs to the photo it was made on: a new
         // photo starts uncropped and level.
@@ -1221,9 +1221,9 @@ export class App {
       // precision. Not part of the recipe state, so undo and a loaded
       // setlist cannot set it apart from the photo.
       ...(this.doc?.depth === 16 ? { depth: 16 as const } : {}),
-      // A raw's settings, kept from a loaded setlist or project (D-98);
-      // other photos have no use for them.
-      ...(r.develop && isRawFormat(this.doc?.format) ? { develop: { ...r.develop } } : {}),
+      // A raw's settings, kept from a loaded setlist or project (D-98), or
+      // the look it was opened with; other photos have no use for them.
+      ...(isRawFormat(this.doc?.format) ? { develop: { ...(r.develop ?? { version: this.doc?.developing }) } } : {}),
       ...(r.pictures && Object.keys(r.pictures).length ? { pictures: { ...r.pictures } } : {}),
       ...(r.sounds && Object.keys(r.sounds).length ? { sounds: { ...r.sounds } } : {}),
       ...listsOf(r),
@@ -3298,9 +3298,10 @@ export class App {
 
   /**
    * Replace the recipe with one loaded from a file, or with a preset
-   * (`preset` names it; its steps then form a group).
+   * (`preset` names it; its steps then form a group). `mine`: it was made on
+   * the open photo, so it brings a raw's look back with it.
    */
-  loadRecipe(dto: RecipeDto, preset?: string): void {
+  loadRecipe(dto: RecipeDto, preset?: string, mine = false): void {
     this.endWork(); // every step is replaced
     const group = preset ? this.newGroup(preset, dto) : undefined;
     // The setlist's own groups (0.10.0), unless it comes in as a preset:
@@ -3321,7 +3322,7 @@ export class App {
         crop_result: dto.crop_result,
         frame: dto.frame,
         paper: dto.paper,
-        develop: dto.develop,
+        develop: loadedDevelop(dto.develop, mine, this.doc?.developing),
         pictures: dto.pictures,
         sounds: dto.sounds,
         ...listsOf(dto),
@@ -3796,7 +3797,7 @@ export class App {
       this.flash(`Saved setlist ${saved}`);
       // A setlist belongs to no photo: a crop or a smush is not in it.
       const r = this.recipe;
-      if (!r.crop && !r.frame && !r.paper && !r.develop && !r.smush) this.markSaved(snap);
+      if (!r.crop && !r.frame && !r.paper && isAsShot(r.develop) && !r.smush) this.markSaved(snap);
       await this.loadPresets();
       return true;
     } catch (e) {
@@ -5242,7 +5243,7 @@ export class App {
   /** Load a recipe saved on the server (replacing the steps; undoable). */
   async loadSaved(r: SavedRecipe): Promise<void> {
     try {
-      this.loadRecipe(await api.readRecipe(r));
+      this.loadRecipe(await api.readRecipe(r), undefined, true);
       this.markSaved(this.snapshot());
       this.continueFrom = [];
       this.flash(`Loaded ${r.name}`);
@@ -5253,7 +5254,8 @@ export class App {
 
   async importRecipe(file: File): Promise<void> {
     try {
-      this.loadRecipe(await api.recipeFromToml(await file.text()));
+      const dto = await api.recipeFromToml(await file.text());
+      this.loadRecipe(dto, undefined, !!dto.source && dto.source === this.doc?.name);
       this.markSaved(this.snapshot());
       this.flash(`Loaded ${file.name}`);
     } catch (e) {

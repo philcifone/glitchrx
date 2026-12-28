@@ -58,9 +58,14 @@ pub struct RecipeDto {
     #[serde(default, skip_serializing_if = "Depth::is_eight")]
     pub depth: Depth,
     /// How a raw is developed (`Recipe::develop`, D-98): absent for as
-    /// shot. The GUI has no controls for it; it keeps what a loaded
-    /// setlist or project brought, and sends it back.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// shot by the first look. The GUI has no controls for it; it sends the
+    /// version the raw opened with, and keeps what a loaded setlist or
+    /// project brought.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "page_develop"
+    )]
     pub develop: Option<Develop>,
     /// The setlist's pictures (`Recipe::pictures`): fingerprint to name.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -98,6 +103,25 @@ pub struct SmushDto {
 
 fn one() -> usize {
     1
+}
+
+/// The page's raw settings. One that sends no version means the developing of
+/// a setlist that does not say (not 1, as a setlist's bare table does, whose
+/// Highlights ran the other way).
+fn page_develop<'de, D: serde::Deserializer<'de>>(
+    de: D,
+) -> std::result::Result<Option<Develop>, D::Error> {
+    let Some(mut v) = Option::<serde_json::Value>::deserialize(de)? else {
+        return Ok(None);
+    };
+    if let Some(table) = v.as_object_mut() {
+        table
+            .entry("version")
+            .or_insert_with(|| raw::UNRECORDED.into());
+    }
+    serde_json::from_value(v)
+        .map(Some)
+        .map_err(serde::de::Error::custom)
 }
 
 /// The last part of a path-like name (either slash), at most 255 bytes.
@@ -571,6 +595,11 @@ pub struct DocDto {
     /// else 8.
     /// The GUI runs a photo's jams at its depth (D-97).
     pub depth: u8,
+    /// For a raw: the developing (rx-raw's version, its look) of a setlist
+    /// that does not say: today's for one opened fresh, its own for a
+    /// project's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub developing: Option<u32>,
     /// Recipes on the server made on this photo, newest first (to offer
     /// "continue from"; see `recipes`).
     pub recipes: Vec<crate::recipes::Found>,
@@ -601,6 +630,7 @@ impl DocDto {
             file_len,
             raw_len: img.raster.bytes.len(),
             depth: img.depth().bits() as u8,
+            developing: None,
             recipes: Vec::new(),
             project: None,
             recipe: None,

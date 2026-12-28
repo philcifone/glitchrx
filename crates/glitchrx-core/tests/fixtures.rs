@@ -172,6 +172,7 @@ fn lively(effect: &str) -> &'static str {
         "hsl" => "saturation=30",
         "balance" => "midtones_red=12,midtones_blue=-12",
         "lighting" => "highlights=-40,shadows=30,whites=12,blacks=-8",
+        "channelmixer" => "blue_green=40,red_blue=-30",
         _ => "",
     }
 }

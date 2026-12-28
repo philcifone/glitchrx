@@ -31,6 +31,7 @@ import Sparkles from '@lucide/svelte/icons/sparkles';
 import ChartColumn from '@lucide/svelte/icons/chart-column';
 import Palette from '@lucide/svelte/icons/palette';
 import SunMoon from '@lucide/svelte/icons/sun-moon';
+import Blender from '@lucide/svelte/icons/blender';
 import Waves from '@lucide/svelte/icons/waves';
 import ChartSpline from '@lucide/svelte/icons/chart-spline';
 import KeyboardMusic from '@lucide/svelte/icons/keyboard-music';
@@ -101,6 +102,7 @@ const ICONS: Record<string, IconComponent> = {
   curves: CurvesIcon as IconComponent,
   hsl: Palette,
   balance: SunMoon,
+  channelmixer: Blender, // as photoRx's, provisional until Phil picks
   // The filters (D-71), provisional until Phil picks: soft waves for
   // low-pass, a spiky trace for high-pass, one waveform picked out for
   // band-pass, a funnel for the notch, and an EQ's sliders.

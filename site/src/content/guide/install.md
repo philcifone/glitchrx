@@ -12,7 +12,7 @@ All three use the same engine, so a picture comes out the same from each, byte f
 
 ## What you need
 
-- **Rust** 1.88 or newer: your system's package if it is new enough, otherwise [rustup](https://rustup.rs).
+- **Rust** 1.89 or newer: your system's package if it is new enough, otherwise [rustup](https://rustup.rs).
 - **Node.js and npm** (a current LTS), to build the app's screens. Without them you get the command line only.
 - **libjpeg-turbo** with its TurboJPEG headers.
 - **git**, and optionally [just](https://github.com/casey/just), which runs the build steps by name.

@@ -67,23 +67,38 @@ pub fn sniff(bytes: &[u8]) -> Option<Format> {
         .then_some(Format::Dng)
 }
 
-/// The settings a raw develops with when a setlist has no `[develop]`
-/// table: as shot, by rx-raw's current developing. A missing table has
-/// meant exactly that since photoRx 0.7.0, and version 2 of the
-/// developing (photoRx 0.10.0) looks the same as version 1 did.
+/// The developing of a setlist that does not say: version 2 of rx-raw's.
+/// Until version 3 a raw as shot wrote no `[develop]` table, so a setlist or
+/// a project without one was made with the old look and must keep it. Never
+/// raise this: every old project of a raw would change.
+#[cfg(feature = "raw")]
+pub const UNRECORDED: u32 = 2;
+
+/// A raw as shot, by today's developing: how a raw opens fresh. What is made
+/// of it records the version from the start.
 #[cfg(feature = "raw")]
 pub fn as_shot() -> Develop {
-    Develop::default()
+    Develop::DEFAULT
 }
 
-/// `settings` as a setlist keeps them: upgraded to rx-raw's current
-/// developing (a version 1 table's Highlights changes sign, the picture
-/// the same), and none when they are the raw as shot, so a raw left as
-/// shot writes nothing (as photoRx does).
+/// A raw as shot, by the developing of a setlist that does not say
+/// ([`UNRECORDED`]).
+#[cfg(feature = "raw")]
+pub fn unrecorded() -> Develop {
+    Develop {
+        version: UNRECORDED,
+        ..Develop::DEFAULT
+    }
+}
+
+/// `settings` as a setlist keeps them: a version 1 table upgraded to version
+/// 2 (its Highlights changes sign, the picture the same), later ones as they
+/// are, since each looks different. None for the raw as shot by the first
+/// look, which a missing table reads as.
 #[cfg(feature = "raw")]
 pub fn kept(settings: Develop) -> Option<Develop> {
     let settings = settings.upgraded();
-    (!settings.is_as_shot()).then_some(settings)
+    (!(settings.is_as_shot() && settings.version <= UNRECORDED)).then_some(settings)
 }
 
 /// A table as read from a setlist or the GUI, checked and then [`kept`]:
@@ -131,10 +146,13 @@ pub fn describe(d: &Develop) -> String {
     if d.rebuild_highlights {
         parts.push("rebuilt highlights".into());
     }
-    // Detail and color: noise, color noise and sharpen run 0 to 100.
+    // Said whenever it is set, a 0 too: left out, it is the version's own.
+    if let Some(v) = d.color_noise {
+        parts.push(format!("color noise {v:.0}"));
+    }
+    // Detail and color: noise and sharpen run 0 to 100.
     for (v, name, signed) in [
         (d.noise, "noise", false),
-        (d.color_noise, "color noise", false),
         (d.sharpen, "sharpen", false),
         (d.dehaze, "dehaze", true),
         (d.vibrance, "vibrance", true),
@@ -349,8 +367,10 @@ mod tests {
 
     #[cfg(feature = "raw")]
     #[test]
-    fn settings_as_shot_are_not_kept() {
-        assert_eq!(kept(as_shot()), None);
+    fn only_the_first_look_as_shot_is_left_out() {
+        assert_eq!(kept(unrecorded()), None);
+        assert_eq!(kept(as_shot()), Some(as_shot()));
+        assert!(as_shot().version > UNRECORDED);
         let d = Develop {
             exposure: 0.7,
             ..as_shot()

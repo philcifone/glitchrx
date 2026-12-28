@@ -5,7 +5,7 @@
   // It opens to what the last render did (Readout.svelte). App draws it
   // twice: as the closed bar, and as the front of the opened one.
   import { app } from '../lib/app.svelte';
-  import { describeDevelop, isRawFormat } from '../lib/raw';
+  import { isAsShot, describeDevelop, isRawFormat } from '../lib/raw';
   import BarLine from './BarLine.svelte';
   import FileName from './FileName.svelte';
 
@@ -47,9 +47,9 @@
         {app.doc.format}{app.doc.depth === 16 ? ', 16-bit' : ''}{app.doc.orientation !== 1 ? ', turned upright' : ''}{app.doc.has_icc ? ', ICC' : ''},
         {mb(app.doc.raw_len)} raw
       </span>
-      {#if isRawFormat(app.doc.format) && app.recipe.develop}
+      {#if isRawFormat(app.doc.format) && !isAsShot(app.recipe.develop)}
         <!-- No controls for these in glitchRx (D-98): they came with a setlist or project. -->
-        <span title="How this raw is developed, from the setlist's [develop] table">Raw: {describeDevelop(app.recipe.develop)}</span>
+        <span title="How this raw is developed, from the setlist's [develop] table">Raw: {describeDevelop(app.recipe.develop!)}</span>
       {/if}
     {/if}
     {#if app.heavy}

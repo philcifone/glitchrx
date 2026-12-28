@@ -742,7 +742,7 @@ fn raws_in_dngs_and_projects_out() {
     assert!(a.wide.is_some());
     let setlist = fs::read_to_string(d.path().join("a.setlist.toml")).unwrap();
     assert!(
-        setlist.contains("depth = 16") && !setlist.contains("[develop]"),
+        setlist.contains("depth = 16") && setlist.contains("[develop]\nversion = 4"),
         "{setlist}"
     );
     let info = stdout(&run(d.path(), &["a.glrx", "--info"]));
@@ -751,8 +751,9 @@ fn raws_in_dngs_and_projects_out() {
         "{info}"
     );
 
-    // Brighter, through a setlist's [develop] table.
-    let lit = setlist.replace("version = 11", "version = 12") + "\n[develop]\nexposure = 1.0\n";
+    // The look it was made with is recorded, so it opens the same later.
+    // Brighter, through the setlist's [develop] table.
+    let lit = setlist.replace("[develop]\n", "[develop]\nexposure = 1.0\n");
     fs::write(d.path().join("lit.setlist.toml"), lit).unwrap();
     let o = run(
         d.path(),

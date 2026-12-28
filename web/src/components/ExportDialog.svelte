@@ -28,7 +28,7 @@
   import { app } from '../lib/app.svelte';
   import * as api from '../lib/api';
   import { WEBP_MAX_SIDE, carriesLocation, cleanPrefs, isLossy, optionsOf, type ExportPrefs } from '../lib/exportprefs';
-  import { isRawFormat } from '../lib/raw';
+  import { isAsShot, isRawFormat } from '../lib/raw';
   import { storageGet, storageSet } from '../lib/storage';
   import type { ExportFormat, LastSave } from '../lib/types';
   import RecipePicker from './RecipePicker.svelte';
@@ -145,7 +145,7 @@
   const wide = $derived(app.doc?.depth === 16);
   // A raw nothing changes goes out as a raw DNG, its sensor data (D-98).
   const untouchedRaw = $derived(
-    isRawFormat(app.doc?.format) && !app.recipe.steps.some((s) => s.enabled) && !app.recipe.crop && !app.recipe.work_size && !app.recipe.develop,
+    isRawFormat(app.doc?.format) && !app.recipe.steps.some((s) => s.enabled) && !app.recipe.crop && !app.recipe.work_size && isAsShot(app.recipe.develop),
   );
   const FORMATS: { id: ExportFormat; label: string; note: string }[] = $derived([
     { id: 'tiff', label: 'TIFF', note: `Uncompressed ${wide ? '16' : '8'}-bit RGB with the color profile: ready for masking in Photoshop. Large.` },

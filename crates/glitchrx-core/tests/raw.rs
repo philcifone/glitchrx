@@ -86,24 +86,28 @@ fn golden_hashes_of_raws() {
         let Some(bytes) = raw_fixture(name) else {
             return;
         };
-        let img = codec::decode(&bytes).unwrap();
-        hashes.insert(
-            format!("{name} developed"),
-            hash16(&img.wide.as_ref().unwrap().bytes),
-        );
-        let recipe = Recipe {
-            depth: Depth::Sixteen,
-            work_size: Some(1024),
-            steps: vec![
-                Step::new("echo", "delay=2.5rows", 7).unwrap(),
-                Step::new("levels", "", 8).unwrap(),
-            ],
-            ..Recipe::default()
-        };
-        let Picture::Sixteen(out) = recipe.render_image(&img).unwrap() else {
-            panic!("a raw renders at 16 bits");
-        };
-        hashes.insert(format!("{name} echo"), hash16(&out.bytes));
+        // The first look is every old project's, so its hashes never change;
+        // the other is a raw opened today.
+        for (look, settings) in [("", raw::unrecorded()), (" today", raw::as_shot())] {
+            let img = codec::decode_developed(&bytes, &settings).unwrap();
+            hashes.insert(
+                format!("{name} developed{look}"),
+                hash16(&img.wide.as_ref().unwrap().bytes),
+            );
+            let recipe = Recipe {
+                depth: Depth::Sixteen,
+                work_size: Some(1024),
+                steps: vec![
+                    Step::new("echo", "delay=2.5rows", 7).unwrap(),
+                    Step::new("levels", "", 8).unwrap(),
+                ],
+                ..Recipe::default()
+            };
+            let Picture::Sixteen(out) = recipe.render_image(&img).unwrap() else {
+                panic!("a raw renders at 16 bits");
+            };
+            hashes.insert(format!("{name} echo{look}"), hash16(&out.bytes));
+        }
     }
     insta::assert_yaml_snapshot!(hashes);
 }
@@ -267,10 +271,16 @@ fn setlists_keep_a_raws_settings() {
         depth: Depth::Sixteen,
         ..Recipe::default()
     };
-    // As shot writes nothing new: still version 11 for a 16-bit setlist.
-    r.develop = raw::kept(raw::as_shot());
+    // The first look as shot writes nothing: still version 11 for a 16-bit
+    // setlist.
+    r.develop = raw::kept(raw::unrecorded());
     assert!(!r.to_toml().contains("[develop]"));
     assert_eq!(r.needed_version(), 11);
+    // Today's look says so, or the setlist would come back as the first one.
+    r.develop = raw::kept(raw::as_shot());
+    let text = r.to_toml();
+    assert!(text.contains("[develop]"), "{text}");
+    assert_eq!(Recipe::from_toml(&text).unwrap().develop, r.develop);
     r.develop = Some(Develop {
         temperature: Some(4800.0),
         exposure: 0.7,

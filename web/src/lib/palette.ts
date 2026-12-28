@@ -44,7 +44,7 @@ const GROUPS: { id: Shelf; label: string; about: string }[] = [
   { id: 'spectral', label: 'Spectral', about: 'Taken apart into frequencies and rebuilt: gated, shifted, frozen, crossed, vocoded' },
   { id: 'data', label: 'Data', about: 'The bytes as data: reversed, moved around, or made anew' },
   { id: 'pixel', label: 'Pixel', about: 'Whole pixels and whole rows, in two dimensions' },
-  { id: 'adjust', label: 'Photo', about: 'Photo tools: lighting, levels, curves, hue and saturation, color balance, invert' },
+  { id: 'adjust', label: 'Photo', about: 'Photo tools: lighting, levels, curves, hue and saturation, color balance, the channel mixer, invert' },
 ];
 
 /**
@@ -101,7 +101,7 @@ const ORDER = [
   'speed', 'tempo', 'paulstretch', 'pitch', 'slide',
   'denoise', 'freqshift', 'freeze', 'crossrow', 'vocoder',
   'pixelsort', 'pull', 'collage', 'text', 'shape', 'stutter',
-  'lighting', 'levels', 'curves', 'hsl', 'balance', 'invert',
+  'lighting', 'levels', 'curves', 'hsl', 'balance', 'channelmixer', 'invert',
 ];
 
 /** The effects in picker order, by group; empty groups are left out. */

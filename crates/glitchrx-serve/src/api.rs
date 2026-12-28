@@ -476,6 +476,7 @@ fn doc_dto(st: &AppState, doc: &Doc) -> DocDto {
         _ => None,
     };
     let mut dto = DocDto::new(&doc.id, &doc.name, path, doc.file_len, &doc.image);
+    dto.developing = doc.opened_with;
     dto.project = doc.project.clone();
     // A project brings its own recipe: nothing to offer to continue from.
     if doc.project.is_none() {

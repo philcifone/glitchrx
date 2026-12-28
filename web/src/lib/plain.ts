@@ -3,7 +3,7 @@
 // everyone knows does not. Its line still shows on hover, in the name's title.
 
 /** Jams whose settings have no (i). */
-const PLAIN = new Set(['lighting', 'levels', 'balance', 'hsl']);
+const PLAIN = new Set(['lighting', 'levels', 'balance', 'hsl', 'channelmixer']);
 
 /** Whether a jam's settings show their (i). */
 export const showsHelp = (effect: string | undefined): boolean => !effect || !PLAIN.has(effect);
