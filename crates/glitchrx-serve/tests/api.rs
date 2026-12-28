@@ -134,7 +134,7 @@ async fn effects_and_config() {
     assert_eq!(s, StatusCode::OK);
     assert!(h.contains_key(header::CONTENT_SECURITY_POLICY));
     let effects = json_of(&b);
-    assert_eq!(effects.as_array().unwrap().len(), 49);
+    assert_eq!(effects.as_array().unwrap().len(), 50);
     assert_eq!(effects[0]["id"], "echo");
     // The filters (D-71) come in their own picker section.
     let high = effects
@@ -2832,7 +2832,12 @@ async fn raws_open_develop_and_export_as_dng() {
             json!({"recipe": r, "format": format}),
         )
     };
-    let as_shot = codec::decode(&original).unwrap();
+    // Fresh, it says today's developing; a recipe that does not say has the
+    // first look, as every setlist from before versions were recorded.
+    let today = glitchrx_core::raw::as_shot();
+    assert_eq!(doc["developing"], today.version);
+    let first = glitchrx_core::raw::unrecorded();
+    let as_shot = codec::decode_developed(&original, &first).unwrap();
 
     // Nothing changes it: the sensor's data, as a raw DNG.
     let plain = json!({"encoding": "u8", "depth": 16, "steps": []});
@@ -2850,13 +2855,24 @@ async fn raws_open_develop_and_export_as_dng() {
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
     let brighter = glitchrx_core::raw::Develop {
         exposure: 1.0,
-        ..glitchrx_core::raw::as_shot()
+        ..first
     };
     let want = codec::decode_developed(&original, &brighter).unwrap();
     assert_eq!(codec::decode(&b).unwrap().wide, want.wide);
     // And back as shot.
     let (_, _, b) = send(&app, export(&plain, "tiff")).await;
     assert_eq!(codec::decode(&b).unwrap().wide, as_shot.wide);
+    // As the page asks for one opened fresh, and the doc still says so.
+    let fresh =
+        json!({"encoding": "u8", "depth": 16, "develop": {"version": today.version}, "steps": []});
+    let (_, _, b) = send(&app, export(&fresh, "tiff")).await;
+    assert_eq!(
+        codec::decode(&b).unwrap().wide,
+        codec::decode(&original).unwrap().wide
+    );
+    let (_, _, b) = send(&app, get(&format!("/api/docs/{id}"))).await;
+    let info: Value = serde_json::from_slice(&b).unwrap();
+    assert_eq!(info["developing"], today.version);
 
     // With a jam: a linear DNG of the render, the camera named.
     let jam = json!({"encoding": "u8", "depth": 16, "work_size": 800,
@@ -2881,6 +2897,22 @@ async fn raws_open_develop_and_export_as_dng() {
     let p = glitchrx_core::project::Project::from_bytes(&b).unwrap();
     assert_eq!(p.recipe.develop, Some(brighter));
     assert_eq!(Format::sniff(&p.original), Some(Format::Cr2));
+
+    // A fresh raw's project records the look it was made with. An old one
+    // says nothing, and opens with its own.
+    for (recipe, version) in [(&fresh, today.version), (&plain, first.version)] {
+        let (_, _, b) = send(
+            &app,
+            post_json(
+                &format!("/api/docs/{id}/export"),
+                json!({"recipe": recipe, "format": "tiff", "project": true}),
+            ),
+        )
+        .await;
+        let p = glitchrx_core::project::Project::from_bytes(&b).unwrap();
+        assert_eq!(p.recipe.develop_settings().version, version);
+        assert_eq!(upload(&app, "x.glrx", b).await["developing"], version);
+    }
 }
 
 /// Any photo exports as DNG, an 8-bit one widened.

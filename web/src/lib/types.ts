@@ -88,6 +88,9 @@ export interface DocInfo {
   raw_len: number;
   /** Bits per channel in the file: 16 for a 16-bit TIFF or PNG or a raw (D-97). */
   depth: 8 | 16;
+  /** For a raw: the developing (its look) of a setlist that does not say:
+   *  today's for one opened fresh, its own for a project's. */
+  developing?: number;
   /** Recipes on the server made on this photo, newest first. */
   recipes?: SavedRecipe[];
   /** Opened from a project (.glrx): its file name; `name` is the original's. */
@@ -291,8 +294,8 @@ export interface SoundInfo {
  * photoRx sets them: white balance (absent for the camera's own),
  * exposure in stops, the other sliders -100 to 100 (noise, color noise
  * and sharpen 0 to 100), a tone curve as the Curves step's points text,
- * and the version of the developing (2 since photoRx 0.10.0; a version 1
- * table is upgraded by `cleanDevelop`). glitchRx has no controls for
+ * and the version of the developing, which is the raw's look (a version 1
+ * table is upgraded by `cleanDevelop`; later ones stay as they are). glitchRx has no controls for
  * them: it keeps and names what a setlist brought.
  */
 export interface Develop {

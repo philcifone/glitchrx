@@ -10,7 +10,7 @@
   <a href="https://github.com/philcifone/glitchrx/tags"><img alt="Version" src="https://img.shields.io/github/v/tag/philcifone/glitchrx?label=version&style=flat-square&labelColor=1d2021&color=79740e"></a>
   <img alt="Status: beta" src="https://img.shields.io/badge/status-beta-d79921?style=flat-square&labelColor=1d2021">
   <a href="LICENSE"><img alt="License: GPL-3.0-or-later" src="https://img.shields.io/badge/license-GPL--3.0--or--later-458588?style=flat-square&labelColor=1d2021"></a>
-  <img alt="Rust 1.88 or newer" src="https://img.shields.io/badge/rust-1.88%2B-a89984?style=flat-square&labelColor=1d2021&logo=rust&logoColor=d5c4a1">
+  <img alt="Rust 1.89 or newer" src="https://img.shields.io/badge/rust-1.89%2B-a89984?style=flat-square&labelColor=1d2021&logo=rust&logoColor=d5c4a1">
   <img alt="Runs on Linux and macOS, and in the browser on any device" src="https://img.shields.io/badge/runs%20on-Linux%20%C2%B7%20macOS%20%C2%B7%20any%20browser-a89984?style=flat-square&labelColor=1d2021">
   <a href="https://glitchrx.app"><img alt="Website: glitchrx.app" src="https://img.shields.io/badge/website-glitchrx.app-79740e?style=flat-square&labelColor=1d2021"></a>
   <a href="#beta-testers-wanted"><img alt="Beta testers wanted" src="https://img.shields.io/badge/beta%20testers-wanted-cc241d?style=flat-square&labelColor=1d2021"></a>
@@ -87,7 +87,7 @@ There are no ready-made downloads yet: you build it from source. It takes a few 
 
 ### Requirements
 
-- **Rust**, stable, 1.88 or newer: your distribution's package if it is new enough (Arch's is), otherwise [rustup](https://rustup.rs), then `rustup default stable`.
+- **Rust**, stable, 1.89 or newer: your distribution's package if it is new enough (Arch's is), otherwise [rustup](https://rustup.rs), then `rustup default stable`.
 - **Node.js and npm** (a current LTS), only to build the GUI. Without them you get the command line alone.
 - **libjpeg-turbo** with its TurboJPEG headers.
 - **git**, and optionally [just](https://github.com/casey/just), which runs the build steps below by name.
@@ -168,7 +168,7 @@ Icon-only buttons show their name when you hold them on a phone (with a mouse, h
 ### Jams
 
 - **Encoding** for the whole setlist (and mono, stereo or RGB) sits above the jams. Any jam can override both. See [Encodings](#encodings).
-- **Add jams** from the palette, in nine groups: Delay (echo, delay, reverb, pluck, drag), Distortion (amplify, compressor, limiter, distort, bitcrush), Modulation (phaser, wahwah, tremolo, ringmod, flanger, chorus), Tempo (speed, tempo, paulstretch, pitch, slide), EQ (basstreble, eq, lowpass, highpass, bandpass, notch), Spectral (denoise, freqshift, freeze, crossrow, vocoder), Data (backwards, shift, shuffle, noise, tone), Pixel (pixelsort, pull, collage, stutter) and Photo (lighting, levels, curves, hsl, balance, invert). Stutter and invert sit where they look at home; they still work on samples like the audio effects.
+- **Add jams** from the palette, in nine groups: Delay (echo, delay, reverb, pluck, drag), Distortion (amplify, compressor, limiter, distort, bitcrush), Modulation (phaser, wahwah, tremolo, ringmod, flanger, chorus), Tempo (speed, tempo, paulstretch, pitch, slide), EQ (basstreble, eq, lowpass, highpass, bandpass, notch), Spectral (denoise, freqshift, freeze, crossrow, vocoder), Data (backwards, shift, shuffle, noise, tone), Pixel (pixelsort, pull, collage, stutter) and Photo (lighting, levels, curves, hsl, balance, channel mixer, invert). Stutter and invert sit where they look at home; they still work on samples like the audio effects.
 - Each jam can be switched off, moved up or down, duplicated or removed (the icons at the foot of its card).
 - **Pixel layout** (in the Source card, or a jam's own): the order the jams read the bytes in, as another file would hold them. **BMP** is rows bottom-up in blue-green-red, padded, with an **8-bit** palette (sorted dark to light, or **Unsorted**); **Planar** is all the red, then the green, then the blue.
 - **Pictures and sounds:** the vocoder plays the photo through a second picture, or through a sound file (the Pictures and Sounds buttons in the Source card keep them for the setlist).
@@ -348,10 +348,11 @@ A distance of whole pixels keeps colors. `phase=1` or `phase=2` adds one or two 
 | `curves` | (adjustment) | Tone curves through up to 16 points, `points=0:0/64:52/192:204/255:255` for RGB and `red_points` to `blue_points` for each channel; the GUI has a curve editor |
 | `hsl` | (adjustment) | Hue turn, saturation and lightness, for every color (`hue`, `saturation`, `lightness`) and for each of six (`reds_hue`, `blues_saturation`, ...) |
 | `balance` | (adjustment) | Tints the shadows, midtones and highlights, each its own way (`shadows_blue`, `highlights_red`, ...), keeping brightness |
+| `channelmixer` | (adjustment) | Makes each color channel out of all three (`red_green`, `blue_red`, ...); **Keep grays** leaves gray gray |
 
 `pixelsort`, `pull` and the adjustments are not audio: they work on whole pixels, so the encoding and channels do not apply. Adjustments are ordinary jams, so masks and opacity limit them like any other. Every jam also takes `opacity` (0 to 1), which blends its result over the picture it received. Where an effect lands is set by `region`, `hits` and `len`, shared by every audio and data effect.
 
-The table shows the main ones. All 45, with every parameter, are in `docs/effects.md`, which is generated from the code, and in `glitchrx --list`.
+The table shows the main ones. All 50, with every parameter, are in `docs/effects.md`, which is generated from the code, and in `glitchrx --list`.
 
 ## Setlists
 

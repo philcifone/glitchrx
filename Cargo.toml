@@ -6,7 +6,7 @@ members = ["crates/glitchrx-core", "crates/glitchrx-cli", "crates/glitchrx-serve
 version = "0.12.1"
 edition = "2024"
 license = "GPL-3.0-or-later"
-rust-version = "1.88"
+rust-version = "1.89"
 publish = false
 
 [workspace.dependencies]
@@ -38,10 +38,10 @@ rayon = "1.12"
 # Raw photos (0.7.0, D-98): photoRx's shared crate, which decodes RAF, CR2
 # and DNG through rawler and develops them at 16 bits, and writes DNG.
 # Pinned at a photoRx tag: a raw's look is part of what a setlist makes.
-rx-raw = { git = "https://github.com/philcifone/photorx.git", tag = "v0.14.0" }
-# photoRx's photo tools as plain math, no dependencies: Lighting's. The same
-# tag as rx-raw, and for the same reason.
-rx-develop = { git = "https://github.com/philcifone/photorx.git", tag = "v0.14.0" }
+rx-raw = { git = "https://github.com/philcifone/photorx.git", tag = "raw-v0.19.0-alpha.1" }
+# photoRx's photo tools as plain math, no dependencies: Lighting's and the Channel
+# mixer's. The same tag as rx-raw, and for the same reason.
+rx-develop = { git = "https://github.com/philcifone/photorx.git", tag = "raw-v0.19.0-alpha.1" }
 # ICC profiles to sRGB, for a linear DNG (it holds sRGB). photoRx's choice too.
 moxcms = "0.8"
 # Words on a picture (`text.rs`): shaping (kerning, ligatures) and glyph outlines,

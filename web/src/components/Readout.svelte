@@ -7,7 +7,7 @@
   import FoldVertical from '@lucide/svelte/icons/fold-vertical';
   import { app } from '../lib/app.svelte';
   import { iconFor } from '../lib/icons';
-  import { describeDevelop, isRawFormat } from '../lib/raw';
+  import { isAsShot, describeDevelop, isRawFormat } from '../lib/raw';
   import * as api from '../lib/api';
   import { foldLog, logLine, type Machine, type Signal } from '../lib/machine';
   import SignalWell from './SignalWell.svelte';
@@ -104,7 +104,7 @@
     }
     out.push(['File', `${mb(d.file_len)}, ${mb(d.raw_len)} raw`]);
     out.push(['Color profile', d.profile ?? (d.has_icc ? 'unnamed' : 'none')]);
-    if (isRawFormat(d.format) && app.recipe.develop) out.push(['Raw', describeDevelop(app.recipe.develop)]);
+    if (isRawFormat(d.format) && app.recipe.develop && !isAsShot(app.recipe.develop)) out.push(['Raw', describeDevelop(app.recipe.develop)]);
     if (p && c) {
       const same = c.w === p.w && c.h === p.h;
       out.push(['Work size', same ? 'Full' : `${c.w} × ${c.h}${app.recipe.crop ? ', cropped' : ''}`]);

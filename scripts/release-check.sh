@@ -47,10 +47,12 @@ check "CHANGELOG's Unreleased is empty" \
 
 # What other repositories supply must be a released tag, and pushed.
 raw=$(sed -n 's/^rx-\(raw\|develop\) = .*tag = "\([^"]*\)".*/\2/p' Cargo.toml | sort -u)
-if [[ $raw =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    ok "rx-raw and rx-develop are pinned to one photoRx release ($raw)"
+# A raw-v tag is their code pushed ahead of photoRx's release, when each app
+# waits for the other's.
+if [[ $raw =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ || $raw =~ ^raw-v[0-9]+\.[0-9]+\.[0-9]+(-[a-z]+\.[0-9]+)?$ ]]; then
+    ok "rx-raw and rx-develop are pinned to one photoRx tag ($raw)"
 else
-    no "rx-raw and rx-develop are pinned to '$raw', not to one photoRx release"
+    no "rx-raw and rx-develop are pinned to '$raw', not to one photoRx tag"
 fi
 check "photoRx's $raw is on GitHub" \
     git ls-remote --exit-code --tags https://github.com/philcifone/photorx.git "refs/tags/$raw"

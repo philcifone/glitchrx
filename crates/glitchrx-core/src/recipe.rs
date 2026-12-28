@@ -1476,7 +1476,7 @@ impl Recipe {
         }
         // Older versions are subsets of this one; from here on it is current.
         r.version = VERSION;
-        // A table that says "as shot" is the same as none, and a version 1
+        // Version 2's "as shot" is the same as no table, and a version 1
         // table reads as version 2. Checked first, so a table from a newer
         // developing is refused rather than dropped as "as shot".
         #[cfg(feature = "raw")]
@@ -1592,10 +1592,11 @@ impl Recipe {
         }
     }
 
-    /// The settings a raw develops with: the table's, or as shot.
+    /// The settings a raw develops with: the table's, or as shot by the
+    /// developing of a setlist that does not say (`raw::UNRECORDED`).
     #[cfg(feature = "raw")]
     pub fn develop_settings(&self) -> crate::raw::Develop {
-        self.develop.unwrap_or_else(crate::raw::as_shot)
+        self.develop.unwrap_or_else(crate::raw::unrecorded)
     }
 
     /// Bring every step up to its effect's current version (D-56).

@@ -142,6 +142,9 @@ pub struct Doc {
     /// ([`Doc::redeveloped`]); a raw is never developed twice at once for
     /// the same doc ([`Doc::developing`]).
     pub develop: Option<Develop>,
+    /// The version it was developed with as it was opened, which stands for
+    /// a setlist that does not say (`DocDto::developing`).
+    pub opened_with: Option<u32>,
     developing: Mutex<()>,
     /// Bumped by every preview request; a request that finds it changed by
     /// the time it gets to run has been superseded and is dropped.
@@ -406,6 +409,7 @@ impl Doc {
         let develop = image.format.is_raw().then_some(*settings);
         Ok(Doc {
             develop,
+            opened_with: develop.map(|d| d.version),
             developing: Mutex::new(()),
             id,
             name,
@@ -488,6 +492,7 @@ impl Doc {
             &self.file,
             &recipe.develop_settings(),
         )?;
+        doc.opened_with = self.opened_with;
         doc.project = self.project.clone();
         *doc.export_name.get_mut().unwrap_or_else(|p| p.into_inner()) = self.export_name();
         *doc.last_save.get_mut().unwrap_or_else(|p| p.into_inner()) = self.last_save();
