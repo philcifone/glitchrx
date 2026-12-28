@@ -33,6 +33,13 @@
 //! the border is below 0 or above 1. So a wider border moves nothing, and a
 //! preview looks as the full size does. The picture's own pixels are never
 //! resampled or moved: the paper is only added round them.
+//!
+//! **Unless a print size is locked** (`inches`, the paper's longer side):
+//! then the file has exactly that many inches at `dpi`, so 6 inches at 300
+//! is 1800 pixels. The picture is shrunk to fit and the paper drawn at the
+//! new size, so its words and lines stay sharp. It is never enlarged: a
+//! picture with too few pixels keeps them, and its dpi is lower
+//! ([`Paper::dpi_of`]).
 
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -73,6 +80,9 @@ pub struct Paper {
     /// Dots per inch, written into the file. It changes no pixel.
     #[serde(default = "default_dpi")]
     pub dpi: f64,
+    /// Locked to a print this many inches along its longer side.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inches: Option<f64>,
     /// From the bottom up.
     #[serde(rename = "item", default, skip_serializing_if = "Vec::is_empty")]
     pub items: Vec<Item>,
@@ -129,6 +139,22 @@ pub struct Photo<'a, S> {
     pub at: (usize, usize),
 }
 
+/// The photo's place on the paper, in pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Laid {
+    pub photo: (usize, usize),
+    /// Left, top, right, bottom.
+    pub border: [usize; 4],
+}
+
+impl Laid {
+    /// The whole paper's size.
+    pub fn size(&self) -> (usize, usize) {
+        let ([l, t, r, b], (w, h)) = (self.border, self.photo);
+        (l + w + r, t + h + b)
+    }
+}
+
 impl Paper {
     pub fn validate(&self) -> Result<()> {
         let bad = |msg: String| Err(Error::Recipe(format!("paper: {msg}")));
@@ -141,6 +167,11 @@ impl Paper {
         }
         if !(self.dpi.is_finite() && (1.0..=10_000.0).contains(&self.dpi)) {
             return bad(format!("dpi {} must be 1..10000", self.dpi));
+        }
+        if let Some(i) = self.inches
+            && !(i.is_finite() && (0.1..=1000.0).contains(&i))
+        {
+            return bad(format!("inches {i} must be 0.1..1000"));
         }
         if self.items.len() > MAX_ITEMS {
             return bad(format!("more than {MAX_ITEMS} items"));
@@ -177,42 +208,89 @@ impl Paper {
         Ok(())
     }
 
-    /// The border in the pixels of a `w` x `h` picture: left, top, right,
-    /// bottom.
-    pub fn border_px(&self, w: usize, h: usize) -> [usize; 4] {
-        let long = w.max(h) as f64;
-        self.border.map(|b| (b * long + 0.5) as usize)
+    /// Where everything is for a `w` x `h` picture kept at its size.
+    pub fn laid(&self, w: usize, h: usize) -> Laid {
+        self.laid_with((w, h), 1.0)
     }
 
-    /// The paper's size for a `w` x `h` picture.
-    pub fn size(&self, w: usize, h: usize) -> (usize, usize) {
-        let [l, t, r, b] = self.border_px(w, h);
-        (l + w + r, t + h + b)
-    }
-
-    /// The whole paper, with `photo` on it.
-    pub fn draw<S: Sample>(&self, photo: &Raster<S>) -> Raster<S> {
-        let size = (photo.width, photo.height);
-        let (w, h) = self.size(size.0, size.1);
-        let photo = Photo {
-            pixels: photo,
-            at: (0, 0),
+    /// Where everything is in the file: shrunk to a locked print size, if
+    /// that has fewer pixels.
+    pub fn printed(&self, w: usize, h: usize) -> Laid {
+        let whole = self.laid(w, h);
+        let (pw, ph) = whole.size();
+        let long = pw.max(ph);
+        let Some(want) = self.inches.map(|i| (i * self.dpi + 0.5) as usize) else {
+            return whole;
         };
-        self.draw_part(size, (0, 0, w, h), Some(photo))
+        if want >= long {
+            return whole;
+        }
+        let scale = want as f64 / long as f64;
+        let laid = self.laid_with((w, h), scale);
+        // The paper's own size is what was asked for, so it is worked out
+        // first and the photo takes what the borders leave: rounding each
+        // part on its own could make 1801 of 1800.
+        let side = |full: usize, a: usize, b: usize| {
+            let full = ((full as f64 * scale + 0.5) as usize).max(1);
+            full.saturating_sub(a + b).max(1)
+        };
+        let [l, t, r, b] = laid.border;
+        Laid {
+            photo: (side(pw, l, r).min(w), side(ph, t, b).min(h)),
+            ..laid
+        }
     }
 
-    /// The part `(x, y, w, h)` of the paper, in its pixels, for a picture of
-    /// `size`: the same pixels the whole has there. `photo` needs only what
+    fn laid_with(&self, (w, h): (usize, usize), scale: f64) -> Laid {
+        let long = w.max(h) as f64 * scale;
+        Laid {
+            photo: (w, h),
+            border: self.border.map(|b| (b * long + 0.5) as usize),
+        }
+    }
+
+    /// The file's size for a `w` x `h` picture.
+    pub fn size(&self, w: usize, h: usize) -> (usize, usize) {
+        self.printed(w, h).size()
+    }
+
+    /// The dots per inch the file has: `dpi`, or fewer when a locked print
+    /// size asks for more pixels than there are.
+    pub fn dpi_of(&self, w: usize, h: usize) -> f64 {
+        let (w, h) = self.size(w, h);
+        match self.inches {
+            Some(i) => self.dpi.min(w.max(h) as f64 / i),
+            None => self.dpi,
+        }
+    }
+
+    /// The whole paper as the file has it, with `photo` on it.
+    pub fn draw<S: Sample>(&self, photo: &Raster<S>) -> Raster<S> {
+        let laid = self.printed(photo.width, photo.height);
+        let small;
+        let pixels = if laid.photo == (photo.width, photo.height) {
+            photo
+        } else {
+            small = photo.shrink(laid.photo.0, laid.photo.1);
+            &small
+        };
+        let (w, h) = laid.size();
+        let photo = Photo { pixels, at: (0, 0) };
+        self.draw_part(&laid, (0, 0, w, h), Some(photo))
+    }
+
+    /// The part `(x, y, w, h)` of the paper, in its pixels, laid out as
+    /// `laid`: the same pixels the whole has there. `photo` needs only what
     /// of the picture the part shows; without it the paper is drawn as if
     /// the photo were lifted off, to see what is under it.
     pub fn draw_part<S: Sample>(
         &self,
-        size: (usize, usize),
+        laid: &Laid,
         part: (usize, usize, usize, usize),
         photo: Option<Photo<'_, S>>,
     ) -> Raster<S> {
-        let [left, top, _, _] = self.border_px(size.0, size.1);
-        let full = self.size(size.0, size.1);
+        let ([left, top, _, _], size) = (laid.border, laid.photo);
+        let full = laid.size();
         let area = Area::part(full, part);
         // From shares of the picture to shares of the paper: a crop's move,
         // the other way.
@@ -487,7 +565,7 @@ mod tests {
         }
         // Lifted off, the photo shows what is under it.
         let p = paper(BUSY);
-        let bare: Raster<u8> = p.draw_part((200, 100), (0, 0, 240, 170), None);
+        let bare: Raster<u8> = p.draw_part(&p.laid(200, 100), (0, 0, 240, 170), None);
         assert_eq!(at(&bare, 120, 40), CREAM);
     }
 
@@ -504,7 +582,7 @@ mod tests {
                 pixels: &some,
                 at: (fx, fy),
             };
-            let part = p.draw_part((400, 260), (x, y, w, h), Some(given));
+            let part = p.draw_part(&p.laid(400, 260), (x, y, w, h), Some(given));
             let off = part.bytes.iter().zip(whole.crop(x, y, w, h).bytes);
             let worst = off.map(|(a, b)| a.abs_diff(b)).max().unwrap();
             assert!(worst <= 1, "{x},{y}: {worst}");
@@ -586,6 +664,34 @@ mod tests {
     }
 
     #[test]
+    fn a_locked_print_size_is_exact_and_never_enlarges() {
+        // A 4 x 6 with a border, from pictures of many sizes.
+        for (w, h) in [(3000, 2000), (2999, 2001), (6001, 4003), (1700, 1131)] {
+            let mut p = paper("");
+            // What makes the paper 3 to 2 round this picture.
+            let (long, b) = (w as f64, 0.05 * w as f64);
+            let side = ((h as f64 + 2.0 * b) * 1.5 - w as f64) / 2.0;
+            p.border = [side / long, b / long, side / long, b / long];
+            (p.inches, p.dpi) = (Some(6.0), 300.0);
+            assert_eq!(p.size(w, h), (1800, 1200), "{w}x{h}");
+            assert_eq!(p.dpi_of(w, h), 300.0);
+            // Unlocked, every pixel is kept.
+            p.inches = None;
+            assert!(p.size(w, h).0 > w);
+        }
+        // Too few pixels: left as they are, at fewer dots per inch.
+        let mut p = paper("");
+        (p.inches, p.dpi) = (Some(6.0), 300.0);
+        assert_eq!(p.size(200, 100), (240, 170));
+        assert_eq!(p.dpi_of(200, 100), 40.0);
+        // Drawn, it is the size it said, the photo whole inside it.
+        (p.inches, p.dpi) = (Some(1.0), 120.0);
+        let out = p.draw(&Raster::new(400, 200, vec![9; 400 * 200 * 3]));
+        assert_eq!((out.width, out.height), (120, 85));
+        assert_eq!((at(&out, 9, 9), at(&out, 10, 10)), (CREAM, [9, 9, 9]));
+    }
+
+    #[test]
     fn bad_papers_are_refused() {
         let good = "border = [0.1, 0.1, 0.1, 0.1]\ncolor = \"#ffffff\"\n";
         let item = "[[item]]\nkind = \"shape\"\n";
@@ -596,6 +702,7 @@ mod tests {
         assert!(refused(good.replacen("0.1", "-0.1", 1)).contains("borders"));
         assert!(refused(good.replacen("0.1", "9.0", 1)).contains("borders"));
         assert!(refused(format!("{good}dpi = 0.0")).contains("dpi"));
+        assert!(refused(format!("{good}inches = 0.0")).contains("inches"));
         assert!(refused(format!("{good}glue = 1")).contains("glue"));
         let twice = "[[item]]\nkind = \"photo\"\n".repeat(2);
         assert!(refused(format!("{good}{twice}")).contains("once"));

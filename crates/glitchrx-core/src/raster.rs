@@ -528,6 +528,52 @@ impl<S: Sample> Raster<S> {
         Raster::from_samples(ow, oh, out)
     }
 
+    /// Shrink to exactly `ow` x `oh` (each no larger than the raster) for a
+    /// print: slower than [`Raster::resize`], and clean at any ratio.
+    ///
+    /// `resize` averages whole pixels, so at 1.5 to 1 one new pixel takes in
+    /// two old ones and the next only one, and slanted lines come out
+    /// ragged. Here each new pixel weighs every old one near it by a
+    /// Catmull-Rom curve as wide as the shrink asks, which also keeps edges
+    /// crisp. Rows first, then columns.
+    pub fn shrink(&self, ow: usize, oh: usize) -> Raster<S> {
+        let (ow, oh) = (ow.clamp(1, self.width), oh.clamp(1, self.height));
+        if (ow, oh) == (self.width, self.height) {
+            return self.clone();
+        }
+        let columns = shrink_weights(self.width, ow);
+        let mut narrow = vec![0f32; ow * self.height * 3];
+        narrow
+            .par_chunks_mut(ow * 3)
+            .zip(self.bytes.par_chunks(self.width * 3))
+            .for_each(|(out, row)| {
+                for (px, (first, weights)) in out.chunks_exact_mut(3).zip(&columns) {
+                    for (c, v) in px.iter_mut().enumerate() {
+                        let from = row[first * 3 + c..].iter().step_by(3);
+                        let sum: f64 = from.zip(weights).map(|(s, w)| s.unit() * w).sum();
+                        *v = sum as f32;
+                    }
+                }
+            });
+        let rows = shrink_weights(self.height, oh);
+        let mut out = vec![S::default(); ow * oh * 3];
+        out.par_chunks_mut(ow * 3)
+            .zip(&rows)
+            .for_each(|(out, (first, weights))| {
+                let mut sums = vec![0f64; ow * 3];
+                for (k, w) in weights.iter().enumerate() {
+                    let row = &narrow[(first + k) * ow * 3..][..ow * 3];
+                    sums.iter_mut()
+                        .zip(row)
+                        .for_each(|(s, v)| *s += f64::from(*v) * w);
+                }
+                out.iter_mut()
+                    .zip(sums)
+                    .for_each(|(v, s)| *v = S::of_unit(s));
+            });
+        Raster::from_samples(ow, oh, out)
+    }
+
     /// Enlarge to exactly `ow` x `oh` (each no smaller than the raster) by
     /// repeating pixels (nearest neighbour): hard edges, no new colors.
     /// Integer arithmetic only, so it is the same everywhere.
@@ -556,6 +602,37 @@ impl<S: Sample> Raster<S> {
     }
 }
 
+/// For each of `to` new pixels along a side of `from`: the first old pixel
+/// it takes from, and the share it takes of that and the ones after.
+fn shrink_weights(from: usize, to: usize) -> Vec<(usize, Vec<f64>)> {
+    let ratio = from as f64 / to as f64;
+    // Catmull-Rom: 1 at the middle, a little below 0 past one pixel away
+    // (which is what keeps edges crisp), and nothing from two on.
+    let curve = |x: f64| {
+        let x = x.abs();
+        if x < 1.0 {
+            (1.5 * x - 2.5) * x * x + 1.0
+        } else if x < 2.0 {
+            ((-0.5 * x + 2.5) * x - 4.0) * x + 2.0
+        } else {
+            0.0
+        }
+    };
+    (0..to)
+        .map(|i| {
+            let middle = (i as f64 + 0.5) * ratio;
+            let first = (middle - 2.0 * ratio).floor().max(0.0) as usize;
+            let last = ((middle + 2.0 * ratio).ceil() as usize).min(from);
+            let mut w: Vec<f64> = (first..last)
+                .map(|p| curve((p as f64 + 0.5 - middle) / ratio))
+                .collect();
+            let sum: f64 = w.iter().sum();
+            w.iter_mut().for_each(|w| *w /= sum);
+            (first, w)
+        })
+        .collect()
+}
+
 /// The size that fits a `w` x `h` picture inside `max_w` x `max_h`,
 /// keeping the aspect ratio and never enlarging. Integer arithmetic only.
 pub fn fit_size(w: usize, h: usize, max_w: usize, max_h: usize) -> (usize, usize) {
@@ -574,6 +651,47 @@ pub fn fit_size(w: usize, h: usize, max_w: usize, max_h: usize) -> (usize, usize
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_print_shrink_is_smooth_at_any_ratio() {
+        // One color stays that color, black and white included.
+        for v in [0u8, 77, 255] {
+            let flat = Raster::new(97, 61, vec![v; 97 * 61 * 3]);
+            assert!(flat.shrink(41, 23).bytes.iter().all(|&b| b == v));
+        }
+        // A smooth ramp stays one: every step alike, at an awkward ratio,
+        // where `resize` takes uneven bites.
+        let ramp: Vec<u8> = (0..240 * 4).flat_map(|i| [(i % 240) as u8; 3]).collect();
+        let ramp = Raster::new(240, 4, ramp);
+        let uneven = |r: &Raster| {
+            let row: Vec<i32> = r.bytes[..r.width * 3]
+                .iter()
+                .step_by(3)
+                .map(|&v| v as i32)
+                .collect();
+            let steps: Vec<i32> = row[3..r.width - 3]
+                .windows(2)
+                .map(|w| w[1] - w[0])
+                .collect();
+            steps.iter().max().unwrap() - steps.iter().min().unwrap()
+        };
+        assert!(uneven(&ramp.shrink(170, 4)) <= 1);
+        // Detail too fine for the new size goes gray, with no pattern left.
+        let fine: Vec<u8> = (0..240 * 4)
+            .flat_map(|i| [(i % 2 * 255) as u8; 3])
+            .collect();
+        let small = Raster::new(240, 4, fine).shrink(80, 4);
+        let inner = &small.bytes[9..80 * 3 - 9];
+        assert!(inner.iter().all(|v| (108..=148).contains(v)), "{inner:?}");
+        // The same at 16 bits.
+        let (a, b) = (ramp.shrink(170, 3), ramp.to_16().shrink(170, 3).to_8());
+        assert!(
+            a.bytes
+                .iter()
+                .zip(&b.bytes)
+                .all(|(a, b)| a.abs_diff(*b) <= 1)
+        );
+    }
 
     #[test]
     fn enlarge_repeats_pixels() {
