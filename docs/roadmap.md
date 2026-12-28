@@ -38,7 +38,12 @@ Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
 
-## 0.13.0: photoRx's tools, several pictures, and new looks
+## 0.13.0: text and canvas, and photoRx's small tools
+
+What is in it and what is left: `STATUS.md`, "In progress". The raw code, the save
+format and the card headings below go out with it.
+
+## 0.14.0: photoRx's tools, several pictures, and new looks
 
 ### Editing, and photoRx's tools
 
