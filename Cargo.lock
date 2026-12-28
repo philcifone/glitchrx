@@ -4019,7 +4019,7 @@ checksum = "20675572f6f24e9e76ef639bc5552774ed45f1c30e2951e1e99c59888861c539"
 [[package]]
 name = "rawler"
 version = "0.8.0"
-source = "git+https://github.com/philcifone/photorx.git?tag=raw-v0.19.0-alpha.1#d38c57da6660e9e570da5ed552b3d5de0cd789bc"
+source = "git+https://github.com/philcifone/photorx.git?tag=v0.19.0#9cc1d16bd66dbaa21e291961ce637ca925a1052e"
 dependencies = [
  "backtrace",
  "bitstream-io",
@@ -4283,12 +4283,12 @@ dependencies = [
 [[package]]
 name = "rx-develop"
 version = "0.19.0"
-source = "git+https://github.com/philcifone/photorx.git?tag=raw-v0.19.0-alpha.1#d38c57da6660e9e570da5ed552b3d5de0cd789bc"
+source = "git+https://github.com/philcifone/photorx.git?tag=v0.19.0#9cc1d16bd66dbaa21e291961ce637ca925a1052e"
 
 [[package]]
 name = "rx-raw"
 version = "0.19.0"
-source = "git+https://github.com/philcifone/photorx.git?tag=raw-v0.19.0-alpha.1#d38c57da6660e9e570da5ed552b3d5de0cd789bc"
+source = "git+https://github.com/philcifone/photorx.git?tag=v0.19.0#9cc1d16bd66dbaa21e291961ce637ca925a1052e"
 dependencies = [
  "image",
  "rawler",
