@@ -4,6 +4,7 @@
   // around its jams' cards, with the opacity and mask a jam has,
   // which here say how the group blends as one over the picture it gets.
   import GroupPanel from 'rx-ui/GroupPanel.svelte';
+  import { liftInto } from 'rx-ui/dragrows';
   import { app } from '../lib/app.svelte';
   import { numbered } from '../lib/groups';
   import type { JamGroup, StepState } from '../lib/types';
@@ -28,6 +29,7 @@
   onswitch={() => app.toggleGroupOff(group.id)}
   opacity={app.groupOpacity(group)}
   onungroup={() => app.ungroup(group.id)}
+  lift={liftInto({ kind: 'group', id: group.id }, () => app.startEditingSteps(), '.toggle, .mask-toggle')}
 >
   {#snippet badge()}
     <!-- The badge is the group mask's switch, as on a jam's header. -->
@@ -36,7 +38,7 @@
     {/if}
   {/snippet}
   {#each steps as s (s.step.uid)}
-    <li><StepCard step={s.step} index={s.i} /></li>
+    <li data-uid={s.step.uid}><StepCard step={s.step} index={s.i} /></li>
   {/each}
   {#snippet blend()}<BlendSection {group} />{/snippet}
 </GroupPanel>
