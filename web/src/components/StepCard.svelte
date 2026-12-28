@@ -15,6 +15,7 @@
   import { iconFor } from '../lib/icons';
   import { tip } from 'rx-ui/hold';
   import { liftInto } from 'rx-ui/dragrows';
+  import { thingName } from 'rx-ui/layers';
   import { keepStill, toTop } from 'rx-ui/scroll';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
@@ -149,7 +150,7 @@
         <!-- A name of its own (D-82), with the effect's in grey. -->
         <span class="label serif">{step.name}</span><span class="effect">{app.effectLabel(step)}</span>
       {:else}
-        <span class="label serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
+        <span class="label serif">{thingName(step) ?? step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
       {/if}
       {#if stepEncoding && samples}<span class="enc">{stepEncoding}</span>{/if}
       {#if stepLayout && samples}<span class="enc">{layoutLabel(stepLayout)}</span>{/if}

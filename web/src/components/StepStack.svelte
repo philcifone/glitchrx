@@ -48,6 +48,12 @@
   // The stack as blocks: loose steps, and preset groups holding theirs.
   const blocks = $derived(blocksOf(app.recipe.steps, app.recipe.groups));
 
+  // Picked on the photo: its card comes to the top.
+  $effect(() => {
+    const p = app.pickedThing;
+    if (p) void tick().then(() => toTop(list?.querySelector(`[data-uid="${p.uid}"]`)));
+  });
+
   /** The smushed jams, said in the list's title bar. */
   const smushed = $derived.by(() => {
     const m = app.recipe.smush;
@@ -112,7 +118,7 @@
   <ol class="steps" bind:this={list}>
     {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
       {#if b.kind === 'step'}
-        <li><StepCard step={b.step} index={b.i} /></li>
+        <li data-uid={b.step.uid}><StepCard step={b.step} index={b.i} /></li>
       {:else if !isPreset(b.group)}
         <JamGroupPanel group={b.group} steps={b.steps} />
       {:else}
@@ -135,7 +141,7 @@
           </div>
           <ol class="steps inner">
             {#each b.steps as s (s.step.uid)}
-              <li><StepCard step={s.step} index={s.i} /></li>
+              <li data-uid={s.step.uid}><StepCard step={s.step} index={s.i} /></li>
             {/each}
           </ol>
           <div class="gfoot">

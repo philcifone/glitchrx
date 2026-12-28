@@ -53,7 +53,7 @@ import { JAM } from './words';
 import { effectLabel, numberSteps, stepName, stepNumber } from './stepnames';
 import { cropRect, validCrop } from 'rx-ui/crop';
 import { letters, newText } from 'rx-ui/letters';
-import { insideOf, stepsFrom, type Inside, type Thing } from 'rx-ui/layers';
+import { insideOf, stepKey, stepsFrom, thingUnder, viewOf, type Inside, type Thing } from 'rx-ui/layers';
 import { fileSize, newFigure, noPaper, opened as openedPaper, paperShares, samePaper, tidied as tidyPaper, type Figure, type Paper } from 'rx-ui/paper';
 import { LEVEL, invert, isLevel, mul, spinMatrix, tiltMatrix, turnTilt, type Line, type Mat, type Tilt } from 'rx-ui/tilt';
 import { canvasOf } from './canvas';
@@ -1294,6 +1294,38 @@ export class App {
     const { kind, off: _off, ...rest } = it;
     Object.assign(step, { [kind]: rest });
     this.changed(commit);
+  }
+
+  /** The step last picked on the photo, for the list to bring its card up. */
+  pickedThing = $state.raw<{ uid: string } | null>(null);
+
+  /**
+   * A tap at `q` on the picture, which is `at` large on the stage: the text or shape
+   * there is in hand. In the photo its step's card opens; on the canvas, the Canvas
+   * tab with it. False when there is none.
+   */
+  pickThing(q: [number, number], at: { w: number; h: number }): boolean {
+    if (!this.doc || this.drawing || this.collage || this.masking || this.cropping) return false;
+    const photo = this.photoSize;
+    if (!photo) return false;
+    const { w, h } = photo;
+    const paper = openedPaper($state.snapshot(this.stagePaper) as Paper | undefined);
+    const steps = insideOf(this.recipe.steps, (s) => this.runs(s), (s) => stepName(s, this.recipe.steps));
+    const view = viewOf(photo, this.unframed ? tiltMatrix(LEVEL, w, h) : mul(tiltMatrix(tiltOf(this.recipe.frame), w, h), invert(tiltMatrix(photoTilt(this.recipe.frame), w, h))!), cropRect(this.stagePlace.crop, w, h), at);
+    // While something in the photo is in hand, what the canvas has over it is
+    // faint: it comes after everything in the photo.
+    const key = (this.canvasFaded ? thingUnder({ paper: openedPaper(undefined), steps }, view, q, at, 14) : null) ?? thingUnder({ paper, steps }, view, q, at, 14);
+    if (key === null) return false;
+    const step = this.recipe.steps.find((s) => stepKey(s.uid) === key);
+    if (!step) {
+      void this.startCrop(key);
+      return true;
+    }
+    this.stopEditingSteps();
+    if (step.group) delete this.collapsed[step.group];
+    if (!this.opened[step.uid]) this.openOnly(step.uid);
+    this.pickedThing = { uid: step.uid };
+    return true;
   }
 
   /** Something in the photo is being worked on, so what the canvas has over it
@@ -3874,6 +3906,8 @@ export class App {
     /** Straighten and perspective, as the sliders have them. */
     tilt: Tilt;
     paper: Paper;
+    /** What it was opened for: something on the canvas (`pickThing`). */
+    open?: string;
     photo: string | null;
     bent: string | null;
     /** The rect, result and tilt it opened with (`cropChoice`): with them
@@ -3970,7 +4004,7 @@ export class App {
       // Empty when a newer one overtook it: asked again, unless that is ours.
       const res = await api.preview(doc.id, recipe, w, h, this.needsExact);
       if (this.cropping !== c) return;
-      if (!res) return this.layerQueue.request(() => this.renderLayers(done));
+      if (!res) return this.layerQueue.again(() => this.renderLayers(done));
       const url = URL.createObjectURL(res.blob);
       await preload(url);
       if (this.cropping !== c) return URL.revokeObjectURL(url);
@@ -4028,7 +4062,7 @@ export class App {
     return c ? (c.result ? c.bent : c.photo) : null;
   }
 
-  async startCrop(): Promise<void> {
+  async startCrop(open?: string): Promise<void> {
     const doc = this.doc;
     if (!doc || this.cropping) return;
     this.endWork();
@@ -4042,7 +4076,7 @@ export class App {
       tilt: tiltOf(frame),
       paper: openedPaper($state.snapshot(this.recipe.paper) as Paper | undefined),
     };
-    this.cropping = { ...set, photo: null, bent: null, before: this.cropChoice(set), steps: null, made: null };
+    this.cropping = { ...set, open, photo: null, bent: null, before: this.cropChoice(set), steps: null, made: null };
     this.layerSeen.clear();
     await this.loadCropPicture();
   }

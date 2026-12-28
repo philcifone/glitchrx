@@ -2665,13 +2665,14 @@ async fn save_over_writes_the_last_saved_file_the_same_way() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(last().await, Value::Null);
 
-    // Save As: JPEG at quality 40, with its setlist.
+    // Save As: JPEG at quality 40, 20 pixels long, with its setlist.
     let (s, _, b) = send(
         &app,
         post_json(
             &format!("/api/docs/{id}/save-to"),
             json!({"recipe": sample_recipe(), "format": "jpeg", "quality": 40,
-                   "with_recipe": true, "folder": "out", "name": "mine"}),
+                   "with_recipe": true, "folder": "out", "name": "mine",
+                   "print": {"inches": 2.0, "dpi": 10.0}}),
         ),
     )
     .await;
@@ -2681,6 +2682,14 @@ async fn save_over_writes_the_last_saved_file_the_same_way() {
         json!({"file": "mine.jpg", "folder": "~/out", "format": "jpeg", "project": false})
     );
     let first = fs::read(home.join("out/mine.jpg")).unwrap();
+    // The size is the file's alone: the setlist has no paper.
+    let long = |bytes: &[u8]| {
+        let r = glitchrx_core::codec::decode(bytes).unwrap().raster;
+        r.width.max(r.height)
+    };
+    assert_eq!(long(&first), 20);
+    let setlist = fs::read_to_string(home.join("out/mine.setlist.toml")).unwrap();
+    assert!(!setlist.contains("[paper]"), "{setlist}");
 
     // Save over with changed jams: the same file, still a JPEG at the same
     // quality (the same jams give the same bytes as the first save).
@@ -2694,6 +2703,7 @@ async fn save_over_writes_the_last_saved_file_the_same_way() {
     );
     let now = fs::read(home.join("out/mine.jpg")).unwrap();
     assert!(now.starts_with(&[0xFF, 0xD8]));
+    assert_eq!(long(&now), 20);
     assert_ne!(now, first);
     assert!(
         fs::read_to_string(home.join("out/mine.setlist.toml"))

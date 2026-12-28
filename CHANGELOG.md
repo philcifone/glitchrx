@@ -25,6 +25,11 @@ earlier version always open in a later one.
 - **One list of layers.** The canvas's list shows what is in the photo too. Drag
   text or a shape out of the photo to keep it clean and whole, or into it to
   have the jams change it. It stays where it was.
+- **A size for each export:** full size, for the web, or a 4x6, 5x7, 8x10 or any
+  other print with its dpi. It fits inside that size, nothing is cropped or made
+  larger, and the project keeps its own.
+- **Tap a text or a shape** on the photo and its card comes up; one on the canvas
+  opens in the Canvas tab.
 - **Letters,** a new kind of mask, so a jam shows inside words, or around them.
 - **22 fonts,** built in, with a little Markdown for bold, italic, headings and
   lists.
@@ -32,6 +37,8 @@ earlier version always open in a later one.
 ### Changed
 
 - **Straighten** is now on the crop screen's Crop tab.
+- While the list is edited, Done is in the corner and the trash can beside Duplicate.
+- A jam dragged over the edge of a group waits a moment before it goes in or out.
 
 ### Fixed
 

@@ -1,5 +1,7 @@
 <!-- RX-UI: the export sheet, also in photoRx, drifted. -->
 <script lang="ts">
+  import ExportSize from 'rx-ui/ExportSize.svelte';
+  import { type Print, made } from 'rx-ui/exportsize';
   import SliderRow from 'rx-ui/SliderRow.svelte';
   // Export: download (or save on the server) at full resolution, and
   // save or load the recipe. The format and its settings are remembered
@@ -39,6 +41,9 @@
   let recipeInput: HTMLInputElement;
   let picker: FolderPicker;
   let prefs = $state<ExportPrefs>(load());
+  /** Its size, for this file alone; as it is again when the sheet opens. */
+  let print = $state<Print>();
+  let times = $state(0);
   let withRecipe = $state(true);
   /** Save As: the folder (relative to home). */
   let folder = $state<string | null>(null);
@@ -68,6 +73,7 @@
 
   export async function show(): Promise<void> {
     dialog.showModal();
+    times++;
     typed = false;
     void findLast();
     if (saveAsHere) {
@@ -164,7 +170,7 @@
   const doc = $derived(app.doc);
   const project = $derived(prefs.kind === 'project');
   /** The settings, and the name if there is one (else the server's automatic name). */
-  const opts = $derived({ ...optionsOf(prefs), ...(name.trim() && !app.desktop ? { file_name: name.trim() } : {}) });
+  const opts = $derived({ ...optionsOf(prefs), ...(print && !project ? { print } : {}), ...(name.trim() && !app.desktop ? { file_name: name.trim() } : {}) });
   /** The extension Save As adds. */
   const ext = $derived(project ? 'glrx' : prefs.format === 'jpeg' ? 'jpg' : prefs.format === 'tiff' ? 'tif' : prefs.format);
   /** Recipe files go beside pictures; a project holds its own. */
@@ -175,10 +181,12 @@
     if (!doc?.project || !confirm(`Replace ${doc.project} with these jams?`)) return;
     void run(() => app.saveOnServer({ ...opts, replace: true }, false));
   }
-  const out = $derived(app.outputSize);
-  const tooBigForWebp = $derived(!!out && Math.max(out.w, out.h) > WEBP_MAX_SIDE);
   const canvas = $derived(app.canvasSize);
   const cropped = $derived(app.scaledBackSize);
+  /** The finished picture without its canvas. */
+  const bare = $derived(app.recipe.scale_back ? cropped : canvas);
+  const out = $derived(bare && made(print, bare, app.recipe.paper).px);
+  const tooBigForWebp = $derived(!!out && Math.max(out.w, out.h) > WEBP_MAX_SIDE);
   // Shrunk to a work size: the crop (or photo) and the canvas differ.
   const shrunk = $derived(!!cropped && !!canvas && canvas.w !== cropped.w);
   const blocked = $derived(!project && prefs.format === 'webp' && tooBigForWebp);
@@ -341,6 +349,9 @@
         <p class="dim small">
           The jams run at the work size. Export it at that size, or enlarged back to the photo's with hard pixel edges, so the coarse texture stays crisp. Saved in the setlist.
         </p>
+      {/if}
+      {#if bare}
+        {#key times}<ExportSize photo={bare} paper={app.recipe.paper} bind:print />{/key}
       {/if}
       {#if isLossy(prefs)}
         <p class="dim small">Lossy: fine glitch texture (single-pixel noise, hard stripes) is smoothed a little. TIFF, PNG and lossless WebP keep every pixel.</p>

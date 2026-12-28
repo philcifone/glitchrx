@@ -23,6 +23,7 @@
   // into place, and the row dragged is the gap where it would land.
   import { flip } from 'svelte/animate';
   import { closeGap } from 'rx-ui/closegap';
+  import { thingName } from 'rx-ui/layers';
   import GripVertical from '@lucide/svelte/icons/grip-vertical';
   import Circle from '@lucide/svelte/icons/circle';
   import CircleCheck from '@lucide/svelte/icons/circle-check';
@@ -179,7 +180,7 @@
             <span class="serif own">{step.name}</span>
             <span class="effect">{app.effectLabel(step)}</span>
           {:else}
-            <span class="serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
+            <span class="serif">{thingName(step) ?? step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
           {/if}
         </span>
         {#if !step.enabled}<span class="dim tag">off</span>{/if}

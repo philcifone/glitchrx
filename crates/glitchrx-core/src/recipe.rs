@@ -145,7 +145,7 @@ use crate::error::{Error, Result};
 use crate::group::{Group, Span};
 use crate::layout::Layout;
 use crate::mask::{self, Area, Listed, Lists, Mask, Original};
-use crate::paper::Paper;
+use crate::paper::{Paper, Print};
 use crate::params::{Params, Units, parse_list};
 use crate::placement::{Placement, hit_rng};
 use crate::raster::{Depth, Picture, Raster, Sample, Samples, to_8};
@@ -1929,6 +1929,27 @@ impl Recipe {
             Some(p) => p.draw(&done),
             None => done,
         }
+    }
+
+    /// The same setlist for a file that prints at another size: on a plain paper
+    /// when it has none.
+    pub fn printed(&self, as_: Print) -> Result<Recipe> {
+        let paper = Paper {
+            inches: Some(as_.inches),
+            dpi: as_.dpi,
+            ..self.paper.clone().unwrap_or(Paper {
+                border: [0.0; 4],
+                color: crate::text::Rgb([255; 3]),
+                dpi: as_.dpi,
+                inches: None,
+                items: Vec::new(),
+            })
+        };
+        paper.validate()?;
+        Ok(Recipe {
+            paper: Some(paper),
+            ..self.clone()
+        })
     }
 
     /// [`Recipe::finish`] without the paper: the picture alone.

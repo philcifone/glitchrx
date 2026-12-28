@@ -191,6 +191,8 @@ pub struct LastSave {
     pub project: bool,
     /// The setlist was saved beside it.
     pub with_recipe: bool,
+    /// The size it prints at, if it was given one.
+    pub print: Option<glitchrx_core::paper::Print>,
 }
 
 /// The picture a recipe's steps run on: the image itself, at its own

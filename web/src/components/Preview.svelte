@@ -7,6 +7,7 @@
   // by itself, so there is no button for that.
   //
   // Gestures (SPEC 9.6), the same with a finger or the mouse:
+  // - a tap on a text or a shape: its card (or, on the canvas, the Canvas tab)
   // - a tap: full view and back (as in Photos), once it is clear the tap
   //   is not the first of two
   // - press and hold: the original, until released (as in Instagram)
@@ -355,6 +356,9 @@
     } else {
       singleTimer = window.setTimeout(() => {
         lastTap = null;
+        // On a text or a shape: that is in hand. With the panels away there is no
+        // card to show, so a tap brings them back first.
+        if (!app.fullView && shownRect && app.pickThing([p.x - shownRect.x, p.y - shownRect.y], shownRect)) return;
         if (!drawing && !app.collage && !app.cropping) app.fullView = !app.fullView;
       }, DOUBLE_TAP_MS);
     }
@@ -539,7 +543,7 @@
       <PullPainter bind:this={pullPainter} bind:cursor={paintCursor} rect={maskRect} />
     {:else if app.thingStep && !app.comparing && !app.fullView && g}
       {@const step = app.thingStep}
-      <ThingStage bind:this={words} it={step.it} rect={maskRect} onchange={(it, done) => app.setThing(step.uid, it, done)} />
+      <ThingStage bind:this={words} it={step.it} rect={maskRect} onchange={(it, done) => app.setThing(step.uid, it, done)} ontap={([x, y]) => shownRect && app.pickThing([x - shownRect.x, y - shownRect.y], shownRect)} />
     {/if}
   {:else if !app.doc}
     <div class="empty">

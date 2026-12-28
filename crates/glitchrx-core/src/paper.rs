@@ -100,6 +100,16 @@ pub struct Words {
     pub off: bool,
 }
 
+/// The size an export prints at, for that file alone: the setlist says nothing of
+/// it. See [`crate::Recipe::printed`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Print {
+    /// The finished picture's longer side, its border included.
+    pub inches: f64,
+    pub dpi: f64,
+}
+
 /// A part of the picture, to lay on the paper: its pixels, and where its
 /// corner is in the whole.
 pub struct Photo<'a, S> {
@@ -338,6 +348,33 @@ mod tests {
         [0.7, 1.1]]\nfill = \"#4f6b4a\"\nline = 0.006\nline_color = \"#ffffff\"\n\
         [[item]]\nkind = \"text\"\nwords = \"Lake\"\nfont = \"anton\"\nsize = 0.12\n\
         at = [0.1, 1.05]\nwidth = 0.8\ncolor = \"#161616\"\n";
+
+    #[test]
+    fn an_export_has_a_size_of_its_own() {
+        let print = |inches, dpi| Print { inches, dpi };
+        let size = |r: &crate::Recipe, w, h| r.output_size(w, h);
+        let bare = crate::Recipe::default();
+        let small = bare.printed(print(7.0, 300.0)).unwrap();
+        // 5x7 in from a 3:2 photo: the long side says it all, and the shape holds.
+        assert_eq!(size(&small, 6000, 4000), (2100, 1400));
+        assert_eq!(small.dpi(6000, 4000), Some(300.0));
+        // Never enlarged: the file says how many dots there really are.
+        assert_eq!(size(&small, 700, 350), (700, 350));
+        assert_eq!(small.dpi(700, 350), Some(100.0));
+        // A canvas keeps its border and what is on it, at the export's size.
+        let mut bordered = bare.clone();
+        bordered.paper = Some(Paper {
+            inches: Some(20.0),
+            ..paper(BUSY)
+        });
+        let sized = bordered.printed(print(2.0, 100.0)).unwrap();
+        assert_eq!(size(&sized, 2000, 1000).0, 200);
+        let (was, now) = (bordered.paper.unwrap(), sized.paper.unwrap());
+        assert_eq!((was.items, was.border), (now.items, now.border));
+        for bad in [print(0.0, 300.0), print(7.0, 0.0), print(f64::NAN, 300.0)] {
+            assert!(bare.printed(bad).is_err());
+        }
+    }
 
     #[test]
     fn the_photo_lies_on_it_untouched() {

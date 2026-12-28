@@ -19,6 +19,7 @@ use glitchrx_core::codec;
 use glitchrx_core::io::{
     WriteError, auto_output, base_stem, project_output, write_output, write_project,
 };
+use glitchrx_core::paper::Print;
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Picture, Sample};
 use glitchrx_core::raw;
@@ -1599,6 +1600,9 @@ struct ExportRequest {
     /// asked; the camera info goes in either way.
     #[serde(default)]
     location: bool,
+    /// The size a picture prints at, for this file alone.
+    #[serde(default)]
+    print: Option<Print>,
 }
 
 /// The answer to "photo-glitch.tif already exists" (D-93).
@@ -1651,6 +1655,7 @@ impl ExportRequest {
             speed: self.speed,
             project: self.project,
             with_recipe: self.with_recipe && !self.project,
+            print: self.print,
         }
     }
 
@@ -1730,6 +1735,11 @@ fn make_output(
     job: Option<&Job>,
 ) -> ApiResult<Vec<u8>> {
     let cancel = || job.is_some_and(|j| j.cancelled());
+    let sized = match req.print {
+        Some(p) if !req.project => Some(recipe.printed(p)?),
+        _ => None,
+    };
+    let recipe = sized.as_ref().unwrap_or(recipe);
     // Never a different picture: an export waits until every jam's
     // picture is here.
     if let Some(m) = recipe.missing_message() {
@@ -2165,6 +2175,7 @@ async fn save_over(
         link: false,
         job: body.job,
         location: body.location,
+        print: last.print,
     };
     let recipe = st.recipe(&req.recipe)?;
     let files = st.project_files(&recipe);
