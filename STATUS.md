@@ -6,12 +6,6 @@ work. Newest first. Synced two-way with the Obsidian vault
 
 Updated 2026-12-28.
 
-## In progress
-
-- **The raw pins:** once photoRx `v0.19.0` is tagged, `rx-raw` and `rx-develop` move from
-  `raw-v0.19.0-alpha.1` to it on `main`, for the next release. The output must be the
-  same: check it.
-
 ## Released
 
 - **0.13.0** (2026-12-28), tagged `v0.13.0` and pushed: text, shapes and the canvas, print
@@ -37,7 +31,7 @@ Updated 2026-12-28.
   first; photoRx pins `v0.11.0`), the Toolbox heading, the fixed top
   bar, the bottom bar, the add tab on the desktop, the systemd Status
   line and quarter turns.
-- **Your desktop (prod) has 0.12.0 installed** (`glitchrx` and
+- **Your desktop (prod) has 0.13.0 installed** (`glitchrx` and
   `glitchrx-desktop`, pacman from `~/aur/glitchrx`).
 - The old Arch LXC runs an older version and is retiring.
 
@@ -52,9 +46,6 @@ later, and go back to the release. Only Phil lifts it, by saying so outright.
 
 Tick a box when it is done; the next session clears it.
 
-- [ ] **Install 0.13.0 on the desktop**: `just aur
-  0.13.0`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
-  PKGBUILD (the runbook below).
 - [ ] **On the phone, zoomed in at 100%:** after the screen sharpens, pan:
   the neighbors should already be sharp, with only the far edge filling
   in. The first zoom should feel as quick as before.
@@ -79,6 +70,8 @@ Tick a box when it is done; the next session clears it.
 
 ## In progress
 
+- **For the next release, on `main`:** `rx-raw` and `rx-develop` pinned to photoRx
+  `v0.19.0`, from its alpha; the output is the same.
 - **On the phone:** Open with unsaved jams asks to save
   first, and Save there goes on to the Export window.
 - **On the phone:** a Collage by hand (`rx-ui` 0.8.4). Pan and
@@ -96,9 +89,6 @@ Tick a box when it is done; the next session clears it.
   `tauri-plugin-single-instance` that takes `zbus` 6.9 or later; then update,
   and take out the exception and the CHANGELOG's known issue.
 
-- `rawler` can ask for gigabytes on a damaged raw (photoRx's fuzzing found
-  it). glitchRx reads raws through the same code, `rx-raw`: move its pin to
-  photoRx v0.18.0 once that is tagged.
 - **A group's on/off switch as a key too,** for both apps: one small key
   component in `rx-ui` (photoRx's and glitchRx's step cards each hold a copy
   now), used by `GroupPanel`, in its next release; then move both pins and
