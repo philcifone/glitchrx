@@ -9,23 +9,18 @@ Updated 2026-12-28.
 ## In progress
 
 - **0.13.0, before photoRx 0.19.0.** On `main` and pushed: text and canvas (SPEC 8.8),
-  `rx-ui` 0.12.0; engine tag `core-v0.13.0-alpha.1`. Still to build (Phil, 2026-12-28:
-  everything possible before the next version); how each works is in photoRx's ROADMAP,
-  "To bring to glitchRx", and SPEC:
-  - ○ **The raw code:** `rx-raw` and `rx-develop` from photoRx's
-    `raw-v0.19.0-alpha.1`, once pushed: the new raw look, color noise, the Channel mixer.
-    Old projects must render to the same bytes (the five points there, with version
-    4 for 3). `scripts/release-check.sh` takes only `v` tags from photoRx: let it
-    take a pushed `raw-v` one too.
-  - ○ **The save format as one setting,** blank until chosen (photoRx SPEC 15.6).
-  - ○ **A group's header held for Edit mode** (`lift` on `GroupPanel`, `onstill`).
-  - ○ **The lens on the photo,** by holding the zoom key (`Lens.svelte`, `lens.ts`).
-  - ○ **The bigger Jams heading,** with the green line and a mark of its own. Mock-ups of
-    the card first: Lucide's `square-activity`; `activity` (High-pass has it now); and a
-    jar of jam, drawn, as Lucide has only a pill bottle. The idea with it: the mark beats
-    like a heart while a render runs, beside the progress bar, which stays.
-  - ○ **The rest of photoRx's list:** check which are still missing, and ask Phil which
-    small ones go in. The big ones (speed, several pictures, new looks) are 0.14.0.
+  `rx-ui` 0.12.0; engine tag `core-v0.13.0-alpha.1`. Built on branches, waiting for Phil's
+  test (7980 runs them joined) and his word to merge:
+  - `raw-0.19`: `rx-raw` and `rx-develop` from photoRx's `raw-v0.19.0-alpha.1`: the new
+    raw look, color noise, the Channel mixer. 67 old renders compared, the same bytes.
+  - `save-format`, on top of `raw-0.19`: one setting, blank until chosen.
+  - `group-hold`: a group's header held for Edit mode.
+  - `lens`: the lens on the photo, by holding the zoom key.
+  - `jams-heading`: the jar with a pulse; while a render runs it glows and the line beats.
+    Needs `rx-ui`'s branch `working-heading` released as 0.13.0 and pinned first.
+  - ○ Phil to say: the line and the light as built or another (mock-ups), and which of
+    photoRx's leftovers go in: the add tab's groups in two halves (Sound, Picture), the
+    Source heading like the Jams one. Rendering only the visible part is 0.14.0.
 
 ## Released
 
