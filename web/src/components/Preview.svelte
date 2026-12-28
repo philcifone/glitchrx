@@ -26,6 +26,7 @@
   import { onMount, untrack } from 'svelte';
   import CropScreen from 'rx-ui/CropScreen.svelte';
   import { matrix3d } from 'rx-ui/tilt';
+  import HeavyNotice from './HeavyNotice.svelte';
   import RecipePicker from './RecipePicker.svelte';
   import XMark from 'rx-ui/XMark.svelte';
   import Check from '@lucide/svelte/icons/check';
@@ -598,10 +599,7 @@
   {:else if app.working && !drawing}
     <div class="working" role="status">{app.working}</div>
   {:else if app.heavy}
-    <div class="working heavy" role="status">
-      {app.heavy}.
-      <button class="button" onclick={() => app.render('exact')}>Try exact</button>
-    </div>
+    <HeavyNotice message={app.heavy} exact={!!app.lastRender?.exact} onexact={() => app.render('exact')} />
   {/if}
 
   {#if app.continueFrom.length && app.doc && !app.cropping && !drawing && !app.working && !app.fullView}
@@ -789,7 +787,15 @@
     transform: translateX(-50%);
     padding: 6px 14px;
     font-size: 0.9rem;
+    max-width: calc(100% - 24px);
     white-space: nowrap;
+  }
+
+  /* Long words end in dots inside the pill. */
+  .working:not(.export) {
+    box-sizing: border-box;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   /* The export bar (D-85): room for its buttons, the text giving way
@@ -903,21 +909,5 @@
     right: 0;
     border-top: 2px solid var(--accent);
     border-bottom: 2px solid var(--accent);
-  }
-
-  .heavy {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 4px 4px 4px 14px;
-    max-width: calc(100% - 24px);
-    white-space: normal;
-    color: var(--warn);
-  }
-
-  .heavy button {
-    border-radius: 999px;
-    min-height: 30px;
-    flex: none;
   }
 </style>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { headline, parseJams, rest, rows, shownMs, subline, type Render } from './readout';
+import { headline, heavyWords, parseJams, rest, rows, shownMs, subline, type Render } from './readout';
 
 const jams = ['pixelsort', 'echo', 'chorus'].map((effect, i) => ({ n: i + 1, name: effect, effect }));
 const render = (header: string, over: Partial<Render> = {}): Render => ({
@@ -66,5 +66,17 @@ describe('the words', () => {
   });
   it('never shows a jam that ran as 0 ms', () => {
     expect([shownMs(0.2), shownMs(0.6), shownMs(412.4)]).toEqual(['<1 ms', '1 ms', '412 ms']);
+  });
+});
+
+describe('heavyWords', () => {
+  it('splits what happened from what to know', () => {
+    expect(heavyWords('too heavy to preview exactly (over 30 s); export still works')).toEqual({
+      title: 'Too heavy to preview exactly',
+      detail: 'Stopped after 30 s. Export still works.',
+    });
+  });
+  it('shows other words as they are', () => {
+    expect(heavyWords('too heavy to show the mask live')).toEqual({ title: 'Too heavy to show the mask live', detail: '' });
   });
 });
