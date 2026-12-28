@@ -4259,10 +4259,12 @@ export class App {
     const g = this.geometry;
     if (!g || !this.zoomed) return null;
     const { crop, screen } = visible(this.view, g);
+    // Only the canvas's border is in sight, which the page draws.
+    if (crop.w <= 0 || crop.h <= 0) return null;
     const max = this.config?.max_preview_side ?? 4096;
     const ratio = Math.min(this.box.dpr, 3);
     const side = (css: number) => Math.min(max, Math.max(16, Math.round(css * ratio)));
-    if (!part || crop.w <= 0 || crop.h <= 0) return { crop, w: side(screen.w), h: side(screen.h) };
+    if (!part) return { crop, w: side(screen.w), h: side(screen.h) };
     return { crop: part, w: side((screen.w * part.w) / crop.w), h: side((screen.h * part.h) / crop.h) };
   }
 

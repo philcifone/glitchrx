@@ -8,6 +8,28 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- **Canvas,** a new tab on the crop screen: a border round the photo, in any
+  color, at a size in inches or centimeters. Pull the frame's sides, drag and
+  pinch the photo on the paper, or pick a ratio or a paper size (4x6, 5x7, 8x10).
+- **Print sizes.** The lock beside the dpi holds the inches, so a large photo is
+  made smaller for the print: a 4x6 at 300 dpi is 1800 x 1200 pixels. It is never
+  made larger than it is; the size says when a print has fewer dots than you
+  asked for. JPEG, PNG and TIFF files carry the dpi.
+- **Text and shapes on the canvas,** over or under the photo: rectangles,
+  ellipses, loops and words, with colors, gradients and borders. Each is a row to
+  drag, switch off or open, and all of it stays editable.
+- **Text,** a jam: words on the photo, which the jams after it glitch like
+  anything else. Drag it on the photo to place it.
+- **Letters,** a new kind of mask, so a jam shows inside words, or around them.
+- **22 fonts,** built in, with a little Markdown for bold, italic, headings and
+  lists.
+
+### Changed
+
+- **Straighten** is now on the crop screen's Crop tab.
+
 ## [0.12.1] - 2026-12-27
 
 ### Changed

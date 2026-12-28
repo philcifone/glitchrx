@@ -72,3 +72,19 @@ describe('turned lists', () => {
     expect(turnLists(turnLists(flipped, 1), -1).pieces?.[0].copy?.[0].angle).toBe(10);
   });
 });
+
+describe('words', () => {
+  const text = { words: 'Up', font: 'anton', size: 0.1, at: [0.1, 0.2] as [number, number], width: 0.4, color: '#ffffff' };
+  const step = { uid: 'a', effect: 'text', seed: '1', params: {}, enabled: true, text };
+  const size = { w: 3000, h: 2000 };
+
+  it('stay upright, their middle going with the photo, and come back', () => {
+    const once = turnSteps([step], 1, size)[0].text!;
+    // The middle: (0.3, 0.29) of 3000 x 2000 goes to (0.71, 0.3) of 2000 x 3000.
+    expect(once.at[0] + (0.4 * 3000) / 2 / 2000).toBeCloseTo(0.71);
+    expect(once.at[1] + (1.2 * 0.1 * 3000) / 2 / 3000).toBeCloseTo(0.3);
+    const back = turnSteps([{ ...step, text: once }], -1, { w: 2000, h: 3000 })[0].text!;
+    expect(back.at[0]).toBeCloseTo(0.1, 4);
+    expect(back.at[1]).toBeCloseTo(0.2, 4);
+  });
+});

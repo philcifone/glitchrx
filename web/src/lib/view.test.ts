@@ -161,3 +161,34 @@ describe('visible', () => {
     close(screen.h, 600);
   });
 });
+
+describe('a canvas round the picture', () => {
+  const photo = { w: 1000, h: 500 };
+  // A border of 100 px, and 400 px more below.
+  const around = { x: -0.1, y: -0.2, w: 1.2, h: 2.2 };
+  const g = geometry({ w: 600, h: 600 }, photo, 1, around);
+  const whole = (v = FIT) => {
+    const r = placement(v, g);
+    return { x: r.x + around.x * r.w, y: r.y + around.y * r.h, w: around.w * r.w, h: around.h * r.h };
+  };
+
+  it('fits and centers all of it', () => {
+    const r = whole();
+    expect(r.w).toBeCloseTo(600);
+    expect(r.h).toBeCloseTo(550);
+    expect(r.x).toBeCloseTo(0);
+    expect(r.y).toBeCloseTo(25);
+  });
+
+  it('can be moved to, zoomed in, with none of the picture in sight', () => {
+    const v = clampView({ z: 4, x: 0.5, y: 1.7 }, g);
+    expect(v.y).toBeCloseTo(1.7);
+    const { crop } = visible(v, g);
+    expect(crop.h).toBe(0);
+    expect(crop.w).toBeGreaterThan(0);
+  });
+
+  it('is the same as before without one', () => {
+    expect(geometry({ w: 600, h: 600 }, photo, 1, { x: 0, y: 0, w: 1, h: 1 }).fit).toEqual(geometry({ w: 600, h: 600 }, photo, 1).fit);
+  });
+});
