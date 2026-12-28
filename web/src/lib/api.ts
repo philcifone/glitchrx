@@ -9,6 +9,7 @@ import type { Frame,
   ExportOptions,
   FolderListing,
   FolderSettings,
+  SaveFormat,
   Listing,
   PictureInfo,
   SoundInfo,
@@ -494,6 +495,16 @@ export async function saveOver(docId: string, recipe: RecipeDto, location: boole
 }
 
 export const getSettings = async () => json<FolderSettings>(await fetch('/api/settings'));
+
+/** What Export saves as, on every device. */
+export async function putSaveFormat(save_format: SaveFormat): Promise<FolderSettings> {
+  const res = await fetch('/api/settings/save-format', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ save_format }),
+  });
+  return json<FolderSettings>(res);
+}
 
 export async function putSettings(s: FolderSettings): Promise<FolderSettings> {
   const res = await fetch('/api/settings', {

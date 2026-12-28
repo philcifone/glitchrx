@@ -10,6 +10,8 @@
   import * as api from '../lib/api';
   import { shownFolder } from '../lib/folders';
   import { app } from '../lib/app.svelte';
+  import { SAVE_FORMATS } from '../lib/exportprefs';
+  import type { SaveFormat } from '../lib/types';
   import { setTheme, themeChoice, type ThemeChoice } from '../lib/theme';
   import { keepRunning, setKeepRunning, type KeepRunning } from '../lib/desktop';
   import FolderPicker from './FolderPicker.svelte';
@@ -43,7 +45,7 @@
   }
 
   /** Changes not saved yet: Save sends them, X leaves them behind. */
-  let draft = $state<{ library?: string; export?: string; downloads?: string | null }>({});
+  let draft = $state<{ library?: string; export?: string; downloads?: string | null; save_format?: SaveFormat }>({});
   let saving = $state(false);
   let error = $state('');
 
@@ -249,6 +251,23 @@
         {#if app.desktop}Any folder on this computer{:else}Folders the server may open{/if}, kept in ~/.config/glitchrx/config.toml for
         every device.
       </p>
+
+      <h3 class="section-label">Export</h3>
+      <section class="group">
+        <label class="row">
+          <span class="text">
+            <span>Save as</span>
+            <span class="dim small">What Export opens on, on every device</span>
+          </span>
+          <select
+            value={draft.save_format ?? fs?.save_format ?? ''}
+            onchange={(e) => (draft.save_format = (e.currentTarget.value || undefined) as SaveFormat | undefined)}
+          >
+            {#if !fs?.save_format}<option value="">Not chosen</option>{/if}
+            {#each SAVE_FORMATS as f (f.id)}<option value={f.id}>{f.label}</option>{/each}
+          </select>
+        </label>
+      </section>
 
       {#if app.desktop && fs?.downloads}
         {@const d = fs.downloads}

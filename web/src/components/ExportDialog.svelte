@@ -4,8 +4,10 @@
   import { type Print, made } from 'rx-ui/exportsize';
   import SliderRow from 'rx-ui/SliderRow.svelte';
   // Export: download (or save on the server) at full resolution, and
-  // save or load the recipe. The format and its settings are remembered
-  // on this device. Save As writes into a folder on the server, one it may open (D-101),
+  // save or load the recipe. The sheet opens on the save format in Settings,
+  // whatever was saved last; another one picked here is for this time only.
+  // Until that setting is chosen nothing saves, and the first one picked here
+  // becomes it. Each format's own settings are remembered on this device. Save As writes into a folder on the server, one it may open (D-101),
   // with a name of your choosing (SPEC 4c, 4d).
   //
   // Or a project (.glrx, D-63) instead of the picture: the original, the
@@ -27,10 +29,10 @@
   import Folder from '@lucide/svelte/icons/folder';
   import { app } from '../lib/app.svelte';
   import * as api from '../lib/api';
-  import { WEBP_MAX_SIDE, carriesLocation, cleanPrefs, isLossy, optionsOf, type ExportPrefs } from '../lib/exportprefs';
+  import { SAVE_FORMATS, WEBP_MAX_SIDE, carriesLocation, cleanPrefs, isLossy, optionsOf, type ExportPrefs } from '../lib/exportprefs';
   import { isAsShot, isRawFormat } from '../lib/raw';
   import { storageGet, storageSet } from '../lib/storage';
-  import type { ExportFormat, LastSave } from '../lib/types';
+  import type { ExportFormat, LastSave, SaveFormat } from '../lib/types';
   import RecipePicker from './RecipePicker.svelte';
   import FolderPicker from './FolderPicker.svelte';
 
@@ -41,6 +43,13 @@
   let recipeInput: HTMLInputElement;
   let picker: FolderPicker;
   let prefs = $state<ExportPrefs>(load());
+  /** The save format in Settings: null when never chosen, undefined until read. */
+  let setting = $state<SaveFormat | null | undefined>();
+  /** The format this save is in, once there is one. */
+  let chosen = $state<SaveFormat | null>(null);
+  let formatError = $state('');
+  /** Settings are being read: the format is not known yet, so not asked for. */
+  let reading = $state(false);
   /** Its size, for this file alone; as it is again when the sheet opens. */
   let print = $state<Print>();
   let times = $state(0);
@@ -65,7 +74,19 @@
   function set(patch: Partial<ExportPrefs>) {
     prefs = { ...prefs, ...patch };
     storageSet(PREFS_KEY, JSON.stringify(prefs));
-    if (patch.format || patch.kind) void suggest();
+  }
+
+  /** Another format: for this time only, or for good when it is the first. */
+  async function choose(f: SaveFormat) {
+    chosen = f;
+    void suggest();
+    if (setting !== null) return;
+    formatError = '';
+    try {
+      setting = (app.folderSettings = await api.putSaveFormat(f)).save_format;
+    } catch (e) {
+      formatError = `Not kept for next time: ${e instanceof Error ? e.message : String(e)}`;
+    }
   }
 
   /** Save As is available: a browser on a server with settings. */
@@ -76,10 +97,16 @@
     times++;
     typed = false;
     void findLast();
-    if (saveAsHere) {
+    setting = undefined;
+    chosen = null;
+    formatError = '';
+    if (app.config?.settings) {
+      reading = true;
       await app.loadSettings();
-      folder ??= app.folderSettings?.export ?? app.folderSettings?.library ?? '';
+      reading = false;
+      if (app.folderSettings) setting = chosen = app.folderSettings.save_format;
     }
+    if (saveAsHere) folder ??= app.folderSettings?.export ?? app.folderSettings?.library ?? '';
     void suggest();
   }
 
@@ -107,7 +134,7 @@
   async function suggest() {
     const doc = app.doc;
     if (!doc || typed || app.desktop) return;
-    const ask = (f: string | null) => api.suggestName(doc.id, f, prefs.format, project);
+    const ask = (f: string | null) => api.suggestName(doc.id, f, opts.format, project);
     // Never blank (Phil, 2026-11-24): if the folder's name cannot be had
     // (the folder has gone), the download's; if the server cannot answer
     // at all (it restarted and forgot the photo), one made here the same way.
@@ -168,11 +195,13 @@
   ]);
 
   const doc = $derived(app.doc);
-  const project = $derived(prefs.kind === 'project');
+  const project = $derived(chosen === 'glrx');
+  /** The format sent. While none is chosen nothing is, but a name is suggested. */
+  const fmt = $derived<SaveFormat>(chosen ?? 'glrx');
   /** The settings, and the name if there is one (else the server's automatic name). */
-  const opts = $derived({ ...optionsOf(prefs), ...(print && !project ? { print } : {}), ...(name.trim() && !app.desktop ? { file_name: name.trim() } : {}) });
+  const opts = $derived({ ...optionsOf(prefs, fmt), ...(print && !project ? { print } : {}), ...(name.trim() && !app.desktop ? { file_name: name.trim() } : {}) });
   /** The extension Save As adds. */
-  const ext = $derived(project ? 'glrx' : prefs.format === 'jpeg' ? 'jpg' : prefs.format === 'tiff' ? 'tif' : prefs.format);
+  const ext = $derived(fmt === 'jpeg' ? 'jpg' : fmt === 'tiff' ? 'tif' : fmt);
   /** Recipe files go beside pictures; a project holds its own. */
   const recipeBeside = $derived(withRecipe && !project);
 
@@ -189,7 +218,7 @@
   const tooBigForWebp = $derived(!!out && Math.max(out.w, out.h) > WEBP_MAX_SIDE);
   // Shrunk to a work size: the crop (or photo) and the canvas differ.
   const shrunk = $derived(!!cropped && !!canvas && canvas.w !== cropped.w);
-  const blocked = $derived(!project && prefs.format === 'webp' && tooBigForWebp);
+  const blocked = $derived(!chosen || (chosen === 'webp' && tooBigForWebp));
 
   async function run(action: () => Promise<void>) {
     dialog.close();
@@ -239,13 +268,30 @@
           spellcheck="false"
           aria-label="File name"
         />
-        <span class="dim ext">.{ext}</span>
+        {#if chosen}<span class="dim ext">.{ext}</span>{/if}
       </label>
     {/if}
-    <div class="segmented kind" role="radiogroup" aria-label="What to save">
-      <button role="radio" aria-checked={!project} class:on={!project} onclick={() => set({ kind: 'picture' })}>Picture</button>
-      <button role="radio" aria-checked={project} class:on={project} onclick={() => set({ kind: 'project' })}>Project</button>
-    </div>
+    <label class="group row name">
+      <span class="lbl">Format</span>
+      <span class="said">
+        {#if setting && chosen !== setting}<span class="dim small">This time only</span>{/if}
+      </span>
+      <select
+        class:blank={!chosen}
+        value={chosen ?? ''}
+        disabled={reading}
+        onchange={(e) => choose(e.currentTarget.value as SaveFormat)}
+        aria-label="Format"
+      >
+        {#if !chosen}<option value="" disabled>Choose</option>{/if}
+        {#each SAVE_FORMATS as f (f.id)}<option value={f.id}>{f.label}</option>{/each}
+      </select>
+    </label>
+    {#if formatError}
+      <p class="warn small note">{formatError}</p>
+    {:else if setting === null && !chosen}
+      <p class="dim small note">Choose a format to save. It is kept for every device; change it in Settings.</p>
+    {/if}
 
     {#if project}
     <section class="group">
@@ -302,22 +348,14 @@
     </section>
     {:else}
     <section class="group">
-      <!-- Seven formats: two rows of four, so they fit a phone. -->
-      <div class="segmented formats" role="radiogroup" aria-label="Format">
-        {#each FORMATS as f (f.id)}
-          <button role="radio" aria-checked={prefs.format === f.id} class:on={prefs.format === f.id} onclick={() => set({ format: f.id })}>
-            {f.label}
-          </button>
-        {/each}
-      </div>
-      <p class="dim small">{FORMATS.find((f) => f.id === prefs.format)?.note}</p>
-      {#if wide && prefs.format !== 'tiff' && prefs.format !== 'png' && prefs.format !== 'dng'}
+      {#if chosen}<p class="dim small">{FORMATS.find((f) => f.id === chosen)?.note}</p>{/if}
+      {#if wide && chosen && chosen !== 'tiff' && chosen !== 'png' && chosen !== 'dng'}
         <p class="dim small">8 bits per channel: TIFF and PNG keep this photo's 16.</p>
       {/if}
 
-      {#if prefs.format === 'jpeg'}
+      {#if chosen === 'jpeg'}
         {@render slider('Quality', prefs.jpegQuality, 1, 100, (v) => set({ jpegQuality: v }))}
-      {:else if prefs.format === 'webp'}
+      {:else if chosen === 'webp'}
         <div class="segmented" role="radiogroup" aria-label="WebP compression">
           <button role="radio" aria-checked={!prefs.webpLossless} class:on={!prefs.webpLossless} onclick={() => set({ webpLossless: false })}>Lossy</button>
           <button role="radio" aria-checked={prefs.webpLossless} class:on={prefs.webpLossless} onclick={() => set({ webpLossless: true })}>Lossless</button>
@@ -328,7 +366,7 @@
         {#if tooBigForWebp}
           <p class="warn small">WebP holds at most {WEBP_MAX_SIDE} pixels a side; this export is {out?.w}x{out?.h}.</p>
         {/if}
-      {:else if prefs.format === 'avif'}
+      {:else if chosen === 'avif'}
         {@render slider('Quality', prefs.avifQuality, 1, 100, (v) => set({ avifQuality: v }))}
         {@render slider('Speed', prefs.avifSpeed, 1, 10, (v) => set({ avifSpeed: v }), '1 smallest, 10 fastest')}
         {#if doc && !doc.avif_keeps_profile}
@@ -353,7 +391,7 @@
       {#if bare}
         {#key times}<ExportSize photo={bare} paper={app.recipe.paper} bind:print />{/key}
       {/if}
-      {#if isLossy(prefs)}
+      {#if isLossy(prefs, fmt)}
         <p class="dim small">Lossy: fine glitch texture (single-pixel noise, hard stripes) is smoothed a little. TIFF, PNG and lossless WebP keep every pixel.</p>
       {/if}
 
@@ -384,21 +422,21 @@
     <!-- D-109, as photoRx's D-87: one switch for every kind of export,
          Download, Save and Save over alike. The camera's info always goes
          in; where the photo was taken only when asked. -->
-    <label class="opt" class:off={!carriesLocation(prefs)}>
+    <label class="opt" class:off={!carriesLocation(fmt)}>
       <span>Include location</span>
       <input
         class="switch"
         type="checkbox"
-        checked={prefs.location && carriesLocation(prefs)}
-        disabled={!carriesLocation(prefs)}
+        checked={prefs.location && carriesLocation(fmt)}
+        disabled={!carriesLocation(fmt)}
         onchange={(e) => set({ location: e.currentTarget.checked })}
       />
     </label>
     <p class="dim small note">
-      {#if carriesLocation(prefs)}
+      {#if carriesLocation(fmt)}
         GPS from the camera or phone. Off for photos you post. The camera, lens, date and exposure always go in.
       {:else}
-        {prefs.format === 'bmp'
+        {chosen === 'bmp'
           ? 'A bitmap has no place for metadata: no location, no camera info.'
           : 'WebP and AVIF carry no metadata yet: no location, no camera info.'}
       {/if}
@@ -458,13 +496,16 @@
 <RecipePicker bind:this={recipes} />
 
 <style>
-  .formats {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
+  /* The format's note, between its name and its value. */
+  .said {
+    flex: 1;
+    min-width: 0;
+    line-height: 1.3;
   }
 
-  .formats button {
-    min-width: 0;
+  select.blank {
+    color: var(--accent);
+    font-weight: 600;
   }
 
   .body {
@@ -478,10 +519,6 @@
 
   .section-label {
     margin: 10px 4px 0;
-  }
-
-  .kind {
-    align-self: stretch;
   }
 
   /* Save over (D-96): one card that is one button, the file it writes in
@@ -529,10 +566,6 @@
     flex-direction: row;
     margin-top: 6px;
     padding: 10px 14px;
-  }
-
-  .kind button {
-    flex: 1;
   }
 
   .group {
