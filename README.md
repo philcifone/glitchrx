@@ -47,7 +47,7 @@ It reads JPEG, PNG, TIFF and BMP photos, camera raws (Fujifilm RAF, Canon CR2, D
 
 - The command line cannot draw: masks and pulls are made in the GUI, and the command line replays them exactly from a setlist or project.
 - The desktop app uses the system's Open and Save dialogs instead of the in-app folder browser.
-- Appearance, export format and brush settings are remembered per browser or device. Setlists are kept per machine; they are plain setlist files, so copy them to share.
+- Appearance, export quality and brush settings are remembered per browser or device; the format Export saves is one setting for all of them. Setlists are kept per machine; they are plain setlist files, so copy them to share.
 
 ## Beta testers wanted
 
@@ -212,8 +212,8 @@ While you change things, the preview runs the setlist on a copy of the photo shr
 ### Export
 
 - **Name** at the top: one name for every way of saving. It suggests the next free name (`photo-glitch`, `photo-glitch-1`, ...) until you type your own.
-- **Picture or Project.** A picture is the finished image; a [project](#projects) keeps the original and every jam to open again later.
-- **Formats:** TIFF, PNG, JPEG (with quality), WebP (quality, or lossless), AVIF (quality and speed; slow) or DNG (for Lightroom or darktable). Your choice is remembered on each device. Lossy formats smooth fine glitch texture a little.
+- **Format.** The first time, you choose what Export saves: a picture, or a [project](#projects), which keeps the original and every jam to open again later. Export opens on that format from then on, on every device; another one picked there is for that time only. Change it in Settings, Save as.
+- **Pictures:** TIFF, PNG, JPEG (with quality), WebP (quality, or lossless), AVIF (quality and speed; slow) or DNG (for Lightroom or darktable). Lossy formats smooth fine glitch texture a little.
 - **Download** to this device. On a phone, the floppy disk at the top of the photo then opens the share sheet (Save Image, Save to Files, AirDrop); the trash can discards it. Browsers offer the share sheet only over HTTPS, so on a plain `http://` address the floppy disk opens the picture full screen instead: press and hold it to save it to Photos, or tap Download file.
 - While it renders, the bar at the top of the photo counts the jams ("Jam 3 of 7"), then encodes; the X cancels, and nothing is saved.
 - **Save next to original** puts it beside the photo in the library, under the name you typed, adding `-1`, `-2` if that is taken.
@@ -224,7 +224,7 @@ Nothing is ever written over, except a project you opened and chose to save over
 
 ### Settings
 
-The gear: light, dark or system appearance; the **library folder** (what Open browses) and the **export folder** (where Save As starts), picked from the server user's home folder and kept in `~/.config/glitchrx/config.toml` for every device.
+The gear: light, dark or system appearance; the **library folder** (what Open browses) and the **export folder** (where Save As starts), picked from the server user's home folder, and the format Export saves as; kept in `~/.config/glitchrx/config.toml` for every device.
 
 ## Pull: moving pixels by hand
 
@@ -243,7 +243,7 @@ Strokes are saved in the setlist as positions on the photo, so they replay exact
 
 ## Projects
 
-A project (`.glrx`, said "glerks") is to glitchRx what a `.psd` is to Photoshop: the original photo, every jam and a preview in one file, to open again on any device and carry on. Choose **Project** in Export; open one with **Open .glrx** in Open, or from the library, where projects show their preview.
+A project (`.glrx`, said "glerks") is to glitchRx what a `.psd` is to Photoshop: the original photo, every jam and a preview in one file, to open again on any device and carry on. Choose **Project (.glrx)** as the format in Export; open one with **Open .glrx** in Open, or from the library, where projects show their preview.
 
 - It is an ordinary zip file: anyone can unzip it and find the photo, the setlist and a JPEG preview.
 - The photo's **location is removed** as it goes in (the GPS data, as a phone does when sharing), unless **Include location** is on in Export; camera, date, orientation and color profile stay. The image data itself is untouched, so the setlist replays to the same bytes.

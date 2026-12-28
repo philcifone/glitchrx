@@ -39,7 +39,7 @@ use crate::panics::{self, Hold, HoldRw};
 use crate::presets::{PresetError, PresetInfo, Presets};
 use crate::recipes;
 use crate::render::{self, Format};
-use crate::settings::{Settings, SettingsStore};
+use crate::settings::{SaveFormat, Settings, SettingsStore};
 
 /// Largest upload accepted: 1.5 GB. Full-frame camera JPEGs are 10-40 MB,
 /// uncompressed TIFFs of the same photos 70-300 MB, and film scans 500 MB
@@ -296,6 +296,7 @@ pub fn router(state: AppState) -> Router {
         .route("/downloads", post(stash_download))
         .route("/downloads/{id}/{name}", get(fetch_download))
         .route("/settings", get(get_settings).put(put_settings))
+        .route("/settings/save-format", put(put_save_format))
         .route("/folders", get(folders).post(new_folder))
         .route("/desktop/open", post(desktop_open))
         .route("/desktop/folder", post(desktop_folder))
@@ -2755,6 +2756,9 @@ struct SettingsDto {
     /// Relative to home ("" is home itself); null when not chosen.
     library: Option<String>,
     export: Option<String>,
+    /// What Export saves as; null until chosen. Set by `put_save_format`.
+    #[serde(default, skip_deserializing)]
+    save_format: Option<SaveFormat>,
     /// When `--root` decides what Open browses: its name, for display.
     #[serde(default, skip_deserializing)]
     fixed_root: Option<String>,
@@ -2810,6 +2814,7 @@ fn settings_dto(st: &AppState, store: &SettingsStore, headers: &HeaderMap) -> Se
     SettingsDto {
         library: v.library.as_deref().map(|p| store.wire(p)),
         export: v.export.as_deref().map(|p| store.wire(p)),
+        save_format: v.save_format,
         fixed_root: st
             .root_fixed
             .then(|| st.current_root().map(|r| r.display().to_string()))
@@ -2833,6 +2838,29 @@ async fn get_settings(
     headers: HeaderMap,
 ) -> ApiResult<Json<SettingsDto>> {
     Ok(Json(settings_dto(&st, settings(&st)?, &headers)))
+}
+
+#[derive(Deserialize)]
+struct SaveFormatRequest {
+    /// Null for not chosen.
+    save_format: Option<SaveFormat>,
+}
+
+/// Set what Export saves as, alone: a page that sets it from the Export sheet
+/// has nothing to say about the folders.
+async fn put_save_format(
+    State(st): State<Shared>,
+    headers: HeaderMap,
+    Json(req): Json<SaveFormatRequest>,
+) -> ApiResult<Json<SettingsDto>> {
+    let store = settings(&st)?;
+    store
+        .set(Settings {
+            save_format: req.save_format,
+            ..store.get()
+        })
+        .map_err(|e| ApiError::internal(format!("could not save the settings: {e}")))?;
+    Ok(Json(settings_dto(&st, store, &headers)))
 }
 
 #[derive(Deserialize)]

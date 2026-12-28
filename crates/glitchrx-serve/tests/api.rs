@@ -1136,7 +1136,7 @@ async fn settings_choose_the_library_and_export_folders() {
     let (_, _, b) = send(&app, get("/api/settings")).await;
     assert_eq!(
         json_of(&b),
-        json!({"library": null, "export": null, "fixed_root": null})
+        json!({"library": null, "export": null, "save_format": null, "fixed_root": null})
     );
 
     // The folder picker lists folders under home, no hidden ones, and
@@ -1170,6 +1170,19 @@ async fn settings_choose_the_library_and_export_folders() {
     assert_eq!(json_of(&b)["files"][0]["path"], "trips/a.jpg");
     let file = fs::read_to_string(home.join(".config/glitchrx/config.toml")).unwrap();
     assert!(file.contains("glitched"), "{file}");
+
+    // What Export saves as is set alone, and the folders leave it be.
+    let put = |f: &str| put_json("/api/settings/save-format", json!({ "save_format": f }));
+    let (s, _, b) = send(&app, put("glrx")).await;
+    assert_eq!(
+        (s, &json_of(&b)["library"]),
+        (StatusCode::OK, &json!("Pictures"))
+    );
+    let (s, _, _) = send(&app, put("gif")).await;
+    assert!(s.is_client_error());
+    let same = json!({"library": "Pictures", "export": "Pictures/glitched"});
+    let (_, _, b) = send(&app, put_json("/api/settings", same)).await;
+    assert_eq!(json_of(&b)["save_format"], "glrx");
 
     // Outside home, or not a folder: refused, nothing changed.
     for bad in ["../outside", "Pictures/trips/a.jpg", "missing"] {

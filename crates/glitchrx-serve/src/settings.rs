@@ -8,6 +8,7 @@
 //! export = "/home/phil/Pictures/glitched"
 //! browse = ["/srv/photos"]
 //! open_to_other_devices = true
+//! save_format = "glrx"
 //! ```
 //!
 //! Folders are picked in the GUI with a folder browser limited to the
@@ -49,6 +50,34 @@ pub struct Settings {
     /// `glitchrx serve --desktop`.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub open_to_other_devices: bool,
+    /// What Export saves as, on every device. None until chosen, and the app
+    /// saves nothing until it is.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "known_format"
+    )]
+    pub save_format: Option<SaveFormat>,
+}
+
+/// A format Export can save, by its extension-like name (`glrx`, `jpeg`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum SaveFormat {
+    Glrx,
+    Tiff,
+    Png,
+    Jpeg,
+    Webp,
+    Avif,
+    Dng,
+    Bmp,
+}
+
+/// A format this build does not know (a newer one's) reads as not chosen,
+/// rather than losing the rest of the file.
+fn known_format<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<SaveFormat>, D::Error> {
+    let v = toml::Value::deserialize(d)?;
+    Ok(v.try_into().ok())
 }
 
 /// The settings file, and the home directory folders must lie in.
@@ -219,6 +248,34 @@ mod tests {
     }
 
     #[test]
+    fn the_save_format_is_blank_until_chosen() {
+        let tmp = tempfile::tempdir().unwrap();
+        let file = tmp.path().join("config.toml");
+        let open = || SettingsStore::open(file.clone(), tmp.path()).unwrap();
+        assert_eq!(open().get().save_format, None);
+        let s = open();
+        s.set(Settings {
+            save_format: Some(SaveFormat::Glrx),
+            ..s.get()
+        })
+        .unwrap();
+        assert!(
+            fs::read_to_string(&file)
+                .unwrap()
+                .contains("save_format = \"glrx\"")
+        );
+        assert_eq!(open().get().save_format, Some(SaveFormat::Glrx));
+        // One this build does not know loses nothing else.
+        fs::write(
+            &file,
+            "open_to_other_devices = true\nsave_format = \"jxl\"\n",
+        )
+        .unwrap();
+        let v = open().get();
+        assert_eq!((v.save_format, v.open_to_other_devices), (None, true));
+    }
+
+    #[test]
     fn loads_saves_and_drops_what_is_gone_or_outside() {
         let tmp = tempfile::tempdir().unwrap();
         let home = tmp.path().join("home");
@@ -234,9 +291,7 @@ mod tests {
         s.set(Settings {
             library: Some(pics.clone()),
             export: Some(s.folder("Pictures/out", false).unwrap()),
-            browse: Vec::new(),
-            downloads: None,
-            open_to_other_devices: false,
+            ..Settings::default()
         })
         .unwrap();
         assert_eq!(s.wire(&pics), "Pictures");

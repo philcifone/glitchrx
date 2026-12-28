@@ -74,6 +74,7 @@ import type {
   EffectInfo,
   ExportOptions,
   FolderSettings,
+  SaveFormat,
   GroupDto,
   JamGroup,
   LastSave,
@@ -5187,7 +5188,7 @@ export class App {
    *  the window can say why and stay open. A new library is what Open
    *  browses from now on; downloads is the desktop app's (D-102), null for
    *  the system's folder. */
-  async saveSettings(s: { library?: string; export?: string; downloads?: string | null }): Promise<void> {
+  async saveSettings(s: { library?: string; export?: string; downloads?: string | null; save_format?: SaveFormat }): Promise<void> {
     if (s.library !== undefined || s.export !== undefined) {
       const cur = this.folderSettings ?? (await api.getSettings());
       this.folderSettings = await api.putSettings({
@@ -5198,6 +5199,7 @@ export class App {
       if (s.library !== undefined) this.config = await api.getConfig();
     }
     if (s.downloads !== undefined) this.folderSettings = await api.setDownloads(s.downloads);
+    if (s.save_format !== undefined) this.folderSettings = await api.putSaveFormat(s.save_format);
   }
 
   /** The desktop app only: the folders beyond home other devices may

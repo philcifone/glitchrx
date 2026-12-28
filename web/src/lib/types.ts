@@ -518,10 +518,15 @@ export interface LastSave {
   project: boolean;
 }
 
-/** The Settings sheet's folders, relative to the server's home folder. */
+/** What Export can save: a picture's format, or a project. */
+export type SaveFormat = 'glrx' | ExportFormat;
+
+/** The Settings sheet's choices kept on the server; folders are relative to its home folder. */
 export interface FolderSettings {
   library: string | null;
   export: string | null;
+  /** What Export saves as, on every device; null until chosen. */
+  save_format: SaveFormat | null;
   /** Set when --root decides what Open browses (its path, for display). */
   fixed_root?: string | null;
   /** The desktop app's window only: folders beyond home other devices may
