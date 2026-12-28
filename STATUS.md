@@ -4,14 +4,14 @@ Where things stand, kept current by the agent at the end of every block of
 work. Newest first. Synced two-way with the Obsidian vault
 (`tech-docs/projects/glitcharaxia/claude-docs/`): edit it there or here.
 
-Updated 2026-12-27.
+Updated 2026-12-28.
 
 ## In progress
 
-- **Text and canvas** (branch `text-canvas`, worktree `~/coding/glitchrx-text-canvas`):
-  built from photoRx's `docs/briefs/text-and-canvas.md`, SPEC 8.8. Waits for Phil
-  to try it on his iPhone. Before merging: tag `rx-ui` 0.12.0 (its branch
-  `text-canvas`) and pin the tag in `web/package.json`, now the folder.
+- **Text and canvas** (SPEC 8.8): merged on `main` with `rx-ui` 0.12.0 pinned, not
+  pushed. photoRx's phase 6 needs a tag on it to pin: an engine tag,
+  `core-v0.13.0-alpha.1`, makes no release (Phil's call, and his or an agent's push).
+  Left out: holding a group's header for Edit mode (`rx-ui` CHANGELOG 0.11.0, `lift`).
 
 ## Released
 
