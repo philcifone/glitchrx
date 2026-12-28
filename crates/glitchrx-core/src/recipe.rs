@@ -1755,7 +1755,8 @@ impl Recipe {
     /// The setlist up to (not including) jam `index`: what the picture is
     /// as it arrives at that jam. A group cut in two loses its mark on the
     /// jams left, so it does not blend: inside a group, the picture is the
-    /// jams' own until the group's last jam.
+    /// jams' own until the group's last jam. The paper comes after every jam,
+    /// so it is left off.
     pub fn upto(&self, index: usize) -> Recipe {
         let mut steps = self.steps[..index.min(self.steps.len())].to_vec();
         if let Some(g) = self.steps.get(index).and_then(|s| s.group) {
@@ -1765,6 +1766,7 @@ impl Recipe {
         }
         Recipe {
             steps,
+            paper: None,
             ..self.clone()
         }
     }
@@ -3881,6 +3883,11 @@ piece = 1
         assert_eq!((out.width, out.height), (240, 160));
         assert_eq!(r.output_size(200, 120), (240, 160));
         assert_eq!(r.bare_size(200, 120), (200, 120));
+        // What a jam gets has no paper round it yet.
+        assert_eq!(
+            r.upto(1).render(&photo).unwrap(),
+            plain.render(&photo).unwrap()
+        );
         // The jam worked on the photo, and not on the paper.
         assert_eq!(out.crop(20, 0, 200, 120), plain.render(&photo).unwrap());
         assert!(out.crop(0, 120, 240, 40).bytes.iter().all(|&v| v == 255));
