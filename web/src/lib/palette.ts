@@ -100,7 +100,7 @@ const ORDER = [
   // Paulstretch in the middle: its long name crowded the row's open end.
   'speed', 'tempo', 'paulstretch', 'pitch', 'slide',
   'denoise', 'freqshift', 'freeze', 'crossrow', 'vocoder',
-  'pixelsort', 'pull', 'collage', 'stutter',
+  'pixelsort', 'pull', 'collage', 'text', 'shape', 'stutter',
   'lighting', 'levels', 'curves', 'hsl', 'balance', 'invert',
 ];
 

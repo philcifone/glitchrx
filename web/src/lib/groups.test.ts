@@ -69,6 +69,9 @@ describe('preset groups', () => {
     const added = stackForm({ effect: 'echo', seed: '1', params: { decay: '0.5' } }, preset, here, samples);
     expect(added.params).toEqual({ encoding: 'ulaw', channels: '1', decay: '0.5' });
     // ...and the pins drop again on the way back.
+    // Words and a shape are the jam's own too.
+    const text = { words: 'Hi', font: 'anton', size: 0.1, at: [0, 0] as [number, number], width: 0.5, color: '#ffffff' };
+    expect(presetForm({ effect: 'text', seed: '1', params: {}, text }, preset, here, samples).text).toEqual(text);
     expect(presetForm(added, preset, here, samples).params).toEqual({ decay: '0.5' });
     // A step following the recipe, saved to the preset, spells it out.
     expect(presetForm({ effect: 'echo', seed: '1', params: {} }, preset, here, samples).params).toEqual({

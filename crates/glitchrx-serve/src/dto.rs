@@ -44,6 +44,9 @@ pub struct RecipeDto {
     /// The part of the photo kept, as shares of it (see `Recipe::crop`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub crop: Option<Crop>,
+    /// The paper the finished picture lies on (`Recipe::paper`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper: Option<glitchrx_core::paper::Paper>,
     /// The crop frames the finished picture (`Recipe::crop_result`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub crop_result: bool,
@@ -118,6 +121,7 @@ impl Default for RecipeDto {
             source: None,
             crop: None,
             crop_result: false,
+            paper: None,
             frame: None,
             depth: Depth::Eight,
             develop: None,
@@ -163,6 +167,12 @@ pub struct StepDto {
     pub pieces: Vec<usize>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<[usize; 2]>,
+    /// A text step's words (`Step::text`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<glitchrx_core::text::Lettering>,
+    /// A `shape` step's shape.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<glitchrx_core::shape::Drawn>,
     /// The group the jam is in (`Step::group`): its place in `groups`,
     /// counted from 1.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -225,6 +235,7 @@ impl RecipeDto {
                 .filter(|s| !s.is_empty()),
             crop: self.crop,
             crop_result: self.crop_result,
+            paper: self.paper.clone(),
             // A level frame is none, as the file leaves it out.
             frame: self.frame.filter(|f| !f.is_level()),
             depth: self.depth,
@@ -292,6 +303,8 @@ impl RecipeDto {
                         .collect(),
                     pieces: s.pieces.clone(),
                     order: s.order.clone(),
+                    text: s.text.clone(),
+                    shape: s.shape.clone(),
                     group: s.group,
                 };
                 step.upgrade(); // an older step keeps its picture (D-56)
@@ -310,6 +323,7 @@ impl RecipeDto {
             source: r.source.clone(),
             crop: r.crop,
             crop_result: r.crop_result,
+            paper: r.paper.clone(),
             frame: r.frame,
             depth: r.depth,
             develop: r.develop,
@@ -341,6 +355,8 @@ impl StepDto {
             pin: Vec::new(),
             pieces: s.pieces.clone(),
             order: s.order.clone(),
+            text: s.text.clone(),
+            shape: s.shape.clone(),
             group: s.group,
         }
     }
@@ -611,6 +627,8 @@ mod tests {
                 pin: Vec::new(),
                 pieces: Vec::new(),
                 order: Vec::new(),
+                text: None,
+                shape: None,
                 group: None,
             }],
             ..RecipeDto::default()

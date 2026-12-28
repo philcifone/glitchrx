@@ -36,6 +36,23 @@ describe('LatestOnly', () => {
     expect(q.busy).toBe(false);
   });
 
+  it('does a job over only when nothing newer waits', async () => {
+    const q = new LatestOnly();
+    const log: string[] = [];
+    const old = async () => void log.push('old');
+    q.request(async () => {
+      q.request(async () => void log.push('newer'));
+      q.again(old); // came back empty: the newer one has it
+    });
+    await tick();
+    await tick();
+    expect(log).toEqual(['newer']);
+    q.request(async () => q.again(old));
+    await tick();
+    await tick();
+    expect(log).toEqual(['newer', 'old']);
+  });
+
   it('keeps going after a failing job', async () => {
     const q = new LatestOnly();
     const ran: string[] = [];

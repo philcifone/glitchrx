@@ -27,6 +27,7 @@
   import SettingsDialog from './components/SettingsDialog.svelte';
   import Handle from 'rx-ui/Handle.svelte';
   import MaskScreen from 'rx-ui/MaskScreen.svelte';
+  import { JAM } from './lib/words';
   import { removeCopy } from 'rx-ui/collage';
   import type { Place } from 'rx-ui/pane';
   import { CLOSE_BELOW, FIRST_ABOVE, limits, savedShare, saveShare, shareOf } from './lib/barheight';
@@ -479,7 +480,7 @@
       {/if}
       <!-- A mask is worked on in the jams' place. They are kept meanwhile,
            so the list comes back scrolled as it was. -->
-      {#if maskScreen}<MaskScreen host={app} sheet={phone} />{/if}
+      {#if maskScreen}<MaskScreen host={app} sheet={phone} words={JAM} />{/if}
       <div class="jams" class:away={maskScreen}>
         <StepStack />
       </div>

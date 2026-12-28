@@ -214,11 +214,12 @@ pub fn thumbnail(bytes: &[u8], max: (usize, usize)) -> Result<Raster> {
 /// Whether a DNG export of a raw is a straight conversion (a raw DNG of
 /// the sensor's data) rather than a render (D-98 (3), photoRx's D-63): the
 /// setlist changes nothing in the picture. No jams, no crop, no work size,
-/// and the raw as shot.
+/// no paper, and the raw as shot.
 #[cfg(feature = "raw")]
 pub fn leaves_as_is(recipe: &crate::Recipe) -> bool {
     recipe.steps.is_empty()
         && recipe.crop.is_none()
+        && recipe.paper.is_none()
         && recipe.work_size.is_none()
         && recipe.frame.is_none_or(|f| f.is_level())
         && recipe.develop.is_none_or(|d| d.is_as_shot())

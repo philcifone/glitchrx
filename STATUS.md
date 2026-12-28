@@ -6,6 +6,13 @@ work. Newest first. Synced two-way with the Obsidian vault
 
 Updated 2026-12-27.
 
+## In progress
+
+- **Text and canvas** (branch `text-canvas`, worktree `~/coding/glitchrx-text-canvas`):
+  built from photoRx's `docs/briefs/text-and-canvas.md`, SPEC 8.8. Waits for Phil
+  to try it on his iPhone. Before merging: tag `rx-ui` 0.12.0 (its branch
+  `text-canvas`) and pin the tag in `web/package.json`, now the folder.
+
 ## Released
 
 - **0.12.1** (2026-12-27): photoRx's one mask tool on `rx-ui` 0.10.0, the

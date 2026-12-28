@@ -15,6 +15,7 @@
   import { iconFor } from '../lib/icons';
   import { tip } from 'rx-ui/hold';
   import { liftInto } from 'rx-ui/dragrows';
+  import { thingName } from 'rx-ui/layers';
   import { keepStill, toTop } from 'rx-ui/scroll';
   import { paramShown, shakes, stepUsesSamples, usesSamples } from '../lib/palette';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
@@ -26,6 +27,8 @@
   import { tabbedNames } from '../lib/tabs';
   import BlendSection from './BlendSection.svelte';
   import CollageCard from 'rx-ui/CollageCard.svelte';
+  import ShapeCard from 'rx-ui/ShapeCard.svelte';
+  import TextCard from 'rx-ui/TextCard.svelte';
   import Toolbox from 'rx-ui/Toolbox.svelte';
   import Shuffle from '@lucide/svelte/icons/shuffle';
   import PullSection from './PullSection.svelte';
@@ -147,7 +150,7 @@
         <!-- A name of its own (D-82), with the effect's in grey. -->
         <span class="label serif">{step.name}</span><span class="effect">{app.effectLabel(step)}</span>
       {:else}
-        <span class="label serif">{step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
+        <span class="label serif">{thingName(step) ?? step.effect}{#if app.stepNumber(step)}<span class="num">-{app.stepNumber(step)}</span>{/if}</span>
       {/if}
       {#if stepEncoding && samples}<span class="enc">{stepEncoding}</span>{/if}
       {#if stepLayout && samples}<span class="enc">{layoutLabel(stepLayout)}</span>{/if}
@@ -176,6 +179,14 @@
             <!-- Its pieces and their copies, worked on on the photo. -->
             <CollageCard host={app} id={step.uid} disabled={!app.doc || !!app.cropping} />
           {/if}
+          {#if step.text}
+            <!-- Its words, which can be moved on the photo too. -->
+            <TextCard text={step.text} color={step.text.color} onchange={(patch, done) => app.setText(step.uid, patch, done)} disabled={!app.doc || !!app.cropping} />
+          {/if}
+          {#if step.shape}
+            <!-- And its shape. -->
+            <ShapeCard shape={{ kind: 'shape', ...step.shape }} onchange={(it, done) => app.setThing(step.uid, it, done)} disabled={!app.doc || !!app.cropping} />
+          {/if}
           {#if info.tabs}<TabbedFields {step} {info} />{/if}
           {#each fields as spec (spec.name)}
             <ParamField uid={step.uid} {spec} value={step.params[spec.name]} bare={!!input && (spec.kind === 'picture' || spec.kind === 'sound')} />
@@ -197,9 +208,9 @@
         <!-- How much of the jam shows, and where: always in sight. -->
         <BlendSection {step} />
         <!-- The rest of how it applies, folded away (Phil, 2026-12-06):
-             encoding and channels, then placement. A collage has neither:
-             it copies pixels, wherever its pieces are put. -->
-        {#if step.effect !== 'collage'}
+             encoding and channels, then placement. A collage, a text and a shape have
+             neither: they are put where they are. -->
+        {#if step.effect !== 'collage' && step.effect !== 'text' && step.effect !== 'shape'}
         <Toolbox open={!!app.toolboxOpen[step.uid]} ontoggle={() => app.toggleToolbox(step.uid)} set={toolboxSet} holds="encoding, channels, layout, bands &amp; seed">
         {#if samples}
         <div class="sample">

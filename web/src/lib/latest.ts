@@ -27,6 +27,12 @@ export class LatestOnly {
     if (!this.running) void this.pump();
   }
 
+  /** Run `job` after the current one, unless something newer waits already: for a
+   *  job that has to be done over. */
+  again(job: () => Promise<void>): void {
+    if (!this.waiting) this.request(job);
+  }
+
   private async pump(): Promise<void> {
     this.running = true;
     try {

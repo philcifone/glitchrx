@@ -8,6 +8,42 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+### Added
+
+- **Canvas,** a new tab on the crop screen: a border round the photo, in any
+  color, at a size in inches or centimeters. Pull the frame's sides, drag and
+  pinch the photo on the paper, pick a ratio, or type the inches.
+- **Print sizes.** The lock beside the dpi holds the inches, so a large photo is
+  made smaller for the print: a 4x6 at 300 dpi is 1800 x 1200 pixels. It is never
+  made larger than it is; the size says when a print has fewer dots than you
+  asked for. JPEG, PNG and TIFF files carry the dpi.
+- **Text and shapes on the canvas,** over or under the photo: rectangles,
+  ellipses, loops and words, with colors, gradients and borders. Each is a row to
+  drag, switch off or open, and all of it stays editable.
+- **Text** and **shape,** two jams: words, a rectangle or an ellipse on the photo,
+  which the jams after them glitch like anything else. Drag them on the photo.
+- **One list of layers.** The canvas's list shows what is in the photo too. Drag
+  text or a shape out of the photo to keep it clean and whole, or into it to
+  have the jams change it. It stays where it was.
+- **A size for each export:** full size, for the web, or a 4x6, 5x7, 8x10 or any
+  other print with its dpi. It fits inside that size, nothing is cropped or made
+  larger, and the project keeps its own.
+- **Tap a text or a shape** on the photo and its card comes up; one on the canvas
+  opens in the Canvas tab.
+- **Letters,** a new kind of mask, so a jam shows inside words, or around them.
+- **22 fonts,** built in, with a little Markdown for bold, italic, headings and
+  lists.
+
+### Changed
+
+- **Straighten** is now on the crop screen's Crop tab.
+- While the list is edited, Done is in the corner and the trash can beside Duplicate.
+- A jam dragged over the edge of a group waits a moment before it goes in or out.
+
+### Fixed
+
+- On a short screen the add tab no longer lies over the Jams title bar.
+
 ## [0.12.1] - 2026-12-27
 
 ### Changed

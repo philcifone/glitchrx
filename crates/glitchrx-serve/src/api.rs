@@ -19,10 +19,12 @@ use glitchrx_core::codec;
 use glitchrx_core::io::{
     WriteError, auto_output, base_stem, project_output, write_output, write_project,
 };
+use glitchrx_core::paper::Print;
 use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Picture, Sample};
 use glitchrx_core::raw;
 use glitchrx_core::scan;
+use glitchrx_core::text::Text;
 use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
 use tower_http::catch_panic::CatchPanicLayer;
@@ -267,6 +269,8 @@ pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/config", get(config))
         .route("/effects", get(effects))
+        .route("/fonts", get(fonts))
+        .route("/letters", post(letters))
         .route("/docs", post(upload))
         .route("/docs/open", post(open))
         .route("/docs/{id}", get(doc_info))
@@ -849,6 +853,36 @@ async fn config(State(st): State<Shared>, headers: HeaderMap) -> Json<ConfigDto>
 
 async fn effects() -> Json<Vec<dto::EffectDto>> {
     Json(dto::effects())
+}
+
+/// The fonts for text, by kind, each with its name drawn in it.
+async fn fonts() -> Json<serde_json::Value> {
+    let fonts = glitchrx_core::text::FONTS.iter().map(|f| {
+        let name = Text::label(f.name, f.id);
+        serde_json::json!({
+            "id": f.id, "name": f.name, "kind": f.kind,
+            "bold": f.has_bold(), "italic": f.has_italic(),
+            "sketch": name.sketch(),
+        })
+    });
+    Json(fonts.collect())
+}
+
+/// Texts as outlines, for the page to draw ([`Text::sketch`]), each with
+/// the letters no font has.
+async fn letters(Json(texts): Json<Vec<Text>>) -> ApiResult<Json<serde_json::Value>> {
+    if texts.len() > glitchrx_core::paper::MAX_ITEMS {
+        return Err(ApiError::bad("too many texts at once"));
+    }
+    blocking(move || {
+        let drawn = texts.iter().map(|t| {
+            t.validate()?;
+            let missing: String = t.missing().into_iter().collect();
+            Ok(serde_json::json!({ "sketch": t.sketch(), "missing": missing }))
+        });
+        Ok(Json(drawn.collect::<Result<_, glitchrx_core::Error>>()?))
+    })
+    .await
 }
 
 #[derive(Deserialize)]
@@ -1566,6 +1600,9 @@ struct ExportRequest {
     /// asked; the camera info goes in either way.
     #[serde(default)]
     location: bool,
+    /// The size a picture prints at, for this file alone.
+    #[serde(default)]
+    print: Option<Print>,
 }
 
 /// The answer to "photo-glitch.tif already exists" (D-93).
@@ -1618,6 +1655,7 @@ impl ExportRequest {
             speed: self.speed,
             project: self.project,
             with_recipe: self.with_recipe && !self.project,
+            print: self.print,
         }
     }
 
@@ -1697,6 +1735,11 @@ fn make_output(
     job: Option<&Job>,
 ) -> ApiResult<Vec<u8>> {
     let cancel = || job.is_some_and(|j| j.cancelled());
+    let sized = match req.print {
+        Some(p) if !req.project => Some(recipe.printed(p)?),
+        _ => None,
+    };
+    let recipe = sized.as_ref().unwrap_or(recipe);
     // Never a different picture: an export waits until every jam's
     // picture is here.
     if let Some(m) = recipe.missing_message() {
@@ -1774,6 +1817,11 @@ fn make_output(
         let format = req.format.into();
         let encoded = picture.encode_with(format, doc.image.icc.as_deref(), settings)?;
         glitchrx_core::exif::carry(encoded, format, &doc.file, req.location)
+    };
+    // A paper says how large it prints (a project keeps it in its setlist).
+    let bytes = match recipe.dpi(full.0, full.1) {
+        Some(dpi) if !req.project => glitchrx_core::dpi::set(bytes, req.format.into(), dpi),
+        _ => bytes,
     };
     // An encode cannot be stopped part way (AVIF's encoder has no way to):
     // one cancelled while it ran is thrown away here, unwritten.
@@ -2127,6 +2175,7 @@ async fn save_over(
         link: false,
         job: body.job,
         location: body.location,
+        print: last.print,
     };
     let recipe = st.recipe(&req.recipe)?;
     let files = st.project_files(&recipe);

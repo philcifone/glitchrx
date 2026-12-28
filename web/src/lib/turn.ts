@@ -17,6 +17,8 @@
 // records the turn a smushed picture was made at; here turns are locked while
 // smushed (as the crop is). Pulls are glitchRx's own.
 
+import { letters, type Text } from 'rx-ui/letters';
+import { turnFill, type Figure } from 'rx-ui/paper';
 import type { Crop, Lists, Mask, MaskOp, PullMark, StepState } from './types';
 
 /** Clockwise (1) or counterclockwise (-1). */
@@ -54,8 +56,19 @@ function turnFlat(points: number[], dir: TurnDir): number[] {
 
 const pair = (p: [number, number], dir: TurnDir) => turnPoint(p[0], p[1], dir);
 
+type Size = { w: number; h: number };
+
+/** Words stay upright: their box's middle goes where the turn takes it. `size`
+ *  is the photo's before the turn. */
+function turnText<T extends Text>(t: T, dir: TurnDir, { w, h }: Size): T {
+  const long = Math.max(w, h);
+  const half = [(t.width * long) / 2, ((letters.of(t)?.sketch.height ?? 1.2) * t.size * long) / 2];
+  const [x, y] = turnPoint(t.at[0] + half[0] / w, t.at[1] + half[1] / h, dir);
+  return { ...t, at: [r6(x - half[0] / h), r6(y - half[1] / w)] };
+}
+
 /** One mask component after a quarter turn. */
-function turnOp(op: MaskOp, dir: TurnDir): MaskOp {
+function turnOp(op: MaskOp, dir: TurnDir, size: Size): MaskOp {
   switch (op.shape) {
     case 'brush':
       return { ...op, stroke: op.stroke.map((s) => ({ ...s, points: turnFlat(s.points, dir) })) };
@@ -72,6 +85,8 @@ function turnOp(op: MaskOp, dir: TurnDir): MaskOp {
       return { ...op, points: op.points.map((p) => turnFlat(p, dir)) };
     case 'color':
       return op.color ? { ...op, color: op.color.map((c) => ({ ...c, at: pair(c.at, dir) })) } : op;
+    case 'text':
+      return turnText(op, dir, size);
     case 'brightness':
     // Turned where they are kept (turnLists).
     case 'mask':
@@ -80,10 +95,16 @@ function turnOp(op: MaskOp, dir: TurnDir): MaskOp {
   }
 }
 
+/** A drawn shape after a quarter turn: it turns as a mask's does, its gradient too. */
+const turnFigure = (f: Figure, dir: TurnDir, size: Size): Figure => turnFill(turnOp(f as MaskOp, dir, size) as Figure, dir * 90);
+
+/** Only words need the photo's shape. */
+const SQUARE: Size = { w: 1, h: 1 };
+
 /** The setlist's named masks and pieces after a quarter turn. */
-export function turnLists(l: Lists, dir: TurnDir): Lists {
+export function turnLists(l: Lists, dir: TurnDir, size: Size = SQUARE): Lists {
   return {
-    ...(l.masks ? { masks: l.masks.map((m) => (m.op ? { ...m, op: m.op.map((o) => turnOp(o, dir)) } : m)) } : {}),
+    ...(l.masks ? { masks: l.masks.map((m) => (m.op ? { ...m, op: m.op.map((o) => turnOp(o, dir, size)) } : m)) } : {}),
     ...(l.pieces
       ? {
           pieces: l.pieces.map((p) => ({
@@ -107,8 +128,8 @@ export function turnLists(l: Lists, dir: TurnDir): Lists {
 }
 
 /** A mask after a quarter turn. */
-export function turnMask(m: Mask, dir: TurnDir): Mask {
-  return m.op ? { ...m, op: m.op.map((o) => turnOp(o, dir)) } : m;
+export function turnMask(m: Mask, dir: TurnDir, size: Size = SQUARE): Mask {
+  return m.op ? { ...m, op: m.op.map((o) => turnOp(o, dir, size)) } : m;
 }
 
 /** A pull's strokes and pins after a quarter turn. */
@@ -116,16 +137,18 @@ export function turnPull(marks: PullMark[], dir: TurnDir): PullMark[] {
   return marks.map((m) => ('from' in m ? { ...m, from: pair(m.from, dir), to: pair(m.to, dir) } : { ...m, points: turnFlat(m.points, dir) }));
 }
 
-/** Steps after a quarter turn: their masks and pulls move. */
-export function turnSteps(steps: StepState[], dir: TurnDir): StepState[] {
+/** Steps after a quarter turn: their masks, pulls, words and shapes move. */
+export function turnSteps(steps: StepState[], dir: TurnDir, size: Size = SQUARE): StepState[] {
   return steps.map((s) => ({
     ...s,
-    ...(s.mask ? { mask: turnMask(s.mask, dir) } : {}),
+    ...(s.mask ? { mask: turnMask(s.mask, dir, size) } : {}),
+    ...(s.text ? { text: turnText(s.text, dir, size) } : {}),
+    ...(s.shape ? { shape: turnFigure(s.shape, dir, size) } : {}),
     ...(s.pull?.length ? { pull: turnPull(s.pull, dir) } : {}),
   }));
 }
 
 /** Groups after a quarter turn: a blending group's mask moves. */
-export function turnGroups<G extends object>(groups: G[], dir: TurnDir): G[] {
-  return groups.map((g) => ('mask' in g && g.mask ? { ...g, mask: turnMask(g.mask as Mask, dir) } : g));
+export function turnGroups<G extends object>(groups: G[], dir: TurnDir, size: Size = SQUARE): G[] {
+  return groups.map((g) => ('mask' in g && g.mask ? { ...g, mask: turnMask(g.mask as Mask, dir, size) } : g));
 }

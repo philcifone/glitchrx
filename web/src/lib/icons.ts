@@ -19,6 +19,8 @@ import Rewind from '@lucide/svelte/icons/rewind';
 import MoveHorizontal from '@lucide/svelte/icons/move-horizontal';
 import Orbit from '@lucide/svelte/icons/orbit';
 import Drum from '@lucide/svelte/icons/drum';
+import Shapes from '@lucide/svelte/icons/shapes';
+import Type from '@lucide/svelte/icons/type';
 import Tornado from '@lucide/svelte/icons/tornado';
 import Footprints from '@lucide/svelte/icons/footprints';
 import Shell from '@lucide/svelte/icons/shell';
@@ -87,6 +89,8 @@ const ICONS: Record<string, IconComponent> = {
   // Phase 3: the sort glyph, wide to narrow, as pixels settle by brightness.
   pixelsort: ArrowDownWideNarrow,
   collage: Puzzle,
+  text: Type,
+  shape: Shapes,
   pull: HandGrab,
   // Phase 5c adjustments: more literal, as photo tools are: a histogram for
   // levels, an S curve for curves, a palette for hue and saturation, and sun

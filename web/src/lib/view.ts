@@ -41,25 +41,33 @@ export interface Geometry {
   z100: number;
   /** The most zoom allowed: 800%, and never less than 4x the fit. */
   zMax: number;
+  /** What is fitted and kept on the stage, in shares of the picture, when that
+   *  is more than the picture: the canvas it lies on. */
+  around?: Rect;
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-export function geometry(box: Size, photo: Size, dpr: number): Geometry {
+const WHOLE: Rect = { x: 0, y: 0, w: 1, h: 1 };
+
+export function geometry(box: Size, photo: Size, dpr: number, around?: Rect): Geometry {
   if (box.w <= 0 || box.h <= 0 || photo.w <= 0 || photo.h <= 0) {
     return { box, fit: { w: 0, h: 0 }, z100: 1, zMax: 4 };
   }
   // Fit may enlarge a picture smaller than the stage, as photo apps do.
-  const s = Math.min(box.w / photo.w, box.h / photo.h);
+  const a = around ?? WHOLE;
+  const s = Math.min(box.w / (photo.w * a.w), box.h / (photo.h * a.h));
   const fit = { w: photo.w * s, h: photo.h * s };
   const z100 = photo.w / (fit.w * dpr);
-  return { box, fit, z100, zMax: Math.max(4, z100 * 8) };
+  return { box, fit, z100, zMax: Math.max(4, z100 * 8), ...(around ? { around } : {}) };
 }
 
 export const isZoomed = (v: View) => v.z > 1.001;
 
 /** Where the picture is drawn on the stage. Zoomed in, it reaches past the edges. */
-export function placement(v: View, g: Geometry): Rect {
+export function placement(view: View, g: Geometry): Rect {
+  // FIT is the picture's middle; a canvas's is where that allows.
+  const v = g.around ? clampView(view, g) : view;
   const w = g.fit.w * v.z;
   const h = g.fit.h * v.z;
   return { x: g.box.w / 2 - v.x * w, y: g.box.h / 2 - v.y * h, w, h };
@@ -83,15 +91,18 @@ export const OVERPAN_MAX = 160;
 export function clampView(v: View, g: Geometry): View {
   const z = clamp(v.z, 1, g.zMax);
   const ramp = clamp((z - 1) / 0.5, 0, 1);
-  const centre = (c: number, len: number, box: number) => {
+  const a = g.around ?? WHOLE;
+  /** `from` and `share`: where what is fitted lies along the picture's side. */
+  const centre = (at: number, side: number, box: number, from: number, share: number) => {
+    const len = side * share;
     if (len <= 0) return 0.5;
     const slack = ramp * Math.min(box * OVERPAN, OVERPAN_MAX);
     // The picture's edge may sit `slack` pixels inside the stage's edge.
     // A side smaller than the stage moves `slack` either way of centre.
     const half = len > box ? (box / 2 - slack) / len : 0.5 - slack / len;
-    return clamp(c, half, 1 - half);
+    return from + share * clamp((at - from) / share, half, 1 - half);
   };
-  return { z, x: centre(v.x, g.fit.w * z, g.box.w), y: centre(v.y, g.fit.h * z, g.box.h) };
+  return { z, x: centre(v.x, g.fit.w * z, g.box.w, a.x, a.w), y: centre(v.y, g.fit.h * z, g.box.h, a.y, a.h) };
 }
 
 /** The picture point under stage point `p`. */
@@ -169,6 +180,7 @@ export function visible(v: View, g: Geometry): { crop: Rect; screen: Size } {
   const x1 = clamp((g.box.w - r.x) / r.w, 0, 1);
   const y0 = clamp(-r.y / r.h, 0, 1);
   const y1 = clamp((g.box.h - r.y) / r.h, 0, 1);
+  // On a canvas's border there may be nothing of the picture in sight.
   return {
     crop: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 },
     screen: { w: (x1 - x0) * r.w, h: (y1 - y0) * r.h },

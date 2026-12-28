@@ -90,6 +90,40 @@ fn cli_output(bytes: &[u8], format: Format) -> Vec<u8> {
 }
 
 #[tokio::test]
+async fn fonts_and_letters() {
+    let app = app(None, None);
+    let get = Request::get("/api/fonts").body(Body::empty()).unwrap();
+    let (s, _, b) = send(&app, get).await;
+    assert_eq!(s, StatusCode::OK);
+    let fonts = json_of(&b);
+    assert_eq!(fonts.as_array().unwrap().len(), 22);
+    assert_eq!(fonts[0]["kind"], "Serif");
+    assert!(fonts[0]["sketch"]["width"].as_f64().unwrap() > 1.0);
+
+    let ask = |font: &str| {
+        let text = json!([{ "words": "A word \u{4e00}", "font": font, "size": 0.1,
+            "at": [0.1, 0.1], "width": 0.5 }]);
+        Request::post("/api/letters")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(text.to_string()))
+            .unwrap()
+    };
+    let (s, _, b) = send(&app, ask("anton")).await;
+    assert_eq!(s, StatusCode::OK);
+    let drawn = json_of(&b);
+    assert!(
+        drawn[0]["sketch"]["path"]
+            .as_str()
+            .unwrap()
+            .starts_with('M')
+    );
+    assert_eq!(drawn[0]["missing"], "\u{4e00}");
+    let (s, _, b) = send(&app, ask("no-such")).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert!(json_of(&b)["error"].as_str().unwrap().contains("no-such"));
+}
+
+#[tokio::test]
 async fn effects_and_config() {
     let app = app(None, None);
     let (s, h, b) = send(
@@ -100,7 +134,7 @@ async fn effects_and_config() {
     assert_eq!(s, StatusCode::OK);
     assert!(h.contains_key(header::CONTENT_SECURITY_POLICY));
     let effects = json_of(&b);
-    assert_eq!(effects.as_array().unwrap().len(), 47);
+    assert_eq!(effects.as_array().unwrap().len(), 49);
     assert_eq!(effects[0]["id"], "echo");
     // The filters (D-71) come in their own picker section.
     let high = effects
@@ -2631,13 +2665,14 @@ async fn save_over_writes_the_last_saved_file_the_same_way() {
     assert_eq!(s, StatusCode::OK);
     assert_eq!(last().await, Value::Null);
 
-    // Save As: JPEG at quality 40, with its setlist.
+    // Save As: JPEG at quality 40, 20 pixels long, with its setlist.
     let (s, _, b) = send(
         &app,
         post_json(
             &format!("/api/docs/{id}/save-to"),
             json!({"recipe": sample_recipe(), "format": "jpeg", "quality": 40,
-                   "with_recipe": true, "folder": "out", "name": "mine"}),
+                   "with_recipe": true, "folder": "out", "name": "mine",
+                   "print": {"inches": 2.0, "dpi": 10.0}}),
         ),
     )
     .await;
@@ -2647,6 +2682,14 @@ async fn save_over_writes_the_last_saved_file_the_same_way() {
         json!({"file": "mine.jpg", "folder": "~/out", "format": "jpeg", "project": false})
     );
     let first = fs::read(home.join("out/mine.jpg")).unwrap();
+    // The size is the file's alone: the setlist has no paper.
+    let long = |bytes: &[u8]| {
+        let r = glitchrx_core::codec::decode(bytes).unwrap().raster;
+        r.width.max(r.height)
+    };
+    assert_eq!(long(&first), 20);
+    let setlist = fs::read_to_string(home.join("out/mine.setlist.toml")).unwrap();
+    assert!(!setlist.contains("[paper]"), "{setlist}");
 
     // Save over with changed jams: the same file, still a JPEG at the same
     // quality (the same jams give the same bytes as the first save).
@@ -2660,6 +2703,7 @@ async fn save_over_writes_the_last_saved_file_the_same_way() {
     );
     let now = fs::read(home.join("out/mine.jpg")).unwrap();
     assert!(now.starts_with(&[0xFF, 0xD8]));
+    assert_eq!(long(&now), 20);
     assert_ne!(now, first);
     assert!(
         fs::read_to_string(home.join("out/mine.setlist.toml"))

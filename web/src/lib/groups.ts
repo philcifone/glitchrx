@@ -68,6 +68,8 @@ export function presetForm(s: StepDto, group: Samples, recipe: Samples, samples:
     ...(s.pull?.length ? { pull: s.pull } : {}),
     ...(s.pieces?.length ? { pieces: s.pieces } : {}),
     ...(s.order?.length ? { order: s.order } : {}),
+    ...(s.text ? { text: s.text } : {}),
+    ...(s.shape ? { shape: s.shape } : {}),
   };
 }
 

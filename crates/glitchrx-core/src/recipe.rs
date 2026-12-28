@@ -77,7 +77,8 @@
 //! smush; version 14 a turned photo and tabs of their own settings; version
 //! 15 named masks (`[[mask]]`), pieces to copy (`[[piece]]`) and new mask
 //! parts (0.12.0); version 16 the frame's angle and tilts; version 17 named masks that
-//! read the picture at the step (0.12.1). A version 6 recipe loads
+//! read the picture at the step (0.12.1); version 18 words (`[jam.text]`, and mask parts
+//! made of letters: [`crate::text`]), drawn shapes (`[jam.shape]`: [`crate::shape`]) and a border (`[paper]`: [`crate::paper`]). A version 6 recipe loads
 //! with its pins after its strokes, the picture it made.
 //! Older recipes load unchanged (they have none of it) and are written
 //! back as the oldest version that holds them, 7 or newer (`needed_version`). A build that only knows an older version
@@ -144,12 +145,15 @@ use crate::error::{Error, Result};
 use crate::group::{Group, Span};
 use crate::layout::Layout;
 use crate::mask::{self, Area, Listed, Lists, Mask, Original};
+use crate::paper::{Paper, Print};
 use crate::params::{Params, Units, parse_list};
 use crate::placement::{Placement, hit_rng};
 use crate::raster::{Depth, Picture, Raster, Sample, Samples, to_8};
 use crate::rng::derive;
 use crate::samples::Encoding;
+use crate::shape::Drawn;
 use crate::smush::Smush;
+use crate::text::Lettering;
 use rayon::prelude::*;
 
 /// Magic string identifying a recipe (setlist) file.
@@ -160,7 +164,7 @@ const OLD_FORMAT: &str = "glitcharaxia-recipe";
 /// Written only by unreleased builds between the two; still read.
 const INTERIM_FORMAT: &str = "glitchrx-recipe";
 /// Recipe file format version.
-pub const VERSION: u32 = 17;
+pub const VERSION: u32 = 18;
 
 /// Step keys that are not effect parameters: per-step overrides of the
 /// recipe's sample format, and how strongly the result is blended in.
@@ -267,6 +271,14 @@ pub struct Step {
     /// a copy it does not name goes on top.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<[usize; 2]>,
+    /// A `text` step's words (`[step.text]`, version 18); none while
+    /// nothing is typed. See [`crate::text`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text: Option<Lettering>,
+    /// A `shape` step's shape (`[step.shape]`, version 18); none until one
+    /// is drawn. See [`crate::shape`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<Drawn>,
     /// The group the jam is in (0.10.0, version 13): its `[[group]]`,
     /// counted from 1. See [`crate::group`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -294,6 +306,10 @@ struct StepRead {
     pieces: Vec<usize>,
     #[serde(default, deserialize_with = "word_or_list")]
     order: WordOrList,
+    #[serde(default)]
+    text: Option<Lettering>,
+    #[serde(default)]
+    shape: Option<Drawn>,
     #[serde(default)]
     group: Option<usize>,
 }
@@ -341,6 +357,8 @@ impl From<StepRead> for Step {
             pull: r.pull,
             pieces: r.pieces,
             order,
+            text: r.text,
+            shape: r.shape,
             group: r.group,
         }
     }
@@ -391,6 +409,8 @@ impl Step {
             name: None,
             pieces: Vec::new(),
             order: Vec::new(),
+            text: None,
+            shape: None,
             params: parse_list(effect, params)?,
             mask: None,
             pull: Vec::new(),
@@ -507,6 +527,18 @@ impl Step {
         if has_pieces && info.id != crate::collage::ID {
             return Err(self.param_error(Error::Recipe("only a collage jam has pieces".into())));
         }
+        if let Some(t) = &self.text {
+            if info.id != crate::text::ID {
+                return Err(self.param_error(Error::Recipe("only a text jam has words".into())));
+            }
+            t.text.validate().map_err(|err| self.param_error(err))?;
+        }
+        if let Some(d) = &self.shape {
+            if info.id != crate::shape::ID {
+                return Err(self.param_error(Error::Recipe("only a shape jam has a shape".into())));
+            }
+            d.validate().map_err(|err| self.param_error(err))?;
+        }
         if is_pull {
             // Placement is not among its parameters, so `hits=` and the
             // like are refused as unknown below.
@@ -543,6 +575,8 @@ impl Step {
             mask: self.mask.clone().filter(|m| !m.off),
             pull,
             collage: None,
+            text: self.text.clone(),
+            shape: self.shape.clone(),
             original: None,
             pictures: crate::picture::Pictures::default(),
             sounds: crate::sound::Sounds::default(),
@@ -569,6 +603,10 @@ pub struct Prepared {
     /// A collage step's pieces, looked up by [`Recipe::prepare_all`]; none
     /// for one with nothing outlined yet, which changes nothing.
     pub collage: Option<crate::collage::Collage>,
+    /// A text step's words; none for one with nothing typed yet.
+    pub text: Option<Lettering>,
+    /// The shape a `shape` jam draws.
+    pub shape: Option<Drawn>,
     /// The original photo, for a mask or a piece that reads it: given by
     /// whoever has the canvas ([`give_original`]).
     pub original: Option<Arc<Original>>,
@@ -627,6 +665,14 @@ impl Prepared {
         if self.info.id == crate::collage::ID {
             return self.apply_collage(bytes, units, cancel);
         }
+        if self.info.id == crate::text::ID {
+            let Some(t) = &self.text else { return Ok(()) };
+            return self.lay_on(bytes, units, cancel, |bytes, area| t.draw(bytes, area));
+        }
+        if self.info.id == crate::shape::ID {
+            let Some(d) = &self.shape else { return Ok(()) };
+            return self.lay_on(bytes, units, cancel, |bytes, area| d.draw(bytes, area));
+        }
         match S::view(bytes) {
             Samples::Eight(b) => self.apply8(b, units, cancel, heard),
             Samples::Sixteen(w) => self.apply16(w, units, cancel, heard),
@@ -650,6 +696,22 @@ impl Prepared {
             self.blend(&before, bytes, units, cancel)?;
         }
         Ok(())
+    }
+
+    /// Words or a shape: color laid over the picture, at either depth.
+    fn lay_on<S: Sample>(
+        &self,
+        bytes: &mut [S],
+        units: &Units,
+        cancel: Cancel<'_>,
+        draw: impl FnOnce(&mut [S], &Area),
+    ) -> Result<()> {
+        let before = self.blends().then(|| bytes.to_vec());
+        draw(bytes, &Area::whole(units.width, units.height));
+        match before {
+            Some(before) => self.blend(&before, bytes, units, cancel),
+            None => Ok(()),
+        }
     }
 
     /// Blend the result over the step's input through the mask and opacity.
@@ -1073,6 +1135,10 @@ pub struct Recipe {
     /// steps run on (D-69). Nothing without a crop.
     #[serde(default, skip_serializing_if = "is_false")]
     pub crop_result: bool,
+    /// The paper the finished picture lies on (`[paper]`, version 18): a
+    /// border, and shapes and words on it. None for the picture alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paper: Option<Paper>,
     /// Which way up the photo is (`[frame]`, 0.11.0, version 14): its
     /// quarter turns, applied as the photo is read, before the crop and
     /// every jam. See [`Frame`].
@@ -1346,6 +1412,7 @@ impl Default for Recipe {
             sounds: BTreeMap::new(),
             loaded_sounds: crate::sound::Sounds::default(),
             smush: None,
+            paper: None,
             frame: None,
             groups: Vec::new(),
             masks: Vec::new(),
@@ -1384,7 +1451,7 @@ impl Recipe {
         }
         let version = raw.get("version").and_then(|v| v.as_integer());
         match version {
-            Some(2..=17) => {}
+            Some(2..=18) => {}
             Some(1) => {
                 return Err(Error::Recipe(
                     "version 1 setlists (recipes) are for the JPEG byte engine, which was retired; \
@@ -1435,8 +1502,23 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, version 15's named masks, pieces and new mask parts, version 16's tilts, and version 17's named masks that read the picture at the step raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, version 15's named masks, pieces and new mask parts, version 16's tilts, version 17's named masks that read the picture at the step, and version 18's words, shapes and paper raise it.
     pub fn needed_version(&self) -> u32 {
+        // Words, drawn shapes, or letters in a mask (0.13.0), in a smush's
+        // kept jams too.
+        let kept = self.smush.iter().flat_map(|s| &s.jams);
+        let texts = kept.chain(&self.steps).any(|s| {
+            s.effect == crate::text::ID
+                || s.effect == crate::shape::ID
+                || s.mask.as_ref().is_some_and(Mask::has_text)
+        }) || self
+            .groups
+            .iter()
+            .any(|g| g.mask.as_ref().is_some_and(Mask::has_text))
+            || self.masks.iter().any(Listed::has_text);
+        if texts || self.paper.is_some() {
+            return 18;
+        }
         // A named mask that reads the picture at the step (0.12.1).
         if self.masks.iter().any(Listed::reads_step) {
             return 17;
@@ -1531,6 +1613,9 @@ impl Recipe {
             return Err(Error::Recipe(format!(
                 "work_size must be at least {MIN_WORK_SIZE} pixels, not {w}"
             )));
+        }
+        if let Some(p) = &self.paper {
+            p.validate()?;
         }
         if let Some(c) = &self.crop {
             c.check().map_err(Error::Recipe)?;
@@ -1693,7 +1778,8 @@ impl Recipe {
     /// The setlist up to (not including) jam `index`: what the picture is
     /// as it arrives at that jam. A group cut in two loses its mark on the
     /// jams left, so it does not blend: inside a group, the picture is the
-    /// jams' own until the group's last jam.
+    /// jams' own until the group's last jam. The paper comes after every jam,
+    /// so it is left off.
     pub fn upto(&self, index: usize) -> Recipe {
         let mut steps = self.steps[..index.min(self.steps.len())].to_vec();
         if let Some(g) = self.steps.get(index).and_then(|s| s.group) {
@@ -1703,6 +1789,7 @@ impl Recipe {
         }
         Recipe {
             steps,
+            paper: None,
             ..self.clone()
         }
     }
@@ -1834,9 +1921,39 @@ impl Recipe {
     /// What the bent canvas becomes in the file: itself, or with
     /// `scale_back`, enlarged to the crop's size (the size before the
     /// work size); then a tilt of the result; then, when the crop frames
-    /// the result, that crop of it.
+    /// the result, that crop of it; and last the paper it lies on.
     /// `original` is the photo's size.
     pub fn finish<S: Sample>(&self, bent: Raster<S>, original: (usize, usize)) -> Raster<S> {
+        let done = self.finish_bare(bent, original);
+        match &self.paper {
+            Some(p) => p.draw(&done),
+            None => done,
+        }
+    }
+
+    /// The same setlist for a file that prints at another size: on a plain paper
+    /// when it has none.
+    pub fn printed(&self, as_: Print) -> Result<Recipe> {
+        let paper = Paper {
+            inches: Some(as_.inches),
+            dpi: as_.dpi,
+            ..self.paper.clone().unwrap_or(Paper {
+                border: [0.0; 4],
+                color: crate::text::Rgb([255; 3]),
+                dpi: as_.dpi,
+                inches: None,
+                items: Vec::new(),
+            })
+        };
+        paper.validate()?;
+        Ok(Recipe {
+            paper: Some(paper),
+            ..self.clone()
+        })
+    }
+
+    /// [`Recipe::finish`] without the paper: the picture alone.
+    pub fn finish_bare<S: Sample>(&self, bent: Raster<S>, original: (usize, usize)) -> Raster<S> {
         let full = self.cropped_size(original.0, original.1);
         let done = if self.scale_back && (bent.width, bent.height) != full {
             bent.enlarge(full.0, full.1)
@@ -1865,9 +1982,24 @@ impl Recipe {
         }
     }
 
-    /// The size of the file for a `w` x `h` photo: the canvas, enlarged
-    /// with `scale_back`, cut to a crop of the result.
+    /// The size of the file for a `w` x `h` photo: the picture's
+    /// ([`Recipe::bare_size`]), and the paper's border round it.
     pub fn output_size(&self, w: usize, h: usize) -> (usize, usize) {
+        let (w, h) = self.bare_size(w, h);
+        self.paper.as_ref().map_or((w, h), |p| p.size(w, h))
+    }
+
+    /// The dots per inch to write into the file ([`crate::dpi`]) for a
+    /// `w` x `h` photo. None without a paper: the setlist says nothing of it.
+    pub fn dpi(&self, w: usize, h: usize) -> Option<f64> {
+        let (w, h) = self.bare_size(w, h);
+        self.paper.as_ref().map(|p| p.dpi_of(w, h))
+    }
+
+    /// The size of the picture alone, without its paper, for a `w` x `h`
+    /// photo: the canvas, enlarged with `scale_back`, cut to a crop of the
+    /// result.
+    pub fn bare_size(&self, w: usize, h: usize) -> (usize, usize) {
         let (cw, ch) = if self.scale_back {
             self.cropped_size(w, h)
         } else {
@@ -2057,6 +2189,12 @@ impl Recipe {
                 }
                 if let Some(c) = &mut s.collage {
                     c.reframe(&f);
+                }
+                if let Some(t) = &mut s.text {
+                    t.text = t.text.reframed(&f);
+                }
+                if let Some(d) = &mut s.shape {
+                    *d = d.reframed(&f);
                 }
             }
         }
@@ -2974,7 +3112,7 @@ mod tests {
         let r = Recipe::from_toml(v2).unwrap();
         assert_eq!(r.version, VERSION);
         assert_eq!(r.steps[0].mask, None);
-        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 18")).is_err());
+        assert!(Recipe::from_toml(&v2.replace("version = 2", "version = 19")).is_err());
     }
 
     /// A 6 x 4 picture whose every pixel differs, so resizing shows.
@@ -3688,6 +3826,210 @@ piece = 1
         // At the step: nothing is bright any more by the second.
         let [at_first, at_second] = changed(false);
         assert!(at_first == first && !at_second.contains(&true));
+    }
+
+    const WORDS: &str = "words = \"# Hi\\nthere\"\nfont = \"anton\"\nsize = 0.2\n\
+                         at = [0.3, 0.3]\nwidth = 0.6\n";
+
+    /// A setlist of one jam, with a table of its own.
+    fn worded(effect: &str, table: &str) -> Recipe {
+        let head = "format = \"glitchrx-setlist\"\nversion = 18\n[[jam]]\neffect = ";
+        Recipe::from_toml(&format!(
+            "{head}\"{effect}\"\neffect_version = 1\nseed = 1\n{table}"
+        ))
+        .unwrap()
+    }
+
+    fn plain_photo(w: usize, h: usize) -> Raster<u8> {
+        Raster::new(w, h, (0..w * h * 3).map(|i| 60 + (i % 90) as u8).collect())
+    }
+
+    #[test]
+    fn a_text_jam_draws_its_words_at_either_depth() {
+        let r = worded("text", &format!("[jam.text]\n{WORDS}color = \"#ff8000\"\n"));
+        let photo = plain_photo(200, 120);
+        let out = r.render(&photo).unwrap();
+        let ink = out.bytes.chunks_exact(3).filter(|p| *p == [255, 128, 0]);
+        assert!(ink.count() > 200, "solid inside the letters");
+        let untouched = |p: &(&[u8], &[u8])| p.0 == p.1;
+        let same = out.bytes.chunks(3).zip(photo.bytes.chunks(3));
+        assert!(
+            same.filter(untouched).count() > 12_000,
+            "and the rest left alone"
+        );
+        let wide = r.render(&photo.to_16()).unwrap().to_8();
+        let off = wide.bytes.iter().zip(&out.bytes);
+        assert!(off.map(|(a, b)| a.abs_diff(*b)).max().unwrap() <= 1);
+
+        // Written as it was read, in the version that has words.
+        let text = r.to_toml();
+        assert!(
+            text.contains("version = 18") && text.contains("[jam.text]"),
+            "{text}"
+        );
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+        // Nothing typed yet: nothing changes.
+        assert_eq!(worded("text", "").render(&photo).unwrap(), photo);
+    }
+
+    #[test]
+    fn a_jam_works_through_letters() {
+        let op = format!("[[jam.mask.op]]\nshape = \"text\"\n{WORDS}");
+        let r = worded("invert", &op);
+        assert_eq!(r.needed_version(), 18);
+        assert_eq!(Recipe::from_toml(&r.to_toml()).unwrap(), r);
+        let photo = plain_photo(200, 120);
+        let (inside, all) = (
+            r.render(&photo).unwrap(),
+            worded("invert", "").render(&photo),
+        );
+        let all = all.unwrap();
+        // Everywhere but the letters: the two halves of the same mask.
+        let around = worded("invert", &format!("[jam.mask]\ninvert = true\n{op}"));
+        let around = around.render(&photo).unwrap();
+        let mut seen = [0; 2];
+        for (i, was) in photo.bytes.iter().enumerate() {
+            seen[0] += usize::from(inside.bytes[i] == all.bytes[i] && around.bytes[i] == *was);
+            seen[1] += usize::from(inside.bytes[i] == *was && around.bytes[i] == all.bytes[i]);
+        }
+        assert!(seen[0] > 600 && seen[1] > 40_000, "{seen:?}");
+        // Named in the setlist's own list, it says so too.
+        let mut listed = Recipe::default();
+        listed.masks.push(Listed {
+            name: "Title".into(),
+            invert: false,
+            ops: r.steps[0].mask.clone().unwrap().ops,
+        });
+        assert_eq!(listed.needed_version(), 18);
+    }
+
+    #[test]
+    fn a_crop_keeps_words_where_they_were() {
+        let mut r = worded("text", &format!("[jam.text]\n{WORDS}color = \"#ff8000\"\n"));
+        let photo = plain_photo(200, 120);
+        let whole = r.render(&photo).unwrap();
+        r.crop = Some(Crop {
+            x: 0.25,
+            y: 0.25,
+            w: 0.5,
+            h: 0.5,
+        });
+        let cut = whole.crop(50, 30, 100, 60);
+        let off = r.render(&photo).unwrap();
+        let off = off.bytes.iter().zip(&cut.bytes);
+        assert!(off.map(|(a, b)| a.abs_diff(*b)).max().unwrap() <= 1);
+    }
+
+    #[test]
+    fn a_shape_jam_draws_its_shape_and_the_jams_after_it_change_it() {
+        const RECT: &str = "[jam.shape]\nshape = \"rect\"\ncenter = [0.5, 0.5]\n\
+                            size = [0.4, 0.2]\nfill = \"#ff8000\"\n";
+        let mut r = worded("shape", RECT);
+        let photo = plain_photo(200, 120);
+        let out = r.render(&photo).unwrap();
+        let at =
+            |r: &Raster<u8>, x: usize, y: usize| r.bytes[(y * r.width + x) * 3..][..3].to_vec();
+        assert_eq!(at(&out, 100, 60), [255, 128, 0]);
+        assert_eq!(at(&out, 55, 60), at(&photo, 55, 60));
+        // Exactly 80 x 40, at either depth.
+        let inked = |r: &Raster<u8>| r.bytes.chunks(3).filter(|p| *p == [255, 128, 0]).count();
+        assert_eq!(inked(&out), 80 * 40);
+        assert_eq!(r.render(&photo.to_16()).unwrap().to_8(), out);
+        let text = r.to_toml();
+        assert!(
+            text.contains("version = 18") && text.contains("[jam.shape]"),
+            "{text}"
+        );
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+
+        // A crop leaves it where it was, border and all.
+        r.steps[0].shape.as_mut().unwrap().line = 0.02;
+        r.steps[0].shape.as_mut().unwrap().line_color = Some(crate::text::Rgb([16, 32, 48]));
+        let whole = r.render(&photo).unwrap();
+        r.crop = Some(Crop {
+            x: 0.25,
+            y: 0.25,
+            w: 0.5,
+            h: 0.5,
+        });
+        let off = r.render(&photo).unwrap();
+        let cut = whole.crop(50, 30, 100, 60);
+        let off = off.bytes.iter().zip(&cut.bytes);
+        assert!(off.map(|(a, b)| a.abs_diff(*b)).max().unwrap() <= 1);
+        r.crop = None;
+
+        // A jam after it works on it too, as on the rest.
+        r.steps.push(worded("invert", "").steps.remove(0));
+        let after = worded("invert", "").render(&whole).unwrap();
+        assert_eq!(r.render(&photo).unwrap(), after);
+        assert_ne!(after, whole);
+
+        // None drawn yet: nothing changes. Nor may another jam have one.
+        assert_eq!(worded("shape", "").render(&photo).unwrap(), photo);
+        let head = "format = \"glitchrx-setlist\"\nversion = 18\n[[jam]]\neffect = \"invert\"\n";
+        let wrong = Recipe::from_toml(&format!("{head}effect_version = 1\nseed = 1\n{RECT}"));
+        let wrong = wrong.unwrap_err().to_string();
+        assert!(wrong.contains("only a shape jam"), "{wrong}");
+    }
+
+    #[test]
+    fn a_paper_goes_round_the_finished_picture() {
+        let plain = worded("invert", "");
+        let table = "[paper]\nborder = [0.1, 0.0, 0.1, 0.2]\ncolor = \"#ffffff\"\n";
+        let mut r = worded("invert", table);
+        let photo = plain_photo(200, 120);
+        let out = r.render(&photo).unwrap();
+        assert_eq!((out.width, out.height), (240, 160));
+        assert_eq!(r.output_size(200, 120), (240, 160));
+        assert_eq!(r.bare_size(200, 120), (200, 120));
+        // What a jam gets has no paper round it yet.
+        assert_eq!(
+            r.upto(1).render(&photo).unwrap(),
+            plain.render(&photo).unwrap()
+        );
+        // The jam worked on the photo, and not on the paper.
+        assert_eq!(out.crop(20, 0, 200, 120), plain.render(&photo).unwrap());
+        assert!(out.crop(0, 120, 240, 40).bytes.iter().all(|&v| v == 255));
+        let text = r.to_toml();
+        assert!(
+            text.contains("version = 18") && text.contains("[paper]"),
+            "{text}"
+        );
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+        assert!(!plain.to_toml().contains("paper"));
+
+        // Round what a crop of the result leaves, whatever the work size.
+        r.crop = Some(Crop {
+            x: 0.0,
+            y: 0.0,
+            w: 0.5,
+            h: 1.0,
+        });
+        r.crop_result = true;
+        r.work_size = Some(100);
+        for back in [false, true] {
+            r.scale_back = back;
+            let out = r.render(&photo).unwrap();
+            let size = r.output_size(200, 120);
+            assert_eq!((out.width, out.height), size);
+            assert_eq!(size, if back { (124, 144) } else { (62, 72) });
+        }
+    }
+
+    #[test]
+    fn words_in_the_wrong_place_are_refused() {
+        let read = |effect: &str, table: &str| {
+            let head = "format = \"glitchrx-setlist\"\nversion = 18\n[[jam]]\neffect = ";
+            Recipe::from_toml(&format!(
+                "{head}\"{effect}\"\neffect_version = 1\nseed = 1\n[jam.text]\n{table}"
+            ))
+            .unwrap_err()
+            .to_string()
+        };
+        let good = format!("{WORDS}color = \"#ff8000\"\n");
+        assert!(read("invert", &good).contains("only a text jam"));
+        assert!(read("text", &good.replace("#ff8000", "red")).contains("not a color"));
+        assert!(read("text", &good.replace("anton", "arial")).contains("no font `arial`"));
     }
 
     #[test]

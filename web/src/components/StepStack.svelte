@@ -35,7 +35,7 @@
   /** The panel's area: the add tab sits at its foot. */
   let wrap = $state<HTMLDivElement>();
 
-  /** The cards above the jams. */
+  /** The list's title bar, under the cards: the add tab keeps clear of it. */
   let top = $state<HTMLDivElement>();
 
   /** Add a step and bring its card to the top. */
@@ -47,6 +47,12 @@
 
   // The stack as blocks: loose steps, and preset groups holding theirs.
   const blocks = $derived(blocksOf(app.recipe.steps, app.recipe.groups));
+
+  // Picked on the photo: its card comes to the top.
+  $effect(() => {
+    const p = app.pickedThing;
+    if (p) void tick().then(() => toTop(list?.querySelector(`[data-uid="${p.uid}"]`)));
+  });
 
   /** The smushed jams, said in the list's title bar. */
   const smushed = $derived.by(() => {
@@ -74,7 +80,7 @@
        cards and the palette step aside, and the Jams bar stays pinned. -->
   {#if !editing}
     <!-- `clear`: they keep their full width while the add tab is out. -->
-    <div class="top" class:clear={!edgeTab.tight} bind:this={top}>
+    <div class="top" class:clear={!edgeTab.tight}>
       <SourceCard />
       {#if app.doc}
         <PicturesCard />
@@ -88,7 +94,7 @@
   <!-- The list's title bar (rx-ui's): a card as wide as the Source card, with
        what is smushed in it. In Edit mode the row stays pinned as the list
        scrolls, and its Edit key lights and ends the mode. -->
-  <div class="head" class:lip={editing} class:clear={!edgeTab.tight}>
+  <div class="head" class:lip={editing} class:clear={!edgeTab.tight} bind:this={top}>
     <ListBar
       name="Jams"
       words={JAM}
@@ -112,7 +118,7 @@
   <ol class="steps" bind:this={list}>
     {#each blocks as b (b.kind === 'step' ? b.step.uid : b.group.id)}
       {#if b.kind === 'step'}
-        <li><StepCard step={b.step} index={b.i} /></li>
+        <li data-uid={b.step.uid}><StepCard step={b.step} index={b.i} /></li>
       {:else if !isPreset(b.group)}
         <JamGroupPanel group={b.group} steps={b.steps} />
       {:else}
@@ -135,7 +141,7 @@
           </div>
           <ol class="steps inner">
             {#each b.steps as s (s.step.uid)}
-              <li><StepCard step={s.step} index={s.i} /></li>
+              <li data-uid={s.step.uid}><StepCard step={s.step} index={s.i} /></li>
             {/each}
           </ol>
           <div class="gfoot">

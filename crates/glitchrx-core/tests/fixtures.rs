@@ -595,6 +595,15 @@ fn golden_hashes() {
             .to_hex()
             .to_string(),
     );
+    // Version 18: words as a jam and as a mask, and a paper with everything
+    // on it.
+    let words = Recipe::from_toml(include_str!("words.toml")).unwrap();
+    hashes.insert(
+        "words/paper".to_string(),
+        blake3::hash(&words.render(&base).unwrap().bytes)
+            .to_hex()
+            .to_string(),
+    );
     insta::assert_yaml_snapshot!(hashes);
 }
 

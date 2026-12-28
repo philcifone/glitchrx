@@ -44,6 +44,9 @@ rx-raw = { git = "https://github.com/philcifone/photorx.git", tag = "v0.14.0" }
 rx-develop = { git = "https://github.com/philcifone/photorx.git", tag = "v0.14.0" }
 # ICC profiles to sRGB, for a linear DNG (it holds sRGB). photoRx's choice too.
 moxcms = "0.8"
+# Words on a picture (`text.rs`): shaping (kerning, ligatures) and glyph outlines,
+# pure Rust. photoRx's contact sheet uses it too.
+rustybuzz = "0.20"
 tempfile = "3"
 same-file = "1"
 clap = { version = "4", features = ["derive"] }

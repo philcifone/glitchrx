@@ -5,7 +5,9 @@
 // highest in use, and numbers start again at 0 once none are left. Steps kept
 // inside a smush count too (the callers give them first), or Unsmush would
 // bring back a second echo-0.
+// A text is called by its words, and a shape by its kind, without a number.
 
+import { thingName } from 'rx-ui/layers';
 import type { StepState } from './types';
 
 /**
@@ -42,12 +44,15 @@ function clean<T>(list: T[], f: (t: T) => T): T[] {
 
 /** The number shown after the effect's name: only when it is there more than once. */
 export function stepNumber(step: StepState, steps: StepState[]): string {
+  if (thingName(step)) return '';
   const twins = steps.reduce((k, s) => k + (s.effect === step.effect ? 1 : 0), 0);
   return twins > 1 ? String(step.n ?? '') : '';
 }
 
 /** The effect's label: echo, or echo-0, echo-1, ... */
 export function effectLabel(step: StepState, steps: StepState[]): string {
+  const own = thingName(step);
+  if (own) return own;
   const n = stepNumber(step, steps);
   return n ? `${step.effect}-${n}` : step.effect;
 }
