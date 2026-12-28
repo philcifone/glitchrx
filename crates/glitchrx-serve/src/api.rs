@@ -23,6 +23,7 @@ use glitchrx_core::project::{self, Project};
 use glitchrx_core::raster::{Picture, Sample};
 use glitchrx_core::raw;
 use glitchrx_core::scan;
+use glitchrx_core::text::Text;
 use glitchrx_core::{Error, Raster, Recipe};
 use serde::{Deserialize, Serialize};
 use tower_http::catch_panic::CatchPanicLayer;
@@ -267,6 +268,8 @@ pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route("/config", get(config))
         .route("/effects", get(effects))
+        .route("/fonts", get(fonts))
+        .route("/letters", post(letters))
         .route("/docs", post(upload))
         .route("/docs/open", post(open))
         .route("/docs/{id}", get(doc_info))
@@ -849,6 +852,36 @@ async fn config(State(st): State<Shared>, headers: HeaderMap) -> Json<ConfigDto>
 
 async fn effects() -> Json<Vec<dto::EffectDto>> {
     Json(dto::effects())
+}
+
+/// The fonts for text, by kind, each with its name drawn in it.
+async fn fonts() -> Json<serde_json::Value> {
+    let fonts = glitchrx_core::text::FONTS.iter().map(|f| {
+        let name = Text::label(f.name, f.id);
+        serde_json::json!({
+            "id": f.id, "name": f.name, "kind": f.kind,
+            "bold": f.has_bold(), "italic": f.has_italic(),
+            "sketch": name.sketch(),
+        })
+    });
+    Json(fonts.collect())
+}
+
+/// Texts as outlines, for the page to draw ([`Text::sketch`]), each with
+/// the letters no font has.
+async fn letters(Json(texts): Json<Vec<Text>>) -> ApiResult<Json<serde_json::Value>> {
+    if texts.len() > glitchrx_core::paper::MAX_ITEMS {
+        return Err(ApiError::bad("too many texts at once"));
+    }
+    blocking(move || {
+        let drawn = texts.iter().map(|t| {
+            t.validate()?;
+            let missing: String = t.missing().into_iter().collect();
+            Ok(serde_json::json!({ "sketch": t.sketch(), "missing": missing }))
+        });
+        Ok(Json(drawn.collect::<Result<_, glitchrx_core::Error>>()?))
+    })
+    .await
 }
 
 #[derive(Deserialize)]

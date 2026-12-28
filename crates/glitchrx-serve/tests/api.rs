@@ -90,6 +90,40 @@ fn cli_output(bytes: &[u8], format: Format) -> Vec<u8> {
 }
 
 #[tokio::test]
+async fn fonts_and_letters() {
+    let app = app(None, None);
+    let get = Request::get("/api/fonts").body(Body::empty()).unwrap();
+    let (s, _, b) = send(&app, get).await;
+    assert_eq!(s, StatusCode::OK);
+    let fonts = json_of(&b);
+    assert_eq!(fonts.as_array().unwrap().len(), 22);
+    assert_eq!(fonts[0]["kind"], "Serif");
+    assert!(fonts[0]["sketch"]["width"].as_f64().unwrap() > 1.0);
+
+    let ask = |font: &str| {
+        let text = json!([{ "words": "A word \u{4e00}", "font": font, "size": 0.1,
+            "at": [0.1, 0.1], "width": 0.5 }]);
+        Request::post("/api/letters")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(text.to_string()))
+            .unwrap()
+    };
+    let (s, _, b) = send(&app, ask("anton")).await;
+    assert_eq!(s, StatusCode::OK);
+    let drawn = json_of(&b);
+    assert!(
+        drawn[0]["sketch"]["path"]
+            .as_str()
+            .unwrap()
+            .starts_with('M')
+    );
+    assert_eq!(drawn[0]["missing"], "\u{4e00}");
+    let (s, _, b) = send(&app, ask("no-such")).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+    assert!(json_of(&b)["error"].as_str().unwrap().contains("no-such"));
+}
+
+#[tokio::test]
 async fn effects_and_config() {
     let app = app(None, None);
     let (s, h, b) = send(

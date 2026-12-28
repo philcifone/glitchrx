@@ -29,6 +29,7 @@
 //! slanted. A letter the font lacks comes from Inter, and one Inter lacks is
 //! left out ([`Text::missing`] names them).
 
+use std::fmt::Write;
 use std::sync::LazyLock;
 
 use rayon::prelude::*;
@@ -275,6 +276,19 @@ pub struct Text {
 }
 
 impl Text {
+    /// A few words on one line, for a font's name on its key.
+    pub fn label(words: &str, font: &str) -> Text {
+        Text {
+            words: words.into(),
+            font: font.into(),
+            size: 0.1,
+            at: [0.0, 0.0],
+            width: 8.0,
+            spacing: default_spacing(),
+            align: Align::default(),
+        }
+    }
+
     pub fn validate(&self) -> Result<()> {
         let bad = |msg: String| Err(Error::Recipe(format!("text: {msg}")));
         if Font::find(&self.font).is_none() {
@@ -334,6 +348,29 @@ impl Text {
             pen.close();
         }
         out
+    }
+
+    /// The letters as an SVG path, for a page to draw and move about
+    /// without asking again: what it draws is what the render has.
+    pub fn sketch(&self) -> Sketch {
+        let (glyphs, height) = self.lay_out();
+        let mut pen = Tracer {
+            scale: 0.0,
+            x: 0.0,
+            y: 0.0,
+            right: 0.0,
+            out: String::new(),
+        };
+        for g in glyphs {
+            let to_em = 1.0 / f64::from(g.face.units_per_em());
+            (pen.scale, pen.x, pen.y) = (g.scale * to_em, g.x, g.y);
+            g.face.outline_glyph(GlyphId(g.id), &mut pen);
+        }
+        Sketch {
+            path: pen.out,
+            width: pen.right,
+            height,
+        }
     }
 
     /// Moved onto a cropped canvas, as a mask is ([`Frame`]).
@@ -828,6 +865,67 @@ impl Pen<'_> {
     }
 }
 
+/// A text as an SVG path ([`Text::sketch`]), from its box's top left. It
+/// depends only on the words, the font, the spacing, the alignment and the
+/// width in ems (`width / size`): moved or scaled, it stays the same.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Sketch {
+    /// In [`SKETCH_UNITS`] to the em, whole numbers.
+    pub path: String,
+    /// How far right the letters reach, in ems.
+    pub width: f64,
+    /// The height of the lines, in ems.
+    pub height: f64,
+}
+
+/// A sketch's units to the em: as fine as any font here.
+pub const SKETCH_UNITS: f64 = 2048.0;
+
+struct Tracer {
+    scale: f64,
+    x: f64,
+    y: f64,
+    right: f64,
+    out: String,
+}
+
+impl Tracer {
+    fn put(&mut self, command: char, points: &[(f32, f32)]) {
+        self.out.push(command);
+        for (i, &(x, y)) in points.iter().enumerate() {
+            let x = self.x + f64::from(x) * self.scale;
+            let y = self.y - f64::from(y) * self.scale;
+            self.right = self.right.max(x);
+            let whole = |v: f64| (v * SKETCH_UNITS).round() as i64;
+            let gap = if i > 0 { " " } else { "" };
+            // Writing to a String cannot fail.
+            let _ = write!(self.out, "{gap}{} {}", whole(x), whole(y));
+        }
+    }
+}
+
+impl OutlineBuilder for Tracer {
+    fn move_to(&mut self, x: f32, y: f32) {
+        self.put('M', &[(x, y)]);
+    }
+
+    fn line_to(&mut self, x: f32, y: f32) {
+        self.put('L', &[(x, y)]);
+    }
+
+    fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32) {
+        self.put('Q', &[(x1, y1), (x, y)]);
+    }
+
+    fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32) {
+        self.put('C', &[(x1, y1), (x2, y2), (x, y)]);
+    }
+
+    fn close(&mut self) {
+        self.out.push('Z');
+    }
+}
+
 impl OutlineBuilder for Pen<'_> {
     fn move_to(&mut self, x: f32, y: f32) {
         self.close();
@@ -930,6 +1028,28 @@ mod tests {
         }
         let ids: std::collections::BTreeSet<_> = FONTS.iter().map(|f| f.id).collect();
         assert_eq!(ids.len(), FONTS.len());
+    }
+
+    #[test]
+    fn a_sketch_is_the_text_wherever_it_lies() {
+        let mut t = text("Slow *water*");
+        let sketch = t.sketch();
+        assert!(sketch.path.starts_with('M') && sketch.path.ends_with('Z'));
+        assert!((sketch.height * t.size - t.height()).abs() < 1e-9);
+        // Its corners are the outline's, at the size it is drawn.
+        let (w, h) = (4000, 3000);
+        let right = t
+            .outlines(w, h)
+            .iter()
+            .flatten()
+            .map(|p| p.0)
+            .fold(0.0, f64::max);
+        let em = t.size * w as f64;
+        let drawn = t.at[0] * w as f64 + sketch.width * em;
+        assert!((right - drawn).abs() < em * 0.01, "{right} {drawn}");
+        t.at = [0.7, 0.9];
+        (t.size, t.width) = (t.size * 2.0, t.width * 2.0);
+        assert_eq!(t.sketch(), sketch);
     }
 
     #[test]
