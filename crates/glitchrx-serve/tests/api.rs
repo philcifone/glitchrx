@@ -275,6 +275,11 @@ async fn zoomed_crops() {
             json!({"recipe": sample_recipe(), "max_w": 4096, "max_h": 4096, "crop": crop}),
             &bent,
         ),
+        // The lens's, which has a queue of its own.
+        (
+            json!({"recipe": sample_recipe(), "max_w": 4096, "max_h": 4096, "crop": crop, "lens": true}),
+            &bent,
+        ),
         (
             json!({"original": true, "max_w": 4096, "max_h": 4096, "crop": crop}),
             &original,

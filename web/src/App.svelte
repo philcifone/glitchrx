@@ -257,7 +257,10 @@
     const el = e.target as HTMLElement;
     if (el.closest('input[type="text"], input[type="number"], textarea, select')) return;
     const mod = e.ctrlKey || e.metaKey;
-    if (barKey(e)) {
+    if (e.key === 'Escape' && app.lens && !app.drawing && !app.collage && !el.closest('dialog')) {
+      e.preventDefault();
+      app.closeLens();
+    } else if (barKey(e)) {
       e.preventDefault();
     } else if (mod && e.key.toLowerCase() === 'z') {
       e.preventDefault();

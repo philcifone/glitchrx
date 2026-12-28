@@ -1014,6 +1014,10 @@ struct PreviewRequest {
     /// whole raster and no part can be bent on its own.
     #[serde(default)]
     crop: Option<Crop>,
+    /// The crop is the lens's, which competes with other lens requests alone:
+    /// it stands beside a zoomed view, and neither may cancel the other.
+    #[serde(default)]
+    lens: bool,
 }
 
 /// Part of the picture, as fractions of its width and height.
@@ -1115,15 +1119,16 @@ async fn preview(
     // not cancel the render it is being compared with. Crops compete only
     // with crops.
     let zoom = crop.is_some();
-    let generation = recipe
-        .as_ref()
-        .map(|_| if zoom { doc.begin_zoom() } else { doc.begin() });
-    let current = move |doc: &Doc, g: u64| {
-        if zoom {
-            doc.is_current_zoom(g)
-        } else {
-            doc.is_current(g)
-        }
+    let generation = recipe.as_ref().map(|_| match (zoom, req.lens) {
+        (true, true) => doc.begin_lens(),
+        (true, false) => doc.begin_zoom(),
+        _ => doc.begin(),
+    });
+    let lens = req.lens;
+    let current = move |doc: &Doc, g: u64| match (zoom, lens) {
+        (true, true) => doc.is_current_lens(g),
+        (true, false) => doc.is_current_zoom(g),
+        _ => doc.is_current(g),
     };
     let max_w = req.max_w.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
     let max_h = req.max_h.clamp(16, render::MAX_PREVIEW_SIDE) as usize;
