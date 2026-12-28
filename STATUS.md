@@ -97,7 +97,7 @@ Tick a box when it is done; the next session clears it.
   its key.
 - **Open question on the bottom bar:** does the signal go above the jam times,
   or stay below them.
-- After it: 0.13.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
+- After it: 0.14.0 (photoRx's tools, several pictures, and new looks), and 1.0.0 (the three
   apps' file formats made official).
 
 ## Loose ends

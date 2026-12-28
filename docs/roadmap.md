@@ -644,7 +644,7 @@ merged into it.
   2026-12-05: "each file should only open in its own app"). The
   workflow is to export from photoRx (a DNG or 16-bit TIFF) and glitch
   that export in glitchRx.
-- **The project preview's size:** in 0.13.0, above.
+- **The project preview's size:** in 0.14.0, above.
 
 ### RAW import
 
