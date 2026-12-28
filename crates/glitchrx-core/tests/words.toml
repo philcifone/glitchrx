@@ -1,0 +1,77 @@
+# Everything version 18 added: a text jam, a jam through letters, and a paper
+# with shapes and words over and under the photo.
+format = "glitchrx-setlist"
+version = 18
+
+[paper]
+border = [0.1, 0.1, 0.1, 0.25]
+color = "#f2ead6"
+dpi = 240.0
+
+[[paper.item]]
+kind = "shape"
+shape = "rect"
+center = [0.5, 0.5]
+size = [1.05, 0.7167]
+line = 0.004
+line_color = "#161616"
+
+[[paper.item]]
+kind = "photo"
+
+[[paper.item]]
+kind = "shape"
+shape = "ellipse"
+center = [0.98, 0.05]
+size = [0.2, 0.2]
+angle = 20.0
+fill = "#d79921"
+fill_to = "#b23a2e"
+turn = 30.0
+
+[[paper.item]]
+kind = "shape"
+shape = "path"
+points = [[0.02, 0.9], [0.1, 0.8, 0.15, 0.8], [0.2, 1.08]]
+fill = "#4f6b4a"
+line = 0.008
+line_color = "#ffffff"
+
+[[paper.item]]
+kind = "text"
+words = "Postcard no. 4, **bold** and *italic*"
+font = "eb-garamond"
+size = 0.06
+at = [0.0, 1.05]
+width = 1.0
+align = "center"
+color = "#161616"
+
+[[jam]]
+effect = "text"
+effect_version = 1
+seed = 1
+opacity = 0.9
+
+[jam.text]
+words = "# Slow water\nThe lake, *late July*, before anyone was up.\n- one heron\n- two boats"
+font = "courier-prime"
+size = 0.045
+at = [0.05, 0.05]
+width = 0.6
+align = "justify"
+color = "#ffffff"
+
+[[jam]]
+effect = "invert"
+effect_version = 1
+seed = 2
+
+[[jam.mask.op]]
+shape = "text"
+words = "KEEP"
+font = "anton"
+size = 0.3
+at = [0.3, 0.3]
+width = 0.7
+feather = 0.002

@@ -1143,6 +1143,27 @@ Example:
 glitchrx --setlist collage.toml photo.jpg
 ```
 
+## text
+
+Put words on the picture, in a font and a color.
+
+The words, their font, size, place and color are the jam's `[jam.text]` table rather than settings. They take a little Markdown: `**bold**`, `*italic*`, `#` headings, and `-` or `1.` lists. The jams after it work on the words as on the rest of the picture. Added on the command line, the jam has none and changes nothing. Placement (`region`, `hits`, `len`) does not apply. Opacity and a mask do. To have a jam work through the letters instead, give its mask a part of letters (`shape = "text"`).
+
+Version: 1.
+
+A pixel effect: it works on whole RGB pixels, so the encoding and channels do not apply.
+
+Drawn by hand: no seed, and placement (`region`, `hits`, `len`) does not apply.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+
+Example:
+
+```
+glitchrx --setlist words.toml photo.jpg
+```
+
 ## lighting
 
 Bring back or lift the highlights and shadows, and set the white and black point.

@@ -22,6 +22,7 @@ pub mod group;
 pub mod layout;
 pub mod mask;
 pub mod meta;
+pub mod paper;
 pub mod params;
 pub mod picture;
 pub mod placement;

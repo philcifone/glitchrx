@@ -59,6 +59,7 @@ use crate::error::{Error, Result};
 use crate::fill::{self, Pt};
 use crate::raster::{Sample, to_8};
 use crate::recipe::Cancel;
+use crate::text::Text;
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -257,6 +258,8 @@ pub enum Shape {
         #[serde(default, skip_serializing_if = "is_false")]
         original: bool,
     },
+    /// Letters, solid, with their holes open (`shape = "text"`, version 18).
+    Text(Text),
     /// One of the setlist's named masks, a `[[mask]]` counted from 1.
     Mask {
         mask: usize,
@@ -317,10 +320,23 @@ impl Listed {
         read_original(&mut self.ops);
     }
 
+    /// True if a part is made of letters (setlist version 18).
+    pub(crate) fn has_text(&self) -> bool {
+        has_text(&self.ops)
+    }
+
     /// True if a part of its own reads the picture at the step.
     pub(crate) fn reads_step(&self) -> bool {
         self.ops.iter().any(MaskOp::reads_step)
     }
+}
+
+fn has_text(ops: &[MaskOp]) -> bool {
+    ops.iter().any(|op| match &op.shape {
+        Shape::Text(_) => true,
+        Shape::Found(f) => f.mask.has_text(),
+        _ => false,
+    })
 }
 
 /// Have `ops`, and the masks already put in their places, read the original
@@ -473,6 +489,7 @@ impl Room {
         let points = mask.ops.iter().map(|op| match &op.shape {
             Shape::Brush { strokes } => strokes.iter().map(|s| s.points.len() / 2).sum(),
             Shape::Path { points, .. } => points.len(),
+            Shape::Text(t) => t.words.len(),
             _ => 0,
         });
         let left = (
@@ -599,6 +616,7 @@ impl MaskOp {
                 Shape::Brightness { original, .. } => *original,
                 Shape::Ellipse { .. }
                 | Shape::Color { .. }
+                | Shape::Text(_)
                 | Shape::Mask { .. }
                 | Shape::Piece { .. }
                 | Shape::Found(_) => true,
@@ -983,6 +1001,10 @@ impl Mask {
                         }
                     }
                 }
+                Shape::Text(t) => {
+                    t.validate()?;
+                    points += t.words.len();
+                }
                 // Looked up, so checked, by `Lists`.
                 Shape::Mask { .. } | Shape::Piece { .. } | Shape::Found(_) => {}
                 Shape::Brightness {
@@ -1092,6 +1114,7 @@ impl Mask {
                             })
                             .collect(),
                     },
+                    Shape::Text(t) => Shape::Text(t.reframed(f)),
                     Shape::Found(found) => Shape::Found(Box::new(Found {
                         mask: found.mask.reframed(f),
                         here: found.here,
@@ -1153,6 +1176,11 @@ impl Mask {
             })
             .max()
             .unwrap_or(0)
+    }
+
+    /// True if a part is made of letters (setlist version 18).
+    pub fn has_text(&self) -> bool {
+        has_text(&self.ops)
     }
 
     /// True if it uses anything setlist version 15 added.
@@ -1418,6 +1446,7 @@ fn coverage(
             color::coverage(c, area, reads.either(*original, area)?, pins)
         }
         Shape::Path { points, .. } => fill_part(c, area, path_outline(points, w, h)),
+        Shape::Text(t) => fill_parts(c, area, t.outlines(w, h)),
         Shape::Brightness {
             low,
             high,
@@ -1444,12 +1473,86 @@ fn coverage(
     Ok(())
 }
 
+/// A drawn shape's coverage of `area` on its own, for the paper
+/// ([`crate::paper`]): one that reads no picture.
+pub(crate) fn drawn(shape: &Shape, area: &Area) -> Vec<f32> {
+    let mut c = vec![0f32; area.len()];
+    let reads = Reads {
+        step: None,
+        original: None,
+    };
+    coverage(shape, &mut c, area, reads, &|| false).expect("a shape that reads no picture");
+    c
+}
+
+/// The outline of a shape that has one, on a picture of `full` pixels.
+pub(crate) fn outline(shape: &Shape, full: (usize, usize)) -> Option<Vec<Pt>> {
+    let (w, h) = full;
+    let long = w.max(h) as f64;
+    match shape {
+        Shape::Rect {
+            center,
+            size,
+            angle,
+        } => Some(rect_corners(center, size, *angle, w, h, long)),
+        Shape::Ellipse {
+            center,
+            size,
+            angle,
+        } => Some(ellipse_outline(center, size, *angle, w, h, long)),
+        Shape::Path { points, .. } => Some(path_outline(points, w, h)),
+        _ => None,
+    }
+}
+
+/// The box round a drawn shape, in pixels: left, top, right, bottom.
+pub(crate) fn bounds(shape: &Shape, full: (usize, usize)) -> (f64, f64, f64, f64) {
+    let (w, h) = (full.0 as f64, full.1 as f64);
+    let points: Vec<(Pt, f64)> = match shape {
+        Shape::Brush { strokes } => strokes
+            .iter()
+            .filter(|s| !s.erase)
+            .flat_map(|s| {
+                let r = s.size * w.max(h) / 2.0;
+                s.points
+                    .chunks_exact(2)
+                    .map(move |p| ((p[0] * w, p[1] * h), r))
+            })
+            .collect(),
+        _ => outline(shape, full)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|p| (p, 0.0))
+            .collect(),
+    };
+    let none = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    let all = points.iter().fold(none, |b, ((x, y), r)| {
+        (
+            b.0.min(x - r),
+            b.1.min(y - r),
+            b.2.max(x + r),
+            b.3.max(y + r),
+        )
+    });
+    if points.is_empty() {
+        (0.0, 0.0, 0.0, 0.0)
+    } else {
+        all
+    }
+}
+
 /// Fill an outline (canvas pixels) into the part `area`.
-fn fill_part(c: &mut [f32], area: &Area, mut outline: Vec<Pt>) {
-    for p in &mut outline {
+fn fill_part(c: &mut [f32], area: &Area, outline: Vec<Pt>) {
+    fill_parts(c, area, vec![outline]);
+}
+
+/// Fill several outlines at once: one inside another, drawn the other way
+/// round, is a hole.
+pub(crate) fn fill_parts(c: &mut [f32], area: &Area, mut outlines: Vec<Vec<Pt>>) {
+    for p in outlines.iter_mut().flatten() {
         *p = (p.0 - area.x as f64, p.1 - area.y as f64);
     }
-    fill::fill(c, area.w, area.h, &[outline]);
+    fill::fill(c, area.w, area.h, &outlines);
 }
 
 /// Set every pixel of `area` to `f(R, G, B)` of the picture there.

@@ -31,12 +31,18 @@
 
 use std::sync::LazyLock;
 
+use rayon::prelude::*;
 use rustybuzz::ttf_parser::{GlyphId, OutlineBuilder, Tag};
 use rustybuzz::{Direction, Face, UnicodeBuffer};
 use serde::{Deserialize, Serialize};
 
+use crate::effects::{Effect, EffectInfo, Group, PlacementDefaults, Window};
 use crate::error::{Error, Result};
 use crate::fill::{Pt, flatten_cubic};
+use crate::mask::{Area, Frame, fill_parts};
+use crate::params::Params;
+use crate::raster::Sample;
+use crate::rng::Rng;
 
 /// The most characters one text may have.
 pub const MAX_CHARS: usize = 10_000;
@@ -330,6 +336,17 @@ impl Text {
         out
     }
 
+    /// Moved onto a cropped canvas, as a mask is ([`Frame`]).
+    pub fn reframed(&self, f: &Frame) -> Text {
+        let (x, y) = f.at(self.at[0], self.at[1]);
+        Text {
+            size: self.size * f.sl,
+            at: [x, y],
+            width: self.width * f.sl,
+            ..self.clone()
+        }
+    }
+
     fn font_index(&self) -> usize {
         FONTS
             .iter()
@@ -399,6 +416,121 @@ impl Text {
             }
         }
         (out, y)
+    }
+}
+
+/// A color in a setlist: `"#rrggbb"`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct Rgb(pub [u8; 3]);
+
+impl TryFrom<String> for Rgb {
+    type Error = String;
+
+    fn try_from(s: String) -> std::result::Result<Rgb, String> {
+        s.strip_prefix('#')
+            .filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+            .and_then(|h| u32::from_str_radix(h, 16).ok())
+            .map(|v| Rgb([(v >> 16) as u8, (v >> 8) as u8, v as u8]))
+            .ok_or_else(|| format!("`{s}` is not a color (#rrggbb)"))
+    }
+}
+
+impl From<Rgb> for String {
+    fn from(c: Rgb) -> String {
+        format!("#{:02x}{:02x}{:02x}", c.0[0], c.0[1], c.0[2])
+    }
+}
+
+/// Lay a color over pixels: all of it where `cover` is 1, none at 0.
+/// `color` is given each pixel's place, so it can be a gradient.
+pub(crate) fn paint<S: Sample>(
+    pixels: &mut [S],
+    cover: &[f32],
+    color: impl Fn(usize) -> [f64; 3] + Sync,
+) {
+    pixels
+        .par_chunks_exact_mut(3)
+        .zip(cover)
+        .enumerate()
+        .for_each(|(i, (px, &c))| {
+            if c > 0.0 {
+                let c = f64::from(c);
+                for (v, to) in px.iter_mut().zip(color(i)) {
+                    let was = v.unit();
+                    *v = S::of_unit(was + (to - was) * c);
+                }
+            }
+        });
+}
+
+impl Rgb {
+    pub(crate) fn units(self) -> [f64; 3] {
+        self.0.map(|v| f64::from(v) / 255.0)
+    }
+}
+
+/// A text with its color: what the `text` jam draws (`[jam.text]`), and a
+/// text on the paper.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Lettering {
+    #[serde(flatten)]
+    pub text: Text,
+    pub color: Rgb,
+}
+
+impl Lettering {
+    /// Draw the words over `pixels`, the part `area` of a picture.
+    pub fn draw<S: Sample>(&self, pixels: &mut [S], area: &Area) {
+        let mut cover = vec![0f32; area.w * area.h];
+        fill_parts(
+            &mut cover,
+            area,
+            self.text.outlines(area.full.0, area.full.1),
+        );
+        let color = self.color.units();
+        paint(pixels, &cover, |_| color);
+    }
+}
+
+/// The `text` jam's id.
+pub const ID: &str = "text";
+
+pub static INFO: EffectInfo = EffectInfo {
+    id: ID,
+    group: Group::Pixel,
+    version: 1,
+    upgrades: &[],
+    audacity: "none (typed by hand)",
+    summary: "Put words on the picture, in a font and a color.",
+    details: "The words, their font, size, place and color are the jam's `[jam.text]` table \
+              rather than settings. They take a little Markdown: `**bold**`, `*italic*`, `#` \
+              headings, and `-` or `1.` lists. The jams after it work on the words as on the \
+              rest of the picture. Added on the command line, the jam has none and changes \
+              nothing. Placement (`region`, `hits`, `len`) does not apply. Opacity and a mask \
+              do. To have a jam work through the letters instead, give its mask a part of \
+              letters (`shape = \"text\"`).",
+    params: &[],
+    placement: PlacementDefaults {
+        region: "0%:100%",
+        hits: "0",
+        len: "100%",
+    },
+    random_within: false,
+    exact_preview: false,
+    strokes: true,
+    tabs: None,
+    notes: &[],
+    example: "glitchrx --setlist words.toml photo.jpg",
+    build: |_: &Params| Ok(Box::new(Words)),
+};
+
+/// Its place in the registry; [`crate::recipe::Prepared`] draws the words.
+struct Words;
+
+impl Effect for Words {
+    fn run(&self, _: &mut Window<'_>, _: &mut Rng) -> Result<()> {
+        Ok(())
     }
 }
 
