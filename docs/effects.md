@@ -1365,3 +1365,37 @@ Example:
 glitchrx --balance shadows_blue=30,highlights_red=20,highlights_blue=-20 photo.jpg
 ```
 
+## channelmixer
+
+Make red, green and blue anew, each from a mix of all three.
+
+Each tab is a channel being made, and its sliders say how much of the photo's red, green and blue go into it, in percent. Red made of 100 red and nothing else is the photo as it is. Every color moves together, so strong changes still look of a piece: in Blue, trade some of the blue for green to turn blue skies teal; in Red, add green for warmer foliage. With `grays` on keep, whites, grays and blacks stay as they are; on free, shares that do not add up to 100 tint the whole photo. photoRx has the same step, with the same result.
+
+Version: 1.
+
+An adjustment: a photo tool rather than a glitch. It works on whole RGB pixels, so the encoding and channels do not apply; masks, opacity and placement do, as for any jam.
+
+The seed only picks where hits land, so it has no effect with `hits=0`.
+
+| Parameter | Default | Meaning |
+| --- | --- | --- |
+| `red_red` | `100` | red: how much of the photo's red goes in |
+| `red_green` | `0` | red: how much of the photo's green goes in |
+| `red_blue` | `0` | red: how much of the photo's blue goes in |
+| `green_red` | `0` | green: how much of the photo's red goes in |
+| `green_green` | `100` | green: how much of the photo's green goes in |
+| `green_blue` | `0` | green: how much of the photo's blue goes in |
+| `blue_red` | `0` | blue: how much of the photo's red goes in |
+| `blue_green` | `0` | blue: how much of the photo's green goes in |
+| `blue_blue` | `100` | blue: how much of the photo's blue goes in |
+| `grays` | `keep` | keep: grays stay gray; free: shares that do not add up to 100 tint the photo |
+| `region` | `0%:100%` | where hits may land, START:END; percent of the image runs top to bottom |
+| `hits` | `0` | number of windows at seeded places; 0 = one window over the whole region |
+| `len` | `10%` | length of each window (%, rows, px or bytes); unused when hits=0 |
+
+Example:
+
+```
+glitchrx --channelmixer blue_green=40,blue_blue=60 photo.jpg
+```
+
