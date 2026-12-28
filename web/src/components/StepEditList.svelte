@@ -132,8 +132,8 @@
       const s = app.step(uid);
       return s ? `Group with ${name(s)}` : '';
     },
-    // The card held to get here, let go at once: selected.
-    onstill: (held) => (app.picked = [held.id]),
+    // The card held to get here, let go at once: selected; a group, all of it.
+    onstill: (held) => (app.picked = app.recipe.steps.filter((s) => (held.kind === 'group' ? s.group : s.uid) === held.id).map((s) => s.uid)),
     bars: () => ({ above: list.closest('.stack')?.querySelector('.head'), below: list.nextElementSibling }),
   });
 
