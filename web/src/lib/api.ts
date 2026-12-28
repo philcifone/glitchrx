@@ -231,6 +231,9 @@ export async function preview(
   /** A background tile of the zoom prefetch (0.11.1, as photoRx 0.17.0's),
    *  cancelled by this signal. */
   signal?: AbortSignal,
+  /** For the lens: it competes with other lens requests alone, not with the
+   *  zoomed view's. */
+  lens = false,
 ): Promise<PreviewResult | null> {
   // The original comes with the recipe too: its work size frames it.
   const body = {
@@ -239,6 +242,7 @@ export async function preview(
     max_w: maxW,
     max_h: maxH,
     ...(crop ? { crop } : {}),
+    ...(lens ? { lens } : {}),
   };
   const res = await postJson(`/api/docs/${docId}/preview`, body, signal);
   if (res.status === 204) return null;
@@ -265,6 +269,10 @@ export async function preview(
     missingSounds: (h.get('x-missing-sounds') ?? '').split(' ').filter(Boolean),
   };
 }
+
+/** The part of the picture (or the original) the lens looks at. */
+export const lensPreview = (docId: string, recipe: RecipeDto, maxW: number, maxH: number, part: { x: number; y: number; w: number; h: number }, original: boolean) =>
+  preview(docId, recipe, maxW, maxH, true, part, original, undefined, true);
 
 /** The picture as it reaches jam `step` (from 0; with no jams, the photo), for
  *  the mask parts that read one: the whole canvas, whatever crops the result. */

@@ -366,7 +366,7 @@ interface JustCropped {
 }
 
 /** A patch's pixel rectangle as fractions of the photo. */
-function fractions(px: { x: number; y: number; w: number; h: number }, size: Size): Rect {
+export function fractions(px: { x: number; y: number; w: number; h: number }, size: Size): Rect {
   return { x: px.x / size.w, y: px.y / size.h, w: px.w / size.w, h: px.h / size.h };
 }
 
@@ -650,7 +650,7 @@ export class App {
   /** What each of `maskEdges` was asked with. */
   private edgeKeys = new Map<string, string>();
   private edgeQueue = new LatestOnly(() => this.idle());
-  private box = $state<Box>({ w: 0, h: 0, dpr: 1 });
+  box = $state<Box>({ w: 0, h: 0, dpr: 1 });
   /** The stage's size when the picture on screen was asked for. */
   private renderedBox: Box = { w: 0, h: 0, dpr: 1 };
   private resizeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -4445,6 +4445,28 @@ export class App {
       const current = this.imageRevision === this.revision;
       if (!current || (this.baseQuality !== 'exact' && this.baseQuality !== want)) this.render(want);
     }
+  }
+
+  /** The lens standing on the photo (Lens.svelte), as shares of the picture;
+   *  null while it is away. */
+  lens = $state.raw<Point | null>(null);
+  /** Where it was last, for the next time. */
+  private lensLast: Point = { x: 0.5, y: 0.5 };
+
+  /** Hold the zoom key: take the lens out, where it was last. */
+  openLens(): void {
+    if (this.doc) this.lens ??= this.lensLast;
+  }
+
+  /** The zoom key while it is out: put it away. */
+  closeLens(): void {
+    if (this.lens) this.lensLast = this.lens;
+    this.lens = null;
+  }
+
+  /** What the lens asks for a part of: the setlist as the stage shows it. */
+  get stageRecipe(): RecipeDto {
+    return this.stageDto();
   }
 
   /** The magnifier, a double tap or the Z key: fit to 100% and back, about `p` (default: the middle). */

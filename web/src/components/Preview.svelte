@@ -43,6 +43,7 @@
   import PaperLayer from 'rx-ui/PaperLayer.svelte';
   import ThingLayer from 'rx-ui/ThingLayer.svelte';
   import ThingStage from 'rx-ui/ThingStage.svelte';
+  import Lens from './Lens.svelte';
   import PullPainter from './PullPainter.svelte';
   import WorkingLine from './WorkingLine.svelte';
   import { work } from '../lib/work.svelte';
@@ -546,6 +547,12 @@
       {@const step = app.thingStep}
       {#if app.heldStep?.uid === step.uid && shownRect && maskRect}<ThingLayer it={step.it} on={maskRect} clip={shownRect} stage={g.box} opacity={app.heldStep.opacity} />{/if}
       <ThingStage bind:this={words} it={step.it} rect={maskRect} onchange={(it, done) => app.setThing(step.uid, it, done)} onlift={(up) => app.holdThing(up ? step.uid : null)} ontap={([x, y]) => shownRect && app.pickThing([x - shownRect.x, y - shownRect.y], shownRect)} />
+    {/if}
+    {@const lg = app.lens && app.geometryOf(shownCanvas)}
+    {#if lg && !ahead && !app.justCropped && !drawing && !app.collage && !app.cropping}
+      <!-- Away while the fingers have other work: a finger's own magnifier
+           is there for that. -->
+      <Lens g={lg} src={shown} />
     {/if}
   {:else if !app.doc}
     <div class="empty">

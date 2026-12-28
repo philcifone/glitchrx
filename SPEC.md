@@ -587,6 +587,7 @@ The same gestures with a finger or the mouse:
 
 - **Press and hold** the photo: the original, until released (as in Instagram). The `\` key too.
 - **Double tap**, the **magnifier** (in the Source card's Libraries, 9.7) or **Z**: fit to 100% and back. Zoomed, the magnifier lights and the zoom shows above it.
+- **Hold the magnifier** for a lens that stands on the photo and shows what is under it at 100% (twice the zoom once that is there). Drag it, or move it with the arrow keys; it stays where it is left and follows every change, and shows the original while the photo is held. A tap on the key, or Escape, puts it away; it steps aside while a mask, a pull, Collage or the crop screen has the fingers. Its sharp part is asked for after the stage's own renders and never cancels them.
 - **A single tap:** full view and back (D-59).
 - **Pinch** with two fingers, ctrl + wheel, or a trackpad pinch: zoom about the fingers or the pointer.
 - **Zoomed in:** one finger, the middle mouse button or the wheel pans. Each edge of the picture can be dragged a little way into the stage, a quarter of the stage's side up to 160 px, so the photo's border can be worked on clear of the screen's edge and, on a phone, of the step panel, whose rounded top the stage stops above (Phil, 2026-11-25). The fit stays centered; the overpan grows in up to 1.5x.

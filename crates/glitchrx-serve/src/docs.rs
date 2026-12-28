@@ -149,6 +149,8 @@ pub struct Doc {
     /// The same for zoomed crops, which run beside the whole-picture
     /// preview: neither may cancel the other.
     zoom_generation: AtomicU64,
+    /// And for the lens on the photo, which stands beside a zoomed view.
+    lens_generation: AtomicU64,
     cache: Mutex<RenderCache>,
     full: Mutex<FullCache>,
     /// The framing (work size and crop) last asked for, and the image
@@ -415,6 +417,7 @@ impl Doc {
             project: None,
             generation: AtomicU64::new(0),
             zoom_generation: AtomicU64::new(0),
+            lens_generation: AtomicU64::new(0),
             cache: Mutex::new(RenderCache::default()),
             full: Mutex::new(FullCache::default()),
             canvas: Mutex::new(((Recipe::default().framing(), Depth::Eight, None), None)),
@@ -511,6 +514,15 @@ impl Doc {
 
     pub fn is_current_zoom(&self, generation: u64) -> bool {
         self.zoom_generation.load(Ordering::SeqCst) == generation
+    }
+
+    /// The same pair for the lens.
+    pub fn begin_lens(&self) -> u64 {
+        self.lens_generation.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    pub fn is_current_lens(&self, generation: u64) -> bool {
+        self.lens_generation.load(Ordering::SeqCst) == generation
     }
 
     /// Keep what a render did, and give the number to ask for it by.

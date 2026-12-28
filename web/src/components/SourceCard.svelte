@@ -18,6 +18,7 @@
   import ZoomIn from '@lucide/svelte/icons/zoom-in';
   import Images from '@lucide/svelte/icons/images';
   import AudioLines from '@lucide/svelte/icons/audio-lines';
+  import { hold } from 'rx-ui/hold';
   import { app } from '../lib/app.svelte';
   import { WORK_SIZES } from '../lib/canvas';
   import { CHANNEL_CHOICES, channelName } from '../lib/channels';
@@ -285,13 +286,16 @@
           </button>
           <button
             class="zoom raised glow"
-            class:lit={app.zoomed}
-            onclick={() => app.toggleZoom()}
+            class:lit={app.zoomed || app.lens}
+            onclick={() => (app.lens ? app.closeLens() : app.toggleZoom())}
+            {@attach hold(() => app.openLens())}
             disabled={busy || !g}
-            title={app.zoomed
+            title={app.lens
+              ? 'Put the magnifier away'
+              : app.zoomed
               ? 'Back to fit (Z, or double tap)'
-              : 'Zoom to 100% (Z, or double tap; pinch to zoom). Press and hold the photo for the original.'}
-            aria-label="Zoom to 100%"
+              : 'Zoom to 100% (Z, or double tap; pinch to zoom). Hold this key for a magnifier. Press and hold the photo for the original.'}
+            aria-label={app.lens ? 'Put the magnifier away' : 'Zoom to 100%'}
             aria-pressed={app.zoomed}
           >
             <ZoomIn size={18} strokeWidth={1.75} />
