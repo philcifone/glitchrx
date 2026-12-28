@@ -35,6 +35,7 @@ pub mod recipe;
 pub mod rng;
 pub mod samples;
 pub mod scan;
+pub mod shape;
 pub mod smush;
 pub mod sound;
 pub mod text;

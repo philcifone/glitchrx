@@ -78,7 +78,7 @@
 //! 15 named masks (`[[mask]]`), pieces to copy (`[[piece]]`) and new mask
 //! parts (0.12.0); version 16 the frame's angle and tilts; version 17 named masks that
 //! read the picture at the step (0.12.1); version 18 words (`[jam.text]`, and mask parts
-//! made of letters: [`crate::text`]) and a border (`[paper]`: [`crate::paper`]). A version 6 recipe loads
+//! made of letters: [`crate::text`]), drawn shapes (`[jam.shape]`: [`crate::shape`]) and a border (`[paper]`: [`crate::paper`]). A version 6 recipe loads
 //! with its pins after its strokes, the picture it made.
 //! Older recipes load unchanged (they have none of it) and are written
 //! back as the oldest version that holds them, 7 or newer (`needed_version`). A build that only knows an older version
@@ -151,6 +151,7 @@ use crate::placement::{Placement, hit_rng};
 use crate::raster::{Depth, Picture, Raster, Sample, Samples, to_8};
 use crate::rng::derive;
 use crate::samples::Encoding;
+use crate::shape::Drawn;
 use crate::smush::Smush;
 use crate::text::Lettering;
 use rayon::prelude::*;
@@ -274,6 +275,10 @@ pub struct Step {
     /// nothing is typed. See [`crate::text`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<Lettering>,
+    /// A `shape` step's shape (`[step.shape]`, version 18); none until one
+    /// is drawn. See [`crate::shape`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shape: Option<Drawn>,
     /// The group the jam is in (0.10.0, version 13): its `[[group]]`,
     /// counted from 1. See [`crate::group`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -303,6 +308,8 @@ struct StepRead {
     order: WordOrList,
     #[serde(default)]
     text: Option<Lettering>,
+    #[serde(default)]
+    shape: Option<Drawn>,
     #[serde(default)]
     group: Option<usize>,
 }
@@ -351,6 +358,7 @@ impl From<StepRead> for Step {
             pieces: r.pieces,
             order,
             text: r.text,
+            shape: r.shape,
             group: r.group,
         }
     }
@@ -402,6 +410,7 @@ impl Step {
             pieces: Vec::new(),
             order: Vec::new(),
             text: None,
+            shape: None,
             params: parse_list(effect, params)?,
             mask: None,
             pull: Vec::new(),
@@ -524,6 +533,12 @@ impl Step {
             }
             t.text.validate().map_err(|err| self.param_error(err))?;
         }
+        if let Some(d) = &self.shape {
+            if info.id != crate::shape::ID {
+                return Err(self.param_error(Error::Recipe("only a shape jam has a shape".into())));
+            }
+            d.validate().map_err(|err| self.param_error(err))?;
+        }
         if is_pull {
             // Placement is not among its parameters, so `hits=` and the
             // like are refused as unknown below.
@@ -561,6 +576,7 @@ impl Step {
             pull,
             collage: None,
             text: self.text.clone(),
+            shape: self.shape.clone(),
             original: None,
             pictures: crate::picture::Pictures::default(),
             sounds: crate::sound::Sounds::default(),
@@ -589,6 +605,8 @@ pub struct Prepared {
     pub collage: Option<crate::collage::Collage>,
     /// A text step's words; none for one with nothing typed yet.
     pub text: Option<Lettering>,
+    /// The shape a `shape` jam draws.
+    pub shape: Option<Drawn>,
     /// The original photo, for a mask or a piece that reads it: given by
     /// whoever has the canvas ([`give_original`]).
     pub original: Option<Arc<Original>>,
@@ -648,7 +666,12 @@ impl Prepared {
             return self.apply_collage(bytes, units, cancel);
         }
         if self.info.id == crate::text::ID {
-            return self.apply_text(bytes, units, cancel);
+            let Some(t) = &self.text else { return Ok(()) };
+            return self.lay_on(bytes, units, cancel, |bytes, area| t.draw(bytes, area));
+        }
+        if self.info.id == crate::shape::ID {
+            let Some(d) = &self.shape else { return Ok(()) };
+            return self.lay_on(bytes, units, cancel, |bytes, area| d.draw(bytes, area));
         }
         match S::view(bytes) {
             Samples::Eight(b) => self.apply8(b, units, cancel, heard),
@@ -675,18 +698,16 @@ impl Prepared {
         Ok(())
     }
 
-    /// Words: a color laid over the picture, at either depth.
-    fn apply_text<S: Sample>(
+    /// Words or a shape: color laid over the picture, at either depth.
+    fn lay_on<S: Sample>(
         &self,
         bytes: &mut [S],
         units: &Units,
         cancel: Cancel<'_>,
+        draw: impl FnOnce(&mut [S], &Area),
     ) -> Result<()> {
-        let Some(t) = &self.text else {
-            return Ok(());
-        };
         let before = self.blends().then(|| bytes.to_vec());
-        t.draw(bytes, &Area::whole(units.width, units.height));
+        draw(bytes, &Area::whole(units.width, units.height));
         match before {
             Some(before) => self.blend(&before, bytes, units, cancel),
             None => Ok(()),
@@ -1481,17 +1502,19 @@ impl Recipe {
     /// that uses nothing new still opens in builds that know only the
     /// version before (a project saved on a newer build, opened on an
     /// older server). Never below 7, the version every build since Phase 8
-    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, version 15's named masks, pieces and new mask parts, version 16's tilts, version 17's named masks that read the picture at the step, and version 18's words and paper raise it.
+    /// writes; version 8's `crop_result`, version 9's mask `off` (whole or one component), version 10's `name`, version 11's `depth = 16`, version 12's `[develop]`, version 13's pictures, sounds, pixel layouts, groups and smush, version 14's tabbed adjustments, version 15's named masks, pieces and new mask parts, version 16's tilts, version 17's named masks that read the picture at the step, and version 18's words, shapes and paper raise it.
     pub fn needed_version(&self) -> u32 {
-        // Words, or letters in a mask (0.13.0), in a smush's kept jams too.
+        // Words, drawn shapes, or letters in a mask (0.13.0), in a smush's
+        // kept jams too.
         let kept = self.smush.iter().flat_map(|s| &s.jams);
-        let texts = kept
-            .chain(&self.steps)
-            .any(|s| s.effect == crate::text::ID || s.mask.as_ref().is_some_and(Mask::has_text))
-            || self
-                .groups
-                .iter()
-                .any(|g| g.mask.as_ref().is_some_and(Mask::has_text))
+        let texts = kept.chain(&self.steps).any(|s| {
+            s.effect == crate::text::ID
+                || s.effect == crate::shape::ID
+                || s.mask.as_ref().is_some_and(Mask::has_text)
+        }) || self
+            .groups
+            .iter()
+            .any(|g| g.mask.as_ref().is_some_and(Mask::has_text))
             || self.masks.iter().any(Listed::has_text);
         if texts || self.paper.is_some() {
             return 18;
@@ -2148,6 +2171,9 @@ impl Recipe {
                 }
                 if let Some(t) = &mut s.text {
                     t.text = t.text.reframed(&f);
+                }
+                if let Some(d) = &mut s.shape {
+                    *d = d.reframed(&f);
                 }
             }
         }
@@ -3871,6 +3897,58 @@ piece = 1
         let off = r.render(&photo).unwrap();
         let off = off.bytes.iter().zip(&cut.bytes);
         assert!(off.map(|(a, b)| a.abs_diff(*b)).max().unwrap() <= 1);
+    }
+
+    #[test]
+    fn a_shape_jam_draws_its_shape_and_the_jams_after_it_change_it() {
+        const RECT: &str = "[jam.shape]\nshape = \"rect\"\ncenter = [0.5, 0.5]\n\
+                            size = [0.4, 0.2]\nfill = \"#ff8000\"\n";
+        let mut r = worded("shape", RECT);
+        let photo = plain_photo(200, 120);
+        let out = r.render(&photo).unwrap();
+        let at =
+            |r: &Raster<u8>, x: usize, y: usize| r.bytes[(y * r.width + x) * 3..][..3].to_vec();
+        assert_eq!(at(&out, 100, 60), [255, 128, 0]);
+        assert_eq!(at(&out, 55, 60), at(&photo, 55, 60));
+        // Exactly 80 x 40, at either depth.
+        let inked = |r: &Raster<u8>| r.bytes.chunks(3).filter(|p| *p == [255, 128, 0]).count();
+        assert_eq!(inked(&out), 80 * 40);
+        assert_eq!(r.render(&photo.to_16()).unwrap().to_8(), out);
+        let text = r.to_toml();
+        assert!(
+            text.contains("version = 18") && text.contains("[jam.shape]"),
+            "{text}"
+        );
+        assert_eq!(Recipe::from_toml(&text).unwrap(), r);
+
+        // A crop leaves it where it was, border and all.
+        r.steps[0].shape.as_mut().unwrap().line = 0.02;
+        r.steps[0].shape.as_mut().unwrap().line_color = Some(crate::text::Rgb([16, 32, 48]));
+        let whole = r.render(&photo).unwrap();
+        r.crop = Some(Crop {
+            x: 0.25,
+            y: 0.25,
+            w: 0.5,
+            h: 0.5,
+        });
+        let off = r.render(&photo).unwrap();
+        let cut = whole.crop(50, 30, 100, 60);
+        let off = off.bytes.iter().zip(&cut.bytes);
+        assert!(off.map(|(a, b)| a.abs_diff(*b)).max().unwrap() <= 1);
+        r.crop = None;
+
+        // A jam after it works on it too, as on the rest.
+        r.steps.push(worded("invert", "").steps.remove(0));
+        let after = worded("invert", "").render(&whole).unwrap();
+        assert_eq!(r.render(&photo).unwrap(), after);
+        assert_ne!(after, whole);
+
+        // None drawn yet: nothing changes. Nor may another jam have one.
+        assert_eq!(worded("shape", "").render(&photo).unwrap(), photo);
+        let head = "format = \"glitchrx-setlist\"\nversion = 18\n[[jam]]\neffect = \"invert\"\n";
+        let wrong = Recipe::from_toml(&format!("{head}effect_version = 1\nseed = 1\n{RECT}"));
+        let wrong = wrong.unwrap_err().to_string();
+        assert!(wrong.contains("only a shape jam"), "{wrong}");
     }
 
     #[test]

@@ -553,6 +553,7 @@ pub static REGISTRY: &[&EffectInfo] = &[
     &crate::pull::INFO,
     &crate::collage::INFO,
     &crate::text::INFO,
+    &crate::shape::INFO,
     #[cfg(feature = "photo")]
     &lighting::INFO,
     &levels::INFO,
@@ -712,6 +713,7 @@ pub(crate) mod testutil {
             pieces: Vec::new(),
             order: Vec::new(),
             text: None,
+            shape: None,
             group: None,
         };
         s.upgrade();
