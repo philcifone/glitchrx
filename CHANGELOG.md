@@ -8,6 +8,8 @@ earlier version always open in a later one.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-28
+
 ### Added
 
 - **Canvas,** a new tab on the crop screen: a border round the photo, in any
@@ -33,9 +35,25 @@ earlier version always open in a later one.
 - **Letters,** a new kind of mask, so a jam shows inside words, or around them.
 - **22 fonts,** built in, with a little Markdown for bold, italic, headings and
   lists.
+- **A lens on the photo.** Hold the zoom key and it stands on the photo, showing
+  what is under it at 100%. Drag it where you like and watch a slider through it.
+  Tap the key or press Escape to put it away.
+- **Channel mixer,** a new jam in Photo: makes red, green and blue each out of all
+  three. **Keep grays** leaves what has no color alone.
+- **The Jams heading** has a jar of jam for its mark, and while a render runs, a heart
+  monitor: beats run along its line and the jar glows with them. With reduced
+  motion on, the jar is lit and the line stays still.
+- **Hold a group's header** to edit the list with the whole group selected.
 
 ### Changed
 
+- **What Export saves is one setting,** the same on every device and blank until you
+  first choose. Nothing is saved in a format you did not pick. Another format picked
+  in Export is for that time only; the setting is in Settings, **Save as**.
+- **Raws you open from now on** have photoRx's newer look, with color noise cleaned
+  from the start. Setlists and projects you already have keep the look they were made with,
+  to the byte.
+- **"Too heavy to preview"** is a card its words fit inside, also on a narrow phone.
 - **Straighten** is now on the crop screen's Crop tab.
 - While the list is edited, Done is in the corner and the trash can beside Duplicate.
 - A jam dragged over the edge of a group waits a moment before it goes in or out.
@@ -43,6 +61,21 @@ earlier version always open in a later one.
 ### Fixed
 
 - On a short screen the add tab no longer lies over the Jams title bar.
+
+### Known issues
+
+- An advisory in a library of the Linux desktop app (`zbus`, RUSTSEC-2026-0724)
+  has no fix we can take yet. Only a program already on your computer could use
+  it, and all it could do is stop a second window from finding the first.
+
+### For setlists, and code using glitchrx-core
+
+- Setlist version 18: a `[paper]` round the picture, the `text` and `shape` jams, and
+  words as a mask. A setlist that uses none of them says an older version, as before.
+- A raw's setlist and project now always say which look they were made with, in
+  `[develop]`. One with no `[develop]` table has the first look, for good. glitchRx
+  0.12.1 and older refuse one made with the new look.
+- Building needs Rust 1.89.
 
 ## [0.12.1] - 2026-12-27
 
@@ -1000,7 +1033,8 @@ First release: the engine (14 audio and data effects, pixel sort, pull,
 four adjustments), recipes, projects (`.glrx`), the web GUI, the desktop
 app and the command line.
 
-[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/philcifone/glitchrx/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/philcifone/glitchrx/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/philcifone/glitchrx/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/philcifone/glitchrx/compare/v0.11.2...v0.12.0
 [0.11.2]: https://github.com/philcifone/glitchrx/compare/v0.11.1...v0.11.2

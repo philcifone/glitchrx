@@ -4,11 +4,11 @@ Where glitcharaxia is going, release by release. Each coming version has a
 section saying what goes in it, and that section is the plan it is built
 from; every idea has a release, or is on hold. Once a version ships it leaves this file: what changed is in
 `CHANGELOG.md`, and `SPEC.md` is updated to match. The longer write-ups behind several
-items are under [Reference](#reference). Updated 2026-12-26.
+items are under [Reference](#reference). Updated 2026-12-28.
 
 ## Where it stands
 
-Released: 0.1.0 to 0.12.1. 0.5.0 (2026-12-04): glitchRx's own FFT, six
+Released: 0.1.0 to 0.13.0. 0.5.0 (2026-12-04): glitchRx's own FFT, six
 more effects after Audacity's, five of its own, and the picker grouped
 along Audacity's menu. 0.6.0 (2026-12-04): 16-bit pictures. 0.7.0
 (2026-12-05): raw photos (RAF, CR2, DNG) and DNG export, through
@@ -31,17 +31,13 @@ its fix for jams kept in the browser from before the tabs. 0.11.2
 `rx-ui`'s components, with photoRx 0.17.1. 0.12.0 (2026-12-26): masks on
 a screen of their own, Collage, Lighting, straighten and perspective, the
 histogram, a log, and fuzzed file readers. 0.12.1 (2026-12-27): one mask
-tool, on `rx-ui` 0.10.0. The speed work of 0.4.2 is written up in
+tool, on `rx-ui` 0.10.0. 0.13.0 (2026-12-28): text, shapes and the canvas,
+and photoRx's raw look, lens and save format. The speed work of 0.4.2 is written up in
 `docs/speed/report.md`. Phases 1 to 8 of the spec are built. Prod is
 Phil's desktop, the pacman package (the Arch LXC is retiring). Since
 2026-11-29 the repository is public on GitHub, the site is live at
 https://glitchrx.app, and the README and the site ask for beta testers at
 beta@glitchrx.app.
-
-## 0.13.0: text and canvas, and photoRx's small tools
-
-What is in it and what is left: `STATUS.md`, "In progress". The raw code, the save
-format and the card headings below go out with it.
 
 ## 0.14.0: photoRx's tools, several pictures, and new looks
 
@@ -63,19 +59,6 @@ setlists. Briefs and mock-ups first where an item says so.
     already enlarge the work-size render to the photo's size, with hard
     pixel edges; add a smooth filter (Lanczos) as the other choice.
     Exactly the look, as soft as the work size enlarged. About a day.
-- **photoRx's v0.18.0 raw code:** the `rx-raw` and `rx-develop` pins move
-  from v0.14.0, for its memory fix, its new default raw look and the channel
-  mixer jam. First: a raw as shot is saved with no `[develop]` table, so
-  nothing says it was made with the old look; those must keep it. The steps
-  are in photoRx's ROADMAP, "To bring to glitchRx".
-- **The save and export format is chosen, not assumed** (both apps; brief
-  first). Pressing Save expecting a project can give a TIFF, because the last
-  format is remembered. Phil's idea: one setting instead of a toggle among
-  every format, blank until it is set, and no saving until it is.
-- **Card headings, with photoRx's:** its Canvas row becomes a card like its
-  Steps one, and the headings of both get bigger, Steps perhaps centered (Phil
-  is unsure). For the brief: what that means for the Source card and the Jams
-  heading here.
 - **Desktop keyboard shortcuts.** See [Desktop keyboard shortcuts](#desktop-keyboard-shortcuts).
 - **Accessibility, small gaps:** on phones the effect descriptions are only
   tooltips, which VoiceOver does not reliably read; opening the add tab

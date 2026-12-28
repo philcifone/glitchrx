@@ -8,19 +8,11 @@ Updated 2026-12-28.
 
 ## In progress
 
-- **0.13.0, before photoRx 0.19.0.** On `main` and pushed: text and canvas (SPEC 8.8),
-  `rx-ui` 0.12.0; engine tag `core-v0.13.0-alpha.1`. Built on branches, waiting for Phil's
-  test (7980 runs them joined) and his word to merge:
-  - `raw-0.19`: `rx-raw` and `rx-develop` from photoRx's `raw-v0.19.0-alpha.1`: the new
-    raw look, color noise, the Channel mixer. 67 old renders compared, the same bytes.
-  - `save-format`, on top of `raw-0.19`: one setting, blank until chosen.
-  - `group-hold`: a group's header held for Edit mode.
-  - `lens`: the lens on the photo, by holding the zoom key.
-  - `jams-heading`: the jar with a pulse; while a render runs it glows and the line beats.
-    Needs `rx-ui`'s branch `working-heading` released as 0.13.0 and pinned first.
-  - ○ Phil to say: the line and the light as built or another (mock-ups), and which of
-    photoRx's leftovers go in: the add tab's groups in two halves (Sound, Picture), the
-    Source heading like the Jams one. Rendering only the visible part is 0.14.0.
+- **0.13.0, before photoRx 0.19.0.** Everything is merged on `main`, and the release is
+  on `release-0.13.0` (`rx-ui` 0.13.0). Next: Phil reads it, it is merged, pushed and
+  tagged; photoRx then pins `glitchrx-core` to `v0.13.0` for its 0.19.0; and once that is
+  out, `rx-raw` and `rx-develop` here move from `raw-v0.19.0-alpha.1` to `v0.19.0`, the
+  output the same.
 
 ## Released
 
@@ -61,6 +53,9 @@ Tick a box when it is done; the next session clears it.
 - [ ] **Install 0.12.1 on the desktop**: `just aur
   0.12.1`, then `makepkg -si` in `~/aur/glitchrx`, and commit the
   PKGBUILD (the runbook below).
+- [ ] **On the iPhone, 0.13.0** (checked in Chromium only): hold the zoom key and drag the
+  lens, also on a big photo with many jams; hold a group's header; the Jams heading
+  while it renders; drag a text on the photo.
 - [ ] **On the phone, zoomed in at 100%:** after the screen sharpens, pan:
   the neighbors should already be sharp, with only the far edge filling
   in. The first zoom should feel as quick as before.

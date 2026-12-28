@@ -13,7 +13,7 @@ glitchRx reads JPEG, PNG and TIFF, and camera raws: Fujifilm RAF, Canon CR2 and 
 - **On a computer:** rest the pointer on the green tab on the right edge (or click it), click its **+**, then a group and an effect.
 - **On a phone:** pull out the green tab on the right edge (or tap the small arrow beside it), tap its **+**, then a group and an effect.
 
-Try **Audio**, then **echo**. A card for the jam appears, and the picture updates as you move its sliders. Each slider has a small tick at its default; double tap a slider to go back to it.
+Try **Delay**, then **echo**. A card for the jam appears, and the picture updates as you move its sliders. Each slider has a small tick at its default; double tap a slider to go back to it.
 
 ## 3. Try an encoding
 
@@ -27,14 +27,16 @@ Add a second effect, say **pixelsort** from Pixel. Jams run top to bottom, so or
 
 ## 5. Keep it to one part of the picture
 
-Every jam has an **opacity**, and can have a **mask** that limits where it shows, both in its card's **Toolbox** with the jam's encoding and placement: paint it with a brush, or build it from loops, gradients, ellipses, rectangles, pen paths, and color and brightness ranges. The red overlay shows the mask while you work on it; the check ends editing.
+Every jam has an **opacity**, and can have a **mask** that limits where it shows, both on its card: paint it with a brush, or build it from loops, gradients, ellipses, rectangles, pen paths, words, and color and brightness ranges. The red overlay shows the mask while you work on it; the check ends editing.
 
 ## 6. Export
 
-Tap **Export**:
+Tap **Export**. The first time, choose a **format**:
 
-- **Picture** saves the finished image as TIFF, PNG, JPEG, WebP, AVIF, DNG or BMP, at full size.
-- **Project** saves a `.glrx`: the original and every jam in one file, to open again later on any device.
+- **A picture:** the finished image as TIFF, PNG, JPEG, WebP, AVIF, DNG or BMP, at full size, or at a size for the web or a print.
+- **A project** (`.glrx`): the original and every jam in one file, to open again later on any device.
+
+Export opens on that format from then on. Change it in Settings, under **Save as**.
 
 On a phone, **Download** gets the file ready; then tap the floppy disk at the top of the photo to save it to Photos or Files.
 
