@@ -8,13 +8,15 @@ The words glitchRx uses, in alphabetical order.
 
 **Channels.** Whether the bytes are read as mono, stereo or three channels. With `u8` and three channels, the channels are exactly red, green and blue, so effects that blend neighboring samples keep the colors.
 
+**Canvas.** The paper the finished picture lies on: a border, a print size, and text and shapes over or under the photo. It is a tab on the crop screen.
+
 **Compare.** Press and hold the photo to see your original; let go to come back.
 
 **Crop: Photo or Result.** *Photo* crops first and glitches what is left. *Result* glitches the whole photo, then crops, so you frame a glitch you already have without changing it.
 
 **Databending.** Changing a file's raw data with software made for a different kind of file, such as reading a photo as sound and running audio effects over it. Named after circuit bending, the rewiring of electronic toys for new sounds.
 
-**Edit mode.** The pencil above the jams (or holding a jam's header) shows every jam on one line, to select several and re-roll, duplicate, remove, rename or reorder them.
+**Edit mode.** The pencil above the jams (or holding a jam's or a group's header) shows every jam on one line, to select several and re-roll, duplicate, remove, rename or reorder them.
 
 **Encoding.** How the photo's bytes are read as sound samples: `u8`, `s8`, `s16le`, `s16be`, `s24le`, `s24be`, `ulaw` or `alaw`, as in Audacity's Import Raw Data. It changes the look more than any setting of an effect.
 
@@ -26,7 +28,9 @@ The words glitchRx uses, in alphabetical order.
 
 **Jam.** One effect on your photo, with its settings, shown as a card. Jams run top to bottom, each on the picture the one above made.
 
-**Mask.** What limits where a jam shows. It is built from components (brush strokes, loops, linear gradients, ellipses, rectangles, pen paths, and color and brightness ranges) that add, subtract or intersect. **Paint in** shows the jam only inside the mask; **Paint out** everywhere else.
+**Lens.** Hold the zoom key for a small window on the photo that shows what is under it at 100%. Drag it anywhere; tap the key to put it away.
+
+**Mask.** What limits where a jam shows. It is built from components (brush strokes, loops, linear gradients, ellipses, rectangles, pen paths, letters, and color and brightness ranges) that add, subtract or intersect. **Paint in** shows the jam only inside the mask; **Paint out** everywhere else.
 
 **Opacity.** How strongly a jam's result is blended over the picture it received, from 0 to 1.
 

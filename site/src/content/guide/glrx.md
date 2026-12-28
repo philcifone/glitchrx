@@ -4,7 +4,7 @@ A project (`.glrx`, said "glerks") is to glitchRx what a `.psd` is to Photoshop:
 
 ## Making and opening one
 
-- **In the app:** choose **Project** in Export. Open one with **Open .glrx**, or from your library, where projects show their preview. A project you opened from the library can be saved over (after a confirmation) or saved as a new one.
+- **In the app:** choose **Project (.glrx)** as the format in Export. Open one with **Open .glrx**, or from your library, where projects show their preview. A project you opened from the library can be saved over (after a confirmation) or saved as a new one.
 - **On the command line:** `glitchrx --setlist moody.toml --project photo.jpg` writes a project beside the picture, and `glitchrx edit.glrx out.png` renders a project with its own jams.
 - **In the desktop app:** double click a `.glrx` to open it.
 

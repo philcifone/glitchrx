@@ -846,7 +846,7 @@ dependencies = [
 
 [[package]]
 name = "contact-sheet"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "anyhow",
  "glitchrx-core",
@@ -1695,7 +1695,7 @@ dependencies = [
 
 [[package]]
 name = "gen-fixtures"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "anyhow",
  "glitchrx-core",
@@ -1825,7 +1825,7 @@ dependencies = [
 
 [[package]]
 name = "glitchrx-cli"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -1836,7 +1836,7 @@ dependencies = [
 
 [[package]]
 name = "glitchrx-core"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "avif-serialize",
  "blake3",
@@ -1868,7 +1868,7 @@ dependencies = [
 
 [[package]]
 name = "glitchrx-desktop"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "axum",
  "glitchrx-serve",
@@ -1883,7 +1883,7 @@ dependencies = [
 
 [[package]]
 name = "glitchrx-serve"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "axum",
  "blake3",

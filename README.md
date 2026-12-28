@@ -35,13 +35,13 @@ Create your own glitch art from digital images through databending. Inspired by 
 
 Everything runs locally. No image is ever uploaded anywhere besides the server or computer you host it on.
 
-**Status: beta (0.12.1; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
+**Status: beta (0.13.0; see `CHANGELOG.md`), with [testers wanted](#beta-testers-wanted).** Three ways to use it, all from one build:
 
 - **A web GUI** (`glitchrx serve`) for a browser on the same computer, or a phone or tablet over your LAN or a VPN. It can be added to a phone's home screen and used like an app.
 - **A desktop app** (Linux and macOS) with the same GUI in its own window.
 - **A command-line tool** (`glitchrx`) for scripts and batches.
 
-It reads JPEG, PNG, TIFF and BMP photos, camera raws (Fujifilm RAF, Canon CR2, DNG), ScanRx's film frames (`.snrx`) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF, DNG and BMP. There are 47 effects: audio, data and filter effects that read the pixels as sound, pixel sorting, a hand-drawn pull, collage, and photo adjustments.
+It reads JPEG, PNG, TIFF and BMP photos, camera raws (Fujifilm RAF, Canon CR2, DNG), ScanRx's film frames (`.snrx`) and its own project files (`.glrx`), and writes TIFF (the default), PNG, JPEG, WebP, AVIF, DNG and BMP. There are 50 effects: audio, data and filter effects that read the pixels as sound, pixel sorting, a hand-drawn pull, collage, text and shapes, and photo adjustments.
 
 **One engine, three ways in.** All three use the same engine, so every effect, format and safety rule is the same everywhere, and an export from the GUI is byte for byte what the command line writes (the tests check this). Setlists and projects move freely between them: make something in the GUI, replay it with `glitchrx --setlist`, open the project on another device. The differences are in how you work, not in what comes out:
 
@@ -168,7 +168,7 @@ Icon-only buttons show their name when you hold them on a phone (with a mouse, h
 ### Jams
 
 - **Encoding** for the whole setlist (and mono, stereo or RGB) sits above the jams. Any jam can override both. See [Encodings](#encodings).
-- **Add jams** from the palette, in nine groups: Delay (echo, delay, reverb, pluck, drag), Distortion (amplify, compressor, limiter, distort, bitcrush), Modulation (phaser, wahwah, tremolo, ringmod, flanger, chorus), Tempo (speed, tempo, paulstretch, pitch, slide), EQ (basstreble, eq, lowpass, highpass, bandpass, notch), Spectral (denoise, freqshift, freeze, crossrow, vocoder), Data (backwards, shift, shuffle, noise, tone), Pixel (pixelsort, pull, collage, stutter) and Photo (lighting, levels, curves, hsl, balance, channel mixer, invert). Stutter and invert sit where they look at home; they still work on samples like the audio effects.
+- **Add jams** from the palette, in nine groups: Delay (echo, delay, reverb, pluck, drag), Distortion (amplify, compressor, limiter, distort, bitcrush), Modulation (phaser, wahwah, tremolo, ringmod, flanger, chorus), Tempo (speed, tempo, paulstretch, pitch, slide), EQ (basstreble, eq, lowpass, highpass, bandpass, notch), Spectral (denoise, freqshift, freeze, crossrow, vocoder), Data (backwards, shift, shuffle, noise, tone), Pixel (pixelsort, pull, collage, text, shape, stutter) and Photo (lighting, levels, curves, hsl, balance, channel mixer, invert). Stutter and invert sit where they look at home; they still work on samples like the audio effects.
 - Each jam can be switched off, moved up or down, duplicated or removed (the icons at the foot of its card).
 - **Pixel layout** (in the Source card, or a jam's own): the order the jams read the bytes in, as another file would hold them. **BMP** is rows bottom-up in blue-green-red, padded, with an **8-bit** palette (sorted dark to light, or **Unsorted**); **Planar** is all the red, then the green, then the blue.
 - **Pictures and sounds:** the vocoder plays the photo through a second picture, or through a sound file (the Pictures and Sounds buttons in the Source card keep them for the setlist).
@@ -176,6 +176,7 @@ Icon-only buttons show their name when you hold them on a phone (with a mouse, h
 - **Smush:** drag the green **smush line** above the jams down past some of them (on a phone, hold it first), or use Edit mode's **Smush**, and those jams are pressed into one picture, so only the jams below re-render. Drag it back up, or **Unsmush**, to bring them back. A project keeps the smushed jams unless **Keep the smushed jams** is off when you save it.
 - **Sliders** mark their default with a small tick and snap onto it; double tap a slider to go back to the default. Fields without a slider have a reset arrow.
 - **Collage** cuts pieces out of the picture and places copies of them: draw an outline with any mask tool, then move, turn, resize or flip the copies on the photo.
+- **Text** and **shape** put words (22 fonts, with a little Markdown for bold, italic, headings and lists), a rectangle or an ellipse on the photo, for the jams after them to glitch. Drag them on the photo; tap one to bring up its card.
 - **Shake** (the shuffle arrows at the foot of a jam's card) rolls its settings at random, within the useful range; placement and encoding stay.
 - **Placement:** every effect starts on the whole picture. The **Bands** switch scatters it in seeded bands instead and shows `hits`, `len` and the seed. Dragging the region's two handles shades the preview outside the band. **Re-roll** (the dice beside the seed) picks a new seed, which moves where the bands land; it is greyed out when nothing is random.
 - **Collapse and Edit mode:** the double caret beside Jams folds every card shut or opens them all; otherwise one card is open at a time. The pencil (or holding a jam's or a group's header) shows every jam on one line, with the cards above out of the way and Jams pinned at the top; a held jam starts out selected (a green ring). Tap the circles to select more, then re-roll, duplicate or remove them together; the pencil beside a selected jam renames it (the effect's name stays in grey under yours); drag the grip on the right to reorder. Hold a row (or tap a check, at the top or the foot) to go back. With nothing selected, the dice re-rolls every jam.
@@ -189,6 +190,7 @@ Every jam has an **opacity**, and can have a **mask** that limits where it shows
 - **Linear** gradients and **ellipses** (hard-edged; feather fades them).
 - **Rectangles** that resize, turn and move.
 - **Pen** paths: tap out points, drag while placing one to curve the sides, tap the first to close. Points stay editable.
+- **Letters:** words as the mask, so a jam shows inside them or around them.
 - **Color ranges** picked from the photo, and **brightness ranges** that limit the mask to light or dark parts.
 
 Each can grow or shrink, and **Refine** settles a rough outline onto the photo's own edges. Every mask is in **Masks** (the mask key beside the zoom), so any jam can use it, and a change shows on all of them.
@@ -204,6 +206,7 @@ Setlists (the circling list in the top bar) are your own saved jams, kept by the
 - **Compare:** press and hold the photo (or the `\` key) to see the untouched original. While masking or pulling, the photo is for drawing, so hold the compare button in the top bar instead.
 - **Zoom** with a pinch, ctrl + wheel or a trackpad pinch; double-tap, tap the magnifier or press Z for 100% and back. Hold the magnifier for a lens that stands on the photo and shows it at 100%: drag it where you like, and watch a slider through it. Zoomed in, drag (or scroll) to pan. Once the view holds still, what is on screen is cut from the full-resolution render, so it is sharp and exactly the export; then the parts around it are made in the background, so a pan shows them sharp at once.
 - **Crop** with the button beside the zoom: free, or at the photo's own shape, 1:1, 4:5 or 16:9, turned with the portrait and landscape switch. **Crop the: Photo | Result** decides when it happens; a new crop starts on Result. *Photo* crops first and glitches what is left, so the glitch is made for the crop (and changes with it). *Result* glitches the whole photo and then crops, so you frame the glitch you already have without changing it. Masks and pulls stay on the same part of the photo either way. The crop screen also has **Straighten** and **Perspective**, by sliders or by drawing lines along what should be upright or level.
+- **Canvas,** a tab on the crop screen, puts the finished picture on paper: a border in any color, at a size in inches or centimeters, with a ratio to pick or the frame's sides to pull. Lock the size and the export is made for that print, never enlarged. Text and shapes go over or under the photo, and one list shows them with those that are in the photo: drag one out of the photo to keep it clean, or into it for the jams to change.
 - **Work size** (Full, 4K, 2K, 1K) runs the jams on a smaller copy: the glitch texture gets coarser and everything is faster. Export writes that size, or enlarges it back to the photo's size with hard pixel edges.
 - **Undo and redo** with the buttons, or Ctrl+Z and Ctrl+Shift+Z. History holds setlists, not images, so it costs almost nothing.
 
@@ -214,6 +217,7 @@ While you change things, the preview runs the setlist on a copy of the photo shr
 - **Name** at the top: one name for every way of saving. It suggests the next free name (`photo-glitch`, `photo-glitch-1`, ...) until you type your own.
 - **Format.** The first time, you choose what Export saves: a picture, or a [project](#projects), which keeps the original and every jam to open again later. Export opens on that format from then on, on every device; another one picked there is for that time only. Change it in Settings, Save as.
 - **Pictures:** TIFF, PNG, JPEG (with quality), WebP (quality, or lossless), AVIF (quality and speed; slow) or DNG (for Lightroom or darktable). Lossy formats smooth fine glitch texture a little.
+- **Size:** full size, for the web, or a 4x6, 5x7, 8x10 or any other print with its dpi. The picture fits inside it; nothing is cropped or enlarged.
 - **Download** to this device. On a phone, the floppy disk at the top of the photo then opens the share sheet (Save Image, Save to Files, AirDrop); the trash can discards it. Browsers offer the share sheet only over HTTPS, so on a plain `http://` address the floppy disk opens the picture full screen instead: press and hold it to save it to Photos, or tap Download file.
 - While it renders, the bar at the top of the photo counts the jams ("Jam 3 of 7"), then encodes; the X cancels, and nothing is saved.
 - **Save next to original** puts it beside the photo in the library, under the name you typed, adding `-1`, `-2` if that is taken.

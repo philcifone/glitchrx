@@ -32,6 +32,10 @@ While you move sliders, the preview runs your jams on a copy of the photo shrunk
 
 Some setlists take more than three seconds to render on a large photo. Export still works. To keep things live, lower the **work size** (Full, 4K, 2K, 1K) in the Source card: the jams then run on a smaller copy, faster, with coarser texture.
 
+## Can I put a border or words on it?
+
+Yes. **Crop**, then the **Canvas** tab, puts a border round the finished picture, at a print size if you like, with text and shapes over or under the photo. To have the glitches run through your words, add **text** or **shape** from Pixel as a jam instead.
+
 ## Will a setlist look the same on another photo?
 
 It applies the same jams with the same settings and seeds, so it gives the same treatment. What comes out depends on the photo, because the effects work on its actual bytes. On the same photo, a setlist always gives exactly the same picture.
@@ -40,9 +44,9 @@ It applies the same jams with the same settings and seeds, so it gives the same 
 
 `u8` gives clean ghosts and rotating colors. `s16le` and `s16be` add heavy rainbow grain, `s24le` and `s24be` posterize into two-tone fields, and `ulaw` and `alaw` give hard-edged neon blocks. Try a few with a single echo: the encoding changes the look more than any slider.
 
-## Why is the export a TIFF?
+## Which format should I export?
 
-TIFF keeps every pixel exactly and is ready for further work in Photoshop or similar. Export can also write PNG (exact, smaller), JPEG, WebP, AVIF, BMP, or DNG to finish a picture in Lightroom or darktable. Lossy formats smooth fine glitch texture a little.
+glitchRx asks the first time and remembers. TIFF keeps every pixel exactly and is ready for further work in Photoshop or similar. PNG is exact and smaller; JPEG, WebP and AVIF are smaller still; DNG is for finishing a picture in Lightroom or darktable. A project keeps the original and every jam, to carry on later. The command line writes TIFF unless you say otherwise. Lossy formats smooth fine glitch texture a little.
 
 ## How big a photo can it open?
 
