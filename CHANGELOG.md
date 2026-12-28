@@ -20,8 +20,11 @@ earlier version always open in a later one.
 - **Text and shapes on the canvas,** over or under the photo: rectangles,
   ellipses, loops and words, with colors, gradients and borders. Each is a row to
   drag, switch off or open, and all of it stays editable.
-- **Text,** a jam: words on the photo, which the jams after it glitch like
-  anything else. Drag it on the photo to place it.
+- **Text** and **shape,** two jams: words, a rectangle or an ellipse on the photo,
+  which the jams after them glitch like anything else. Drag them on the photo.
+- **One list of layers.** The canvas's list shows what is in the photo too. Drag
+  text or a shape out of the photo to keep it clean and whole, or into it to
+  have the jams change it. It stays where it was.
 - **Letters,** a new kind of mask, so a jam shows inside words, or around them.
 - **22 fonts,** built in, with a little Markdown for bold, italic, headings and
   lists.

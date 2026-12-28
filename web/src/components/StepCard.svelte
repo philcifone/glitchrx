@@ -26,6 +26,7 @@
   import { tabbedNames } from '../lib/tabs';
   import BlendSection from './BlendSection.svelte';
   import CollageCard from 'rx-ui/CollageCard.svelte';
+  import ShapeCard from 'rx-ui/ShapeCard.svelte';
   import TextCard from 'rx-ui/TextCard.svelte';
   import Toolbox from 'rx-ui/Toolbox.svelte';
   import Shuffle from '@lucide/svelte/icons/shuffle';
@@ -181,6 +182,10 @@
             <!-- Its words, which can be moved on the photo too. -->
             <TextCard text={step.text} color={step.text.color} onchange={(patch, done) => app.setText(step.uid, patch, done)} disabled={!app.doc || !!app.cropping} />
           {/if}
+          {#if step.shape}
+            <!-- And its shape. -->
+            <ShapeCard shape={{ kind: 'shape', ...step.shape }} onchange={(it, done) => app.setThing(step.uid, it, done)} disabled={!app.doc || !!app.cropping} />
+          {/if}
           {#if info.tabs}<TabbedFields {step} {info} />{/if}
           {#each fields as spec (spec.name)}
             <ParamField uid={step.uid} {spec} value={step.params[spec.name]} bare={!!input && (spec.kind === 'picture' || spec.kind === 'sound')} />
@@ -202,9 +207,9 @@
         <!-- How much of the jam shows, and where: always in sight. -->
         <BlendSection {step} />
         <!-- The rest of how it applies, folded away (Phil, 2026-12-06):
-             encoding and channels, then placement. A collage and a text have
+             encoding and channels, then placement. A collage, a text and a shape have
              neither: they are put where they are. -->
-        {#if step.effect !== 'collage' && step.effect !== 'text'}
+        {#if step.effect !== 'collage' && step.effect !== 'text' && step.effect !== 'shape'}
         <Toolbox open={!!app.toolboxOpen[step.uid]} ontoggle={() => app.toggleToolbox(step.uid)} set={toolboxSet} holds="encoding, channels, layout, bands &amp; seed">
         {#if samples}
         <div class="sample">

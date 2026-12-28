@@ -506,7 +506,7 @@ A later jam finds the piece with `shape = "piece"`, `piece = N` and `which`: `co
 
 A preset group keeps the masks and pieces its jams name, so a changed one is told apart, put back and saved by what the jams name, whatever numbers they have in the setlist.
 
-### 8.8 Text, and the paper (setlist version 18)
+### 8.8 Text, shapes, and the paper (setlist version 18)
 
 **Text** (`text.rs`) is laid out in ems from the words, one of 22 fonts in `crates/glitchrx-core/fonts` (never changed once released; licenses beside them), a size and a box width as shares of the photo's longer side, `at` (the box's top left, as shares of the photo), `spacing` and `align`. Lines break the same at every size. A little Markdown: `**bold**`, `*italic*`, `#` to `###`, `-` and `1.` lists. A font without a bold or an italic stays plain. Letters that the font lacks come from another; those none has are left out. It is in three places:
 
@@ -514,13 +514,17 @@ A preset group keeps the masks and pieces its jams name, so a changed one is tol
 - a mask part (`shape = "text"`), solid letters with their holes open;
 - the paper's items.
 
+**A shape** (`shape.rs`) is a rectangle, an ellipse, a path or brush strokes, written as a mask's part is, with a `fill`, a `fill_to` that makes it a gradient (`turn` degrees from down), and a border (`line`, a share of the longer side; `line_color`). It is an item of the paper, or the jam `shape` (`[jam.shape]`), drawn on the photo, so the jams after it work on it too.
+
 **The paper** (`[paper]`; "canvas" in the engine is the raster the jams run on) is what the finished picture lies on, made last, after a crop or a tilt of the result: `border` (left, top, right, bottom, as shares of the picture's longer side), `color`, `dpi`, and `item`s from the bottom up, the photo being one of them. Without `inches` the picture keeps its pixels. With `inches` (the longer side) the file is `inches * dpi` pixels and the picture is shrunk to it (Catmull-Rom); never enlarged, and the file's dpi is then what it really has. JPEG, PNG and TIFF say the dpi; WebP, AVIF and DNG cannot. A raw with a paper is not exported as a bare DNG.
 
 **In the GUI** (`rx-ui`): the server's previews never have the paper. `GET /api/fonts` and `POST /api/letters` give the page the fonts' names and any text as outlines, and the page draws the paper, its items and the masks' letters itself, as the engine does; no font file is sent. The canvas belongs to the photo, as the crop does: another photo starts without it. A quarter turn leaves it as it is, and words on the photo or in a mask stay upright, keeping their middle.
 
 - **Canvas** is the crop screen's third tab. The **Size** key says the size and is lit once one is set. Opened, it has width, height, unit (kept per device), dpi with its lock, and ratios; the frame's sides and corners pull only then, a drag moves the photo on the paper, and a pinch sizes the photo while the paper's inches hold. X puts the size back. It starts open while there is nothing on the canvas. The **lock**: closed, the inches hold and the dpi sets the pixels; open, the pixels hold and the dpi sets the inches. Typed inches close it.
-- **The list** has a row for every item from the top down, the photo too, and the background. A grip drags one over or under another, its LED shows or hides it (the photo's only lifts it off for a look: files always have it), and the open one has a trash can and its settings. On a wide window it is beside the picture.
-- **A text jam** whose card is open has its box on the photo: a drag on it moves it, the handle at its right makes it wider. Under a tilt of the result the stage is level meanwhile, as for a mask.
+- **The list** has a row for every item from the top down, the photo too, and the background. A grip drags one over or under another, its LED shows or hides it (the photo's only lifts it off for a look: files always have it), and the open one has a trash can, Duplicate and its settings. On a wide window it is beside the picture.
+- **One list for both places** (`layers.ts`): the Photo row opens to show the text and shape jams, the last on top. A thing is in one place. On the canvas it is whole and no jam changes it; in the photo the jams after it do, and it ends at the photo's edge, though its box shows whole. A drag, or In the photo | On the canvas in its card, moves it: it keeps its place and its look, through the crop and the tilts (under a perspective its middle, unskewed; words stay upright). Out of the photo it loses its mask and opacity, and gets them back if it returns before Done. The other jams are names between, a run of them on one line, and cannot be changed or moved there: Jams is the only list for that. A new thing goes on the canvas. All of it counts from Done on, one undo step.
+- **What the canvas has over the photo fades** while a mask is drawn, or a text, a shape or a collage is worked on.
+- **A text or shape jam** whose card is open has its box on the photo: a drag on it moves it, its handle makes a text wider and a shape larger. Under a tilt of the result the stage is level meanwhile, as for a mask.
 
 ## 9. GUI
 

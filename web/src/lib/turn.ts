@@ -18,6 +18,7 @@
 // smushed (as the crop is). Pulls are glitchRx's own.
 
 import { letters, type Text } from 'rx-ui/letters';
+import { turnFill, type Figure } from 'rx-ui/paper';
 import type { Crop, Lists, Mask, MaskOp, PullMark, StepState } from './types';
 
 /** Clockwise (1) or counterclockwise (-1). */
@@ -94,6 +95,9 @@ function turnOp(op: MaskOp, dir: TurnDir, size: Size): MaskOp {
   }
 }
 
+/** A drawn shape after a quarter turn: it turns as a mask's does, its gradient too. */
+const turnFigure = (f: Figure, dir: TurnDir, size: Size): Figure => turnFill(turnOp(f as MaskOp, dir, size) as Figure, dir * 90);
+
 /** Only words need the photo's shape. */
 const SQUARE: Size = { w: 1, h: 1 };
 
@@ -133,12 +137,13 @@ export function turnPull(marks: PullMark[], dir: TurnDir): PullMark[] {
   return marks.map((m) => ('from' in m ? { ...m, from: pair(m.from, dir), to: pair(m.to, dir) } : { ...m, points: turnFlat(m.points, dir) }));
 }
 
-/** Steps after a quarter turn: their masks, pulls and words move. */
+/** Steps after a quarter turn: their masks, pulls, words and shapes move. */
 export function turnSteps(steps: StepState[], dir: TurnDir, size: Size = SQUARE): StepState[] {
   return steps.map((s) => ({
     ...s,
     ...(s.mask ? { mask: turnMask(s.mask, dir, size) } : {}),
     ...(s.text ? { text: turnText(s.text, dir, size) } : {}),
+    ...(s.shape ? { shape: turnFigure(s.shape, dir, size) } : {}),
     ...(s.pull?.length ? { pull: turnPull(s.pull, dir) } : {}),
   }));
 }

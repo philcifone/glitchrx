@@ -40,7 +40,7 @@
   import { clipping } from '../lib/clipping.svelte';
   import CollageStage from 'rx-ui/CollageStage.svelte';
   import PaperLayer from 'rx-ui/PaperLayer.svelte';
-  import TextStage from 'rx-ui/TextStage.svelte';
+  import ThingStage from 'rx-ui/ThingStage.svelte';
   import PullPainter from './PullPainter.svelte';
   import WorkingLine from './WorkingLine.svelte';
   import { work } from '../lib/work.svelte';
@@ -62,7 +62,7 @@
   // beside them pans, or holds for the original, and two zoom.
   let copies = $state<ReturnType<typeof CollageStage>>();
   // So does an open text jam's box.
-  let words = $state<ReturnType<typeof TextStage>>();
+  let words = $state<ReturnType<typeof ThingStage>>();
   const tool = $derived<Pick<Painter, 'move' | 'up' | 'cancel' | 'leave'> | undefined>(copies ?? words ?? painter);
   const drawing = $derived(app.drawing);
   /** The cursor the painter asks for while masking. */
@@ -502,7 +502,7 @@
         <div class="shade" style:top="{r.e}%" style:bottom="0"></div>
       </div>
     {/if}
-    {#if paper && g}<PaperLayer {paper} photo={rect} stage={g.box} side="over" />{/if}
+    {#if paper && g}<PaperLayer {paper} photo={rect} stage={g.box} side="over" faded={app.canvasFaded} />{/if}
     {#if app.cutting && g}
       <!-- Where a collage's other pieces are; the fingers are the painter's. -->
       <CollageStage host={app} rect={maskRect} visible={rect} stage={g.box} hidden={app.comparing} />
@@ -537,9 +537,9 @@
     {:else if app.pullTarget && !app.comparing && g}
       <!-- Strokes are shares of the whole photo too (D-64). -->
       <PullPainter bind:this={pullPainter} bind:cursor={paintCursor} rect={maskRect} />
-    {:else if app.textStep && !app.comparing && !app.fullView && g}
-      {@const step = app.textStep}
-      <TextStage bind:this={words} text={step.text} rect={maskRect} onchange={(patch, done) => app.setText(step.uid, patch, done)} />
+    {:else if app.thingStep && !app.comparing && !app.fullView && g}
+      {@const step = app.thingStep}
+      <ThingStage bind:this={words} it={step.it} rect={maskRect} onchange={(it, done) => app.setThing(step.uid, it, done)} />
     {/if}
   {:else if !app.doc}
     <div class="empty">

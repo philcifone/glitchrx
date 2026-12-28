@@ -149,7 +149,7 @@ export type { Mask, MaskKind, MaskMode, MaskOp, MaskShape, NewShape, Stroke } fr
 // So are texts, and the canvas a picture lies on.
 import type { Text } from 'rx-ui/letters';
 export type Colored = Text & { color: string };
-import type { Paper } from 'rx-ui/paper';
+import type { Figure, Paper } from 'rx-ui/paper';
 
 // So are its lists of named masks and pieces (0.12.0).
 import type { Lists } from 'rx-ui/lists';
@@ -173,6 +173,8 @@ export interface StepDto {
   order?: [number, number][];
   /** A text jam's words, how they are set, and their color. */
   text?: Colored;
+  /** A shape jam's shape, its fill and its border. */
+  shape?: Figure;
 }
 
 /** One thing drawn on a pull step: a stroke or a pin (it has `from`). */

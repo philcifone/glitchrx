@@ -14,6 +14,7 @@
 //     as the picture is stretched at their middle
 
 import { letters, type Text } from 'rx-ui/letters';
+import { turnFill, type Figure } from 'rx-ui/paper';
 import { LEVEL, invert, isLevel, mapPoint, mul, tiltMatrix, turnTilt, type Mat, type Tilt } from 'rx-ui/tilt';
 import { nextTurns, type TurnDir } from './turn';
 import type { Frame, Lists, Mask, MaskOp, PullMark, StepState } from './types';
@@ -57,7 +58,7 @@ type Point = [number, number];
 
 /** What moves: a setlist's jams, or the editor's, and all they use. */
 interface Placed extends Lists {
-  steps: Pick<StepState, 'mask' | 'pull' | 'text'>[];
+  steps: Pick<StepState, 'mask' | 'pull' | 'text' | 'shape'>[];
   groups?: object[];
 }
 
@@ -174,6 +175,13 @@ class Move {
     return { ...next, at: [near(x - off[0]), near(y - off[1])] };
   };
 
+  /** A drawn shape moves as a mask's does, its border and its gradient with it. */
+  figure = (f: Figure): Figure => {
+    const at = this.at(f as MaskOp);
+    const next = this.shape(f as MaskOp) as Figure;
+    return turnFill({ ...next, ...(f.line ? { line: round(Math.min(1, f.line * this.scale(at)), 5) } : {}) }, this.turned ?? this.angleAt(at));
+  };
+
   /** Where a part's sizes are measured. */
   private at(op: MaskOp): Point {
     switch (op.shape) {
@@ -286,7 +294,7 @@ export function moveTilted<T extends Placed>(r: T, from: Tilt, to: Tilt, size: {
   const holder = <H extends object>(h: H): H => ('mask' in h && h.mask ? { ...h, mask: move.mask(h.mask as Mask) } : h);
   return {
     ...r,
-    steps: r.steps.map((s) => ({ ...holder(s), ...(s.pull?.length ? { pull: s.pull.map(move.pull) } : {}), ...(s.text ? { text: move.text(s.text) } : {}) })),
+    steps: r.steps.map((s) => ({ ...holder(s), ...(s.pull?.length ? { pull: s.pull.map(move.pull) } : {}), ...(s.text ? { text: move.text(s.text) } : {}), ...(s.shape ? { shape: move.figure(s.shape) } : {}) })),
     ...(r.groups ? { groups: r.groups.map(holder) } : {}),
     ...(r.masks ? { masks: r.masks.map(move.mask) } : {}),
     ...(r.pieces ? { pieces: r.pieces.map(move.piece) } : {}),
