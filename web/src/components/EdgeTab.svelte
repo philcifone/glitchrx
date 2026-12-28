@@ -44,7 +44,7 @@
     anchor: HTMLElement | undefined;
     /** Not now: Edit mode, or painting a mask or a pull. */
     away: boolean;
-    /** The cards above the jams, which the tab keeps clear of. */
+    /** The list's title bar, which the tab keeps clear of. */
     top?: HTMLElement;
     onpick: (effect: string) => void;
   } = $props();
@@ -72,6 +72,7 @@
   $effect(() => {
     const el = anchor;
     const cards = top;
+    void away; // Edit mode takes the cards above it away, and puts new ones back
     if (!el) return;
     let settling: ReturnType<typeof setTimeout> | undefined;
     // Clear of the cards at the top, it shows. Where a short screen has the
@@ -81,10 +82,7 @@
     let near = false;
     const place = (h: number) => {
       clearTimeout(settling);
-      // The foot of the last one showing: a folded Pictures or Sounds card
-      // still leaves its gap, which is no card to keep clear of.
-      const last = ([...(cards?.children ?? [])] as HTMLElement[]).filter((c) => c.offsetHeight > 0).at(-1);
-      const end = last ? last.offsetTop + last.offsetHeight : 0;
+      const end = cards ? cards.offsetTop + cards.offsetHeight : 0;
       if (clearsTop(h, end)) {
         fits = true;
         near = edgeTab.tight = false;
@@ -107,7 +105,8 @@
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
-    if (cards) ro.observe(cards);
+    // What stands above it moves it, as a card there opens.
+    for (const c of [cards, cards?.previousElementSibling]) if (c) ro.observe(c);
     window.addEventListener('resize', measure);
     return () => {
       clearTimeout(settling);

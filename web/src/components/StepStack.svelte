@@ -35,7 +35,7 @@
   /** The panel's area: the add tab sits at its foot. */
   let wrap = $state<HTMLDivElement>();
 
-  /** The cards above the jams. */
+  /** The list's title bar, under the cards: the add tab keeps clear of it. */
   let top = $state<HTMLDivElement>();
 
   /** Add a step and bring its card to the top. */
@@ -74,7 +74,7 @@
        cards and the palette step aside, and the Jams bar stays pinned. -->
   {#if !editing}
     <!-- `clear`: they keep their full width while the add tab is out. -->
-    <div class="top" class:clear={!edgeTab.tight} bind:this={top}>
+    <div class="top" class:clear={!edgeTab.tight}>
       <SourceCard />
       {#if app.doc}
         <PicturesCard />
@@ -88,7 +88,7 @@
   <!-- The list's title bar (rx-ui's): a card as wide as the Source card, with
        what is smushed in it. In Edit mode the row stays pinned as the list
        scrolls, and its Edit key lights and ends the mode. -->
-  <div class="head" class:lip={editing} class:clear={!edgeTab.tight}>
+  <div class="head" class:lip={editing} class:clear={!edgeTab.tight} bind:this={top}>
     <ListBar
       name="Jams"
       words={JAM}

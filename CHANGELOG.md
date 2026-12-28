@@ -12,7 +12,7 @@ earlier version always open in a later one.
 
 - **Canvas,** a new tab on the crop screen: a border round the photo, in any
   color, at a size in inches or centimeters. Pull the frame's sides, drag and
-  pinch the photo on the paper, or pick a ratio or a paper size (4x6, 5x7, 8x10).
+  pinch the photo on the paper, pick a ratio, or type the inches.
 - **Print sizes.** The lock beside the dpi holds the inches, so a large photo is
   made smaller for the print: a 4x6 at 300 dpi is 1800 x 1200 pixels. It is never
   made larger than it is; the size says when a print has fewer dots than you
@@ -29,6 +29,10 @@ earlier version always open in a later one.
 ### Changed
 
 - **Straighten** is now on the crop screen's Crop tab.
+
+### Fixed
+
+- On a short screen the add tab no longer lies over the Jams title bar.
 
 ## [0.12.1] - 2026-12-27
 
