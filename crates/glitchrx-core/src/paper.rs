@@ -217,26 +217,29 @@ impl Paper {
     /// that has fewer pixels.
     pub fn printed(&self, w: usize, h: usize) -> Laid {
         let whole = self.laid(w, h);
-        let (pw, ph) = whole.size();
-        let long = pw.max(ph);
-        let Some(want) = self.inches.map(|i| (i * self.dpi + 0.5) as usize) else {
+        let Some(inches) = self.inches else {
             return whole;
         };
-        if want >= long {
+        let want = (inches * self.dpi + 0.5).floor();
+        let (pw, ph) = whole.size();
+        if want >= pw.max(ph) as f64 {
             return whole;
         }
-        let scale = want as f64 / long as f64;
-        let laid = self.laid_with((w, h), scale);
         // The paper's own size is what was asked for, so it is worked out
-        // first and the photo takes what the borders leave: rounding each
-        // part on its own could make 1801 of 1800.
-        let side = |full: usize, a: usize, b: usize| {
-            let full = ((full as f64 * scale + 0.5) as usize).max(1);
-            full.saturating_sub(a + b).max(1)
+        // first, from its size before any rounding, and the photo takes what
+        // the borders leave: rounding each part on its own could make 1801
+        // of 1800.
+        let long = w.max(h) as f64;
+        let [l, t, r, b] = self.border;
+        let (full_w, full_h) = (w as f64 + (l + r) * long, h as f64 + (t + b) * long);
+        let scale = want / full_w.max(full_h);
+        let laid = self.laid_with((w, h), scale);
+        let side = |full: f64, a: usize, b: usize| {
+            ((full * scale + 0.5) as usize).saturating_sub(a + b).max(1)
         };
         let [l, t, r, b] = laid.border;
         Laid {
-            photo: (side(pw, l, r).min(w), side(ph, t, b).min(h)),
+            photo: (side(full_w, l, r).min(w), side(full_h, t, b).min(h)),
             ..laid
         }
     }
@@ -666,7 +669,8 @@ mod tests {
     #[test]
     fn a_locked_print_size_is_exact_and_never_enlarges() {
         // A 4 x 6 with a border, from pictures of many sizes.
-        for (w, h) in [(3000, 2000), (2999, 2001), (6001, 4003), (1700, 1131)] {
+        let sizes = (2900..3100).map(|w| (w, 2001));
+        for (w, h) in sizes.chain([(6001, 4003), (1700, 1131)]) {
             let mut p = paper("");
             // What makes the paper 3 to 2 round this picture.
             let (long, b) = (w as f64, 0.05 * w as f64);
