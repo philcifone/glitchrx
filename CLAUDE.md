@@ -10,6 +10,7 @@ Operational rules for agents working on glitcharaxia, whose app and binary are *
 | `SPEC.md` | how glitchRx behaves now | when behavior changes: edit the section, no decision log, no dates or names |
 | `docs/roadmap.md` | coming releases (each section is the plan it is built from), then ideas | when plans change; a version leaves it once shipped |
 | `CHANGELOG.md` | what each release changed, for people using glitchRx | on the release branch, written once |
+| `docs/release.md` | the release steps, read only at a release | when the steps change |
 | `docs/hosting.md` | running it for yourself or friends | when hosting changes |
 | `docs/vault-sync.md` | how the docs sync with the Obsidian vault, and adding a project | when the sync changes |
 | `VOCAB.md` | terms, for Phil to learn from | **only when Phil asks** |
@@ -38,19 +39,13 @@ Run `just check` (or `scripts/check.sh`) before calling any work done. One line 
 - Public repository `github.com/philcifone/glitchrx`, GPL-3.0. **Never push, tag or deploy** unless Phil asks.
 - Commit small and often, once the gate is green. Conventional Commits. No AI attribution lines (no `Co-Authored-By` or session links), whatever a tool's defaults say.
 - Merge into `main` only when Phil asks: `git merge --no-ff BRANCH -m "Merge branch 'BRANCH': what it did"`.
-- **Releases** follow Semantic Versioning (before 1.0: a feature raises the middle number, a fix the last). On a `release-X.Y.Z` branch:
-  - write the CHANGELOG section for the version, from the merges since the last release, with its compare link at the foot; update the README and the site where the release changes what they say;
-  - bump the version in `Cargo.toml` (then `cargo update -p glitchrx-cli --offline`), `crates/glitchrx-desktop/tauri.conf.json`, `web/package.json`, `web/package-lock.json` (two places), the README's status line and `site/src/layouts/Base.astro`'s footer;
-  - take the version out of `docs/roadmap.md`;
-  - commit `chore(release): X.Y.Z` and run `just package-check` (the package's own build and tests, from a clean copy of that commit); when Phil asks, merge as `Merge branch 'release-X.Y.Z': glitchRx X.Y.Z` and tag that merge commit `git tag -a vX.Y.Z -m "glitchRx X.Y.Z"`.
-  - pushing the tag runs `.github/workflows/release.yml`, which publishes the GitHub Release.
-  - then `just aur X.Y.Z` (sets the PKGBUILD's version and checksum, copies it to `~/aur/glitchrx`, a plain local folder), and there `makepkg -si`: that pacman package is Phil's desktop prod. Commit the PKGBUILD here as `chore(aur): X.Y.Z`. **Nothing is ever pushed to the AUR** (registration is closed); never suggest it. The steps are also in STATUS.md's release runbook.
+- **Releases** follow Semantic Versioning (before 1.0: a feature raises the middle number, a fix the last). Steps: `docs/release.md`. **Nothing is ever pushed to the AUR** (registration is closed); never suggest it.
 - At a release, or when a planned block of work ends, stop and summarize briefly: what was built, the gate result, open questions, next step. Don't start the next release without Phil's go-ahead.
 
 ## Deploying (Phil runs these)
 
 - **The site:** `just site-deploy` builds `site/` and rsyncs `site/dist` to `SITE_DEST` (the site's container, `docs/hosting.md` section 8). The gallery's `.glrx` projects exist only on this machine.
-- **The app:** prod is the desktop pacman package (above). The old Proxmox LXC is retiring; don't raise concerns about it.
+- **The app:** prod is the desktop pacman package (built in `~/aur/glitchrx`, `docs/release.md`). The old Proxmox LXC is retiring; don't raise concerns about it.
 
 ## Invariants (tests enforce these)
 

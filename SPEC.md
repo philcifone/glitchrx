@@ -216,9 +216,7 @@ size).
 
 ### 6.8 Later
 
-- More pixel-space effects.
-- Strength sliders (a 0-100 macro per effect; D-38).
-- Defaults tuned with contact sheets; Phil judges where the choice is aesthetic (D-7).
+In `docs/roadmap.md`.
 
 ## 7. CLI
 
@@ -534,11 +532,7 @@ A preset group keeps the masks and pieces its jams name, so a changed one is tol
 
 ### 9.1 Changes from 2a
 
-- Remove the Bands and Mode controls and the decode status.
-- Each step gets `encoding` and `channels` pickers; the effect list shows the Audacity counterpart.
-- A recipe-wide encoding picker, with per-step override.
-- Export offers TIFF (default), PNG and JPEG; "Save next to original" keeps the CLI naming.
-- Everything else (open, step stack, undo/redo, compare, recipes, browsing, token, layout, look) stays.
+Done; the number is kept for the code and docs that cite sections.
 
 ### 9.2 Preview performance
 
@@ -677,7 +671,7 @@ Only measured numbers. The server sends them with each preview, stopped ones too
 
 ### 10.1 Gate
 
-`just check` (`scripts/check.sh`): `cargo fmt --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, plus `svelte-check` and `vitest` when `web/node_modules` exists.
+`just check` (`scripts/check.sh`); the steps are in `CLAUDE.md`.
 
 ### 10.2 Required tests
 

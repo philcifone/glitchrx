@@ -14,13 +14,6 @@ Updated 2026-12-28.
   `glitchrx-desktop`, pacman from `~/aur/glitchrx`).
 - The old Arch LXC runs an older version and is retiring.
 
-## UI lock
-
-**Once the add bar is picked and built, bugs only until 0.12.0 is out**, as in
-photoRx until its 0.18.0. Phil's own boundary, and he asked to be held to it. A
-new UI idea before then: say the lock is on, put it in `docs/roadmap.md` for
-later, and go back to the release. Only Phil lifts it, by saying so outright.
-
 ## Waiting on Phil
 
 Tick a box when it is done; the next session clears it.
@@ -81,44 +74,3 @@ Tick a box when it is done; the next session clears it.
   GPSProcessingMethod tag); photoRx's are the same.
 - photoRx could use `glitchrx_core::exif` in place of its own
   `exif_out.rs` at its next glitchrx-core bump (a photoRx session's call).
-
-## Release runbook (desktop package)
-
-Before tagging, so that a tag never has to move: `just package-check` on the
-release commit builds and tests the package from a clean copy, and `just
-release-check` checks the versions, CHANGELOG and pins. After the push of
-`main`, start a trial build that publishes nothing (`gh workflow run
-release.yml --ref main`), and run `just release-check` again once it and CI
-have passed. Tag only when it says "Ready to tag".
-
-After you push a tag and the GitHub Release is up. Nothing goes to the
-AUR: new-account registration is closed, so `~/aur/glitchrx` is a local
-package build folder that pacman installs from.
-
-```bash
-# Once, ever: if an old ~/.local install exists, remove it (its launcher
-# hides the package's). Lists nothing = skip this.
-ls ~/.local/bin/glitchrx-desktop
-cd ~/coding/glitcharaxia
-just uninstall-desktop
-
-# Every release.
-cd ~/coding/glitcharaxia
-
-# Update the PKGBUILD and copy it to ~/aur/glitchrx.
-just aur X.Y.Z
-
-cd ~/aur/glitchrx
-
-# Build and install with pacman.
-makepkg -si
-
-# Run the new server under Keep running, then quit and reopen the app.
-systemctl --user restart glitchrx.service
-
-cd ~/coding/glitcharaxia
-
-# Commit the updated PKGBUILD.
-git add packaging/aur/PKGBUILD
-git commit -m "chore(aur): X.Y.Z"
-```
