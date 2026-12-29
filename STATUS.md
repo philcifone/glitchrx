@@ -8,29 +8,8 @@ Updated 2026-12-28.
 
 ## Released
 
-- **0.13.0** (2026-12-28), tagged `v0.13.0` and pushed: text, shapes and the canvas, print
-  sizes, the lens, the Channel mixer, photoRx's raw look, one save format, and the Jams
-  heading's heart monitor, on `rx-ui` 0.13.0. Phil tried it in Safari on
-  his phone. The site is deployed with it.
-- **0.12.1** (2026-12-27): photoRx's one mask tool on `rx-ui` 0.10.0, the
-  iPhone's keyboard, and setlist version 17 (named masks that read the picture
-  at the jam). Checked in Chromium only.
-- **0.12.0** (2026-12-26), merged, tagged `v0.12.0` and pushed: masks on a
-  screen of their own, Collage, Lighting, straighten and perspective.
-- **0.11.2** (2026-12-22), merged, tagged `v0.11.2` and pushed. The
-  family's depth in the app and the site, and Edit mode, the Toolbox, the
-  group panel and Shake on `rx-ui` 0.2.2, level with photoRx 0.17.1.
-  Tested in Chromium only.
-- **0.11.1** (2026-12-19), merged, tagged `v0.11.1` and pushed. Brings
-  glitchRx level with photoRx 0.17.0: the zoom prefetch on `rx-ui`
-  v0.1.0's tiles (pinned as the tag's tarball, allowed for npm 12 by
-  `web/.npmrc`), and the upgrade of jams kept in the browser from before
-  the tabs.
-- **0.11.0** (2026-12-19), tagged and pushed. photoRx 0.17.0's "To
-  bring to glitchRx" list: tabs that keep their own settings (built here
-  first; photoRx pins `v0.11.0`), the Toolbox heading, the fixed top
-  bar, the bottom bar, the add tab on the desktop, the systemd Status
-  line and quarter turns.
+- **0.13.0** (2026-12-28), tagged `v0.13.0` and pushed, on `rx-ui` 0.13.0. The site is
+  deployed with it. This and every earlier release: `CHANGELOG.md`.
 - **Your desktop (prod) has 0.13.0 installed** (`glitchrx` and
   `glitchrx-desktop`, pacman from `~/aur/glitchrx`).
 - The old Arch LXC runs an older version and is retiring.
