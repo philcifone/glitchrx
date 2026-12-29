@@ -15,7 +15,7 @@ Operational rules for agents working on glitcharaxia, whose app and binary are *
 | `VOCAB.md` | terms, for Phil to learn from | **only when Phil asks** |
 | `docs/archive/` | history: the decision log (D-1 to D-109, cited in code) and old build plans | never; read only to look up a D-number |
 
-Keep context small: these files are large. Search them (`grep -n`) and read the section you need, never a whole file. Don't record the same fact in two places, and don't save to memory what a doc already holds.
+To know where things stand, this file and `STATUS.md` are enough. Open anything else only by section (`grep -n` for the heading), never whole.
 
 ## The family
 
@@ -23,20 +23,20 @@ glitchRx is one of a family of photo apps; the sister is **photoRx** (a photo li
 
 - photoRx copies glitchRx's server shell, token auth, embedded assets and design tokens, so glitchRx is the original for those. When one of them changes here, tell Phil and leave photoRx's copy to a photoRx session.
 - photoRx's edit mode uses `glitchrx-core` as a git dependency pinned to a tag. Keep its public API stable (Step, Recipe, Raster, the Adjust effects, masks), or note a break in the CHANGELOG under "For code using glitchrx-core". glitchRx never opens `.phrx` files.
-- How they share code: three repos stay. Rust is shared by crates pinned to tags (as `glitchrx-core` and photoRx's `rx-raw` are now); the web side by one package, `rx-ui`, in its own repo and pinned to tags the same way, filled a piece at a time, starting with the zoom prefetch (photoRx builds it first). A piece copied between the apps today moves into `rx-ui` or a shared crate only when it next changes in both.
-- Web pieces that exist in more than one of the apps carry a one-line comment starting `RX-UI:`, saying what they are. The comments are the list of what could move to `rx-ui` (`just shared` in `~/coding/scanrx` lists them for all the apps): keep no other, and delete each comment with its copy.
+- Three repos stay. Rust is shared by crates pinned to tags (`glitchrx-core`, photoRx's `rx-raw` and `rx-develop`); the web side by one package, `rx-ui`, in its own repo, pinned to tags too. A piece copied between the apps today moves into `rx-ui` or a shared crate only when it next changes in both.
+- A web piece that exists in more than one app carries a one-line comment starting `RX-UI:`, saying what it is. These comments are the only list of what could move to `rx-ui` (`just shared` in `~/coding/scanrx`); delete each with its copy.
 - Before building something photoRx already has, read its version and reuse it, or say why not. Shared practice (git, releases, the gate) stays the same in both.
 - Shared UI patterns live in `~/.claude/patterns/` (`top-bar.md`, `edge-tab.md`); update them when a family decision changes here.
 - photoRx's dev server uses ports 7979 and 5174. Don't touch it.
 
 ## Gate
 
-Run `just check` (or `scripts/check.sh`) before calling any work done. It prints one line per step and the full output only of a step that fails (`VERBOSE=1 just check` shows everything). Steps: `cargo fmt --check`, clippy with `-D warnings`, `cargo test`, `cargo audit` when installed (only vulnerabilities fail), `svelte-check` and `vitest` in `web/` when `web/node_modules` exists, `astro check` in `site/` when `site/node_modules` exists. Report the real result. GitHub Actions runs the same gate on every push.
+Run `just check` (or `scripts/check.sh`) before calling any work done. One line per step, the full output only of a step that fails (`VERBOSE=1` for all). It runs fmt, clippy `-D warnings`, tests, `cargo audit` (only vulnerabilities fail), and the web and site checks when their `node_modules` exist. Report the real result. GitHub Actions runs the same gate on every push.
 
 ## Git
 
 - Public repository `github.com/philcifone/glitchrx`, GPL-3.0. **Never push, tag or deploy** unless Phil asks.
-- Short topic branches cut from `main`, named for what they do. Commit small and often once the gate is green. Conventional Commits. No AI attribution lines (no `Co-Authored-By` or session links), whatever a tool's defaults say.
+- Commit small and often, once the gate is green. Conventional Commits. No AI attribution lines (no `Co-Authored-By` or session links), whatever a tool's defaults say.
 - Merge into `main` only when Phil asks: `git merge --no-ff BRANCH -m "Merge branch 'BRANCH': what it did"`.
 - **Releases** follow Semantic Versioning (before 1.0: a feature raises the middle number, a fix the last). On a `release-X.Y.Z` branch:
   - write the CHANGELOG section for the version, from the merges since the last release, with its compare link at the foot; update the README and the site where the release changes what they say;
@@ -67,20 +67,22 @@ Run `just check` (or `scripts/check.sh`) before calling any work done. It prints
 
 ## The vault sync
 
-The docs are synced two-way with Phil's Obsidian vault by Unison (a systemd user timer, every minute): STATUS, README, CLAUDE, SPEC, VOCAB, CHANGELOG and `docs/`. His edits land here as uncommitted changes. Before committing, check `git status` for doc changes you did not make, and commit those on their own (`docs: Phil's edits from the vault`). Backups of anything the sync replaces are in `~/.local/share/unison-backups/`. At the start of doc work, check it is running: `systemctl --user is-failed docs-sync.service` printing `failed` means a file changed on both sides and is not syncing (which, in `~/.local/state/docs-sync/problems`); tell Phil, or merge the two copies if he asks. How it works and how to add a project: `docs/vault-sync.md`.
+The docs, README included, sync two-way with Phil's Obsidian vault every minute, by a systemd user timer. How it works, backups, adding a project: `docs/vault-sync.md`.
+
+- Doc edits in `git status` that you didn't make are Phil's. Commit them on their own, first, as `docs: Phil's edits from the vault`.
+- At the start of doc work, `systemctl --user is-failed docs-sync.service` printing `failed` means a file changed on both sides and is not syncing (which: `~/.local/state/docs-sync/problems`). Tell Phil, or merge the two copies if he asks.
 
 ## Style
 
 - No emojis in any file. American spelling in anything people read (grey is fine).
-- Well-commented, conventional Rust and TypeScript, with a brief note where a technique is interesting.
-- State assumptions and proceed; ask only when the answer materially changes the work. Creative calls (names, UI layout, icons, wording) are Phil's: propose, recommend one, wait. A layout that doesn't fit is a design question: show options rather than squeezing the CSS.
+- Creative calls (names, UI layout, icons, wording) are Phil's: propose, recommend one, wait. A layout that doesn't fit is a design question: show options rather than squeezing the CSS.
 - The site and public docs speak of "the user" or "the artist", never Phil by name.
 
 ## GUI design
 
 Minimal and professional, like an iOS app (overrides Phil's global design defaults).
 
-- Young Serif (regular only) for headings: the app title, dialog titles and step names, the green Export (or Done) tab, effect names in the desktop rail's menu. Outfit for other text, Courier Prime for monospace. All self-hosted.
+- Young Serif (regular only) for headings: the app title, dialog titles and step names, the green Export (or Done) tab. Outfit for other text, Courier Prime for monospace. All self-hosted.
 - Muted Gruvbox palette with one green accent; tokens in `web/src/app.css`.
 - Grouped rounded cards, hairline separators, no bold borders. iOS-style switches, segmented controls and translucent bars.
 - The family top bar (`~/.claude/patterns/top-bar.md`): the dark name tab at the left, the green Export tab at the right, a frosted bar between.
