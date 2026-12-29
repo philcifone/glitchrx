@@ -11,7 +11,7 @@ Updated 2026-12-28.
 - **0.13.0** (2026-12-28), tagged `v0.13.0` and pushed: text, shapes and the canvas, print
   sizes, the lens, the Channel mixer, photoRx's raw look, one save format, and the Jams
   heading's heart monitor, on `rx-ui` 0.13.0. Phil tried it in Safari on
-  his phone.
+  his phone. The site is deployed with it.
 - **0.12.1** (2026-12-27): photoRx's one mask tool on `rx-ui` 0.10.0, the
   iPhone's keyboard, and setlist version 17 (named masks that read the picture
   at the jam). Checked in Chromium only.
